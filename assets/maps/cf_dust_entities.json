@@ -1,0 +1,918 @@
+[
+  {
+    "wad": "\\cs1.6\\cstrike\\cf_dust.wad;",
+    "mapversion": "220",
+    "sounds": "0",
+    "skyname": "CF",
+    "MaxRange": "10000",
+    "classname": "worldspawn"
+  },
+  {
+    "origin": "-790 150 -188",
+    "_fade": "1.0",
+    "_light": "192 200 224  120",
+    "classname": "light"
+  },
+  {
+    "origin": "1796 -820 -428",
+    "_fade": "1.0",
+    "_light": "192 200 224  200",
+    "classname": "light"
+  },
+  {
+    "model": "*1",
+    "renderamt": "255",
+    "gibmodel": "models/mil_crategibs.mdl",
+    "explodemagnitude": "100",
+    "material": "2",
+    "health": "1",
+    "targetname": "tgt_b",
+    "rendercolor": "255 255 255",
+    "spawnflags": "1",
+    "classname": "func_breakable"
+  },
+  {
+    "model": "*2",
+    "renderamt": "255",
+    "gibmodel": "models/mil_crategibs.mdl",
+    "explodemagnitude": "100",
+    "material": "2",
+    "health": "1",
+    "targetname": "tgt_b",
+    "rendercolor": "255 255 255",
+    "spawnflags": "1",
+    "classname": "func_breakable"
+  },
+  {
+    "model": "*3",
+    "renderamt": "255",
+    "gibmodel": "models/mil_crategibs.mdl",
+    "explodemagnitude": "100",
+    "material": "2",
+    "health": "1",
+    "targetname": "tgt_b",
+    "rendercolor": "255 255 255",
+    "spawnflags": "1",
+    "classname": "func_breakable"
+  },
+  {
+    "model": "*4",
+    "renderamt": "255",
+    "gibmodel": "models/mil_crategibs.mdl",
+    "explodemagnitude": "100",
+    "material": "2",
+    "health": "1",
+    "targetname": "tgt_b",
+    "rendercolor": "255 255 255",
+    "spawnflags": "1",
+    "classname": "func_breakable"
+  },
+  {
+    "model": "*5",
+    "renderamt": "255",
+    "gibmodel": "models/mil_crategibs.mdl",
+    "explodemagnitude": "100",
+    "material": "2",
+    "health": "1",
+    "targetname": "tgt_b",
+    "rendercolor": "255 255 255",
+    "spawnflags": "1",
+    "classname": "func_breakable"
+  },
+  {
+    "model": "*6",
+    "renderamt": "255",
+    "gibmodel": "models/mil_crategibs.mdl",
+    "explodemagnitude": "100",
+    "material": "2",
+    "health": "1",
+    "targetname": "tgt_a",
+    "rendercolor": "255 255 255",
+    "spawnflags": "1",
+    "classname": "func_breakable"
+  },
+  {
+    "model": "*7",
+    "renderamt": "255",
+    "gibmodel": "models/mil_crategibs.mdl",
+    "explodemagnitude": "100",
+    "material": "2",
+    "health": "1",
+    "targetname": "tgt_a",
+    "rendercolor": "255 255 255",
+    "spawnflags": "1",
+    "classname": "func_breakable"
+  },
+  {
+    "model": "*8",
+    "renderamt": "255",
+    "gibmodel": "models/mil_crategibs.mdl",
+    "explodemagnitude": "100",
+    "material": "2",
+    "health": "1",
+    "targetname": "tgt_a",
+    "rendercolor": "255 255 255",
+    "spawnflags": "1",
+    "classname": "func_breakable"
+  },
+  {
+    "model": "*9",
+    "renderamt": "255",
+    "gibmodel": "models/mil_crategibs.mdl",
+    "explodemagnitude": "100",
+    "material": "2",
+    "health": "1",
+    "targetname": "tgt_a",
+    "rendercolor": "255 255 255",
+    "spawnflags": "1",
+    "classname": "func_breakable"
+  },
+  {
+    "model": "*10",
+    "renderamt": "255",
+    "gibmodel": "models/mil_crategibs.mdl",
+    "explodemagnitude": "100",
+    "material": "2",
+    "health": "1",
+    "targetname": "tgt_a",
+    "rendercolor": "255 255 255",
+    "spawnflags": "1",
+    "classname": "func_breakable"
+  },
+  {
+    "origin": "816 1488 -468",
+    "model": "models/player/gsg9/gsg9.mdl",
+    "sequence": "1",
+    "angles": "0 255 0",
+    "classname": "info_player_start"
+  },
+  {
+    "origin": "720 1488 -468",
+    "model": "models/player/gsg9/gsg9.mdl",
+    "sequence": "1",
+    "angles": "0 255 0",
+    "classname": "info_player_start"
+  },
+  {
+    "origin": "624 1488 -468",
+    "model": "models/player/gsg9/gsg9.mdl",
+    "sequence": "1",
+    "angles": "0 255 0",
+    "classname": "info_player_start"
+  },
+  {
+    "origin": "816 1136 -468",
+    "model": "models/player/gsg9/gsg9.mdl",
+    "sequence": "1",
+    "angles": "0 72 0",
+    "classname": "info_player_start"
+  },
+  {
+    "origin": "528 1488 -468",
+    "model": "models/player/gsg9/gsg9.mdl",
+    "sequence": "1",
+    "angles": "0 255 0",
+    "classname": "info_player_start"
+  },
+  {
+    "origin": "720 1136 -468",
+    "model": "models/player/gsg9/gsg9.mdl",
+    "sequence": "1",
+    "angles": "0 72 0",
+    "classname": "info_player_start"
+  },
+  {
+    "origin": "624 1136 -468",
+    "model": "models/player/gsg9/gsg9.mdl",
+    "sequence": "1",
+    "angles": "0 72 0",
+    "classname": "info_player_start"
+  },
+  {
+    "origin": "528 1136 -468",
+    "model": "models/player/gsg9/gsg9.mdl",
+    "sequence": "1",
+    "angles": "0 105 0",
+    "classname": "info_player_start"
+  },
+  {
+    "origin": "432 1136 -468",
+    "model": "models/player/gsg9/gsg9.mdl",
+    "sequence": "1",
+    "angles": "0 105 0",
+    "classname": "info_player_start"
+  },
+  {
+    "origin": "272 1264 -468",
+    "model": "models/player/gsg9/gsg9.mdl",
+    "sequence": "1",
+    "angles": "0 305 0",
+    "classname": "info_player_start"
+  },
+  {
+    "origin": "816 1264 -468",
+    "model": "models/player/gsg9/gsg9.mdl",
+    "sequence": "1",
+    "angles": "0 41 0",
+    "classname": "info_player_start"
+  },
+  {
+    "origin": "720 1264 -468",
+    "model": "models/player/gsg9/gsg9.mdl",
+    "sequence": "1",
+    "angles": "0 333 0",
+    "classname": "info_player_start"
+  },
+  {
+    "origin": "624 1264 -468",
+    "model": "models/player/gsg9/gsg9.mdl",
+    "sequence": "1",
+    "angles": "0 178 0",
+    "classname": "info_player_start"
+  },
+  {
+    "origin": "528 1264 -468",
+    "model": "models/player/gsg9/gsg9.mdl",
+    "sequence": "1",
+    "angles": "0 186 0",
+    "classname": "info_player_start"
+  },
+  {
+    "origin": "912 1264 -444",
+    "model": "models/player/gsg9/gsg9.mdl",
+    "sequence": "1",
+    "angles": "0 200 0",
+    "classname": "info_player_start"
+  },
+  {
+    "origin": "912 1152 -444",
+    "model": "models/player/gsg9/gsg9.mdl",
+    "sequence": "1",
+    "angles": "0 200 0",
+    "classname": "info_player_start"
+  },
+  {
+    "origin": "528 1392 -468",
+    "model": "models/player/gsg9/gsg9.mdl",
+    "sequence": "1",
+    "angles": "0 255 0",
+    "classname": "info_player_start"
+  },
+  {
+    "origin": "624 1392 -468",
+    "model": "models/player/gsg9/gsg9.mdl",
+    "sequence": "1",
+    "angles": "0 255 0",
+    "classname": "info_player_start"
+  },
+  {
+    "origin": "720 1392 -468",
+    "model": "models/player/gsg9/gsg9.mdl",
+    "sequence": "1",
+    "angles": "0 255 0",
+    "classname": "info_player_start"
+  },
+  {
+    "origin": "816 1392 -468",
+    "model": "models/player/gsg9/gsg9.mdl",
+    "sequence": "1",
+    "angles": "0 255 0",
+    "classname": "info_player_start"
+  },
+  {
+    "origin": "-464 -2003 -204",
+    "model": "models/player/guerilla/guerilla.mdl",
+    "sequence": "1",
+    "angles": "0 159 0",
+    "classname": "info_player_deathmatch"
+  },
+  {
+    "origin": "-467 -1818 -204",
+    "model": "models/player/guerilla/guerilla.mdl",
+    "sequence": "1",
+    "angles": "0 10 0",
+    "classname": "info_player_deathmatch"
+  },
+  {
+    "origin": "-467 -1914 -188",
+    "model": "models/player/guerilla/guerilla.mdl",
+    "sequence": "1",
+    "angles": "0 159 0",
+    "classname": "info_player_deathmatch"
+  },
+  {
+    "origin": "-371 -1914 -188",
+    "model": "models/player/guerilla/guerilla.mdl",
+    "sequence": "1",
+    "angles": "0 170 0",
+    "classname": "info_player_deathmatch"
+  },
+  {
+    "origin": "-371 -1818 -204",
+    "model": "models/player/guerilla/guerilla.mdl",
+    "sequence": "1",
+    "angles": "0 356 0",
+    "classname": "info_player_deathmatch"
+  },
+  {
+    "origin": "-368 -2003 -204",
+    "model": "models/player/guerilla/guerilla.mdl",
+    "sequence": "1",
+    "angles": "0 0 0",
+    "classname": "info_player_deathmatch"
+  },
+  {
+    "origin": "-275 -1914 -188",
+    "model": "models/player/guerilla/guerilla.mdl",
+    "sequence": "1",
+    "angles": "0 43 0",
+    "classname": "info_player_deathmatch"
+  },
+  {
+    "origin": "-275 -1818 -204",
+    "model": "models/player/guerilla/guerilla.mdl",
+    "sequence": "1",
+    "angles": "0 22 0",
+    "classname": "info_player_deathmatch"
+  },
+  {
+    "origin": "-272 -2003 -204",
+    "model": "models/player/guerilla/guerilla.mdl",
+    "sequence": "1",
+    "angles": "0 170 0",
+    "classname": "info_player_deathmatch"
+  },
+  {
+    "origin": "-179 -1914 -188",
+    "model": "models/player/guerilla/guerilla.mdl",
+    "sequence": "1",
+    "angles": "0 43 0",
+    "classname": "info_player_deathmatch"
+  },
+  {
+    "origin": "-179 -1818 -204",
+    "model": "models/player/guerilla/guerilla.mdl",
+    "sequence": "1",
+    "angles": "0 165 0",
+    "classname": "info_player_deathmatch"
+  },
+  {
+    "origin": "-176 -2003 -204",
+    "model": "models/player/guerilla/guerilla.mdl",
+    "sequence": "1",
+    "angles": "0 43 0",
+    "classname": "info_player_deathmatch"
+  },
+  {
+    "origin": "-83 -1914 -204",
+    "model": "models/player/guerilla/guerilla.mdl",
+    "sequence": "1",
+    "angles": "0 43 0",
+    "classname": "info_player_deathmatch"
+  },
+  {
+    "origin": "-83 -1818 -220",
+    "model": "models/player/guerilla/guerilla.mdl",
+    "sequence": "1",
+    "angles": "0 43 0",
+    "classname": "info_player_deathmatch"
+  },
+  {
+    "origin": "-80 -2003 -220",
+    "model": "models/player/guerilla/guerilla.mdl",
+    "sequence": "1",
+    "angles": "0 43 0",
+    "classname": "info_player_deathmatch"
+  },
+  {
+    "origin": "-560 -2019 -204",
+    "model": "models/player/guerilla/guerilla.mdl",
+    "sequence": "1",
+    "angles": "0 140 0",
+    "classname": "info_player_deathmatch"
+  },
+  {
+    "origin": "-563 -1834 -204",
+    "model": "models/player/guerilla/guerilla.mdl",
+    "sequence": "1",
+    "angles": "0 140 0",
+    "classname": "info_player_deathmatch"
+  },
+  {
+    "origin": "-659 -1818 -204",
+    "model": "models/player/guerilla/guerilla.mdl",
+    "sequence": "1",
+    "angles": "0 21 0",
+    "classname": "info_player_deathmatch"
+  },
+  {
+    "origin": "-656 -2003 -204",
+    "model": "models/player/guerilla/guerilla.mdl",
+    "sequence": "1",
+    "angles": "0 140 0",
+    "classname": "info_player_deathmatch"
+  },
+  {
+    "origin": "-659 -1914 -188",
+    "model": "models/player/guerilla/guerilla.mdl",
+    "sequence": "1",
+    "angles": "0 140 0",
+    "classname": "info_player_deathmatch"
+  },
+  {
+    "origin": "112 1168 -468",
+    "targetname": "cam4a",
+    "classname": "info_target"
+  },
+  {
+    "origin": "-594 1715 -120",
+    "angles": "0 0 0",
+    "target": "cam4a",
+    "deceleration": "500",
+    "acceleration": "500",
+    "wait": "10",
+    "targetname": "cam4",
+    "classname": "trigger_camera"
+  },
+  {
+    "origin": "-1520 918 -106",
+    "angles": "0 0 0",
+    "target": "cam1a",
+    "deceleration": "500",
+    "acceleration": "500",
+    "wait": "10",
+    "targetname": "cam1",
+    "classname": "trigger_camera"
+  },
+  {
+    "origin": "-1312 1520 -324",
+    "targetname": "cam1a",
+    "classname": "info_target"
+  },
+  {
+    "origin": "1884 1984 6",
+    "angles": "0 0 0",
+    "target": "cam2a",
+    "deceleration": "500",
+    "acceleration": "500",
+    "wait": "10",
+    "targetname": "cam2",
+    "classname": "trigger_camera"
+  },
+  {
+    "origin": "1512 1480 -276",
+    "targetname": "cam2a",
+    "classname": "info_target"
+  },
+  {
+    "origin": "-36 -1224 -284",
+    "_fade": "1.0",
+    "_light": "234 234 234 70",
+    "classname": "light"
+  },
+  {
+    "model": "*11",
+    "renderamt": "255",
+    "gibmodel": "models/mil_crategibs.mdl",
+    "explodemagnitude": "100",
+    "material": "2",
+    "health": "1",
+    "targetname": "tgt_b",
+    "rendercolor": "255 255 255",
+    "spawnflags": "1",
+    "classname": "func_breakable"
+  },
+  {
+    "model": "*12",
+    "rendercolor": "0 0 0",
+    "renderamt": "255",
+    "classname": "func_wall"
+  },
+  {
+    "model": "*13",
+    "rendercolor": "0 0 0",
+    "renderamt": "255",
+    "classname": "func_wall"
+  },
+  {
+    "model": "*14",
+    "rendercolor": "0 0 0",
+    "renderamt": "255",
+    "classname": "func_wall"
+  },
+  {
+    "model": "*15",
+    "rendercolor": "0 0 0",
+    "renderamt": "255",
+    "classname": "func_wall"
+  },
+  {
+    "model": "*16",
+    "rendercolor": "0 0 0",
+    "renderamt": "255",
+    "classname": "func_wall"
+  },
+  {
+    "model": "*17",
+    "rendercolor": "0 0 0",
+    "renderamt": "255",
+    "classname": "func_wall"
+  },
+  {
+    "model": "*18",
+    "rendercolor": "0 0 0",
+    "renderamt": "255",
+    "classname": "func_wall"
+  },
+  {
+    "model": "*19",
+    "rendercolor": "0 0 0",
+    "renderamt": "255",
+    "classname": "func_wall"
+  },
+  {
+    "model": "*20",
+    "rendercolor": "0 0 0",
+    "renderamt": "255",
+    "classname": "func_wall"
+  },
+  {
+    "origin": "92 -384 212",
+    "_diffuse_light": "128 128 255 200",
+    "_fade": "1.0",
+    "_light": "228 228 228 75",
+    "angles": "0 0 0",
+    "pitch": "-60",
+    "classname": "light_environment"
+  },
+  {
+    "model": "*21",
+    "rendermode": "4",
+    "rendercolor": "0 0 0",
+    "renderamt": "255",
+    "classname": "func_wall"
+  },
+  {
+    "origin": "863 1195 -421",
+    "_fade": "1.0",
+    "_light": "255 255 255 130",
+    "classname": "light"
+  },
+  {
+    "origin": "760 1424 -422",
+    "_fade": "1.0",
+    "_light": "255 255 255 130",
+    "classname": "light"
+  },
+  {
+    "origin": "584 1432 -424",
+    "_fade": "1.0",
+    "_light": "255 255 255 130",
+    "classname": "light"
+  },
+  {
+    "origin": "644 1197 -424",
+    "_fade": "1.0",
+    "_light": "255 255 255 130",
+    "classname": "light"
+  },
+  {
+    "origin": "352 1197 -421",
+    "_fade": "1.0",
+    "_light": "255 255 255 130",
+    "classname": "light"
+  },
+  {
+    "origin": "288 1038 -386",
+    "_fade": "1.0",
+    "_light": "255 255 255 70",
+    "classname": "light"
+  },
+  {
+    "origin": "-780 406 -368",
+    "_fade": "1.0",
+    "_light": "192 200 224  100",
+    "classname": "light"
+  },
+  {
+    "origin": "-1284 -160 -148",
+    "_fade": "1.0",
+    "_light": "192 200 224  70",
+    "classname": "light"
+  },
+  {
+    "origin": "-64 -1412 -284",
+    "_fade": "1.0",
+    "_light": "234 234 234 100",
+    "classname": "light"
+  },
+  {
+    "origin": "-64 -1088 -284",
+    "_fade": "1.0",
+    "_light": "234 234 234 100",
+    "classname": "light"
+  },
+  {
+    "origin": "-1617 2104 -124",
+    "_fade": "1.0",
+    "_light": "255 255 255 180",
+    "classname": "light"
+  },
+  {
+    "origin": "-1612 672 -229",
+    "_fade": "1.0",
+    "_light": "192 200 224 100",
+    "classname": "light"
+  },
+  {
+    "origin": "-1612 536 -229",
+    "_fade": "1.0",
+    "_light": "192 200 224 100",
+    "classname": "light"
+  },
+  {
+    "origin": "-1612 428 -229",
+    "_fade": "1.0",
+    "_light": "192 200 224 100",
+    "classname": "light"
+  },
+  {
+    "origin": "-1619 1834 -124",
+    "_fade": "1.0",
+    "_light": "255 255 255 180",
+    "classname": "light"
+  },
+  {
+    "origin": "-1615 1476 -124",
+    "_fade": "1.0",
+    "_light": "255 255 255 180",
+    "classname": "light"
+  },
+  {
+    "origin": "-1156 1748 -144",
+    "_fade": "1.0",
+    "_light": "255 255 255 180",
+    "classname": "light"
+  },
+  {
+    "origin": "-1428 1752 -144",
+    "_fade": "1.0",
+    "_light": "255 255 255 180",
+    "classname": "light"
+  },
+  {
+    "origin": "-1276 734 -120",
+    "_fade": "1.0",
+    "_light": "255 255 255 180",
+    "classname": "light"
+  },
+  {
+    "origin": "-1128 960 -120",
+    "_fade": "1.0",
+    "_light": "255 255 255 180",
+    "classname": "light"
+  },
+  {
+    "origin": "-1152 1384 -144",
+    "_fade": "1.0",
+    "_light": "255 255 255 180",
+    "classname": "light"
+  },
+  {
+    "origin": "-1605 905 -84",
+    "_fade": "1.0",
+    "_light": "255 255 255 180",
+    "classname": "light"
+  },
+  {
+    "origin": "1000 -368 -260",
+    "_fade": "1.0",
+    "_light": "255 255 255 170",
+    "classname": "light"
+  },
+  {
+    "origin": "1000 -592 -260",
+    "_fade": "1.0",
+    "_light": "255 255 255 170",
+    "classname": "light"
+  },
+  {
+    "origin": "12 196 -224",
+    "_fade": "1.0",
+    "_light": "192 200 224  170",
+    "classname": "light"
+  },
+  {
+    "origin": "12 -84 -224",
+    "_fade": "1.0",
+    "_light": "192 200 224  170",
+    "classname": "light"
+  },
+  {
+    "origin": "12 -356 -224",
+    "_fade": "1.0",
+    "_light": "192 200 224  170",
+    "classname": "light"
+  },
+  {
+    "origin": "-296 -588 -224",
+    "_fade": "1.0",
+    "_light": "192 200 224  85",
+    "classname": "light"
+  },
+  {
+    "origin": "-296 -700 -224",
+    "_fade": "1.0",
+    "_light": "192 200 224  85",
+    "classname": "light"
+  },
+  {
+    "origin": "-712 242 -366",
+    "_fade": "1.0",
+    "_light": "192 200 224  70",
+    "classname": "light"
+  },
+  {
+    "origin": "-432 444 -353",
+    "_fade": "1.0",
+    "_light": "192 200 224 120",
+    "classname": "light"
+  },
+  {
+    "origin": "-252 452 -358",
+    "_fade": "1.0",
+    "_light": "192 200 224 120",
+    "classname": "light"
+  },
+  {
+    "origin": "-780 470 -368",
+    "_fade": "1.0",
+    "_light": "192 200 224  100",
+    "classname": "light"
+  },
+  {
+    "origin": "-12 800 -351",
+    "_fade": "1.0",
+    "_light": "255 255 255 150",
+    "classname": "light"
+  },
+  {
+    "origin": "-12 980 -351",
+    "_fade": "1.0",
+    "_light": "255 255 255 150",
+    "classname": "light"
+  },
+  {
+    "model": "*22",
+    "rendercolor": "0 0 0",
+    "renderamt": "255",
+    "classname": "func_wall"
+  },
+  {
+    "model": "*23",
+    "rendercolor": "0 0 0",
+    "renderamt": "255",
+    "classname": "func_wall"
+  },
+  {
+    "model": "*24",
+    "rendercolor": "0 0 0",
+    "renderamt": "255",
+    "classname": "func_wall"
+  },
+  {
+    "model": "*25",
+    "zhlt_invisible": "1",
+    "target": "tgt_b",
+    "classname": "func_bomb_target",
+    "bounds_min": [
+      -34.544,
+      -9.8552,
+      -48.768
+    ],
+    "bounds_max": [
+      -24.790399999999998,
+      -4.3688,
+      -38.608
+    ]
+  },
+  {
+    "model": "*26",
+    "zhlt_invisible": "1",
+    "team": "2",
+    "classname": "func_buyzone",
+    "bounds_min": [
+      4.4704,
+      -12.9032,
+      -40.233599999999996
+    ],
+    "bounds_max": [
+      24.384,
+      -10.4648,
+      -25.603199999999998
+    ]
+  },
+  {
+    "model": "*27",
+    "zhlt_invisible": "1",
+    "target": "tgt_a",
+    "classname": "func_bomb_target",
+    "bounds_min": [
+      35.3568,
+      -9.4488,
+      -41.8592
+    ],
+    "bounds_max": [
+      43.992799999999995,
+      -2.54,
+      -33.7312
+    ]
+  },
+  {
+    "model": "*28",
+    "zhlt_invisible": "1",
+    "team": "1",
+    "classname": "func_buyzone",
+    "bounds_min": [
+      -18.1864,
+      -9.652,
+      43.5864
+    ],
+    "bounds_max": [
+      -0.6095999999999999,
+      -2.3367999999999998,
+      52.9336
+    ]
+  },
+  {
+    "model": "*29",
+    "rendermode": "4",
+    "rendercolor": "0 0 0",
+    "renderamt": "255",
+    "classname": "func_wall"
+  },
+  {
+    "model": "*30",
+    "rendermode": "4",
+    "rendercolor": "0 0 0",
+    "renderamt": "255",
+    "classname": "func_wall"
+  },
+  {
+    "model": "*31",
+    "rendermode": "4",
+    "rendercolor": "0 0 0",
+    "renderamt": "255",
+    "classname": "func_wall"
+  },
+  {
+    "model": "*32",
+    "rendermode": "4",
+    "rendercolor": "0 0 0",
+    "renderamt": "255",
+    "classname": "func_wall"
+  },
+  {
+    "model": "*33",
+    "rendercolor": "0 0 0",
+    "renderamt": "255",
+    "classname": "func_wall"
+  },
+  {
+    "origin": "-1280 57 -133",
+    "_fade": "1.0",
+    "_light": "192 200 224  80",
+    "classname": "light"
+  },
+  {
+    "model": "*34",
+    "rendermode": "2",
+    "rendercolor": "0 0 0",
+    "renderamt": "255",
+    "classname": "func_wall"
+  },
+  {
+    "model": "*35",
+    "rendercolor": "0 0 0",
+    "renderamt": "255",
+    "classname": "func_wall"
+  },
+  {
+    "model": "*36",
+    "rendercolor": "0 0 0",
+    "renderamt": "255",
+    "classname": "func_wall"
+  },
+  {
+    "model": "*37",
+    "rendercolor": "0 0 0",
+    "renderamt": "255",
+    "classname": "func_wall"
+  },
+  {
+    "model": "*38",
+    "rendercolor": "0 0 0",
+    "renderamt": "255",
+    "classname": "func_wall"
+  }
+]

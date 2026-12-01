@@ -1,0 +1,73 @@
+extends Control
+
+const SHEET := preload("res://assets/hud/640hud7.png")
+const RADAR := preload("res://assets/hud/radar640.png")
+const DIGIT_X := [0, 23, 47, 70, 95, 119, 144, 169, 192, 216]
+const GOLD := Color(1.0, 0.72, 0.22, 0.9)
+
+var ammo := 30
+var reserve := 90
+var has_rifle := true
+var buy_zone := false
+var round_started := Time.get_ticks_msec()
+var round_seconds := 300
+
+
+var health := 100
+var armor := 0
+var cash := 800
+
+func _ready() -> void:
+	var additive := CanvasItemMaterial.new()
+	additive.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	material = additive
+
+
+func set_weapon_state(rounds: int, spare: int, rifle: bool, inside_zone: bool, remaining := -1, life := 100, protection := 0, funds := 800) -> void:
+	var seconds := maxi(0, 300 - floori((Time.get_ticks_msec() - round_started) / 1000.0))
+	if remaining >= 0:
+		seconds = remaining
+	if [health, armor, cash] != [life, protection, funds]:
+		health = life
+		armor = protection
+		cash = funds
+		queue_redraw()
+	if ammo != rounds or reserve != spare or has_rifle != rifle or buy_zone != inside_zone or round_seconds != seconds:
+		buy_zone = inside_zone
+		round_seconds = seconds
+		ammo = rounds
+		reserve = spare
+		has_rifle = rifle
+		queue_redraw()
+
+
+func _draw() -> void:
+	draw_texture(RADAR, Vector2.ZERO, Color(1, 1, 1, 0.28))
+	var baseline := size.y - 34
+	draw_texture_rect_region(SHEET, Rect2(10, baseline, 24, 24), Rect2(48, 25, 24, 24), GOLD)
+	_number(health, Vector2(41, baseline))
+	var armor_x := roundf(size.x * 0.20)
+	draw_texture_rect_region(SHEET, Rect2(armor_x, baseline, 24, 24), Rect2(24, 25, 24, 24), GOLD)
+	_number(armor, Vector2(armor_x + 42, baseline))
+	var clock_x := roundf(size.x * 0.45)
+	draw_texture_rect_region(SHEET, Rect2(clock_x, baseline, 24, 24), Rect2(144, 72, 24, 24), GOLD)
+	_number(floori(round_seconds / 60.0), Vector2(clock_x + 40, baseline))
+	for offset in [7, 17]:
+		draw_rect(Rect2(clock_x + 61, baseline + offset, 3, 3), GOLD)
+	_number(round_seconds % 60, Vector2(clock_x + 70, baseline), 2)
+	draw_texture_rect_region(SHEET, Rect2(size.x-132, baseline-39, 18, 25), Rect2(192, 25, 18, 25), GOLD)
+	_number(cash, Vector2(size.x-80, baseline-39))
+	if buy_zone:
+		draw_texture_rect_region(SHEET, Rect2(12, size.y/2-37, 32, 32), Rect2(96, 148, 32, 32), Color.LIME_GREEN)
+	if has_rifle:
+		_number(ammo, Vector2(size.x - 170, baseline))
+		draw_rect(Rect2(size.x - 112, baseline, 2, 24), GOLD)
+		_number(reserve, Vector2(size.x - 99, baseline))
+		draw_texture_rect_region(SHEET, Rect2(size.x - 34, baseline, 24, 24), Rect2(0, 96, 24, 24), GOLD)
+
+
+func _number(value: int, origin: Vector2, digits := 1) -> void:
+	for digit in str(value).pad_zeros(digits):
+		var region := Rect2(DIGIT_X[digit.to_int()], 0, 20, 25)
+		draw_texture_rect_region(SHEET, Rect2(origin, region.size), region, GOLD)
+		origin.x += 20

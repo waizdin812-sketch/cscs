@@ -1,0 +1,21 @@
+# Godot 缓存和本机导出凭据
+/.godot/
+/.export_credentials.cfg
+
+# Python 缓存
+__pycache__/
+*.py[cod]
+
+# 本地导出包
+/build/*
+!/build/.gdignore
+
+# 截图、日志和原版测试副本。保留文档直接引用的验收材料。
+/tmp/*
+!/tmp/.gdignore
+!/tmp/first-person-comparison.jpg
+!/tmp/original-state.txt
+
+# 操作系统生成的文件
+.DS_Store
+Thumbs.db

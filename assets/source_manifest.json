@@ -1,0 +1,268 @@
+{
+  "source_root": "..",
+  "asset_policy": "Only read source files inside the adjacent original game tree. Never use /tmp as an input source.",
+  "maps": [
+    {
+      "source": "cstrike/maps/cf_dust.bsp",
+      "source_sha256": "a991c7a17bfbf9c0a274c1ea87d43570a4dacc39d846103b6b92277c2b27996c",
+      "wad_dependencies": [
+        {
+          "source": "cstrike/cf_dust.wad",
+          "sha256": "303ecefa5834e252eef4e2547297f27c768c8d44523c3d770e92a9a5345434c5"
+        }
+      ],
+      "output": "assets/maps/cf_dust.glb",
+      "entities_output": "assets/maps/cf_dust_entities.json",
+      "lightmap_output": "assets/maps/cf_dust_lightmap.png"
+    }
+  ],
+  "sprites": [
+    {
+      "source": "cstrike/sprites/640hud7.spr",
+      "source_sha256": "c2de60e28de4ac242387744db51c15bcc6b3cc623a951b311675f7c4f7c89302",
+      "output": "assets/hud/640hud7.png"
+    },
+    {
+      "source": "cstrike/sprites/radar640.spr",
+      "source_sha256": "bbeeda2977d17f7a2d950362f4a9f2711e23d36d2e4fc3642b8006ad61bb1fa1",
+      "output": "assets/hud/radar640.png"
+    },
+    {
+      "source": "cstrike/sprites/muzzleflash2.spr",
+      "source_sha256": "0a18f4994ded50219143d14555fbf9a2c107c2c2deef2fc65e342498f6b4ba83",
+      "output": "assets/effects/muzzleflash2.png"
+    }
+  ],
+  "sky": [
+    {
+      "source": "valve/gfx/env/desertrt.tga",
+      "source_sha256": "df45b7208812f89c676e0db88121571d616ab7d30a0110bdd15d6748e0a3c943",
+      "output": "assets/sky/desertrt.png"
+    },
+    {
+      "source": "valve/gfx/env/desertlf.tga",
+      "source_sha256": "72f54e41836b71beacc7074e09210a5b63169d93927579caef195be7d49d08ef",
+      "output": "assets/sky/desertlf.png"
+    },
+    {
+      "source": "valve/gfx/env/desertbk.tga",
+      "source_sha256": "86c0da8d43410e80b73a8f9422ed896625103b8128c293591662d81bfc42ad72",
+      "output": "assets/sky/desertbk.png"
+    },
+    {
+      "source": "valve/gfx/env/desertft.tga",
+      "source_sha256": "44aab2bb19fe80c041209dc2fa711d28561cdea584e1dd9734dea09e716f8491",
+      "output": "assets/sky/desertft.png"
+    },
+    {
+      "source": "valve/gfx/env/desertup.tga",
+      "source_sha256": "2f9814dcaaa465fb0fe2def43e47aa1996b41ace864ebf3ca66ad6db7a34a49f",
+      "output": "assets/sky/desertup.png"
+    },
+    {
+      "source": "valve/gfx/env/desertdn.tga",
+      "source_sha256": "d2090c210857d47681ec77db8ff69c3457b255832741e8f709c86e07feed32eb",
+      "output": "assets/sky/desertdn.png"
+    }
+  ],
+  "impact": {
+    "source": "cstrike/decals.wad",
+    "source_sha256": "08ece3fdc50699ac330256acd33b6b6e61c53d88e0172093cf9c5173c1ccbda0",
+    "entry": "{shot1",
+    "output": "assets/effects/shot1.png"
+  },
+  "models": [
+    {
+      "source": "cstrike/models/v_m4a1.mdl",
+      "source_sha256": "16bbd0a20159c9ffd1ae8145418c6409b774d311d7913738016577b782499619",
+      "output": "assets/viewmodels/m4a1_gsg9.glb",
+      "body": 0,
+      "sequences": [
+        "idle_unsil",
+        "shoot1_unsil",
+        "reload_unsil",
+        "draw_unsil"
+      ],
+      "role_mapping": "GSG9 手部，使用 v_m4a1 的 hands 部件组 0"
+    },
+    {
+      "source": "cstrike/models/v_m4a1.mdl",
+      "source_sha256": "16bbd0a20159c9ffd1ae8145418c6409b774d311d7913738016577b782499619",
+      "output": "assets/viewmodels/m4a1_anna.glb",
+      "body": 1,
+      "sequences": [
+        "idle_unsil",
+        "shoot1_unsil",
+        "reload_unsil",
+        "draw_unsil"
+      ],
+      "role_mapping": "安娜手部，使用 v_m4a1 的 hands 部件组 1"
+    },
+    {
+      "source": "cstrike/models/v_knife.mdl",
+      "source_sha256": "8332a88d6bcd9d1787a3fb1d4f5b7fd640b9d6c20fed39b24d6cb0f206c6da7a",
+      "output": "assets/viewmodels/knife_gsg9.glb",
+      "body": 0,
+      "sequences": [
+        "idle",
+        "draw",
+        "midslash1",
+        "midslash2",
+        "stab"
+      ],
+      "role_mapping": "GSG9 默认刀手部"
+    },
+    {
+      "source": "cstrike/models/nst_wpn/v_knife_w.mdl",
+      "source_sha256": "eed1e4ad952e51be8b6385f4e820a61852a20090abb5dd2a8fc34ab7c711ec29",
+      "output": "assets/viewmodels/knife_anna.glb",
+      "body": 0,
+      "sequences": [
+        "idle",
+        "draw",
+        "midslash1",
+        "midslash2",
+        "stab"
+      ],
+      "role_mapping": "安娜默认刀手部，原版 ref_state 已核对"
+    },
+    {
+      "source": "cstrike/models/player/gsg9/gsg9.mdl",
+      "source_sha256": "843b15de65bec2032c718ca0538787cca4a4501e1ff3c1fe0fa2546cc6a1d5f6",
+      "output": "assets/players/gsg9.glb",
+      "body": 0,
+      "sequences": [
+        "idle1",
+        "walk",
+        "run",
+        "jump"
+      ],
+      "role_mapping": "GSG9 角色"
+    },
+    {
+      "source": "cstrike/models/player/yuri2/yuri2.mdl",
+      "source_sha256": "79ff056cc5b1485db537d0eeaadadceb8b17962cc0425ef4138ef87c4d55fde4",
+      "output": "assets/players/anna.glb",
+      "body": 0,
+      "sequences": [
+        "idle1",
+        "walk",
+        "run",
+        "jump"
+      ],
+      "role_mapping": "安娜 Limited Edition 角色"
+    }
+  ],
+  "sounds": [
+    {
+      "source": "cstrike/sound/weapons/m4a1_unsil-1.wav",
+      "source_sha256": "a979225f38d9960f6c6cda04220639f695b9c4706d7fbd1e6b894a2b8139b44c",
+      "output": "assets/sounds/m4a1_unsil-1.wav"
+    },
+    {
+      "source": "cstrike/sound/weapons/knife_slash1.wav",
+      "source_sha256": "40b8adb712883d3895890578b249d5e2334f3d5816cd958f2933c36a454f7149",
+      "output": "assets/sounds/knife_slash1.wav"
+    },
+    {
+      "source": "cstrike/sound/weapons/knife_slash2.wav",
+      "source_sha256": "d757123a07a381749034c03d305e946a129e8acac315210babbd1271e8d36818",
+      "output": "assets/sounds/knife_slash2.wav"
+    },
+    {
+      "source": "cstrike/sound/weapons/m4a1_deploy.wav",
+      "source_sha256": "44f46a1cd37a3c13278eff273c055360378a40664e5f79ca3527945c2974ae0a",
+      "output": "assets/sounds/m4a1_deploy.wav"
+    },
+    {
+      "source": "cstrike/sound/weapons/m4a1_clipout.wav",
+      "source_sha256": "61c2443035604b8bc34068e6fa2830de9a9ea43cddb5a4b5e4f714f0cf2ebdf6",
+      "output": "assets/sounds/m4a1_clipout.wav"
+    },
+    {
+      "source": "cstrike/sound/weapons/m4a1_clipin.wav",
+      "source_sha256": "8abeeaf5415da3e41b32987dc795967dced65fbf7ed5690b28fb3dc442aa8107",
+      "output": "assets/sounds/m4a1_clipin.wav"
+    },
+    {
+      "source": "cstrike/sound/weapons/m4a1_boltpull.wav",
+      "source_sha256": "3852293059269966adc4e977d1d3153290ccb67584cf6914cc63348e3a12178a",
+      "output": "assets/sounds/m4a1_boltpull.wav"
+    }
+  ],
+  "runtime_reference_files": [
+    {
+      "source": "hl.exe",
+      "sha256": "4a899986a879ffd4b7e2d819c49b47cb362d849e86917da1f1931ef476b414af"
+    },
+    {
+      "source": "hw.dll",
+      "sha256": "e26d8f15a612dbaba61cf98cc148f575a79790e67179abb9daca7268174922e5"
+    },
+    {
+      "source": "cstrike/de_dust20009.bmp",
+      "sha256": "bc61e1c2801b3bc6a99a636a888b1decc2e5df84b31296a4eb7ef858a4a2876c"
+    },
+    {
+      "source": "cstrike/liblist.gam",
+      "sha256": "fff2bf4c1a77ad29a658a1b1d59a863f31eee3f105476f192873eee1d5544e64"
+    },
+    {
+      "source": "cstrike/cl_dlls/client.dll",
+      "sha256": "733d4b48a64991d2cd2a60c20d99f72b6533cc401c47f97cc0e6073bd482b6dc"
+    },
+    {
+      "source": "cstrike/dlls/mp.dll",
+      "sha256": "82d8138bbe940a8ed2bcafba600d146f3b5e05d523b55d6b03d150d8f8f4e704"
+    },
+    {
+      "source": "cstrike/addons/metamod/plugins.ini",
+      "sha256": "a60ebd30cbfa823310c8f3f749adb576fc807f920dd3d2e0e9f970fadf9c6705"
+    },
+    {
+      "source": "cstrike/config.cfg",
+      "sha256": "f6ea2b7fc46b65ec132d26c9e680ec71b120e2687187fa84b050fa480ea2ca3f"
+    },
+    {
+      "source": "cstrike/listenserver.cfg",
+      "sha256": "d3513063a25246adaad1c72c8ce1bb1accbea5925abb68e527936fb3c81d495f"
+    },
+    {
+      "source": "cstrike/resource/UI/Classmenu_CT.res",
+      "sha256": "a3bf2db6963daf2eb20c4f1d89b1f07eb7c1fe271ff292c2d3c55a8d5d16576f"
+    },
+    {
+      "source": "cstrike/resource/UI/Classmenu_TER.res",
+      "sha256": "d775f066872f94bed4a11a3a95624c0d250f10c4e19d455500f00be9542332f2"
+    },
+    {
+      "source": "cstrike/sprites/hud.txt",
+      "sha256": "4183af71c9360b8a9ac605f7ec0a87dbf64161bbf12b051e4dfd41de8eaeda35"
+    },
+    {
+      "source": "cstrike/sprites/weapon_m4a1.txt",
+      "sha256": "d641e9b7c2d05e73058153b79e58b0f1620a942e611349d28a59e57eee035ac4"
+    },
+    {
+      "source": "cstrike/addons/amxmodx/configs/nst_player.ini",
+      "sha256": "cabf4c58364f8c8725772feee5bdd4d11a9ce4b642f40ce3f84933100d4d7b8e"
+    },
+    {
+      "source": "cstrike/addons/amxmodx/configs/plugins.ini",
+      "sha256": "c3edaa30657c7c2db89539cec96ccc1a6c12ccbb9848c5c3343184788d0cb864"
+    },
+    {
+      "source": "cstrike/addons/amxmodx/plugins/NST_Add_Player.amxx",
+      "sha256": "74fccfbd6cd01c8598108a17c9fdc3a7e98c4e1038d66f1f24ecaaad24e835bd"
+    },
+    {
+      "source": "cstrike/addons/amxmodx/plugins/NST_Wpn_Hand.amxx",
+      "sha256": "088848a94dd2b4b5aff20ed56f439414843bee982d266e4bb19156d53eadd1c5"
+    },
+    {
+      "source": "cstrike/addons/amxmodx/plugins/NST_Wpn_Knife.amxx",
+      "sha256": "3845549d6e647b19df83666d985f5c0618d5ecd8e95206422f13c0a11b4f51d4"
+    }
+  ],
+  "verification_note": "Role, sex, hand and viewmodel verified in cf_dust on the original client. See 逆向分析记录.md and tmp/first-person-comparison.jpg."
+}

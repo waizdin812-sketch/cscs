@@ -1,0 +1,4 @@
+REF active=1 model=gsg9 hand=0 sex=1 view=models/v_m4a1.mdl anim=7 origin=816.0 1488.0 -471.9 eye=17.0 yaw=-105.0 pitch=0.0
+REF active=1 model=gsg9 hand=0 sex=1 view=models/v_knife.mdl anim=0 origin=816.0 1488.0 -471.9 eye=17.0 yaw=-105.0 pitch=0.0
+REF active=1 model=yuri2 hand=1 sex=2 view=models/v_m4a1.mdl anim=7 origin=816.0 1488.0 -471.9 eye=17.0 yaw=-105.0 pitch=0.0
+REF active=1 model=yuri2 hand=1 sex=2 view=models/nst_wpn/v_knife_w.mdl anim=0 origin=816.0 1488.0 -471.9 eye=17.0 yaw=-105.0 pitch=0.0
