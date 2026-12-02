@@ -44,6 +44,7 @@ def pose(values):
 
 class Studio:
     def __init__(self, path):
+        self.path = path
         self.data = path.read_bytes()
         signature, self.version = self.read(0, '4si')
         if signature != b'IDST' or self.version not in (9, 10):
@@ -134,15 +135,18 @@ class Studio:
         append('skins', dict(joints=list(range(1, len(bind)+1)),
                              inverseBindMatrices=accessor(bind, '16f', 'MAT4')))
 
-        count, start = self.read(180, 'ii')
+        textures = self
+        if not self.read(180, 'i')[0]:
+            textures = Studio(self.path.with_name(self.path.stem + 'T.mdl'))
+        count, start = textures.read(180, 'ii')
         sizes = []
         for i in range(count):
             offset = start + i * 80
-            name = self.name(offset, 64)
-            flags, width, height, image_offset = self.read(offset+64, '4i')
+            name = textures.name(offset, 64)
+            flags, width, height, image_offset = textures.read(offset+64, '4i')
             end = image_offset + width*height
-            image = Image.frombytes('P', (width,height), self.data[image_offset:end])
-            image.putpalette(self.data[end:end+768])
+            image = Image.frombytes('P', (width,height), textures.data[image_offset:end])
+            image.putpalette(textures.data[end:end+768])
             masked = bool(flags & 0x40)
             if masked:
                 image.info['transparency'] = 255
@@ -155,7 +159,7 @@ class Studio:
                                                                metallicFactor=0, roughnessFactor=1)))
             sizes.append((width,height))
 
-        _, _, skin_offset = self.read(192, '3i')
+        _, _, skin_offset = textures.read(192, '3i')
         count, start = self.read(204, 'ii')
         primitives = []
         for i in range(count):
@@ -165,7 +169,7 @@ class Studio:
             mesh_count, meshes, _, vertex_bones, vertices, _, normal_bones, normals = self.read(model+72, '8i')
             for j in range(mesh_count):
                 _, cursor, skin, _, _ = self.read(meshes+j*20, '5i')
-                material, = self.read(skin_offset+2*skin, 'H')
+                material, = textures.read(skin_offset+2*skin, 'H')
                 width, height = sizes[material]
                 points, directions, uv, joints, faces = [], [], [], [], []
                 while True:

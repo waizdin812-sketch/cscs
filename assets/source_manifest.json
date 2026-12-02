@@ -14,6 +14,27 @@
       "output": "assets/maps/cf_dust.glb",
       "entities_output": "assets/maps/cf_dust_entities.json",
       "lightmap_output": "assets/maps/cf_dust_lightmap.png"
+    },
+    {
+      "source": "cstrike/maps/de_dust2.bsp",
+      "source_sha256": "15945389528d113562ede0a2c80647ebfa799079ed1c05a25379bcf84e4e9286",
+      "wad_dependencies": [
+        {
+          "source": "valve/halflife.wad",
+          "sha256": "38ababf773463fdf6133005d13e543098fc42392b458057f239469b764691300"
+        },
+        {
+          "source": "cstrike/decals.wad",
+          "sha256": "08ece3fdc50699ac330256acd33b6b6e61c53d88e0172093cf9c5173c1ccbda0"
+        },
+        {
+          "source": "cstrike/cs_dust.wad",
+          "sha256": "a1d1060a444fb1a99ee88e5af80477cdcf63acf510dcd986023cfd38b402259f"
+        }
+      ],
+      "output": "assets/maps/de_dust2.glb",
+      "entities_output": "assets/maps/de_dust2_entities.json",
+      "lightmap_output": "assets/maps/de_dust2_lightmap.png"
     }
   ],
   "sprites": [
@@ -151,6 +172,134 @@
         "jump"
       ],
       "role_mapping": "安娜 Limited Edition 角色"
+    },
+    {
+      "source": "cstrike/models/w_shield.mdl",
+      "source_sha256": "2c906196495d692d75da3dd2236940c0ae94349009f651a1c5752d2e1a204ac1",
+      "output": "assets/equipment/shield.glb",
+      "sequences": [],
+      "body": 0,
+      "role_mapping": "CT 盾牌"
+    },
+    {
+      "source": "cstrike/models/shield/v_shield_usp.mdl",
+      "source_sha256": "58a5840fd09c1dc3d7ee9a8430102a1f6f51dfd1025c7ed396a2d2b3e51bf063",
+      "output": "assets/equipment/v_shield_usp.glb",
+      "body": 0,
+      "sequences": [
+        "idle1",
+        "shoot1",
+        "reload",
+        "draw",
+        "shield_idle",
+        "shield_up",
+        "shield_down"
+      ],
+      "role_mapping": "CT 持盾手枪"
+    },
+    {
+      "source": "cstrike/models/shield/p_shield_usp.mdl",
+      "source_sha256": "490b683b084810c4a5874887bc05e0c9a3ea41bb094deccc3d5a55ce88c4dfa5",
+      "output": "assets/equipment/p_shield_usp.glb",
+      "body": 0,
+      "sequences": [],
+      "role_mapping": "CT 持盾手枪"
+    },
+    {
+      "source": "cstrike/models/shield/v_shield_glock18.mdl",
+      "source_sha256": "e540bba0b86bf9cf7af4b35924e1ccaa6bdcc0c1fe37a77ef8af54e0e23540a5",
+      "output": "assets/equipment/v_shield_glock18.glb",
+      "body": 0,
+      "sequences": [
+        "idle1",
+        "shoot1",
+        "reload",
+        "draw",
+        "shield_idle",
+        "shield_up",
+        "shield_down"
+      ],
+      "role_mapping": "CT 持盾手枪"
+    },
+    {
+      "source": "cstrike/models/shield/p_shield_glock18.mdl",
+      "source_sha256": "56e59b085c42aca6c683c6ae09da3c9cd9885b07347275b60c09fd506ae0d24d",
+      "output": "assets/equipment/p_shield_glock18.glb",
+      "body": 0,
+      "sequences": [],
+      "role_mapping": "CT 持盾手枪"
+    },
+    {
+      "source": "cstrike/models/shield/v_shield_p228.mdl",
+      "source_sha256": "50d1b1e4012b483704f3af74b9be8140185e55e012152f9dcd2697a11bda4e4c",
+      "output": "assets/equipment/v_shield_p228.glb",
+      "body": 0,
+      "sequences": [
+        "idle1",
+        "shoot1",
+        "reload",
+        "draw",
+        "shield_idle",
+        "shield_up",
+        "shield_down"
+      ],
+      "role_mapping": "CT 持盾手枪"
+    },
+    {
+      "source": "cstrike/models/shield/p_shield_p228.mdl",
+      "source_sha256": "a15eb7362da0bbe73f88867c4e1bc3f0d38e29145af735e6dd4a5b528601cbf8",
+      "output": "assets/equipment/p_shield_p228.glb",
+      "body": 0,
+      "sequences": [],
+      "role_mapping": "CT 持盾手枪"
+    },
+    {
+      "source": "cstrike/models/shield/v_shield_deagle.mdl",
+      "source_sha256": "df64b3b9eed3bd0d55fcb0f63d54f9a8af4fc358e531e95deed02d154c0a19c7",
+      "output": "assets/equipment/v_shield_deagle.glb",
+      "body": 0,
+      "sequences": [
+        "idle1",
+        "shoot1",
+        "reload",
+        "draw",
+        "shield_idle",
+        "shield_up",
+        "shield_down"
+      ],
+      "role_mapping": "CT 持盾手枪"
+    },
+    {
+      "source": "cstrike/models/shield/p_shield_deagle.mdl",
+      "source_sha256": "32307045f9f17eb18df76de5abd87326639773da0ee99157abb98b5e144ae622",
+      "output": "assets/equipment/p_shield_deagle.glb",
+      "body": 0,
+      "sequences": [],
+      "role_mapping": "CT 持盾手枪"
+    },
+    {
+      "source": "cstrike/models/shield/v_shield_fiveseven.mdl",
+      "source_sha256": "9aa4525eafbcda936600f8a2bf7dce25ea243991f99cfab10321d255cc8b0fca",
+      "output": "assets/equipment/v_shield_fiveseven.glb",
+      "body": 0,
+      "sequences": [
+        "idle1",
+        "shoot1",
+        "reload",
+        "draw",
+        "shield_idle",
+        "shield_up",
+        "shield_down"
+      ],
+      "role_mapping": "CT 持盾手枪"
+    },
+    {
+      "source": "cstrike/models/shield/p_shield_fiveseven.mdl",
+      "source_sha256": "6b1559492031c0acb12bd37c857c8beb764928bd4dfbd7fdd96dadb736672b88",
+      "output": "assets/equipment/p_shield_fiveseven.glb",
+      "body": 0,
+      "sequences": [],
+      "role_mapping": "CT 持盾手枪"
     }
   ],
   "sounds": [
@@ -188,6 +337,26 @@
       "source": "cstrike/sound/weapons/m4a1_boltpull.wav",
       "source_sha256": "3852293059269966adc4e977d1d3153290ccb67584cf6914cc63348e3a12178a",
       "output": "assets/sounds/m4a1_boltpull.wav"
+    },
+    {
+      "source": "cstrike/sound/player/pl_step1.wav",
+      "source_sha256": "287fcb5e7514076308895f741c1f6c9eea49a301e6026e24b806c5516798028f",
+      "output": "assets/sounds/pl_step1.wav"
+    },
+    {
+      "source": "cstrike/sound/player/pl_step2.wav",
+      "source_sha256": "54ff1723d360277f38ea8afdbeeb91b3c0fd5136c23ff0ba603ba280d3a9b89a",
+      "output": "assets/sounds/pl_step2.wav"
+    },
+    {
+      "source": "cstrike/sound/player/pl_step3.wav",
+      "source_sha256": "fdfb38b853f854939da2ad4d9f73c8f0198ef77e465b965546a8c015171cc818",
+      "output": "assets/sounds/pl_step3.wav"
+    },
+    {
+      "source": "cstrike/sound/player/pl_step4.wav",
+      "source_sha256": "233580d4dadaf111df1ceaa2f1e93d2f7e487b34ce4a90f86f29f0241e3a36dc",
+      "output": "assets/sounds/pl_step4.wav"
     }
   ],
   "runtime_reference_files": [

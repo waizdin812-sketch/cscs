@@ -35,6 +35,9 @@ func _run() -> void:
 	game = entry.get_child(0)
 	check(game.menu.screen == "lobby", "entry opens lobby")
 	game.rng.seed = 490842
+	game.menu.team_size = 2
+	game.menu.infection_players = 4
+	game.menu.round_limit = 20
 	if section in ["all","roles"]: await roster()
 	if section in ["all","guns"]: await shop_and_guns()
 	if section in ["all","gear"]: await gear_cases()
@@ -42,13 +45,21 @@ func _run() -> void:
 	if section == "infection-ai": await infection_contacts()
 	if section == "bio-revive": await revive_case()
 	if section in ["all","kit"]: await defuse_kit()
+	if section in ["all","aux"] and game.menu.stage >= 7:
+		await auxiliary()
+		await objective_edges()
 	if section in ["all","gallery"]: await gallery()
-	if section in ["all","roles"]: check(roles_seen.size()==16 and bots_seen.size()==16,"role ledger complete")
-	if section in ["all","guns"]: check(purchases.size()>=52,"gun ledger complete")
-	if section in ["all","gear"]: check(equipment.size()==10,"equipment ledger complete")
+	if section in ["all","roles"]: check(roles_seen.size()==game.catalog.roles.size() and bots_seen.size()==game.catalog.roles.size(),"role ledger complete")
+	if section in ["all","guns"]:
+		var gun_ids := {}
+		for row in purchases: gun_ids[row.id] = true
+		check(gun_ids.size()==game.catalog.weapons.values().filter(func(w): return w.slot in ["primary","secondary"]).size(),"gun ledger complete")
+	if section in ["all","gear"]:
+		var gear_count: int = game.catalog.weapons.values().filter(func(w): return w.slot in ["melee","grenade"] and (not w.get("infected_only",false) or game.menu.stage >= 8)).size()
+		check(equipment.size()==gear_count,"equipment ledger complete")
 	if section in ["all","rules"]: check(outcomes.size()==(13 if section=="all" else 12),"round ledger complete")
 	var result := {"section":section, "failures":Array(failures), "roles":roles_seen, "ai_roles":bots_seen, "purchases":purchases, "equipment":equipment, "outcomes":outcomes, "engine":Engine.get_version_info().string, "platform":OS.get_name()}
-	var folder := output.path_join("phase5")
+	var folder := output.path_join("phase" + str(game.stage))
 	DirAccess.make_dir_recursive_absolute(folder)
 	var file := FileAccess.open(folder.path_join("match-%s-%s.json" % [OS.get_name(),section]), FileAccess.WRITE)
 	if file: file.store_string(JSON.stringify(result,"  "))
@@ -89,9 +100,9 @@ func tap_key(code: Key) -> void:
 	key(code,false)
 
 
-func click_right() -> void:
+func click_right(mouse_button := MOUSE_BUTTON_RIGHT) -> void:
 	var event := InputEventMouseButton.new()
-	event.button_index = MOUSE_BUTTON_RIGHT
+	event.button_index = mouse_button
 	event.pressed = true
 	Input.parse_input_event(event)
 	Input.flush_buffered_events()
@@ -132,10 +143,13 @@ func lobby() -> void:
 func choose(mode: String, id: String) -> void:
 	await lobby()
 	var captions := {"duel":"歼灭 · 1 对 1","objective":"爆破 · 2 对 2","infection":"生化 · 4 人"}
+	if game.menu.stage >= 7: captions.objective = "爆破"
+	if game.menu.stage >= 8: captions.infection = "生化Ⅲ"
 	press(game.menu.top,captions[mode])
 	var role: Dictionary = game.catalog.roles[id]
 	press(game.menu.top,role.team)
-	press(game.menu.grid,role.name)
+	for choice in game.menu.grid.get_children():
+		if choice.get_meta("role_id","") == id: choice.pressed.emit(); break
 	check(game.menu.selected_role == id and game.menu.preview.texture != null, id + " preview")
 	press(game.menu.footer,"开始比赛")
 	await frames(2)
@@ -152,7 +166,7 @@ func photograph(path: String) -> void:
 	if not screenshot_mode: return
 	await process_frame
 	await RenderingServer.frame_post_draw
-	var dest := output.path_join(path)
+	var dest := output.path_join("phase9").path_join(path.get_file()) if game.menu.stage >= 6 else output.path_join(path)
 	DirAccess.make_dir_recursive_absolute(dest.get_base_dir())
 	check(root.get_texture().get_image().save_png(dest) == OK, "save " + path)
 
@@ -168,10 +182,10 @@ func roster() -> void:
 		check(game.local.active == "knife" and game.viewmodel.scene_file_path == game.catalog.weapons.knife.view[str(int(role.hand))],id+" knife")
 		tap_key(KEY_V)
 		check(game.third_person_mode, id+" third person")
-	for trial in 24:
+	for trial in game.catalog.roles.size()*4:
 		if bots_seen.size() == game.catalog.roles.size(): break
 		await choose("objective","yuri" if trial % 2 else "gsg9")
-	check(bots_seen.size() == game.catalog.roles.size(),"all 16 roles appeared as bots")
+	check(bots_seen.size() == game.catalog.roles.size(),"all catalog roles appeared as bots")
 	await lobby()
 
 
@@ -202,7 +216,8 @@ func shop_and_guns() -> void:
 			await verify_gun(id)
 			if failures.size() == before: passed[id] = true
 		await lobby()
-	check(passed.size() >= 30, "at least 30 distinct guns, measured %d" % passed.size())
+	var expected: int = game.catalog.weapons.values().filter(func(w): return w.slot in ["primary","secondary"]).size()
+	check(passed.size() == expected, "distinct guns %d/%d" % [passed.size(),expected])
 	print("Distinct guns passed ",passed.size())
 
 
@@ -236,8 +251,8 @@ func verify_gun(id: String) -> void:
 		tap_key(KEY_B)
 	var fresh_reserve: int = game.local.spare()
 	if original_reserve >= 0:
-		check(fresh_reserve==original_reserve or w.has("nst"),id+" previous ammo pool")
-	elif not w.has("nst"):
+		check(fresh_reserve==original_reserve or w.has("nst") or w.get("first_stage",0) >= 7,id+" previous ammo pool")
+	elif not w.has("nst") and w.get("first_stage",0) < 7:
 		check(fresh_reserve==0,id+" new native ammo pool")
 	var bought_ammo_cost := 0
 	if fresh_reserve<2:
@@ -253,7 +268,62 @@ func verify_gun(id: String) -> void:
 	for drop in game.drops: drop.node.position = Vector3(0,-200,0)
 	tap_key(KEY_B)
 	game.local.tick(game.local.action_time+0.01) # complete this item's deploy action
-	if w.zoom.size():
+	var target: CharacterBody3D = alive("T" if game.local.team == "CT" else "CT")[0]
+	var origin: Vector3 = game.player.position+Vector3.UP
+	for direction: Vector3 in [Vector3.RIGHT,Vector3.LEFT,Vector3.BACK,Vector3.FORWARD]:
+		var ray := PhysicsRayQueryParameters3D.create(origin,origin+direction*2.4,1)
+		ray.exclude = [game.player.get_rid(),target.get_rid()]
+		if game.get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+			target.position = game.player.position+direction*1.8
+			break
+	game.state_by_body[target].hp = 20000
+	game.state_by_body[target].frozen_time = 15
+	target.velocity = Vector3.ZERO
+	await frames(2)
+	game.camera.look_at(target.position+Vector3.UP)
+	if w.special in ["launcher","dual_mode"] and not game._optic_levels().is_empty():
+		click_right(MOUSE_BUTTON_MIDDLE)
+		check(game.local.zoom_level == 1,id+" auxiliary optic")
+		click_right(MOUSE_BUTTON_MIDDLE)
+		if game.local.zoom_level: click_right(MOUSE_BUTTON_MIDDLE)
+	if w.special == "launcher" and id != "m79":
+		click_right()
+		game.local.action_time = 0.015
+		await frames(3)
+		check(game.local.alternate,id+" launcher switch")
+		if id=="m4a1_m203":
+			tap_key(KEY_B)
+			var cash_before: int = game.local.cash
+			press(game.menu.match_options,"气体弹  $500")
+			tap_key(KEY_B)
+			check(game.local.cash==cash_before-500 and game.local.launcher_rounds.get(id+".gas")==1,"purchase gas")
+			click_right(MOUSE_BUTTON_MIDDLE)
+			check(game.local.gas_selected,"select gas")
+			Input.action_press("fire")
+			await frames(2)
+			Input.action_release("fire")
+			await frames(8)
+			check(game.effects.any(func(fx): return fx.has("gas_owner")) and game.local.launcher_rounds[id+".gas"]==0,"gas field and ammunition")
+			click_right(MOUSE_BUTTON_MIDDLE)
+			game.local.action_time = 0
+		var loads: int = game.local.launcher_rounds[id]
+		var magazine_before: int = game.local.clips[id]
+		Input.action_press("fire")
+		await frames(2)
+		Input.action_release("fire")
+		await frames(8)
+		check(game.state_by_body[target].hp < 20000,id+" explosive hit")
+		check(game.local.launcher_rounds[id] == loads-1 and game.local.clips[id] == magazine_before,id+" independent launcher ammunition")
+		game.local.action_time = 0
+		click_right()
+		game.local.action_time = 0.015
+		await frames(3)
+		check(not game.local.alternate,id+" return to bullets")
+	elif w.special == "spin":
+		click_right()
+		check(game.local.spun_up and game.local.action_time > 0,id+" barrel spin")
+		game.local.action_time = 0
+	elif w.zoom.size() and w.special != "dual_mode":
 		click_right()
 		check(game.local.zoom_level==1 and is_equal_approx(game.camera.fov,float(w.zoom[0])), id+" zoom")
 	elif w.special == "dual_mode":
@@ -276,11 +346,16 @@ func verify_gun(id: String) -> void:
 		game.local.action_time = 0
 		click_right()
 		game.local.action_time = 0
+	var target_health: int = game.state_by_body[target].hp
+	game.camera.look_at(target.position+Vector3.UP)
 	var magazine := int(game.local.clips[id])
 	Input.action_press("fire")
 	await frames(2)
 	Input.action_release("fire")
 	if id == "m4a1": await frames(2)
+	if id == "m79": await frames(8)
+	var target_damage := target_health-int(game.state_by_body[target].hp)
+	check(target_damage>0,id+" target received damage")
 	var post_shot := int(game.local.clips[id])
 	check(post_shot < magazine, id+" trigger consumed ammo")
 	game.local.action_time = 0
@@ -304,7 +379,7 @@ func verify_gun(id: String) -> void:
 	check(game.local.active != id and game.drops[-1].node.get_child(0).scene_file_path == w.world,id+" drop model")
 	tap_key(KEY_E)
 	check(game.local.active==id and int(game.local.clips[id])==magazine,id+" pickup")
-	purchases.append({"id":id,"team":game.local.team,"price":w.price,"cash":game.local.cash,"replaced":previous,"reserve_on_purchase":fresh_reserve,"ammo_spent":bought_ammo_cost,"shot_clip":post_shot,"restored_clip":game.local.clips.get(id),"reserve":game.local.spare()})
+	purchases.append({"id":id,"team":game.local.team,"price":w.price,"cash":game.local.cash,"replaced":previous,"target_damage":target_damage,"reserve_on_purchase":fresh_reserve,"ammo_spent":bought_ammo_cost,"shot_clip":post_shot,"restored_clip":game.local.clips.get(id),"reserve":game.local.spare()})
 	# Reset distant competitors for the next independent shop test.
 	for body in game.state_by_body:
 		if body != game.player:
@@ -322,9 +397,11 @@ func gear_cases() -> void:
 	await frames(10)
 	for id: String in game.catalog.weapons:
 		var w: Dictionary = game.catalog.weapons[id]
-		if w.slot not in ["melee","grenade"]: continue
+		if w.slot not in ["melee","grenade"] or w.get("infected_only",false): continue
 		game.local.cash = 16000
 		game.elapsed = 0
+		if id == "knife" and w.buyable:
+			game.local.give("katana")
 		if w.buyable:
 			tap_key(KEY_B)
 			press(game.menu.grid,caption(id))
@@ -332,12 +409,15 @@ func gear_cases() -> void:
 		else:
 			tap_key(KEY_3)
 		check(game.local.active==id and game.viewmodel.scene_file_path==w.view["0"],id+" equip")
+		check(game.local.cash == 16000 - (int(w.price) if w.buyable else 0),id+" price")
 		tap_key(KEY_G)
 		check(game.local.active==id,id+" nondroppable")
 		foe.position = game.player.position+Vector3(0,0,1.1)
 		game.player.rotation.y = PI
 		game.camera.rotation.x = 0
 		game.state_by_body[foe].hp = 10000
+		game.state_by_body[foe].burn_time = 0
+		game.state_by_body[foe].frozen_time = 0
 		game.state_by_body[foe].blind = 20.0
 		await frames(2)
 		game.local.tick(game.local.action_time+0.01)
@@ -354,14 +434,47 @@ func gear_cases() -> void:
 		else:
 			check(not game.local.slots.has("grenade"),id+" thrown/consumed")
 			await frames(45)
-			if w.special == "smokegrenade":
+			if id == "grenade_flare":
+				check(game.effects.any(func(fx): return fx.kind=="light"),id+" illumination")
+			elif id == "grenade_frost":
+				check(game.state_by_body[foe].frozen_time>0,id+" freeze")
+			elif w.special == "smokegrenade":
 				check(game.effects.any(func(fx): return fx.kind=="smoke"),id+" smoke")
 			elif w.special == "flashbang":
 				check(game.local.blind>0,id+" flash")
 			else:
 				check(game.state_by_body[foe].hp<hp,id+" blast")
-		equipment.append({"id":id,"kind":w.special,"target_damage":hp-game.state_by_body[foe].hp})
+		equipment.append({"id":id,"kind":w.special,"target_damage":hp-game.state_by_body[foe].hp,"cash":game.local.cash,"price":w.price})
 		foe.position = game.spawns.T[0].feet
+	if game.menu.stage >= 8 and game.catalog.weapons.has("zombibomb"):
+		await choose("infection","gsg9")
+		await active()
+		game.bio_started = true
+		game._infect(game.player,true)
+		game.bio.choose_class("tank")
+		tap_key(KEY_4)
+		check(game.local.active == "zombibomb","infected bomb allocated")
+		game.camera.rotation.x = -1.2
+		Input.action_press("fire")
+		await frames(2)
+		Input.action_release("fire")
+		check(not game.local.slots.has("grenade"),"infected bomb consumed")
+		await frames(45)
+		game.player.position = game.spawns.CT[0].feet
+		game.local.cash = 16000
+		tap_key(KEY_B)
+		var purchase_button := button(game.menu.grid,caption("zombibomb"))
+		if check(purchase_button != null and not purchase_button.disabled,"infected bomb can be purchased"):
+			purchase_button.pressed.emit()
+		tap_key(KEY_B)
+		var price := int(game.catalog.weapons.zombibomb.price)
+		check(game.local.active=="zombibomb" and game.local.cash==16000-price,"infected bomb purchase, debit and equip")
+		Input.action_press("fire")
+		await frames(2)
+		Input.action_release("fire")
+		await frames(40)
+		check(not game.local.slots.has("grenade") and game.effects.any(func(fx): return fx.kind=="bio_fx" and fx.node.sprite_frames==game.bio.frames_cache.get("zombiebomb_exp")),"shop bomb detonates")
+		equipment.append({"id":"zombibomb","kind":"knockback","source":"infection shop","price":price,"cash":game.local.cash})
 	await lobby()
 
 
@@ -536,7 +649,8 @@ func rule_cases() -> void:
 		await frames(4)
 		var aim: Vector3 = (game.player.position+Vector3.UP-founder.position-Vector3.UP*1.35).normalized()
 		game._shoot(founder,aim)
-	check(game.local.infected and game.viewmodel.scene_file_path==game.catalog.infected.view,"local first person infection")
+	var claw_path: String = game.bio.hands(game.local).view if game.bio.enabled() and game.local.infected else game.catalog.infected.view
+	check(game.local.infected and game.viewmodel.scene_file_path==claw_path,"local first person infection")
 	for body in alive("human"): game._infect(body,false)
 	await frames(2)
 	expect_finish("infected","全员感染")
@@ -555,6 +669,62 @@ func rule_cases() -> void:
 	expect_finish("human","感染者全部倒下")
 	await choose("objective","gsg9")
 	check(not game.bio_started and not game.local.infected and game.local.team=="CT" and game.device_status=="carried" and game.drops.is_empty(),"fresh objective after infection")
+	await lobby()
+
+
+func objective_edges() -> void:
+	game.menu.team_size = 5
+	await choose("objective","gsg9")
+	await active()
+	var carrying: CharacterBody3D = game.carrier
+	game._drop_device(carrying)
+	carrying.position += Vector3(0,0,8)
+	var claimants: Array = alive("T").filter(func(body): return body != carrying)
+	for claimant in claimants: claimant.position = game.device_position
+	game._tick_objective(0.01)
+	var holders: Array = alive("T").filter(func(body): return game.state_by_body[body].slots.has("objective"))
+	check(holders.size()==1 and game.carrier==holders[0] and game.device==null,"one carrier after simultaneous touches")
+	game.carrier.position = site_floor(0)
+	game._tick_objective(3.01)
+	check(game.device_status=="planted","edge fixture planted")
+	var defender: CharacterBody3D = alive("CT")[1]
+	defender.position = game.device_position
+	game._tick_objective(0.01)
+	check(game.interacting==defender,"edge fixture defusing")
+	game.progress = game._defuse_time()-0.125
+	game.device_time = 0.125
+	game._tick_objective(0.125)
+	check(game.phase=="finished" and game.winner=="T","exact tie uses device deadline")
+	game.finish_round("CT","late duplicate")
+	check(game.score.T==1 and game.score.CT==0,"no duplicate point")
+	game.menu.team_size = 2
+	await lobby()
+
+
+func auxiliary() -> void:
+	await choose("objective","gsg9")
+	game.local.cash = 16000
+	tap_key(KEY_B)
+	press(game.menu.match_options,"防弹衣与头盔  $1000")
+	press(game.menu.match_options,"夜视镜  $1250")
+	press(game.menu.match_options,"战术盾牌  $2200")
+	check(game.local.helmet and game.local.armor==100 and game.local.shield and game.local.night_vision and game.local.cash==11550,"aux equipment debited")
+	tap_key(KEY_B)
+	await active()
+	tap_key(KEY_N)
+	await frames(1)
+	check(game.night_filter.visible,"night filter")
+	click_right()
+	await frames(2)
+	check(game.local.shield_up and game.viewmodel.scene_file_path.ends_with("v_shield_usp.glb") and not game._shoot(game.player,-game.camera.global_basis.z),"raised shield")
+	tap_key(KEY_3)
+	check(not game.local.shield_up,"switch lowers shield")
+	await choose("objective","leet")
+	check(not game.night_enabled and not game.local.helmet and not game.local.shield,"fresh equipment")
+	game.local.cash = 16000
+	var wallet: int = game.local.cash
+	check(game.purchase("@shield")=="当前无法购买","shield refused")
+	check(wallet==game.local.cash and not game.local.shield,"no charge on rejection")
 	await lobby()
 
 
@@ -619,7 +789,8 @@ func infection_contacts() -> void:
 			count = alive("infected").size()
 			print("infection contact frame=",frame+1," infected=",count," player=",game.local.infected)
 		if game.phase=="finished": break
-	check(game.local.infected and game.viewmodel.scene_file_path==game.catalog.infected.view,"AI infected local player with physical melee")
+	var expected_view: String = game.bio.hands(game.local).view if game.bio.enabled() and game.local.infected else game.catalog.infected.view
+	check(game.local.infected and game.viewmodel.scene_file_path==expected_view,"AI infected local player with physical melee")
 	expect_finish("infected","全员感染")
 	await lobby()
 

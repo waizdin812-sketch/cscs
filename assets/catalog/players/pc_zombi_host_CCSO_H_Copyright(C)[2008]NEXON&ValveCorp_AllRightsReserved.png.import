@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://t4fep6g3im5x"
+path="res://.godot/imported/pc_zombi_host_CCSO_H_Copyright(C)[2008]NEXON&ValveCorp_AllRightsReserved.png-67bf4aced19c21e761997c76617be785.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "816a41a1c4e839ea5f309fd26b97f0e1"
+}
+
+[deps]
+
+source_file="res://assets/catalog/players/pc_zombi_host_CCSO_H_Copyright(C)[2008]NEXON&ValveCorp_AllRightsReserved.png"
+dest_files=["res://.godot/imported/pc_zombi_host_CCSO_H_Copyright(C)[2008]NEXON&ValveCorp_AllRightsReserved.png-67bf4aced19c21e761997c76617be785.ctex"]
+
+[params]
+
+compress/mode=0
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=1

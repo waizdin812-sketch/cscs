@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://cxad3lgpffnre"
+path="res://.godot/imported/xm8xm320_projectile_Side1.png-65d255bdf09aa9dfbbed01b6f5838506.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "f6c7f546fb52c2952d613e36d2fdf0a9"
+}
+
+[deps]
+
+source_file="res://assets/catalog/world/xm8xm320_projectile_Side1.png"
+dest_files=["res://.godot/imported/xm8xm320_projectile_Side1.png-65d255bdf09aa9dfbbed01b6f5838506.ctex"]
+
+[params]
+
+compress/mode=0
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=1

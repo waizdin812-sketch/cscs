@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://bffk3mepbtaio"
+path="res://.godot/imported/ak47black_0_AKM_02.png-629c0425c09a6d4892514150e27c5d61.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "281f5afaf50859036951549e01b69218"
+}
+
+[deps]
+
+source_file="res://assets/catalog/view/ak47black_0_AKM_02.png"
+dest_files=["res://.godot/imported/ak47black_0_AKM_02.png-629c0425c09a6d4892514150e27c5d61.ctex"]
+
+[params]
+
+compress/mode=0
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=1

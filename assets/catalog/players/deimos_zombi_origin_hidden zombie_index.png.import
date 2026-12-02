@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://nd7b4v3xgfy7"
+path="res://.godot/imported/deimos_zombi_origin_hidden zombie_index.png-4184254a21040d2f3917fd678f9d46d2.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "a80cad4e3d38b158f10028de48c96cdc"
+}
+
+[deps]
+
+source_file="res://assets/catalog/players/deimos_zombi_origin_hidden zombie_index.png"
+dest_files=["res://.godot/imported/deimos_zombi_origin_hidden zombie_index.png-4184254a21040d2f3917fd678f9d46d2.ctex"]
+
+[params]
+
+compress/mode=0
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=1

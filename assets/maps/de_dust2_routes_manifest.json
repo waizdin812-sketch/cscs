@@ -1,0 +1,12 @@
+{
+  "sources": {
+    "cstrike/maps/de_dust2.nav": "214bbbc8a53baaf7a1028f1f295a329a134529c1d336f48119f5998fb69f4ac7",
+    "cstrike/maps/de_dust2.bsp": "15945389528d113562ede0a2c80647ebfa799079ed1c05a25379bcf84e4e9286",
+    "cstrike/BotProfile.db": "390179a843d2ed1b82a0994c6720205c14bebb0553ae720f7116842573e27ed8"
+  },
+  "output": "assets/maps/de_dust2_routes.json",
+  "output_sha256": "a45f1309b83f5d00b6e8c45c2f955e94cf3fd9b6ef66186e80df5e2e03d0f0f8",
+  "version": 5,
+  "areas": 718,
+  "links": 2745
+}

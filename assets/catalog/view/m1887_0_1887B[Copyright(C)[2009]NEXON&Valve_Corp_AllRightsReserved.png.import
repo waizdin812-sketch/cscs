@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://dnnw1s0wq5idq"
+path="res://.godot/imported/m1887_0_1887B[Copyright(C)[2009]NEXON&Valve_Corp_AllRightsReserved.png-eacf5501093e3cbf5a14c0418f9da627.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "22205f7379515808e13dd19c30b30cd0"
+}
+
+[deps]
+
+source_file="res://assets/catalog/view/m1887_0_1887B[Copyright(C)[2009]NEXON&Valve_Corp_AllRightsReserved.png"
+dest_files=["res://.godot/imported/m1887_0_1887B[Copyright(C)[2009]NEXON&Valve_Corp_AllRightsReserved.png-eacf5501093e3cbf5a14c0418f9da627.ctex"]
+
+[params]
+
+compress/mode=0
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=1

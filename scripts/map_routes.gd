@@ -8,8 +8,8 @@ var bounds := {}
 var heights := {}
 
 
-func _init() -> void:
-	var data: Array = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+func _init(path := PATH) -> void:
+	var data: Array = JSON.parse_string(FileAccess.get_file_as_string(path))
 	graph.reserve_space(data.size())
 	for row: Array in data:
 		var id := int(row[0])

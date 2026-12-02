@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://t5ocwie3f6ty"
+path="res://.godot/imported/white_girl_shouzhuo.png-a7438a16e2baf6f2cac2fe82b2c9d4cb.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "ea06344251e1fd9722262e92c5b488f6"
+}
+
+[deps]
+
+source_file="res://assets/catalog/players/white_girl_shouzhuo.png"
+dest_files=["res://.godot/imported/white_girl_shouzhuo.png-a7438a16e2baf6f2cac2fe82b2c9d4cb.ctex"]
+
+[params]
+
+compress/mode=0
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=1

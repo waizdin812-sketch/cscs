@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://d1slc5q01u745"
+
+[deps]
+
+files=["res://第六至九阶段装备总表.显示名.translation", "res://第六至九阶段装备总表.类别.translation", "res://第六至九阶段装备总表.槽.translation", "res://第六至九阶段装备总表.阵营.translation", "res://第六至九阶段装备总表.身份.translation", "res://第六至九阶段装备总表.阶段.translation", "res://第六至九阶段装备总表.原版来源与发放.translation", "res://第六至九阶段装备总表.重建取得方式.translation", "res://第六至九阶段装备总表.商店价格.translation", "res://第六至九阶段装备总表.价格依据.translation", "res://第六至九阶段装备总表.基础动作族.translation", "res://第六至九阶段装备总表.特殊操作.translation", "res://第六至九阶段装备总表.弹匣.translation", "res://第六至九阶段装备总表.备用.translation", "res://第六至九阶段装备总表.手模0.translation", "res://第六至九阶段装备总表.手模1.translation", "res://第六至九阶段装备总表.持枪.translation", "res://第六至九阶段装备总表.地面.translation", "res://第六至九阶段装备总表.主声音.translation", "res://第六至九阶段装备总表.游戏内证据位置.translation"]
+
+source_file="res://第六至九阶段装备总表.csv"
+dest_files=["res://第六至九阶段装备总表.显示名.translation", "res://第六至九阶段装备总表.类别.translation", "res://第六至九阶段装备总表.槽.translation", "res://第六至九阶段装备总表.阵营.translation", "res://第六至九阶段装备总表.身份.translation", "res://第六至九阶段装备总表.阶段.translation", "res://第六至九阶段装备总表.原版来源与发放.translation", "res://第六至九阶段装备总表.重建取得方式.translation", "res://第六至九阶段装备总表.商店价格.translation", "res://第六至九阶段装备总表.价格依据.translation", "res://第六至九阶段装备总表.基础动作族.translation", "res://第六至九阶段装备总表.特殊操作.translation", "res://第六至九阶段装备总表.弹匣.translation", "res://第六至九阶段装备总表.备用.translation", "res://第六至九阶段装备总表.手模0.translation", "res://第六至九阶段装备总表.手模1.translation", "res://第六至九阶段装备总表.持枪.translation", "res://第六至九阶段装备总表.地面.translation", "res://第六至九阶段装备总表.主声音.translation", "res://第六至九阶段装备总表.游戏内证据位置.translation"]
+
+[params]
+
+compress=true
+delimiter=0

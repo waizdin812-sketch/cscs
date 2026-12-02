@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://tr4jnr7u5nud"
+path="res://.godot/imported/heavy_zombi_host_heavy_zombi_Host.png-b7238724af1178d3997f3605ce578f69.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "ceacaea0abefbbf40f96576d32f2af84"
+}
+
+[deps]
+
+source_file="res://assets/catalog/players/heavy_zombi_host_heavy_zombi_Host.png"
+dest_files=["res://.godot/imported/heavy_zombi_host_heavy_zombi_Host.png-b7238724af1178d3997f3605ce578f69.ctex"]
+
+[params]
+
+compress/mode=0
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=1

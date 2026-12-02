@@ -91,6 +91,8 @@ def main():
         wad_name = Path(wad_ref.replace('\\', '/')).name
         wad_path = game_root / wad_name
         if not wad_path.exists():
+            wad_path = game_root.parent / "valve" / wad_name
+        if not wad_path.exists():
             continue
         wad = wad_path.read_bytes()
         magic, count, directory = struct.unpack_from('<4sii', wad)

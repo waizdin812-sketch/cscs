@@ -15,6 +15,8 @@ var model: Node3D
 var animation: AnimationPlayer
 var animations := {}
 var movement_speed := 0.0
+var gravity_factor := 1.0
+var impact_velocity := Vector3.ZERO
 var held: HeldModel
 var route := PackedVector3Array()
 var waypoint := 0
@@ -93,6 +95,7 @@ func stop() -> void:
 	route.clear()
 	waypoint = 0
 	velocity = Vector3.ZERO
+	impact_velocity = Vector3.ZERO
 
 
 func contact_lost() -> void:
@@ -152,9 +155,10 @@ func tick(delta: float, target: CharacterBody3D, destination: Vector3, melee: bo
 	elif direction.length_squared() > 0:
 		_face(direction, delta)
 	var speed := movement_speed if movement_speed > 0.0 else (5.84 if melee else 4.7)
-	velocity.x = direction.x * speed
-	velocity.z = direction.z * speed
-	velocity.y -= 20.32 * delta
+	velocity.x = direction.x * speed + impact_velocity.x
+	velocity.z = direction.z * speed + impact_velocity.z
+	impact_velocity = impact_velocity.move_toward(Vector3.ZERO,10.0*delta)
+	velocity.y -= 20.32 * gravity_factor * delta
 	_step_and_slide(direction, delta)
 	_action_time = maxf(0.0, _action_time - delta)
 	if _action_time <= 0.0:

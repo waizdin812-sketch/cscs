@@ -15,7 +15,7 @@ with source.open("rb") as stream:
     if stream.read(2) != b"MZ":
         raise ValueError("Expected a Windows executable")
 targets = [root / "build/windows-x64/CSCS.exe"]
-targets.extend(root / f"build/milestones/CSCS-Phase{stage}.exe" for stage in ("2", "3", "4", "5A", "5B"))
+targets.extend(root / f"build/milestones/CSCS-Phase{stage}.exe" for stage in ("6", "7", "8", "9"))
 for target in targets:
     if source == target:
         continue

@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://b7p58fem12rve"
+path="res://.godot/imported/grenade_infect_0_frag.png-4e0a4f7a25bc89e94b816e167acaf362.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "9ee653251b22f3ecc2450957838fef77"
+}
+
+[deps]
+
+source_file="res://assets/catalog/view/grenade_infect_0_frag.png"
+dest_files=["res://.godot/imported/grenade_infect_0_frag.png-4e0a4f7a25bc89e94b816e167acaf362.ctex"]
+
+[params]
+
+compress/mode=0
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=1

@@ -12,6 +12,13 @@ var footer := HBoxContainer.new()
 var top := HBoxContainer.new()
 var grid := GridContainer.new()
 var info := Label.new()
+var stage := 5
+var arena := "cf_dust"
+var round_limit := 5
+var team_size := 5
+var infection_players := 8
+var custom_identity := ""
+var match_options := HBoxContainer.new()
 var modes := ["duel","objective","infection"]
 var mode := "objective"
 var team := "CT"
@@ -23,6 +30,33 @@ var scroll := ScrollContainer.new()
 var preview := TextureRect.new()
 var fighter
 var allowed := false
+const MenuMusic = preload("res://scripts/menu_music.gd")
+var music: MenuMusic
+var music_started := false
+
+func enable_music() -> void:
+	music = MenuMusic.new()
+	add_child(music)
+	music.configure(catalog.menu_music)
+
+func volume_control() -> void:
+	if music == null:
+		return
+	var caption := Label.new()
+	footer.add_child(caption)
+	var slider := HSlider.new()
+	slider.custom_minimum_size.x = 92
+	slider.min_value = 0
+	slider.max_value = 100
+	slider.step = 1
+	slider.value = roundf(music.level * 100)
+	caption.text = "音乐 %d%%" % int(slider.value)
+	footer.add_child(slider)
+	slider.value_changed.connect(func(value):
+		music.set_level(value / 100.0)
+		caption.text = "音乐 %d%%" % int(value)
+	)
+
 
 func _ready() -> void:
 	layer = 8
@@ -44,6 +78,7 @@ func _ready() -> void:
 	box.add_child(title)
 	box.add_child(description)
 	box.add_child(top)
+	box.add_child(match_options)
 	var row := HBoxContainer.new()
 	box.add_child(row)
 	row.add_child(scroll)
@@ -71,7 +106,8 @@ func clear(parent: Node) -> void:
 		child.queue_free()
 
 func reset() -> void:
-	for row in [top, grid, footer]:
+	match_options.hide()
+	for row in [top, grid, footer, match_options]:
 		clear(row)
 	scroll.scroll_vertical = 0
 	preview.texture = null
@@ -80,11 +116,16 @@ func reset() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 func lobby() -> void:
+	if music and not music_started:
+		music.play()
+		music_started = true
 	screen = "lobby"
 	reset()
-	title.text = "本地游戏   /   cf_dust"
+	title.text = "本地游戏   /   " + arena
 	description.text = "选择比赛和角色"
 	var captions := {"duel":"歼灭 · 1 对 1", "objective":"爆破 · 2 对 2", "infection":"生化 · 4 人"}
+	if stage >= 7: captions.objective = "爆破"
+	if stage >= 8: captions.infection = "生化Ⅲ"
 	for key in modes:
 		button(top, captions[key], select_mode.bind(key)).disabled = mode == key
 	for side in ["CT","T"]:
@@ -92,10 +133,52 @@ func lobby() -> void:
 	for id in catalog.roles:
 		var entry: Dictionary = catalog.roles[id]
 		if entry.team == team:
-			button(grid, entry.name, select_role.bind(id)).custom_minimum_size.x = 196
+			var choice := button(grid, entry.name, select_role.bind(id))
+			choice.set_meta("role_id", id)
+			choice.tooltip_text = id
+			choice.custom_minimum_size.x = 196
+	if stage >= 7:
+		match_options.show()
+		_option("局数", [3,5,10,20], round_limit, func(v): round_limit = v)
+		if mode == "objective":
+			_option("每队人数", [2,5], team_size, func(v): team_size = v)
+		if mode == "infection" and stage >= 8:
+			_option("总人数", [4,8,16], infection_players, func(v): infection_players = v)
+		if stage >= 8:
+			_option("地图", ["cf_dust","de_dust2"], arena, func(v): arena = v; title.text = "本地游戏   /   " + arena)
+	if stage == 9 and mode == "infection" and catalog.get("bio",{}).has("custom"):
+		var custom := OptionButton.new()
+		footer.add_child(custom)
+		var ids: Array = [""]
+		ids.append_array(catalog.bio.custom.keys())
+		custom.add_item("标准 NST 生化Ⅲ")
+		for id in catalog.bio.custom:
+			custom.add_item("自定义 · ZP " + catalog.bio.custom[id].name_label)
+		custom.select(maxi(0,ids.find(custom_identity)))
+		custom.item_selected.connect(func(index): custom_identity = ids[index])
 	select_role(selected_role)
 	button(footer, "开始比赛", func(): start_requested.emit(mode, selected_role))
 	button(footer, "退出游戏", func(): get_tree().quit())
+	volume_control()
+
+func _option(label: String, values: Array, current: Variant, select: Callable) -> void:
+	var caption := Label.new()
+	caption.text = label
+	match_options.add_child(caption)
+	var options := OptionButton.new()
+	match_options.add_child(options)
+	for value in values: options.add_item(str(value))
+	options.select(values.find(current))
+	options.item_selected.connect(func(index): select.call(values[index]))
+
+func results(sides: Array, left: int, right: int) -> void:
+	screen = "results"
+	reset()
+	title.text = "比赛结束"
+	description.text = "%s  %d  —  %d  %s" % [sides[0], left, right, sides[1]]
+	info.text = "平局" if left == right else "%s 获胜" % sides[0 if left > right else 1]
+	button(footer, "返回本地游戏", func(): lobby_requested.emit())
+	volume_control()
 
 func select_mode(value: String) -> void:
 	mode = value
@@ -136,7 +219,7 @@ func shop(state, can_buy: bool, message := "") -> void:
 	choices.item_selected.connect(func(i): category = categories[i]; shop(fighter, allowed))
 	for id in catalog.weapons:
 		var w: Dictionary = catalog.weapons[id]
-		if w.slot == "objective" or id == "knife" or w.team not in ["both", fighter.team] or (category != "" and category != w.category):
+		if w.slot == "objective" or (id == "knife" and stage < 7) or w.team not in ["both", fighter.team] or (category != "" and category != w.category):
 			continue
 		var b := button(grid, "%s  $%d" % [w.name, w.price], func(): buy_requested.emit(id))
 		b.custom_minimum_size.x = 210
@@ -147,6 +230,15 @@ func shop(state, can_buy: bool, message := "") -> void:
 		b.tooltip_text = fighter.purchase_error(id, allowed)
 		b.disabled = b.tooltip_text != ""
 	info.text = message
+	if stage >= 7:
+		match_options.show()
+		button(match_options, "防弹衣与头盔  $1000", func(): buy_requested.emit("@helmet"))
+		button(match_options, "夜视镜  $1250", func(): buy_requested.emit("@night"))
+		if fighter.team == "CT":
+			button(match_options, "战术盾牌  $2200", func(): buy_requested.emit("@shield"))
+	if fighter.definition().has("launcher") and fighter.active != "m79":
+		button(match_options,"榴弹  $300",func(): buy_requested.emit("@launcher"))
+		if fighter.active=="m4a1_m203": button(match_options,"气体弹  $500",func(): buy_requested.emit("@gas"))
 	button(footer, "护甲  $650", func(): buy_requested.emit("@armor"))
 	button(footer, "补充弹药  $%d" % fighter.ammo_box()[1], func(): buy_requested.emit("@ammo"))
 	if fighter.team == "CT": button(footer, "拆除工具  $200", func(): buy_requested.emit("@kit"))
@@ -156,12 +248,25 @@ func pause_menu() -> void:
 	screen = "pause"
 	reset()
 	title.text = "比赛暂停"
-	description.text = "WASD 移动　1 / 2 / 3 切换武器　B 购买　R 换弹"
+	description.text = "WASD 移动　1 至 5 切换装备　B 购买　R 换弹"
 	info.text = "G 丢弃武器　E 拾取或执行任务　右键使用武器副功能"
+	if stage >= 7: info.text += "　N 夜视"
+	if mode == "infection" and stage >= 8: info.text += "　F 感染技能"
 	button(footer, "继续比赛", func(): resume_requested.emit())
 	button(footer, "返回本地游戏", func(): lobby_requested.emit())
+	volume_control()
 
 func close() -> void:
 	screen = ""
 	visible = false
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+func choose_infection_class(classes: Dictionary, select: Callable) -> void:
+	screen = "infection_class"
+	reset()
+	title.text = "选择感染类别"
+	description.text = "本次感染的外形和技能随类别改变"
+	var labels := {"deimos":"震荡缴械","speed":"隐身","tank":"暴走","heavy":"陷阱","pc":"烟雾","heal":"治疗"}
+	for id in ["deimos","tank","speed","heavy","pc","heal"]:
+		button(grid, "%s　%s" % [classes[id].name,labels[id]], select.bind(id))
+	button(footer, "保留已分配类别", close)

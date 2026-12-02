@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://dix0kf02vq2jd"
+path="res://.godot/imported/svdex_alt_1_sniper_GreLaun.png-f3343b7a6db733856cf0e4cd6b8a89bd.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "8f572a0a1cac1c1d3019e2abfc920cfc"
+}
+
+[deps]
+
+source_file="res://assets/catalog/view/svdex_alt_1_sniper_GreLaun.png"
+dest_files=["res://.godot/imported/svdex_alt_1_sniper_GreLaun.png-f3343b7a6db733856cf0e4cd6b8a89bd.ctex"]
+
+[params]
+
+compress/mode=0
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=1

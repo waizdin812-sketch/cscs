@@ -23,7 +23,7 @@ main() {
             resolution=640x360
             capture=()
             display=(--headless)
-            if [[ $section == gallery ]]; then
+            if [[ $section == gallery || $section == series-gallery || $section == bio-gallery || $section == catalog-gallery || $section == profile6 || $section == profile7 ]]; then
                 resolution=1280x720
                 capture=(--screenshots)
                 display=()
@@ -31,12 +31,26 @@ main() {
                 display=()
             fi
             engine_args=("${display[@]}" --audio-driver Dummy --rendering-method gl_compatibility --fixed-fps 60
-                         --resolution "$resolution" --log-file "Z:/evidence/phase5/godot-$section.log")
+                         --resolution "$resolution" --log-file "Z:/evidence/phase9/godot-$section.log")
+            driver=Z:/driver.gd
+            output=Z:/evidence
+            program=/game/CSCS.exe
+            case $section in
+                catalog-gallery) driver=Z:/gallery.gd ;;
+                series|series-gallery) driver=Z:/series.gd ;;
+                roster6) driver=Z:/roster.gd; program=/game/CSCS-Phase6.exe; output=Z:/evidence/phase6/roster.json ;;
+                bio-control|bio-normal|bio-gallery)
+                    driver=Z:/infection.gd
+                    output=Z:/evidence/phase8
+                    if [[ $section == bio-normal ]]; then capture+=(--free); fi
+                    ;;
+                profile[6789]) driver=Z:/profile.gd; program="/game/CSCS-Phase${section#profile}.exe" ;;
+            esac
             if [[ $section == boot ]]; then
                 wine /game/CSCS.exe "${engine_args[@]}" --quit-after 6 || result=1
             else
-                timeout 900 wine /game/CSCS.exe "${engine_args[@]}" --script Z:/driver.gd -- \
-                    "--section=$section" --output=Z:/evidence "${capture[@]}" || result=1
+                timeout 1800 wine "$program" "${engine_args[@]}" --script "$driver" -- \
+                    "--section=$section" "--output=$output" "${capture[@]}" || result=1
             fi
         done
         exit "$result"
@@ -56,25 +70,32 @@ main() {
     test -r "$exe"
     test -d "$mesa/dri"
     python "$project/tools/check_windows_package.py" "$exe"
-    if [[ $# -eq 0 ]]; then set -- gallery roles guns gear rules kit infection-ai bio-revive; fi
+    if [[ $# -eq 0 ]]; then set -- boot profile6 profile7 profile8 profile9 roster6 guns gear aux rules kit bio-control bio-normal series series-gallery; fi
     for section in "$@"; do
-        case "$section" in boot|gallery|roles|guns|gear|rules|kit|infection-ai|bio-revive|entry|all) ;; *) echo "Unknown section $section" >&2; exit 2;; esac
+        case "$section" in boot|gallery|roles|guns|gear|rules|aux|kit|infection-ai|bio-revive|entry|series|series-gallery|bio-control|bio-normal|bio-gallery|catalog-gallery|roster6|profile[6789]|all) ;; *) echo "Unknown section $section" >&2; exit 2;; esac
     done
     hash=$(sha256sum "$exe" | cut -d' ' -f1)
     run_id="windows-${hash:0:12}-$(date -u +%Y%m%dT%H%M%SZ)-$$"
     bindings=()
-    for phase in phase3 phase4 phase5; do
+    for phase in phase3 phase4 phase5 phase6 phase7 phase8 phase9; do
         dir="$project/tmp/$phase/$run_id"
         mkdir -p "$dir"
         bindings+=(--bind "$dir" "/evidence/$phase")
     done
-    log="$project/tmp/phase5/$run_id"
+    log="$project/tmp/phase9/$run_id"
     cp "${CSCS_WINDOWS_DRIVER:-$project/tests/match_test.gd}" "$log/driver.gd"
     cp "${BASH_SOURCE[0]}" "$log/runner.sh"
+    for stage in 6 7 8 9; do bindings+=(--ro-bind "$exe" "/game/CSCS-Phase$stage.exe"); done
+    for pair in series_test:series phase_profile_test:profile infection_test:infection roster_test:roster catalog_gallery:gallery; do
+        name=${pair%:*}
+        alias=${pair#*:}
+        cp "$project/tests/$name.gd" "$log/$alias.gd"
+        bindings+=(--ro-bind "$log/$alias.gd" "/$alias.gd")
+    done
     if [[ -r $font ]]; then bindings+=(--ro-bind "$font" /fonts/NotoSansSC.ttf); fi
     printf '%s\n' "$run_id"
     {
-        sha256sum "$exe" "$log/driver.gd"
+        sha256sum "$exe" "$log"/*.gd
         printf 'test sections %s\n' "$*"
         if [[ -r $font ]]; then sha256sum "$font"; fi
     } > "$log/inputs.sha256"
@@ -97,8 +118,13 @@ main() {
     for section in "$@"; do
         if [[ $section != boot ]]; then
             report="$log/match-Windows-$section.json"
+            case $section in
+                bio-normal) report="$project/tmp/phase8/$run_id/infection-Windows-normal.json" ;;
+                bio-control|bio-gallery) report="$project/tmp/phase8/$run_id/infection-Windows-controlled.json" ;;
+                roster6) report="$project/tmp/phase6/$run_id/roster.json" ;;
+            esac
             if [[ -s $report ]]; then
-                python -c 'import json,sys; r=json.load(open(sys.argv[1])); print(r["section"],r["platform"],"failures",r["failures"],"purchases",len(r["purchases"])); sys.exit(1 if r["failures"] else 0)' "$report" || rc=1
+                python -c 'import json,sys; r=json.load(open(sys.argv[1])); print(r.get("section",r.get("scenario","roster")),r["platform"],"failures",r["failures"],"purchases",len(r.get("purchases",[]))); sys.exit(1 if r["failures"] else 0)' "$report" || rc=1
             else
                 echo "Missing Windows result $report" >&2
                 rc=1

@@ -1,0 +1,55 @@
+﻿ID,阵营,重建显示名,原配置名,原菜单按钮名,原菜单指令,手部组,玩家与 AI 模型,菜单图
+707,CT,707特种部队,707特种部队,707特种部队,joinclass 1;nst_choose_player 707,0,res://assets/catalog/players/707.glb,res://assets/catalog/portraits/707.png
+chirgirl,CT,white,white,,,1,res://assets/catalog/players/chirgirl.glb,res://assets/catalog/portraits/chirgirl.png
+chngirl01,CT,梦瑶,梦瑶,梦瑶,joinclass 5;nst_choose_player chngirl01,1,res://assets/catalog/players/chngirl01.glb,res://assets/catalog/portraits/chngirl01.png
+choijiyoon,CT,崔智云,崔智云,崔志云,joinclass 1;nst_choose_player choijiyoon,1,res://assets/catalog/players/choijiyoon.glb,res://assets/catalog/portraits/choijiyoon.png
+criss,CT,葛雷斯,葛雷斯,葛雷斯,joinclass 1;nst_choose_player criss,1,res://assets/catalog/players/criss.glb,res://assets/catalog/portraits/criss.png
+gerrard,CT,杰拉德,杰拉德,杰拉德,joinclass 1;nst_choose_player gerrard,0,res://assets/catalog/players/gerrard.glb,res://assets/catalog/portraits/gerrard.png
+gign,CT,武装行动组,武装行动组,武装行动组,joinclass 4;nst_choose_player gign,0,res://assets/catalog/players/gign.glb,res://assets/catalog/portraits/gign.png
+gsg9,CT,第九大队,第九大队,第九大队,joinclass 2;nst_choose_player gsg9,0,res://assets/catalog/players/gsg9.glb,res://assets/catalog/portraits/gsg9.png
+lciay,CT,露西亚,Lciay,,,1,res://assets/catalog/players/lciay.glb,res://assets/catalog/portraits/lciay.png
+magui,CT,炎龙战术小队,海豹突击队,炎龙战术小队,joinclass 1;nst_choose_player magui,0,res://assets/catalog/players/magui.glb,res://assets/catalog/portraits/magui.png
+natasha,CT,娜塔莎,娜塔莎,娜塔莎,joinclass 1;nst_choose_player natasha,1,res://assets/catalog/players/natasha.glb,res://assets/catalog/portraits/natasha.png
+policegirl,CT,policegirl,policegirl,,,1,res://assets/catalog/players/policegirl.glb,res://assets/catalog/portraits/policegirl.png
+sas,CT,皇家特勤队,皇家特勤队,皇家特勒队,joinclass 3;nst_choose_player sas,0,res://assets/catalog/players/sas.glb,res://assets/catalog/portraits/sas.png
+sat,CT,警视厅卫队,警示厅卫队,警视厅卫队,joinclass 1;nst_choose_player sat,0,res://assets/catalog/players/sat.glb,res://assets/catalog/portraits/sat.png
+sozo,CT,雷霆小组,雷霆小组,雷霆小组,joinclass 1;nst_choose_player sozo,0,res://assets/catalog/players/sozo.glb,res://assets/catalog/portraits/sozo.png
+spetsnaz,CT,雪域特战队,雪域特战队,雪域特战队,joinclass 1;nst_choose_player spetsnaz,0,res://assets/catalog/players/spetsnaz.glb,res://assets/catalog/portraits/spetsnaz.png
+urban,CT,海豹突击队,海豹突击队,海豹突击队,joinclass 1;nst_choose_player urban,0,res://assets/catalog/players/urban.glb,res://assets/catalog/portraits/urban.png
+white_girl,CT,snow,snow,,,1,res://assets/catalog/players/white_girl.glb,res://assets/catalog/portraits/white_girl.png
+ada,T,艾达·王,艾达·王,艾达·王,joinclass 1;nst_choose_player ada,1,res://assets/catalog/players/ada.glb,res://assets/catalog/portraits/ada.png
+ailsa,T,艾尔萨,艾尔萨,艾尔萨,joinclass 1;nst_choose_player ailsa,1,res://assets/catalog/players/ailsa.glb,res://assets/catalog/portraits/ailsa.png
+ara,T,落日军团,落日军团,落日军团,joinclass 1;nst_choose_player ara,0,res://assets/catalog/players/ara.glb,res://assets/catalog/portraits/ara.png
+arctic,T,极地战士,极地战士,极地战士,joinclass 3;nst_choose_player arctic,0,res://assets/catalog/players/arctic.glb,res://assets/catalog/portraits/arctic.png
+betty,T,贝蒂,贝蒂,贝蒂,joinclass 1;nst_choose_player betty,1,res://assets/catalog/players/betty.glb,res://assets/catalog/portraits/betty.png
+black_anna,T,安娜(黑暗),安娜(黑暗),安娜(黑暗),joinclass 1;nst_choose_player black_anna,1,res://assets/catalog/players/black_anna.glb,res://assets/catalog/portraits/black_anna.png
+bloodelf,T,血精灵,血精灵,血精灵,joinclass 1;nst_choose_player bloodelf,1,res://assets/catalog/players/bloodelf.glb,res://assets/catalog/portraits/bloodelf.png
+chri,T,圣诞杀手,圣诞装,圣诞杀手,joinclass 1;nst_choose_player chri,1,res://assets/catalog/players/chri.glb,res://assets/catalog/portraits/chri.png
+davidblack,T,大卫·布莱克,大卫·布莱克,大卫·布莱克,joinclass 1;nst_choose_player davidblack,0,res://assets/catalog/players/davidblack.glb,res://assets/catalog/portraits/davidblack.png
+fox,T,灵狐者,灵狐者,灵狐者,joinclass 1;nst_choose_player fox,1,res://assets/catalog/players/fox.glb,res://assets/catalog/portraits/fox.png
+guerilla,T,狂蟒游击队,狂蟒游击队,蛇蟒游击队,joinclass 4;nst_choose_player guerilla,0,res://assets/catalog/players/guerilla.glb,res://assets/catalog/portraits/guerilla.png
+idolgirl,T,玲玲,玲玲,玲玲,joinclass 1;nst_choose_player idolgirl,1,res://assets/catalog/players/idolgirl.glb,res://assets/catalog/portraits/idolgirl.png
+jennifer,T,杰西卡,杰西卡,杰西卡,joinclass 1;nst_choose_player jennifer,1,res://assets/catalog/players/jennifer.glb,res://assets/catalog/portraits/jennifer.png
+jpngirl01,T,熏,熏,熏,joinclass 5;nst_choose_player jpngirl01,1,res://assets/catalog/players/jpngirl01.glb,res://assets/catalog/portraits/jpngirl01.png
+jpngirl02,T,熏（校服装）,熏（校服装）,薰(校服),joinclass 1;nst_choose_player jpngirl02,1,res://assets/catalog/players/jpngirl02.glb,res://assets/catalog/portraits/jpngirl02.png
+kiska,T,克斯卡,克斯卡,克斯卡,joinclass 1;nst_choose_player kiska,1,res://assets/catalog/players/kiska.glb,res://assets/catalog/portraits/kiska.png
+leet,T,代号L337,代号L337,代号L337,joinclass 2;nst_choose_player leet,0,res://assets/catalog/players/leet.glb,res://assets/catalog/portraits/leet.png
+lie,T,莱,莱,莱,joinclass 1;nst_choose_player lie,1,res://assets/catalog/players/lie.glb,res://assets/catalog/portraits/lie.png
+lucy,T,露西,露西,露西,joinclass 1;nst_choose_player lucy,1,res://assets/catalog/players/lucy.glb,res://assets/catalog/portraits/lucy.png
+militia,T,蓝色军团,蓝色军团,蓝色军团,joinclass 1;nst_choose_player militia,0,res://assets/catalog/players/militia.glb,res://assets/catalog/portraits/militia.png
+nlc,T,蒙面行者,蒙面行者,蒙面行者,joinclass 1;nst_choose_player nlc,0,res://assets/catalog/players/nlc.glb,res://assets/catalog/portraits/nlc.png
+olga,T,奥嘉,奥嘉,奥嘉,joinclass 1;nst_choose_player olga,1,res://assets/catalog/players/olga.glb,res://assets/catalog/portraits/olga.png
+pirategirl,T,米迦勒,pirategirl,米迦勒,joinclass 1;nst_choose_player pirategirl,1,res://assets/catalog/players/pirategirl.glb,res://assets/catalog/portraits/pirategirl.png
+pirategirl2,T,米迦勒 limit,Michaela (Limited Edition),米迦勒 limit,joinclass 1;nst_choose_player pirategirl2,1,res://assets/catalog/players/pirategirl2.glb,res://assets/catalog/portraits/pirategirl2.png
+rbc,T,红帽子,红帽子,红帽子,joinclass 1;nst_choose_player rbc,0,res://assets/catalog/players/rbc.glb,res://assets/catalog/portraits/rbc.png
+ritsuka,T,伊琳娜,伊琳娜,伊琳娜,joinclass 1;nst_choose_player ritsuka,1,res://assets/catalog/players/ritsuka.glb,res://assets/catalog/portraits/ritsuka.png
+ritsuka2,T,伊琳娜(服务员),伊琳娜(服务员),伊琳娜(服务员),joinclass 1;nst_choose_player ritsuka2,1,res://assets/catalog/players/ritsuka2.glb,res://assets/catalog/portraits/ritsuka2.png
+sonya,T,宋雅,宋雅,宋雅,joinclass 1;nst_choose_player sonya,1,res://assets/catalog/players/sonya.glb,res://assets/catalog/portraits/sonya.png
+terror,T,火鸟斗士,火鸟斗士,火鸟斗士,joinclass 1;nst_choose_player terror,0,res://assets/catalog/players/terror.glb,res://assets/catalog/portraits/terror.png
+vc,T,风暴小组,风暴小组,风暴小组,joinclass 1;nst_choose_player vc,0,res://assets/catalog/players/vc.glb,res://assets/catalog/portraits/vc.png
+yuri,T,安娜,安娜,安娜,joinclass 1;nst_choose_player yuri,1,res://assets/catalog/players/yuri.glb,res://assets/catalog/portraits/yuri.png
+yuri2,T,安娜(Limited Edition),安娜(Limited Edition),安娜(校服),joinclass 1;nst_choose_player yuri2,1,res://assets/catalog/players/yuri2.glb,res://assets/catalog/portraits/yuri2.png
+yuri3,T,安娜(休闲),安娜(休闲),安娜(休闲),joinclass 1;nst_choose_player yuri3,1,res://assets/catalog/players/yuri3.glb,res://assets/catalog/portraits/yuri3.png
+yuri4,T,安娜(兔耳),安娜(兔耳),安娜(兔耳),joinclass 1;nst_choose_player yuri4,1,res://assets/catalog/players/yuri4.glb,res://assets/catalog/portraits/yuri4.png
+yuri5,T,安娜(万圣节),安娜(万圣节),安娜(万圣节),joinclass 1;nst_choose_player yuri5,1,res://assets/catalog/players/yuri5.glb,res://assets/catalog/portraits/yuri5.png
+yuri6,T,安娜(春节),安娜(春节),安娜(春节),joinclass 1;nst_choose_player yuri6,1,res://assets/catalog/players/yuri6.glb,res://assets/catalog/portraits/yuri6.png

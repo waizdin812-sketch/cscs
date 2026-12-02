@@ -13,13 +13,13 @@ from pathlib import Path
 from PIL import Image
 from build_assets import ASSET_ROOT, GAME_ROOT, PROJECT_ROOT, sha256
 from mdl_to_gltf import Studio
+from extended_weapons import extend
 
 MODELS = GAME_ROOT / 'cstrike/models'
 SOUNDS = GAME_ROOT / 'cstrike/sound'
 CFG = GAME_ROOT / 'cstrike/addons/amxmodx/configs'
 OUT = ASSET_ROOT / 'catalog'
 MANIFEST = ASSET_ROOT / 'catalog_sources.json'
-ROLES = 'gsg9 urban sas choijiyoon natasha lciay leet arctic yuri yuri2 jennifer ritsuka gign chngirl01 guerilla jpngirl01'.split()
 # CS weapon ID, HUD ID, display name, category, team, cost, clip, reserve,
 # per-projectile base damage, interval, fire sample. Times are gameplay defaults.
 NATIVE = """
@@ -96,6 +96,7 @@ def load_weapons():
         if key in ('m24','awpcamo','trg42g','m400','m95','wa2000','sl8g'):
             entry['category'] = 'sniper'
         weapons[key] = entry
+    extend(weapons, BASE, GAME_ROOT/"cstrike", CFG, rows)
     return weapons
 
 
@@ -139,7 +140,7 @@ def view_actions(names):
     return {key: value for key,value in {
         'idle': match('^idle_unsil$', 'idle'),
         'shoot': match('^shoot1_unsil$', 'midslash1', 'shoot', '^throw$', 'pressbutton'),
-        'reload': match('^reload.*_unsil$', '^insert$', 'reload'),
+        'reload': match('^reload.*_unsil$', '^insert$', 'reload','reroad'),
         'draw': match('^draw_unsil$', 'draw', 'deploy|depoly'),
         'secondary': match('attack_knife', '^stab$', '^add_silencer$', '^sight_begin$', 'change'),
         'shoot_alt': match('midslash2', 'shoot_right1', '^shoot2_unsil$', 'shoot_?2$'),
@@ -151,7 +152,7 @@ def view_actions(names):
         'silenced_reload': match('^reloadD?$') if 'idle_unsil' in names else '',
         'silenced_draw': match('^draw$') if 'idle_unsil' in names else '',
         'unsilence': match('detach_silencer'), 'sight_end': match('sight_end'),
-        'change': match('change'), 'skill': match('^skill$'),
+        'change': match('change','chane','move_grenade','move_carbine','silencer_add','silencer_detach'), 'launcher': match('^grenade_shoot$','^launcher$'), 'spin': match('fire_ready'), 'skill': match('^skill$'),
     }.items() if value}
 
 
@@ -169,7 +170,15 @@ class Builder:
     def model(self, path, folder, name, body=0, sequences=()):
         dest = OUT / folder / (name+'.glb')
         self.jobs.append((path, dest, body, tuple(sorted(set(sequences)))))
-        return self.register(path, dest, body=body, sequences=list(sorted(set(sequences))))
+        params = dict(body=body, sequences=list(sorted(set(sequences))))
+        with path.open('rb') as model:
+            model.seek(180)
+            texture_count, = struct.unpack('<i', model.read(4))
+        if not texture_count:
+            texture_path = path.with_name(path.stem + 'T.mdl')
+            self.inputs.add(texture_path)
+            params.update(texture_source=source_key(texture_path), texture_sha256=sha256(texture_path))
+        return self.register(path, dest, **params)
 
     def audio(self, name):
         if not name:
@@ -200,9 +209,9 @@ class Builder:
             if model.name(group,64).lower() == 'hands' and count > 1:
                 hand_bodies.append(base)
         if not hand_bodies and not alt_path:
-            raise ValueError('Missing female hand mapping: '+str(path))
+            entry['hand_mapping'] = 'source uses one fixed hand'
         entry['view'] = {'0': self.model(path,'view',label+'_0',0,clips),
-                         '1': self.model(alt_path or path,'view',label+'_1',0 if alt_path else hand_bodies[0],clips)}
+                         '1': self.model(alt_path or path,'view',label+'_1',0 if alt_path or not hand_bodies else hand_bodies[0],clips)}
         entry['animations'] = actions
         if entry.get('id')=='glock18':
             actions.pop('secondary',None)  # CS burst changes fire mode without a silencer animation.
@@ -220,11 +229,17 @@ class Builder:
     def gun(self, entry):
         key, base = entry['id'], entry['base']
         modelid = 'mp5' if key == 'mp5navy' else key
-        root = MODELS / 'nst_wpn' if 'nst' in entry else MODELS
+        modelid = entry.get('model_id',modelid)
+        root = MODELS / entry.get('model_root','nst_wpn' if 'nst' in entry else '')
         alt = MODELS / 'nst_wpn/v_knife_w.mdl' if key == 'knife' else None
         self.views(entry,root / f'v_{modelid}.mdl',key,alt)
-        entry['held'] = self.model(root / f'p_{modelid}.mdl','held',key)
+        held = root / f'p_{modelid}.mdl'
+        if not held.exists():
+            held = MODELS / f'p_{base}.mdl'
+        entry['held'] = self.model(held,'held',key)
         world = root / f'w_{modelid}.mdl'
+        if not world.exists() and entry.get('model_root')=='zombie_plague':
+            world = MODELS / f'w_{base}.mdl'
         entry['world'] = self.model(world,'world',key) if world.exists() else ''
         entry['droppable'] = entry['slot'] in ('primary','secondary','objective')
         entry['pellets'] = {'m3':9, 'xm1014':6}.get(base,1)
@@ -244,7 +259,10 @@ class Builder:
         sample = entry.pop('sample')
         if nst and nst.get('sound','0') != '0' and (SOUNDS / f'weapons/{key}_shoot1.wav').exists():
             sample = key+'_shoot1'
-        if entry['slot']=='melee' and key!='knife':
+        if entry.get('first_stage') and (SOUNDS/f'weapons/{key}_shoot1.wav').is_file():
+            sample = key+'_shoot1'
+        if key=='nagant': sample = 'csws/whitedeath/nagant-1'
+        if entry['slot']=='melee' and key!='knife' and (SOUNDS/f'weapons/{key}_miss.wav').is_file():
             sample = key+'_miss'
         if key=='cartfrag':
             sample = 'cartfrag'
@@ -258,6 +276,13 @@ class Builder:
             entry['sounds']['silenced_shoot'] = self.audio('weapons/'+('usp1' if base=='usp' else 'm4a1-1')+'.wav')
         if key=='ak47knife':
             entry['sounds']['secondary'] = self.audio('weapons/ak47knife_hitmiss.wav')
+            entry['sounds']['hit'] = self.audio('weapons/ak47knife_hitplayer.wav')
+            entry['sounds']['wall'] = self.audio('weapons/ak47knife_hitwall.wav')
+        if entry['slot']=='melee':
+            hits = [self.audio(f'weapons/{key}_hit{i}.wav') for i in range(1,5)]
+            entry['sounds']['hit'] = [sample for sample in hits if sample]
+            entry['sounds']['stab'] = self.audio(f'weapons/{key}_stab.wav')
+            entry['sounds']['wall'] = self.audio(f"weapons/{key}_hitwall{'1' if key=='knife' else ''}.wav")
         if key=='c4':
             entry['sounds'].update({k:self.audio('weapons/'+v+'.wav') for k,v in
                                     dict(beep='c4_beep1',disarm='c4_disarm',disarmed='c4_disarmed',explode='c4_explode1').items()})
@@ -275,6 +300,32 @@ class Builder:
                          recoil=float(nst['d_recoil']),reload_time=float(nst['d_reload'])
                             or other['animation_times'][other['animations']['reload']])
             entry['alternate'] = other
+        if entry.get('first_stage'):
+            alternate_path = root / f'v_{modelid}_2.mdl'
+            if alternate_path.is_file():
+                other = {}
+                self.views(other,alternate_path,key+'_alt')
+                other['sounds'] = dict(entry['sounds'],shoot=self.audio(f'weapons/{key}_shoot2.wav') or entry['sounds']['shoot'])
+                other['interval'] = round(entry['interval'] * (0.65 if key.startswith('infinity') else 1.2),5)
+                entry.update(alternate=other,special='dual_mode')
+            if 'launcher' in entry:
+                entry['special'] = 'launcher'
+                projectile = MODELS/'nst_wpn'/f's_{key}.mdl'
+                if not projectile.exists(): projectile = MODELS/'nst_wpn/s_grenade.mdl'
+                entry['projectile'] = self.model(projectile,'world',key+'_projectile')
+                entry['sounds']['launch'] = self.audio(f'weapons/{key}_launcher.wav') or self.audio('weapons/m79_launcher.wav')
+                entry['sounds']['explode'] = self.audio(f'weapons/{key}_exp.wav') or self.audio('weapons/m79_exp.wav')
+                if 'alternate' in entry:
+                    entry['alternate']['sounds'].update(launch=entry['sounds']['launch'],explode=entry['sounds']['explode'])
+            if key.startswith('usas'):
+                entry['special'] = ''
+            if key.startswith('m134'):
+                entry['special'] = 'spin'
+        if entry['slot']=='grenade':
+            sample = {'cake':'weapons/cakeexp','zombibomb':'nst_zombie/zombi_bomb_exp','mooncake':'weapons/mooncake_exp','heartbomb':'weapons/heartbomb_explosion',
+                      'grenade_fire':'zombie_plague/grenade_explode','grenade_frost':'warcraft3/frostnova',
+                      'grenade_infect':'zombie_plague/grenade_infect','grenade_flare':'items/nvg_on'}.get(key)
+            entry['sounds']['explode'] = self.audio(sample+'.wav') if sample else entry['sounds']['shoot']
         return entry
 
     def role(self, key, name, infected=False):
@@ -287,6 +338,7 @@ class Builder:
         by_weapon = {}
         names = sequence_info(Studio(path))
         if not infected:
+            actions['hurt'] = 'gut_flinch'
             for stance in ('carbine','onehanded','dualpistols','mp5','shotgun','m249','grenade','c4','knife','ak47'):
                 by_weapon[stance] = {a:f'ref_{a}_{stance}' for a in ('aim','shoot','reload') if f'ref_{a}_{stance}' in names}
         clips = set(actions.values())
@@ -298,7 +350,10 @@ class Builder:
 
 def convert_job(job):
     path, dest, body, sequences = job
-    Studio(path).convert(dest,body,sequences)
+    try:
+        Studio(path).convert(dest,body,sequences)
+    except Exception as exc:
+        raise RuntimeError(f"Converting {path} -> {dest}") from exc
     return str(dest)
 
 
@@ -338,7 +393,12 @@ def verify_catalog(catalog,manifest):
         elif isinstance(tree,str) and tree.startswith('res://'):
             assert tree in manifest['outputs'],tree
     check_resources(catalog)
-    assert set(catalog['roles'])==set(ROLES)
+    registered = rows(CFG/'nst_player.ini', 'gb18030')
+    assert set(catalog['roles']) == {row['model'] for row in registered}
+    for row in registered:
+        role = catalog['roles'][row['model']]
+        assert role['team'] == {'1':'T','2':'CT'}[row['team']] and role['hand'] == int(row['hand'])
+        assert role['preview']
     assert set(catalog['weapons'])==set(load_weapons())
     for role in [*catalog['roles'].values(),catalog['infected']]:
         actions = set(role['animations'].values())
@@ -347,6 +407,9 @@ def verify_catalog(catalog,manifest):
         inspect_model(role['model'],actions)
     inspect_model(catalog['infected']['view'],catalog['infected']['view_animations'].values())
     for entry in catalog['weapons'].values():
+        if 'launcher' in entry:
+            for mode in (entry, entry.get('alternate',entry)):
+                assert mode['sounds'].get('launch') and mode['sounds'].get('explode'),entry['id']
         inspect_model(entry['held'])
         if entry['world']:
             inspect_model(entry['world'])
@@ -357,6 +420,95 @@ def verify_catalog(catalog,manifest):
                 assert all(0<=event['time']<=mode['animation_times'][name]+.0001 for event in events),name
         if entry['slot'] in ('primary','secondary'):
             assert entry['ammo_type'] and entry['animations']['reload'] and entry['sounds']['shoot']
+
+
+def bio_round_sounds(builder, settings):
+    def variants(key):
+        return [builder.audio(name.strip()) for name in settings[key].split(',')]
+    return dict(preparation=variants('ZOMBIE_START'), coming=variants('ZOMBIE_COMING'),
+                countdown={str(i):builder.audio(settings['ZOMBIE_COUNT'] % i) for i in range(1,11)})
+
+
+def add_original_role_menus(builder, roles):
+    mod = GAME_ROOT / 'cstrike'
+    localization = mod / 'resource/cstrike_english.txt'
+    builder.inputs.add(localization)
+    tokens = {key.lower(): value for key,value in
+              re.findall(r'"([^"]+)"\s*"([^"]*)"', localization.read_text('utf-16'))}
+    config = {row['model']:row for row in rows(CFG/'nst_player.ini','gb18030')}
+    for key, role in roles.items():
+        role['config_name'] = config[key]['name']
+        role['original_menu'] = {}
+    for team in ('CT','TER'):
+        menu = mod / f'resource/UI/Classmenu_{team}.res'
+        builder.inputs.add(menu)
+        for block in re.findall(r'\{([^{}]+)\}',menu.read_text('utf-8-sig')):
+            fields = dict(re.findall(r'"([^"]+)"\s*"([^"]*)"',block))
+            command = fields.get('command','')
+            match = re.search(r'nst_choose_player (\w+)',command)
+            if not match or match[1] not in roles:
+                continue
+            key = match[1]
+            role = roles[key]
+            token = fields['labelText']
+            label = re.sub(r'^\s*&?\d+\s+', '', tokens.get(token.lstrip('#').lower(),token)).strip()
+            original = dict(label=label, field=fields['fieldName'], command=command, source=source_key(menu))
+            role['original_menu'] = original
+            if key in ('magui','chri','pirategirl','pirategirl2','sat'):
+                role['name'] = label
+            panel = mod / 'classes' / (fields['fieldName']+'.res')
+            if not panel.is_file():
+                continue
+            builder.inputs.add(panel)
+            image = re.search(r'"image"\s*"(gfx/vgui/[^"]+)"',panel.read_text('utf-8-sig',errors='replace'),re.I)
+            if not image:
+                continue
+            art = mod / (image[1]+'.tga')
+            if not art.is_file():
+                continue
+            original.update(panel=source_key(panel),image=source_key(art))
+            builder.inputs.add(art)
+            if art.stem in roles and art.stem != key:
+                continue
+            if not (mod/'gfx/vgui'/(key+'.tga')).is_file():
+                dest = OUT/'portraits'/(key+'.png')
+                with Image.open(art) as portrait:
+                    save_png(portrait,dest)
+                role['preview'] = builder.register(art,dest)
+
+
+def infection_sprites(builder):
+    sprites = {}
+    for name in ('deimosexp','zb_restore_health','trap','zb_smoke','zombiebomb_exp','icon_supplybox','icon_hero','levelup','zb_respawn'):
+        source = GAME_ROOT/'cstrike/sprites/nst_zombie'/(name+'.spr')
+        raw = source.read_bytes()
+        magic,version,_,mode,_,width,height,count,_,_,colors = struct.unpack_from('<4siiifiiifiH',raw)
+        assert magic == b'IDSP' and version == 2 and mode in (0,1,2),source
+        palette = raw[42:42+colors*3]
+        offset = 42+colors*3
+        columns = min(8,count)
+        atlas = Image.new('RGBA',(columns*width,((count+columns-1)//columns)*height))
+        for index in range(count):
+            group,_,_,w,h = struct.unpack_from('<5i',raw,offset)
+            assert group == 0 and w == width and h == height,source
+            pixels = raw[offset+20:offset+20+w*h]
+            if mode == 2:
+                tile = Image.new('RGBA',(w,h),tuple(palette[-3:])+(255,))
+                tile.putalpha(Image.frombytes('L',(w,h),pixels))
+            else:
+                tile = Image.frombytes('P',(w,h),pixels)
+                tile.putpalette(palette)
+                tile = tile.convert('RGBA')
+                # Additive sprites draw black as transparent. Keep black keyed
+                # out in unlit 3D rendering and preserve all colored texels.
+                tile.putalpha(tile.convert('L').point(lambda n: min(255,n*5)))
+            atlas.paste(tile,((index%columns)*w,(index//columns)*h))
+            offset += 20+w*h
+        dest = OUT/'effects'/('bio_'+name+'.png')
+        dest.parent.mkdir(parents=True,exist_ok=True)
+        save_png(atlas,dest)
+        sprites[name] = dict(texture=builder.register(source,dest),columns=columns,width=width,height=height,count=count)
+    return sprites
 
 
 def main():
@@ -374,18 +526,26 @@ def main():
         print('Verified',len(manifest['inputs']),'inputs and',len(manifest['outputs']),'outputs')
         return
     builder = Builder()
+    builder.inputs.update((GAME_ROOT/'cstrike/resource/UI').glob('NSTWpn_*.res'))
+    builder.inputs.update((GAME_ROOT/'cstrike/classes').glob('*.res'))
+    builder.inputs.update((CFG/'nst_wpn_l.ini', CFG/'zp_extraitems.ini', CFG/'zombieplague.ini', CFG/'zombieplague.cfg'))
     builder.inputs.update(CFG/name for name in ('nst_wpn.ini','nst_player.ini','nst_zombie_class.ini','nst_zombie_mod3.cfg','nst_zombie_mod3.ini',
                                                'disabled-nstzb3.ini'))
     builder.inputs.update(GAME_ROOT/p for p in ('cstrike/cl_dlls/client.dll','cstrike/dlls/mp.dll',
                             'cstrike/addons/amxmodx/plugins/NST_ZbClass_Speed.amxx',
                             'cstrike/addons/amxmodx/plugins/NST_Zombie_Mod3.amxx'))
-    catalog = dict(roles={},weapons={})
+    startup = GAME_ROOT / 'cstrike/media/gamestartup.mp3'
+    music_path = OUT / 'music' / startup.name
+    music_path.parent.mkdir(parents=True, exist_ok=True)
+    save_bytes(music_path, startup.read_bytes())
+    catalog = dict(roles={}, weapons={}, menu_music=builder.register(startup,music_path))
+    builder.inputs.update(GAME_ROOT / item for item in ('valve/cl_dlls/GameUI.dll','cstrike/config.cfg','configs.ini'))
     role_cfg = {row['model']:row for row in rows(CFG/'nst_player.ini','gb18030')}
-    for key in ROLES:
-        row = role_cfg[key]
+    for key, row in role_cfg.items():
         role = builder.role(key,'露西亚' if key=='lciay' else row['name'])
         role.update(team={'1':'T','2':'CT'}[row['team']],sex={'1':'male','2':'female'}[row['sex']],hand=int(row['hand']))
-        thumb = GAME_ROOT/'cstrike/gfx/vgui'/(key+'.tga')
+        override = PROJECT_ROOT/'tools/portrait_overrides'/(key+'.tga')
+        thumb = override if override.is_file() else GAME_ROOT/'cstrike/gfx/vgui'/(key+'.tga')
         if thumb.exists():
             dest = OUT/'portraits'/(key+'.png')
             dest.parent.mkdir(parents=True,exist_ok=True)
@@ -397,22 +557,82 @@ def main():
         catalog['roles'][key] = role
     classes = configparser.ConfigParser(interpolation=None)
     classes.read(CFG/'nst_zombie_class.ini',encoding='gb18030')
-    spec = classes['Speed Zombie']
     mode = configparser.ConfigParser(interpolation=None,strict=False)
     mode.read(CFG/'nst_zombie_mod3.ini',encoding='gb18030')
-    key = spec['MODEL']
-    zombie = builder.role(key+'_origin',spec['NAME'],True)
-    path = MODELS/'nst_zombie'/f'v_knife_{key}.mdl'
-    zombie['view_animations'] = view_actions(sequence_info(Studio(path)))
-    zombie['view'] = builder.model(path,'view',key,0,zombie['view_animations'].values())
-    zombie['sounds'] = {k:builder.audio(mode['Sounds'][source].split(',')[0].strip()) for k,source in
-                       dict(shoot='ZOMBIE_SWING',hit='ZOMBIE_ATTACK',human_win='WIN_HUMAN',infected_win='WIN_ZOMBIE').items()}
-    zombie['sounds'].update({k:builder.audio(spec[source]) for k,source in
-                             dict(hurt='SOUND_HURT1',death='SOUND_DEATH1').items()})
-    # The four-player cf_dust founder was directly observed at 3000 HP.
-    zombie.update(config_model=key,health=max(spec.getint('HEALTH'),mode['Config Value'].getint('MIN_HEALTH_ZOMBIE')),
-                  class_health=spec.getint('HEALTH'),founder_health=3000,speed=spec.getint('SPEED'),gravity=spec.getfloat('GRAVITY'))
-    catalog['infected'] = zombie
+    def claw(label, filename):
+        path = MODELS/'nst_zombie'/filename
+        actions = view_actions(sequence_info(Studio(path)))
+        return dict(view=builder.model(path,'view',label,0,actions.values()),view_animations=actions)
+    infected = {}
+    for section in classes.sections():
+        spec = classes[section]
+        if spec.getint('BOSS'):
+            continue
+        class_id = section.split()[0].lower()
+        plugin = GAME_ROOT/'cstrike/addons/amxmodx/plugins'/f'NST_ZbClass_{section.split()[0]}.amxx'
+        builder.inputs.add(plugin)
+        key = spec['MODEL']
+        entry = builder.role(key+'_origin',spec['NAME'],True)
+        entry.update(claw(key,f'v_knife_{key}.mdl'))
+        entry['host'] = builder.role(key+'_host',spec['NAME'],True)
+        if class_id == 'deimos':
+            entry['host'].update(claw(key+'_host',f'v_knife_{key}_host.mdl'))
+        if class_id == 'speed':
+            entry['invisible'] = claw(key+'_invisible',f'v_knife_{key}_invisible.mdl')
+        entry['bomb'] = claw(key+'_bomb',f'v_zombibomb_{key}.mdl')
+        if class_id == 'deimos':
+            entry['host']['bomb'] = claw(key+'_host_bomb',f'v_zombibomb_{key}_host.mdl')
+        entry.update(config_model=key,health=1000,class_health=spec.getint('HEALTH'),founder_health=3000,
+                     speed=spec.getint('SPEED'),gravity=spec.getfloat('GRAVITY'),knockback=spec.getfloat('KNOCK_BACK'))
+        entry['params'] = {k:float(v) for k,v in spec.items() if re.fullmatch(r'-?\d+(?:\.\d+)?',v)}
+        entry['sounds'] = {k:builder.audio(mode['Sounds'][v].split(',')[0].strip()) for k,v in
+                           dict(shoot='ZOMBIE_SWING',hit='ZOMBIE_ATTACK',human_win='WIN_HUMAN',infected_win='WIN_ZOMBIE').items()}
+        entry['sounds'].update({k:builder.audio(v.split(',')[0]) for k,v in spec.items() if '.wav' in v})
+        entry['sounds'].update(hurt=entry['sounds']['sound_hurt1'],death=entry['sounds']['sound_death1'])
+        infected[class_id] = entry
+    catalog['infected'] = infected['speed']
+    hero = builder.role('hero','英雄')
+    hero.update(hand=0,health=mode['Hero'].getint('HEALTH'),armor=mode['Hero'].getint('ARMOR'),
+                weapons=[s.strip().removeprefix('nst_') for s in mode['Hero']['WEAPONS'].split(',')])
+    supply = mode['Supply Box']
+    supply_coords = CFG/'nstzb/de_dust2.supplybox_spawns.cfg'
+    builder.inputs.add(supply_coords)
+    catalog['bio'] = dict(classes=infected,hero=hero,config={k:float(v) for k,v in mode['Config Value'].items()},
+        supply=dict(items=[v.strip().removeprefix('nst_') for v in supply['SUPPLYBOX_ITEM'].split(',')],
+                    models=[builder.model(GAME_ROOT/'cstrike'/v.strip(),'world',Path(v.strip()).stem) for v in supply['SUPPLYBOX_MODEL'].split(',')],
+                    points={'de_dust2':[list(map(float,line.split()[:3])) for line in supply_coords.read_text().splitlines() if line.strip()]},
+                    interval=supply.getint('SUPPLYBOX_TIME'),amount=supply.getint('SUPPLYBOX_NUM'),
+                    concurrent=supply.getint('SUPPLYBOX_TOTAL_IN_TIME'),limit=supply.getint('SUPPLYBOX_MAX'),pickup=builder.audio(supply['SUPPLYBOX_SOUND_PICKUP']),
+                    drop=builder.audio(supply['SUPPLYBOX_SOUND_DROP'])),
+        trap=builder.model(MODELS/'nst_zombie/zombitrap.mdl','world','zombitrap'),
+        bomb=builder.model(MODELS/'nst_zombie/w_zombibomb.mdl','world','zombibomb'),
+        bomb_sound=builder.audio(mode['Zombie Bomb']['SOUND_EXP']),
+        coming=builder.audio(mode['Sounds']['ZOMBIE_COMING'].split(',')[0]),
+        comeback=builder.audio(mode['Sounds']['ZOMBIE_COMEBACK']))
+    catalog['bio'].update(bio_round_sounds(builder, mode['Sounds']))
+    plague = configparser.ConfigParser(interpolation=None,strict=False)
+    plague.read(CFG/'zp_zombieclasses.ini',encoding='gb18030')
+    builder.inputs.update(CFG/p for p in ('zp_zombieclasses.ini','zombieplague.cfg','zombieplague.ini','disabled-zplague.ini','disabled-nstzbs.ini'))
+    builder.inputs.update(GAME_ROOT/'cstrike/addons/amxmodx/plugins'/p for p in ('zp_zclasses40.amxx','zombie_plague40.amxx','NST_ZbBoss_Heavy.amxx'))
+    body = builder.role('zombie_source','Zombie Plague',True)
+    claw_path = MODELS/'zombie_plague/v_knife_zombie.mdl'
+    acts = view_actions(sequence_info(Studio(claw_path)))
+    claw_view = dict(view=builder.model(claw_path,'view','zp_zombie',0,acts.values()),view_animations=acts)
+    custom = {}
+    for name in plague.sections():
+        spec = plague[name]
+        custom[name.split()[0].lower()] = dict(body,**claw_view,name_label=spec['NAME'],
+            speed=spec.getint('SPEED'),health=spec.getint('HEALTH'),gravity=spec.getfloat('GRAVITY'),knockback=spec.getfloat('KNOCKBACK'))
+    nemesis_models = [infected[k][form]['model'] if form else infected[k]['model']
+                      for k,form in [('heavy','host'),('heavy',''),('speed','host'),('speed','')]]
+    for key in ('zombie_drowned','zombie_origin'):
+        nemesis_models.append(builder.role(key,'Nemesis',True)['model'])
+    custom['nemesis'] = dict(body,**claw_view,name_label='Nemesis',models=nemesis_models,health=3600,speed=250,gravity=0.5,knockback=1)
+    custom['survivor'] = dict(name_label='Survivor',models=['leet','sas'],health=100,speed=230,gravity=1.25)
+    catalog['bio']['custom'] = custom
+    catalog['bio']['sprites'] = infection_sprites(builder)
+    catalog['bio']['knockback'] = {k:float(v) for k,v in mode['Knockback Power for Weapons'].items()}
+    builder.inputs.update(CFG.parent / "plugins" / name for name in ("m203.amxx","zp_extra_m4_m203.amxx"))
     for key, entry in load_weapons().items():
         catalog['weapons'][key] = builder.gun(entry)
     inputs = {source_key(p):sha256(p) for p in sorted(builder.inputs)}
@@ -431,6 +651,7 @@ def main():
     with ProcessPoolExecutor(max_workers=args.jobs) as pool:
         for _ in pool.map(convert_job,jobs):
             pass
+    add_original_role_menus(builder,catalog['roles'])
     finish_images(builder,catalog)
     path = ASSET_ROOT/'catalog.json'
     save_json(path,catalog)
@@ -625,11 +846,14 @@ def finish_images(builder,catalog):
         dest.parent.mkdir(parents=True,exist_ok=True)
         stems = (key,aliases.get(key,key),key+'_1',aliases.get(key,key)+'_1')
         picture = next((originals/(s+'.tga') for s in stems if (originals/(s+'.tga')).exists()),None)
+        if not picture and entry.get('first_stage'):
+            icon = GAME_ROOT/'cstrike/gfx/cgui'/(key+'.tga')
+            if icon.is_file(): picture = icon
         if picture:
             with Image.open(picture) as image:
                 save_png(image,dest)
             entry['preview'] = builder.register(picture,dest)
-        elif 'nst' in entry:
+        elif 'nst' in entry or entry.get('first_stage'):
             model = entry['world'] or entry['held']
             model_preview(PROJECT_ROOT/model.removeprefix('res://'),dest)
             src = GAME_ROOT/builder.records[model]['source']

@@ -72,6 +72,21 @@ MODEL_BUILDS = [
     },
 ]
 
+MODEL_BUILDS.append({
+    "source": "cstrike/models/w_shield.mdl",
+    "outputs": [{"path": "assets/equipment/shield.glb", "body": 0, "sequences": [], "role": "CT 盾牌"}],
+})
+
+SHIELD_PISTOLS = ("usp", "glock18", "p228", "deagle", "fiveseven")
+for pistol in SHIELD_PISTOLS:
+    for perspective in ("v", "p"):
+        source = f"cstrike/models/shield/{perspective}_shield_{pistol}.mdl"
+        sequences = ["idle1", "shoot1", "reload", "draw", "shield_idle", "shield_up", "shield_down"] if perspective == "v" else []
+        MODEL_BUILDS.append({"source": source, "outputs": [{
+            "path": f"assets/equipment/{perspective}_shield_{pistol}.glb",
+            "body": 0, "sequences": sequences, "role": "CT 持盾手枪",
+        }]})
+
 SOURCE_REFERENCES = [
     "hl.exe",
     "hw.dll",
@@ -131,23 +146,38 @@ def build_models() -> list[dict[str, object]]:
     return records
 
 
-def build_map() -> dict[str, object]:
-    bsp_relative = "cstrike/maps/cf_dust.bsp"
-    wad_relative = "cstrike/cf_dust.wad"
+def build_map(name="cf_dust") -> dict[str, object]:
+    bsp_relative = f"cstrike/maps/{name}.bsp"
     bsp = source_path(bsp_relative)
-    wad = source_path(wad_relative)
     converter = PROJECT_ROOT / "tools/bsp_to_gltf.py"
     subprocess.run(
         [sys.executable, str(converter), str(bsp), str(GAME_ROOT / "cstrike"), str(ASSET_ROOT / "maps")],
         check=True,
     )
+    return map_record(name)
+
+
+def map_record(name):
+    bsp_relative = f"cstrike/maps/{name}.bsp"
+    bsp = source_path(bsp_relative)
+    entities = json.loads((ASSET_ROOT / f"maps/{name}_entities.json").read_text())
+    world = next(e for e in entities if e["classname"] == "worldspawn")
+    dependencies = []
+    for reference in world.get("wad", "").split(";"):
+        filename = Path(reference.replace(chr(92), "/")).name
+        if filename:
+            for directory in ("cstrike", "valve"):
+                path = GAME_ROOT / directory / filename
+                if path.is_file():
+                    dependencies.append({"source": str(path.relative_to(GAME_ROOT)), "sha256": sha256(path)})
+                    break
     return {
         "source": bsp_relative,
         "source_sha256": sha256(bsp),
-        "wad_dependencies": [{"source": wad_relative, "sha256": sha256(wad)}],
-        "output": "assets/maps/cf_dust.glb",
-        "entities_output": "assets/maps/cf_dust_entities.json",
-        "lightmap_output": "assets/maps/cf_dust_lightmap.png",
+        "wad_dependencies": dependencies,
+        "output": f"assets/maps/{name}.glb",
+        "entities_output": f"assets/maps/{name}_entities.json",
+        "lightmap_output": f"assets/maps/{name}_lightmap.png",
     }
 
 
@@ -210,8 +240,19 @@ def build_impact():
     raise ValueError("Missing bullet impact decal in decals.wad")
 
 
+def build_footsteps():
+    records = []
+    for i in range(1, 5):
+        source = source_path(f"cstrike/sound/player/pl_step{i}.wav")
+        target = ASSET_ROOT / "sounds" / source.name
+        shutil.copyfile(source, target)
+        records.append({"source": str(source.relative_to(GAME_ROOT)), "source_sha256": sha256(source),
+                        "output": str(target.relative_to(PROJECT_ROOT))})
+    return records
+
+
 def main() -> None:
-    map_record = build_map()
+    maps = [build_map(name) for name in ("cf_dust", "de_dust2")]
     model_records = build_models()
     sounds = []
     for name in ("m4a1_unsil-1", "knife_slash1", "knife_slash2", "m4a1_deploy",
@@ -222,6 +263,7 @@ def main() -> None:
         shutil.copyfile(source, target)
         sounds.append({"source": str(source.relative_to(GAME_ROOT)), "source_sha256": sha256(source),
                        "output": str(target.relative_to(PROJECT_ROOT))})
+    sounds.extend(build_footsteps())
     references = []
     for relative_path in SOURCE_REFERENCES:
         path = source_path(relative_path)
@@ -229,7 +271,7 @@ def main() -> None:
     manifest = {
         "source_root": "..",
         "asset_policy": "Only read source files inside the adjacent original game tree. Never use /tmp as an input source.",
-        "maps": [map_record],
+        "maps": maps,
         "sprites": build_sprites(),
         "sky": build_sky(),
         "impact": build_impact(),

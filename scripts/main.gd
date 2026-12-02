@@ -1,7 +1,9 @@
 extends Node3D
 
-const MAP_PATH := "res://assets/maps/cf_dust.glb"
-const ENTITY_PATH := "res://assets/maps/cf_dust_entities.json"
+var map_id := "cf_dust"
+func map_asset(suffix: String) -> String:
+	return "res://assets/maps/" + map_id + suffix
+
 const GSG9_MODEL := "res://assets/players/gsg9.glb"
 const ANNA_MODEL := "res://assets/players/anna.glb"
 const GSG9_M4 := "res://assets/viewmodels/m4a1_gsg9.glb"
@@ -176,9 +178,9 @@ func _setup_environment() -> void:
 
 
 func _load_map() -> void:
-	var map_scene := load(MAP_PATH) as PackedScene
+	var map_scene := load(map_asset(".glb")) as PackedScene
 	if map_scene == null:
-		push_error("无法载入地图场景: " + MAP_PATH)
+		push_error("无法载入地图场景: " + map_id)
 		return
 	var map_root := map_scene.instantiate()
 	map_root.name = "OriginalMap"
@@ -190,7 +192,7 @@ func _load_map() -> void:
 			var material := ShaderMaterial.new()
 			material.shader = preload("res://scripts/bsp_surface.gdshader")
 			material.set_shader_parameter("diffuse_map", source.albedo_texture)
-			material.set_shader_parameter("light_map", preload("res://assets/maps/cf_dust_lightmap.png"))
+			material.set_shader_parameter("light_map", load(map_asset("_lightmap.png")))
 			mesh.set_surface_override_material(surface, material)
 	var collision_faces := PackedVector3Array()
 	_collect_collision_faces(map_root, collision_faces)
@@ -270,7 +272,7 @@ func _setup_player() -> void:
 
 func _first_spawn() -> Dictionary:
 	buy_zones = {"gsg9": [], "anna": []}
-	var file := FileAccess.open(ENTITY_PATH, FileAccess.READ)
+	var file := FileAccess.open(map_asset("_entities.json"), FileAccess.READ)
 	if file == null:
 		return {"position": Vector3(0.0, 2.0, 0.0), "yaw": 0.0}
 	var entities: Variant = JSON.parse_string(file.get_as_text())
