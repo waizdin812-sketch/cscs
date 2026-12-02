@@ -1,0 +1,148 @@
+[
+  {
+    "map": "cf_dust",
+    "ct": 20,
+    "t": 20,
+    "sites": 2,
+    "buy": 2,
+    "nav": 754,
+    "spawn_site_paths": [
+      80,
+      80
+    ],
+    "supply": false,
+    "sky": "CF",
+    "ambient": [],
+    "door": 0,
+    "ladder": 0,
+    "breakables": 11,
+    "wad": [
+      "\\cs1.6\\cstrike\\cf_dust.wad",
+      ""
+    ],
+    "unresolved_material": []
+  },
+  {
+    "map": "de_dust2",
+    "ct": 20,
+    "t": 20,
+    "sites": 2,
+    "buy": 2,
+    "nav": 718,
+    "spawn_site_paths": [
+      80,
+      80
+    ],
+    "supply": true,
+    "sky": "des",
+    "ambient": [],
+    "door": 0,
+    "ladder": 0,
+    "breakables": 10,
+    "wad": [
+      "\\sierra\\half-life\\valve\\halflife.wad",
+      "\\sierra\\half-life\\valve\\decals.wad",
+      "\\sierra\\half-life\\valve\\cs_dust.wad",
+      ""
+    ],
+    "unresolved_material": []
+  },
+  {
+    "map": "de_inferno",
+    "ct": 16,
+    "t": 16,
+    "sites": 2,
+    "buy": 0,
+    "nav": 663,
+    "spawn_site_paths": [
+      64,
+      64
+    ],
+    "supply": true,
+    "sky": "green",
+    "ambient": [],
+    "door": 1,
+    "ladder": 1,
+    "breakables": 1,
+    "wad": [
+      "f:\\counterstrike\\cstrike\\chateau.wad",
+      "f:\\counterstrike\\cstrike\\corvette.wad",
+      "f:\\counterstrike\\cstrike\\cs_bdog.wad",
+      "f:\\counterstrike\\cstrike\\cs_clan1_mill.wad",
+      "f:\\counterstrike\\cstrike\\cs_havana.wad",
+      "f:\\counterstrike\\cstrike\\cs_office.wad",
+      "f:\\counterstrike\\cstrike\\cstrike.wad",
+      "f:\\counterstrike\\cstrike\\de_airstrip.wad",
+      "f:\\counterstrike\\cstrike\\de_aztec.wad",
+      "f:\\counterstrike\\cstrike\\de_piranesi.wad",
+      "f:\\counterstrike\\cstrike\\decals.wad",
+      "f:\\counterstrike\\cstrike\\freon.wad",
+      "f:\\counterstrike\\cstrike\\gbx2.wad",
+      "f:\\counterstrike\\cstrike\\halflife.wad",
+      "f:\\counterstrike\\cstrike\\liquids.wad",
+      "f:\\counterstrike\\cstrike\\ns-yama.wad",
+      "f:\\counterstrike\\cstrike\\ns.wad",
+      "f:\\counterstrike\\cstrike\\op4ctf.wad",
+      "f:\\counterstrike\\cstrike\\tfc.wad",
+      "f:\\counterstrike\\cstrike\\tfc2.wad",
+      "f:\\counterstrike\\cstrike\\wall_lab.wad",
+      "f:\\counterstrike\\cstrike\\xeno.wad",
+      ""
+    ],
+    "unresolved_material": []
+  },
+  {
+    "map": "de_nuke",
+    "ct": 10,
+    "t": 10,
+    "sites": 2,
+    "buy": 0,
+    "nav": 749,
+    "spawn_site_paths": [
+      40,
+      40
+    ],
+    "supply": true,
+    "sky": "desert",
+    "ambient": [
+      "ambience/cricket.wav",
+      "ambience/cricket.wav"
+    ],
+    "door": 17,
+    "ladder": 4,
+    "breakables": 9,
+    "wad": [
+      "\\games\\half-life\\valve\\halflife.wad",
+      "\\games\\half-life\\valve\\cstrike.wad",
+      ""
+    ],
+    "unresolved_material": []
+  },
+  {
+    "map": "zm_abyss",
+    "ct": 18,
+    "t": 21,
+    "sites": 0,
+    "buy": 0,
+    "nav": 896,
+    "spawn_site_paths": [
+      0,
+      0
+    ],
+    "supply": false,
+    "sky": "Bsky",
+    "ambient": [],
+    "door": 4,
+    "ladder": 0,
+    "breakables": 7,
+    "wad": [
+      "\\cso_svn\\data\\valve\\halflife.wad",
+      "\\cso_svn\\data\\valve\\decals.wad",
+      "\\cso_svn\\data\\cstrike\\cs_camouflage.wad",
+      "\\cso_svn\\data\\cstrike\\zm_abyss.wad",
+      "\\cso_svn\\data\\cstrike\\cs_common.wad",
+      ""
+    ],
+    "unresolved_material": []
+  }
+]

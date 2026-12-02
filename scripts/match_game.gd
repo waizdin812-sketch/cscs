@@ -14,6 +14,8 @@ var night_enabled := false
 var shield_visual: Node3D
 var banner := Label.new()
 var sight := TextureRect.new()
+var sight_top := ColorRect.new()
+var sight_bottom := ColorRect.new()
 var sight_back := ColorRect.new()
 var sight_right := ColorRect.new()
 var weapon_icon := TextureRect.new()
@@ -48,6 +50,7 @@ var reason := ""
 var notice := ""
 var notice_time := 0.0
 var held: Node3D
+var muzzle_models: Dictionary
 var effects: Array[Dictionary] = []
 var flash_overlay := ColorRect.new()
 var rng := RandomNumberGenerator.new()
@@ -57,13 +60,14 @@ func _is_practice() -> bool:
 
 func _ready() -> void:
 	catalog = JSON.parse_string(FileAccess.get_file_as_string("res://assets/catalog.json"))
+	muzzle_models = JSON.parse_string(FileAccess.get_file_as_string("res://assets/effects/muzzles.json"))
 	_apply_stage()
 	bio.configure(self,catalog.get("bio",{}))
 	super._ready()
 	_read_arena()
 	var overlay := CanvasLayer.new()
 	add_child(overlay)
-	for bar in [sight_back,sight_right]:
+	for bar in [sight_back,sight_right,sight_top,sight_bottom]:
 		overlay.add_child(bar)
 		bar.color = Color.BLACK
 		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -102,7 +106,7 @@ func _ready() -> void:
 	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	menu.catalog = catalog
 	add_child(menu)
-	if stage in ["6","7","8","9"]:
+	if stage.to_int() >= 6:
 		menu.enable_music()
 	menu.start_requested.connect(start_match)
 	menu.buy_requested.connect(_menu_buy)
@@ -115,6 +119,15 @@ func _read_arena() -> void:
 	sites.clear()
 	routes = load("res://scripts/map_routes.gd").new(map_asset("_routes.json"))
 	for e in JSON.parse_string(FileAccess.get_file_as_string(map_asset("_entities.json"))):
+		if e.classname == "ambient_generic" and e.get("message","") == "ambience/cricket.wav":
+			var xyz := String(e.origin).split_floats(" ")
+			var sound := AudioStreamPlayer3D.new()
+			sound.stream = preload("res://assets/sounds/cricket.wav")
+			sound.max_distance = 35
+			sound.position = Vector3(xyz[0],xyz[2],-xyz[1])*GOLD_SRC_UNIT
+			get_node("OriginalMap").add_child(sound)
+			sound.add_to_group("arena_ambience")
+			sound.finished.connect(func(): sound.play())
 		if e.classname in ["info_player_start","info_player_deathmatch"]:
 			var xyz := String(e.origin).split_floats(" ")
 			var ang := String(e.get("angles","0 0 0")).split_floats(" ")
@@ -132,6 +145,9 @@ func _switch_arena(id: String) -> void:
 		remove_child(part)
 		part.queue_free()
 	map_id = id
+	var sky := str(menu.Arenas.MAPS[id].sky)
+	for side in ["rt","lf","bk","ft","up","dn"]:
+		map_sky.set_shader_parameter(side,load("res://assets/sky/%s%s.png" % [sky,side]))
 	_load_map()
 	_first_spawn()
 	_read_arena()
@@ -157,6 +173,7 @@ func _apply_stage() -> void:
 		menu.modes = ["duel","objective"]
 
 func return_lobby() -> void:
+	for sound in get_tree().get_nodes_in_group("arena_ambience"): sound.stop()
 	clear_round_objects()
 	for body in state_by_body:
 		if body != player:
@@ -172,7 +189,7 @@ func return_lobby() -> void:
 	camera.rotation.x = 0
 	player.velocity = Vector3.ZERO
 	if is_instance_valid(role_character): role_character.hide()
-	for control in [sight,sight_back,sight_right,weapon_icon]: control.hide()
+	for control in [sight,sight_back,sight_right,sight_top,sight_bottom,weapon_icon]: control.hide()
 	menu.lobby()
 	hud.hide()
 	banner.hide()
@@ -218,6 +235,7 @@ func start_match(selected_mode: String, id: String) -> void:
 	if phase != "lobby" or not selected_mode in menu.modes or not catalog.roles.has(id):
 		return
 	_switch_arena(menu.arena if stage.to_int() >= 8 else "cf_dust")
+	for sound in get_tree().get_nodes_in_group("arena_ambience"): sound.play()
 	mode = selected_mode
 	if menu.music: menu.music.stop()
 	local = Fighter.new(catalog,id)
@@ -243,6 +261,8 @@ func start_match(selected_mode: String, id: String) -> void:
 		add_child(bot)
 		state_by_body[bot] = Fighter.new(catalog,bot_role)
 		bot.setup(routes, catalog.roles[bot_role].model, "", rng.randi())
+		bot.use_view_cone = stage.to_int() >= 10
+		bot.ladder_volumes = ladders
 	score = {"CT":0, "T":0, "human":0, "infected":0}
 	round_number = 0
 	menu.close()
@@ -251,6 +271,7 @@ func start_match(selected_mode: String, id: String) -> void:
 	start_round()
 
 func start_round() -> void:
+	for brush in map_brushes: brush.reset_brush()
 	clear_round_objects()
 	round_number += 1
 	phase = "freeze"
@@ -451,7 +472,11 @@ func _body_action(kind: String) -> void:
 
 func _in_buy_zone(body: CharacterBody3D) -> bool:
 	var side: String = state_by_body[body].team
-	for area: AABB in buy_zones["gsg9" if side == "CT" else "anna"]:
+	var zones: Array = buy_zones["gsg9" if side == "CT" else "anna"]
+	if zones.is_empty():
+		for spawn: Dictionary in spawns[side]:
+			if body.position.distance_to(spawn.feet) <= 200 * GOLD_SRC_UNIT: return true
+	for area: AABB in zones:
 		if area.has_point(body.position + Vector3.UP * 0.9):
 			return true
 	return false
@@ -746,6 +771,50 @@ func _physics_process(delta: float) -> void:
 	_sync_ammo()
 	_update_hud()
 
+func _flash_sprite(parent: Node3D, point: Vector3, layer: int, style: int, scale_per_pixel: float) -> Sprite3D:
+	var sprite := Sprite3D.new()
+	sprite.top_level = true
+	sprite.layers = layer
+	sprite.texture = load("res://assets/effects/studio_flash%d.png" % clampi(style,1,4))
+	sprite.pixel_size = scale_per_pixel
+	sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	sprite.double_sided = true
+	sprite.no_depth_test = false
+	parent.add_child(sprite)
+	sprite.global_position = point
+	var timer := sprite.create_tween()
+	timer.tween_interval(0.045)
+	timer.tween_callback(sprite.queue_free)
+	return sprite
+
+func _view_flash(animation_name: String) -> void:
+	var data: Dictionary = muzzle_models.get(_current_model_path(), {})
+	if data.is_empty(): return
+	var events: Array = data.events.get(animation_name, [])
+	if events.is_empty(): return
+	var skeletons := viewmodel.find_children("*","Skeleton3D",true,false)
+	if skeletons.is_empty(): return
+	var skeleton := skeletons[0] as Skeleton3D
+	for event: Array in events:
+		var point: Array = data.attachments[int(event[0])]
+		var bone := skeleton.find_bone(point[0])
+		if bone < 0: continue
+		var attachment := BoneAttachment3D.new()
+		skeleton.add_child(attachment)
+		attachment.bone_idx = bone
+		var option := int(event[1])
+		var delay := float(event[3]) if event.size()>3 else 0.0
+		var sequence := attachment.create_tween()
+		sequence.tween_interval(delay)
+		sequence.tween_callback(func():
+			var flash := _flash_sprite(attachment,Vector3.ZERO,4,1+option % 10,0.0033*maxf(1.0,floorf(option/10.0)))
+			flash.top_level=false
+			flash.position=Vector3(point[1],point[2],point[3])
+			flash.rotation_degrees.z=24 if option%10==2 else 0
+		)
+		sequence.tween_interval(0.065)
+		sequence.tween_callback(attachment.queue_free)
+
 func _shoot(body: CharacterBody3D, direction: Vector3, secondary := false) -> bool:
 	var f: Fighter = state_by_body[body]
 	if f.shield_up or f.active == "c4" or interacting == body: return false
@@ -776,10 +845,14 @@ func _shoot(body: CharacterBody3D, direction: Vector3, secondary := false) -> bo
 		_play_viewmodel_animation(anim)
 		if not melee:
 			recoil_angle = minf(recoil_angle+0.65*float(w.get("nst",{}).get("recoil",1.0)),8)
-			flash_time = 0 if f.suppressed else 0.045
+			if w.slot in ["primary","secondary"]:
+				_view_flash(anim)
 			if f.zoom_level and f.active in ["awp","scout","m24"]:
 				f.zoom_level = 0
 				camera.fov = 90
+	elif not melee and w.slot in ["primary","secondary"] and not f.suppressed:
+		var flash := _flash_sprite(body,origin + direction * 0.68,1,3,0.0038)
+		if is_instance_valid(body.held): body.held.attach_flash(flash,direction)
 	var snd: Variant = w.sounds.get("secondary" if secondary else ("silenced_shoot" if f.suppressed else "shoot"),w.sounds.get("shoot",""))
 	if f.infected:
 		snd = catalog.infected.get("sounds",{}).get("shoot",snd)
@@ -822,6 +895,7 @@ func _shoot(body: CharacterBody3D, direction: Vector3, secondary := false) -> bo
 						if melee: _play_sound(body,w.sounds.get("stab" if secondary and w.slot == "melee" else "hit",""))
 				if body == player: _crosshair_feedback()
 		else:
+			if hit.collider.has_method("damage"): hit.collider.damage(w.damage)
 			if melee and not f.infected: _play_sound(body,w.sounds.get("wall",""))
 			if body == player: _place_impact(hit)
 	return true
@@ -1067,6 +1141,7 @@ func _spectate() -> void:
 			return
 
 func _tick_bots(delta: float) -> void:
+	for brush in map_brushes: brush.tick_door(delta,state_by_body)
 	for body in state_by_body:
 		if body == player: continue
 		var f: Fighter = state_by_body[body]
@@ -1131,8 +1206,10 @@ func _destination(body: CharacterBody3D) -> Vector3:
 				break
 	# Search the opposing spawn first, then cross the two sites and own spawn.
 	# Hidden enemies provide no coordinates to the route follower.
-	var patrol: Array[Vector3] = [spawns[other][(round_number-1)%spawns[other].size()].feet,
-		_site_center(0),spawns[f.team][(round_number+1)%spawns[f.team].size()].feet,_site_center(1)]
+	var patrol: Array[Vector3] = [spawns[other][(round_number-1)%spawns[other].size()].feet]
+	if not sites.is_empty(): patrol.append(_site_center(0))
+	patrol.append(spawns[f.team][(round_number+1)%spawns[f.team].size()].feet)
+	for index in range(1, sites.size()): patrol.append(_site_center(index))
 	var step := int(body.get_meta("patrol_waypoint",0))
 	var offset: Vector3 = patrol[step]-body.position
 	if Vector2(offset.x,offset.z).length() < 1.4 and absf(offset.y) < 3.0:
@@ -1282,7 +1359,7 @@ func _tick_rules(delta: float) -> void:
 			var living := tally()
 			if living.get("human",0) == 0: finish_round("infected","全员感染")
 			elif living.get("infected",0) == 0: finish_round("human","感染者全部倒下")
-			elif time_left <= 0: finish_round("human" if map_id == "de_dust2" else "infected","地图时限")
+			elif time_left <= 0: finish_round(menu.Arenas.MAPS[map_id].timeout,"地图时限")
 			if phase != "active": return
 			if bio.enabled(): bio.tick(delta)
 			for body in revive_queue.keys():
@@ -1330,21 +1407,35 @@ func say(text: String) -> void:
 func _update_hud() -> void:
 	if local == null: return
 	var seconds := device_time if device_status == "planted" else time_left
+	if stage.to_int() >= 10:
+		hud.contacts.clear()
+		for other in state_by_body:
+			if other != player and state_by_body[other].faction == local.faction and state_by_body[other].hp > 0:
+				hud.add_contact(player.to_local(other.global_position),false)
+		if mode == "objective":
+			for site in sites: hud.add_contact(player.to_local(site.get_center()),true)
+		hud.queue_redraw()
 	hud.set_weapon_state(local.clips[local.active],local.spare(),local.definition().slot not in ["melee","grenade"],_can_buy(player),ceili(seconds),local.hp,local.armor,local.cash)
 	var scoped := local.hp > 0 and local.zoom_level > 0 and sight.texture != null and not third_person_mode
 	sight.visible = scoped
 	sight_back.visible = scoped
 	sight_right.visible = scoped
+	sight_top.visible = scoped
+	sight_bottom.visible = scoped
 	weapon_overlay.visible = local.hp > 0 and not scoped and not third_person_mode
 	weapon_icon.visible = local.hp > 0 and not menu.visible and not local.infected
 	if scoped:
 		var size := get_viewport().get_visible_rect().size
-		var d := minf(size.x,size.y)
+		var d := minf(size.x,size.y) * (0.875 if local.active=="awp" else 1.0)
 		sight.size = Vector2(d,d)
 		sight.position = (size-sight.size)/2
 		sight_back.size = Vector2(sight.position.x,size.y)
 		sight_right.size = sight_back.size
 		sight_right.position = Vector2(size.x-sight_back.size.x,0)
+		sight_top.size = Vector2(d,sight.position.y)
+		sight_top.position = Vector2(sight.position.x,0)
+		sight_bottom.size = sight_top.size
+		sight_bottom.position = Vector2(sight.position.x,size.y-sight.position.y)
 	crosshair.visible = local.hp > 0 and not scoped and not third_person_mode and not menu.visible
 	var scoreline := "CT %d  :  %d T" % [score.CT,score.T]
 	if mode == "infection": scoreline = "人类 %d  :  %d 感染者" % [score.human,score.infected]
@@ -1375,6 +1466,7 @@ func _update_hud() -> void:
 		var poi := device_position if device_status in ["planted","dropped"] else _site_center(0)
 		var offset := poi-player.position
 		var angle := wrapf(rad_to_deg(atan2(-offset.x,-offset.z)-player.rotation.y),-180,180)
+		if absf(offset.y) > 2.5: hint += "　上层" if offset.y > 0 else "　下层"
 		hint += "　%s %.0fm" % ["←" if angle > 20 else ("→" if angle < -20 else "↑"),offset.length()]
 	var round_label := "%d / %d" % [round_number,menu.round_limit] if stage.to_int() >= 7 else str(round_number)
 	var text := "%s   /   第 %s 回合   /   %s\n%s" % [MODE_NAMES[mode],round_label,scoreline,hint]

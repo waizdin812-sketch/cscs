@@ -1,0 +1,45 @@
+{
+  "failures": [],
+  "outcomes": [
+    {
+      "animation": "shoot1_unsil",
+      "held_frames": 41,
+      "replay": "m4a1",
+      "spent": 7
+    },
+    {
+      "animation": "shoot1",
+      "held_frames": 36,
+      "replay": "ak47",
+      "spent": 6
+    },
+    {
+      "animation": "idle1",
+      "held_frames": 40,
+      "replay": "deagle",
+      "spent": 1
+    },
+    {
+      "animation": "shoot_right1",
+      "held_frames": 37,
+      "replay": "elite",
+      "spent": 1
+    },
+    {
+      "animation": "shoot1",
+      "held_frames": 33,
+      "replay": "awp",
+      "spent": 1
+    },
+    {
+      "animation": "midslash1",
+      "held_frames": 35,
+      "replay": "knife",
+      "spent": 0
+    }
+  ],
+  "platform": "Windows",
+  "purchases": [],
+  "section": "phase10-gallery",
+  "walks": []
+}

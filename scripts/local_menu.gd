@@ -13,6 +13,8 @@ var top := HBoxContainer.new()
 var grid := GridContainer.new()
 var info := Label.new()
 var stage := 5
+const Arenas = preload("res://scripts/arena_catalog.gd")
+
 var arena := "cf_dust"
 var round_limit := 5
 var team_size := 5
@@ -119,6 +121,10 @@ func lobby() -> void:
 	if music and not music_started:
 		music.play()
 		music_started = true
+	var arenas := []
+	for id in Arenas.MAPS:
+		if mode in Arenas.MAPS[id].modes and (stage >= 10 or id in ["cf_dust","de_dust2"]): arenas.append(id)
+	if not arena in arenas: arena = arenas[0]
 	screen = "lobby"
 	reset()
 	title.text = "本地游戏   /   " + arena
@@ -145,8 +151,8 @@ func lobby() -> void:
 		if mode == "infection" and stage >= 8:
 			_option("总人数", [4,8,16], infection_players, func(v): infection_players = v)
 		if stage >= 8:
-			_option("地图", ["cf_dust","de_dust2"], arena, func(v): arena = v; title.text = "本地游戏   /   " + arena)
-	if stage == 9 and mode == "infection" and catalog.get("bio",{}).has("custom"):
+			_option("地图", arenas, arena, func(v): arena = v; title.text = "本地游戏   /   " + arena)
+	if stage >= 9 and mode == "infection" and catalog.get("bio",{}).has("custom"):
 		var custom := OptionButton.new()
 		footer.add_child(custom)
 		var ids: Array = [""]

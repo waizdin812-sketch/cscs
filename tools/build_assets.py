@@ -181,11 +181,11 @@ def map_record(name):
     }
 
 
-def build_sky():
+def build_sky(source_dir="valve", sky="desert"):
     records = []
     for side in ("rt", "lf", "bk", "ft", "up", "dn"):
-        path = source_path(f"valve/gfx/env/desert{side}.tga")
-        output = ASSET_ROOT / "sky" / f"desert{side}.png"
+        path = source_path(f"{source_dir}/gfx/env/{sky}{side}.tga")
+        output = ASSET_ROOT / "sky" / f"{sky.lower()}{side}.png"
         output.parent.mkdir(exist_ok=True)
         with Image.open(path) as image:
             image.convert("RGB").save(output)
@@ -252,7 +252,7 @@ def build_footsteps():
 
 
 def main() -> None:
-    maps = [build_map(name) for name in ("cf_dust", "de_dust2")]
+    maps = [build_map(name) for name in ("cf_dust", "de_dust2", "de_inferno", "de_nuke", "zm_abyss")]
     model_records = build_models()
     sounds = []
     for name in ("m4a1_unsil-1", "knife_slash1", "knife_slash2", "m4a1_deploy",
@@ -264,6 +264,11 @@ def main() -> None:
         sounds.append({"source": str(source.relative_to(GAME_ROOT)), "source_sha256": sha256(source),
                        "output": str(target.relative_to(PROJECT_ROOT))})
     sounds.extend(build_footsteps())
+    source = source_path("valve/sound/ambience/cricket.wav")
+    output = ASSET_ROOT / "sounds" / source.name
+    shutil.copyfile(source, output)
+    sounds.append({"source": str(source.relative_to(GAME_ROOT)), "source_sha256": sha256(source),
+                   "output": str(output.relative_to(PROJECT_ROOT))})
     references = []
     for relative_path in SOURCE_REFERENCES:
         path = source_path(relative_path)
@@ -273,7 +278,7 @@ def main() -> None:
         "asset_policy": "Only read source files inside the adjacent original game tree. Never use /tmp as an input source.",
         "maps": maps,
         "sprites": build_sprites(),
-        "sky": build_sky(),
+        "sky": build_sky()+build_sky("cstrike","Des")+build_sky("cstrike","green"),
         "impact": build_impact(),
         "models": model_records,
         "sounds": sounds,

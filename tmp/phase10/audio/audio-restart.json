@@ -1,0 +1,12 @@
+{
+  "device": "Default",
+  "events": [
+    {
+      "level": 0.57,
+      "music": true,
+      "scene": "restart-57"
+    }
+  ],
+  "failures": [],
+  "platform": "Windows"
+}

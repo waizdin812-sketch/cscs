@@ -75,9 +75,15 @@ def main():
         entity = dict(re.findall(r'"([^"]*)"\s*"([^"]*)"', block))
         if entity:
             entities.append(entity)
+    interactive = bsp_path.stem in ("de_inferno", "de_nuke", "zm_abyss")
+    brush_faces = {}
     for entity in entities:
-        if entity.get('classname') in ('func_buyzone', 'func_bomb_target'):
+        if entity.get('model', '').startswith('*') and (interactive or entity.get('classname') in ('func_buyzone', 'func_bomb_target')):
             model = int(entity['model'][1:])
+            if interactive:
+                first, count = struct.unpack_from('<ii', lumps[14], model * 64 + 56)
+                for face in range(first, first + count):
+                    brush_faces[face] = model
             bounds = struct.unpack_from('<6f', lumps[14], model * 64)
             x0, y0, z0, x1, y1, z1 = bounds
             entity['bounds_min'] = [x0*.0254, z0*.0254, -y1*.0254]
@@ -210,7 +216,7 @@ def main():
 
     atlas = LightmapAtlas()
     grouped = {}
-    for face in faces:
+    for face_index, face in enumerate(faces):
         plane_id, side, first_edge, edge_count, texinfo_id = face[:5]
         if edge_count < 3 or texinfo_id >= len(texinfos):
             continue
@@ -233,7 +239,7 @@ def main():
             texture_coordinates.append((u, v))
         light_pixels = atlas.add(texture_coordinates, face[9], lighting)
         positions, texcoords, normals, light_uvs, indices = grouped.setdefault(
-            texture_id, ([], [], [], [], []))
+            (brush_faces.get(face_index, 0), texture_id), ([], [], [], [], []))
         x, y, z = planes[plane_id][:3]
         sign = -1 if side else 1
         normals.extend([(sign*x, sign*z, -sign*y)] * edge_count)
@@ -246,7 +252,7 @@ def main():
 
     output_root.mkdir(parents=True, exist_ok=True)
     atlas_width, atlas_height = atlas.save(output_root / f"{bsp_path.stem}_lightmap.png")
-    for texture_id, (positions, texcoords, normals, light_uvs, indices) in grouped.items():
+    for (brush, texture_id), (positions, texcoords, normals, light_uvs, indices) in grouped.items():
         primitive = dict(attributes=dict(POSITION=accessor(positions, 5126, 'VEC3', True),
                                          NORMAL=accessor(normals, 5126, 'VEC3'),
                                          TEXCOORD_0=accessor(texcoords, 5126, 'VEC2'),
@@ -254,7 +260,8 @@ def main():
                          indices=accessor([(index,) for index in indices], 5125, 'SCALAR'),
                          material=texture_id)
         mesh_id = add('meshes', dict(name=texture_names[texture_id], primitives=[primitive]))
-        node_id = add('nodes', dict(name=texture_names[texture_id], mesh=mesh_id))
+        node_name = f'brush_{brush}_{texture_id}' if brush else texture_names[texture_id]
+        node_id = add('nodes', dict(name=node_name, mesh=mesh_id))
         document['scenes'][0]['nodes'].append(node_id)
 
     output_root.mkdir(parents=True, exist_ok=True)

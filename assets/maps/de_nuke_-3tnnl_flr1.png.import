@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://bhehj7xh47fjl"
+path="res://.godot/imported/de_nuke_-3tnnl_flr1.png-aa9dc817e1132b7b2d9782d209e5cf13.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "90773298401f4cb433adb8248f9421e5"
+}
+
+[deps]
+
+source_file="res://assets/maps/de_nuke_-3tnnl_flr1.png"
+dest_files=["res://.godot/imported/de_nuke_-3tnnl_flr1.png-aa9dc817e1132b7b2d9782d209e5cf13.ctex"]
+
+[params]
+
+compress/mode=0
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=1

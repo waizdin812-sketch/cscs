@@ -1,0 +1,219 @@
+{
+  "failures": [],
+  "outcomes": [
+    {
+      "arena": "cf_dust",
+      "controlled_clocks": false,
+      "mode": "objective",
+      "reason": "目标倒计时结束",
+      "round": 1,
+      "score": {
+        "CT": 0,
+        "T": 1,
+        "human": 0,
+        "infected": 0
+      },
+      "team": "CT"
+    },
+    {
+      "arena": "cf_dust",
+      "controlled_clocks": false,
+      "mode": "objective",
+      "reason": "回合超时",
+      "round": 2,
+      "score": {
+        "CT": 1,
+        "T": 1,
+        "human": 0,
+        "infected": 0
+      },
+      "team": "CT"
+    },
+    {
+      "arena": "cf_dust",
+      "controlled_clocks": false,
+      "mode": "objective",
+      "reason": "目标倒计时结束",
+      "round": 3,
+      "score": {
+        "CT": 1,
+        "T": 2,
+        "human": 0,
+        "infected": 0
+      },
+      "team": "CT"
+    },
+    {
+      "arena": "zm_abyss",
+      "controlled_clocks": false,
+      "mode": "infection",
+      "reason": "地图时限",
+      "round": 1,
+      "score": {
+        "CT": 0,
+        "T": 0,
+        "human": 0,
+        "infected": 1
+      },
+      "team": "CT"
+    },
+    {
+      "arena": "zm_abyss",
+      "controlled_clocks": false,
+      "mode": "infection",
+      "reason": "全员感染",
+      "round": 2,
+      "score": {
+        "CT": 0,
+        "T": 0,
+        "human": 0,
+        "infected": 2
+      },
+      "team": "CT"
+    },
+    {
+      "arena": "zm_abyss",
+      "controlled_clocks": false,
+      "mode": "infection",
+      "reason": "地图时限",
+      "round": 3,
+      "score": {
+        "CT": 0,
+        "T": 0,
+        "human": 0,
+        "infected": 3
+      },
+      "team": "CT"
+    },
+    {
+      "arena": "de_nuke",
+      "controlled_clocks": false,
+      "mode": "objective",
+      "reason": "匪徒全灭",
+      "round": 1,
+      "score": {
+        "CT": 1,
+        "T": 0,
+        "human": 0,
+        "infected": 0
+      },
+      "team": "CT"
+    },
+    {
+      "arena": "de_nuke",
+      "controlled_clocks": false,
+      "mode": "objective",
+      "reason": "目标倒计时结束",
+      "round": 2,
+      "score": {
+        "CT": 1,
+        "T": 1,
+        "human": 0,
+        "infected": 0
+      },
+      "team": "CT"
+    },
+    {
+      "arena": "de_nuke",
+      "controlled_clocks": false,
+      "mode": "objective",
+      "reason": "匪徒全灭",
+      "round": 3,
+      "score": {
+        "CT": 2,
+        "T": 1,
+        "human": 0,
+        "infected": 0
+      },
+      "team": "CT"
+    },
+    {
+      "arena": "de_dust2",
+      "controlled_clocks": false,
+      "mode": "infection",
+      "reason": "感染者全部倒下",
+      "round": 1,
+      "score": {
+        "CT": 0,
+        "T": 0,
+        "human": 1,
+        "infected": 0
+      },
+      "team": "CT"
+    },
+    {
+      "arena": "de_dust2",
+      "controlled_clocks": false,
+      "mode": "infection",
+      "reason": "感染者全部倒下",
+      "round": 2,
+      "score": {
+        "CT": 0,
+        "T": 0,
+        "human": 2,
+        "infected": 0
+      },
+      "team": "CT"
+    },
+    {
+      "arena": "de_dust2",
+      "controlled_clocks": false,
+      "mode": "infection",
+      "reason": "全员感染",
+      "round": 3,
+      "score": {
+        "CT": 0,
+        "T": 0,
+        "human": 2,
+        "infected": 1
+      },
+      "team": "CT"
+    },
+    {
+      "arena": "de_inferno",
+      "controlled_clocks": false,
+      "mode": "objective",
+      "reason": "目标倒计时结束",
+      "round": 1,
+      "score": {
+        "CT": 0,
+        "T": 1,
+        "human": 0,
+        "infected": 0
+      },
+      "team": "CT"
+    },
+    {
+      "arena": "de_inferno",
+      "controlled_clocks": false,
+      "mode": "objective",
+      "reason": "目标倒计时结束",
+      "round": 2,
+      "score": {
+        "CT": 0,
+        "T": 2,
+        "human": 0,
+        "infected": 0
+      },
+      "team": "CT"
+    },
+    {
+      "arena": "de_inferno",
+      "controlled_clocks": false,
+      "mode": "objective",
+      "reason": "目标倒计时结束",
+      "round": 3,
+      "score": {
+        "CT": 0,
+        "T": 3,
+        "human": 0,
+        "infected": 0
+      },
+      "team": "CT"
+    }
+  ],
+  "platform": "Windows",
+  "purchases": [],
+  "section": "phase10-series",
+  "walks": []
+}

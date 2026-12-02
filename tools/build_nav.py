@@ -12,6 +12,15 @@ GAME = PROJECT.parent
 UNIT = 0.0254
 
 
+# These two bundled NAV files name an earlier BSP size. Pin the actual pair
+# before accepting it. Only connected, fully parsed areas are exported.
+KNOWN_PAIRS = {
+    "de_nuke": ("da22af897a1194b82584685d5bd2c839e018bda735aa39a9044fcf49db21623e",
+                "85e6386ffe33a25c2283100e36db7cb5e993cfa070924322339f48725360eeaa"),
+    "zm_abyss": ("eea56f7e463c83cba5a1d49b8b647110851a6ca4134b5afd726c371b578c66be", "b050cbf1990ac7855a2d16af5ac45278695312793175b52a8245330487f05145"),
+}
+
+
 def unpack(stream, fmt):
     return struct.unpack("<" + fmt, stream.read(struct.calcsize("<" + fmt)))
 
@@ -39,31 +48,41 @@ def read_area(stream):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("map", nargs="?", choices=("cf_dust", "de_dust2"), default="cf_dust")
+    parser.add_argument("map", nargs="?", choices=("cf_dust", "de_dust2", "de_inferno", "de_nuke", "zm_abyss"), default="cf_dust")
     name = parser.parse_args().map
     src = GAME / f"cstrike/maps/{name}.nav"
     bsp = src.with_suffix(".bsp")
     profile = GAME / "cstrike/BotProfile.db"
     dst = PROJECT / f"assets/maps/{name}_routes.json"
-    stream = io.BytesIO(src.read_bytes())
+    nav_bytes = src.read_bytes()
+    pair = (hashlib.sha256(nav_bytes).hexdigest(), hashlib.sha256(bsp.read_bytes()).hexdigest())
+    stream = io.BytesIO(nav_bytes)
     magic, version, bsp_size, places = unpack(stream, "IIIH")
-    if (magic, version, bsp_size) != (0xFEEDFACE, 5, bsp.stat().st_size):
+    if (magic, version) != (0xFEEDFACE, 5) or (bsp_size != bsp.stat().st_size and
+            pair != KNOWN_PAIRS.get(name)):
         raise ValueError("Unexpected NAV version or map size")
     for _ in range(places):
         size, = unpack(stream, "H")
         stream.read(size)
     count, = unpack(stream, "I")
     areas = [read_area(stream) for _ in range(count)]
-    if stream.read():
+    trailing = len(stream.read())
+    if trailing and (pair != KNOWN_PAIRS["de_nuke"] or trailing != 29756):
         raise ValueError("Unparsed navigation data")
     ids = {row[0] for row in areas}
     if len(ids) != count or any(set(row[-1]) - ids for row in areas):
         raise ValueError("Duplicate area ID or broken link")
+    # Both drops enter narrow crouch vents. The standing capsule stalls on
+    # the upper floor; the same bundled NAV has a traversable ramp route.
+    excluded = [(2271, 2030), (2399, 2038)] if pair == KNOWN_PAIRS["de_nuke"] else []
+    by_id = {row[0]: row for row in areas}
+    for start, end in excluded:
+        by_id[start][-1].remove(end)
     dst.write_text(json.dumps(areas, separators=(",", ":")), encoding="utf-8")
     sources = [src, bsp, profile]
     manifest = {"sources": {str(p.relative_to(GAME)): hashlib.sha256(p.read_bytes()).hexdigest() for p in sources},
                 "output": str(dst.relative_to(PROJECT)), "output_sha256": hashlib.sha256(dst.read_bytes()).hexdigest(),
-                "version": version, "areas": count, "links": sum(len(row[-1]) for row in areas)}
+                "excluded_standing_links": excluded, "trailing_bytes": trailing, "nav_bsp_size": bsp_size, "actual_bsp_size": bsp.stat().st_size, "version": version, "areas": count, "links": sum(len(row[-1]) for row in areas)}
     dst.with_name(f"{name}_routes_manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     print(manifest)
 

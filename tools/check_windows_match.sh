@@ -23,7 +23,7 @@ main() {
             resolution=640x360
             capture=()
             display=(--headless)
-            if [[ $section == gallery || $section == series-gallery || $section == bio-gallery || $section == catalog-gallery || $section == profile6 || $section == profile7 ]]; then
+            if [[ $section == phase10-routes || $section == phase10-guns || $section == phase10-gallery || $section == gallery || $section == series-gallery || $section == bio-gallery || $section == catalog-gallery || $section == profile6 || $section == profile7 ]]; then
                 resolution=1280x720
                 capture=(--screenshots)
                 display=()
@@ -36,6 +36,7 @@ main() {
             output=Z:/evidence
             program=/game/CSCS.exe
             case $section in
+                phase10-*) driver=Z:/phase10.gd ;;
                 catalog-gallery) driver=Z:/gallery.gd ;;
                 series|series-gallery) driver=Z:/series.gd ;;
                 roster6) driver=Z:/roster.gd; program=/game/CSCS-Phase6.exe; output=Z:/evidence/phase6/roster.json ;;
@@ -72,17 +73,24 @@ main() {
     python "$project/tools/check_windows_package.py" "$exe"
     if [[ $# -eq 0 ]]; then set -- boot profile6 profile7 profile8 profile9 roster6 guns gear aux rules kit bio-control bio-normal series series-gallery; fi
     for section in "$@"; do
-        case "$section" in boot|gallery|roles|guns|gear|rules|aux|kit|infection-ai|bio-revive|entry|series|series-gallery|bio-control|bio-normal|bio-gallery|catalog-gallery|roster6|profile[6789]|all) ;; *) echo "Unknown section $section" >&2; exit 2;; esac
+        case "$section" in phase10-series|phase10-gallery|phase10-guns|phase10-routes|boot|gallery|roles|guns|gear|rules|aux|kit|infection-ai|bio-revive|entry|series|series-gallery|bio-control|bio-normal|bio-gallery|catalog-gallery|roster6|profile[6789]|all) ;; *) echo "Unknown section $section" >&2; exit 2;; esac
     done
     hash=$(sha256sum "$exe" | cut -d' ' -f1)
     run_id="windows-${hash:0:12}-$(date -u +%Y%m%dT%H%M%SZ)-$$"
     bindings=()
-    for phase in phase3 phase4 phase5 phase6 phase7 phase8 phase9; do
-        dir="$project/tmp/$phase/$run_id"
-        mkdir -p "$dir"
-        bindings+=(--bind "$dir" "/evidence/$phase")
-    done
-    log="$project/tmp/phase9/$run_id"
+    if [[ $1 == phase10-* ]]; then
+        log="$project/tmp/phase10/$run_id"
+        mkdir -p "$log"
+        cp "$project/tests/phase10_test.gd" "$log/phase10.gd"
+        bindings+=(--bind "$log" /evidence/phase9 --ro-bind "$log/phase10.gd" /phase10.gd --ro-bind "$log/series.gd" /series_test.gd)
+    else
+        for phase in phase3 phase4 phase5 phase6 phase7 phase8 phase9; do
+            dir="$project/tmp/$phase/$run_id"
+            mkdir -p "$dir"
+            bindings+=(--bind "$dir" "/evidence/$phase")
+        done
+        log="$project/tmp/phase9/$run_id"
+    fi
     cp "${CSCS_WINDOWS_DRIVER:-$project/tests/match_test.gd}" "$log/driver.gd"
     cp "${BASH_SOURCE[0]}" "$log/runner.sh"
     for stage in 6 7 8 9; do bindings+=(--ro-bind "$exe" "/game/CSCS-Phase$stage.exe"); done

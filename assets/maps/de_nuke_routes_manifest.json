@@ -1,0 +1,25 @@
+{
+  "sources": {
+    "cstrike/maps/de_nuke.nav": "da22af897a1194b82584685d5bd2c839e018bda735aa39a9044fcf49db21623e",
+    "cstrike/maps/de_nuke.bsp": "85e6386ffe33a25c2283100e36db7cb5e993cfa070924322339f48725360eeaa",
+    "cstrike/BotProfile.db": "390179a843d2ed1b82a0994c6720205c14bebb0553ae720f7116842573e27ed8"
+  },
+  "output": "assets/maps/de_nuke_routes.json",
+  "output_sha256": "b7875afd6e3fa93bea4b1049e43d1e31fc5c198135b86a8886d240f20f5d89d5",
+  "excluded_standing_links": [
+    [
+      2271,
+      2030
+    ],
+    [
+      2399,
+      2038
+    ]
+  ],
+  "trailing_bytes": 29756,
+  "nav_bsp_size": 2036392,
+  "actual_bsp_size": 2021352,
+  "version": 5,
+  "areas": 749,
+  "links": 2495
+}

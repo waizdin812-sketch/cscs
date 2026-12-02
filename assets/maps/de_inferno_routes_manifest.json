@@ -1,0 +1,12 @@
+{
+  "sources": {
+    "cstrike/maps/de_inferno.nav": "104166ae77e366f0b5d66ce09ae7c28f12914b7156cc5c00afd000b624b8a2f1",
+    "cstrike/maps/de_inferno.bsp": "d5dcf0aa4d36a0d446ed22e45b841ebc0b9e9d6c8d73b0151ba0d75afd908d5b",
+    "cstrike/BotProfile.db": "390179a843d2ed1b82a0994c6720205c14bebb0553ae720f7116842573e27ed8"
+  },
+  "output": "assets/maps/de_inferno_routes.json",
+  "output_sha256": "62b871b340f711a7a77333565df964c2b913a013f63e53ba247c5139a4df9f61",
+  "version": 5,
+  "areas": 663,
+  "links": 2325
+}

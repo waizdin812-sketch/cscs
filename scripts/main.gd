@@ -153,12 +153,14 @@ func _bind_key(action: StringName, key: Key) -> void:
 	InputMap.action_add_event(action, event)
 
 
+var map_sky := ShaderMaterial.new()
+
 func _setup_environment() -> void:
 	var environment := WorldEnvironment.new()
 	var environment_data := Environment.new()
 	environment_data.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
-	var sky_material := ShaderMaterial.new()
+	var sky_material := map_sky
 	sky_material.shader = preload("res://scripts/goldsrc_sky.gdshader")
 	for side in ["rt", "lf", "bk", "ft", "up", "dn"]:
 		sky_material.set_shader_parameter(side, load("res://assets/sky/desert%s.png" % side))
@@ -177,6 +179,9 @@ func _setup_environment() -> void:
 	add_child(sun)
 
 
+var map_brushes: Array[StaticBody3D] = []
+var ladders: Array[AABB] = []
+
 func _load_map() -> void:
 	var map_scene := load(map_asset(".glb")) as PackedScene
 	if map_scene == null:
@@ -194,6 +199,35 @@ func _load_map() -> void:
 			material.set_shader_parameter("diffuse_map", source.albedo_texture)
 			material.set_shader_parameter("light_map", load(map_asset("_lightmap.png")))
 			mesh.set_surface_override_material(surface, material)
+	map_brushes.clear()
+	ladders.clear()
+	var brushes := {}
+	for entity in JSON.parse_string(FileAccess.get_file_as_string(map_asset("_entities.json"))):
+		if not entity.has("bounds_min") or not entity.has("model"): continue
+		var key := str(entity.model).trim_prefix("*")
+		brushes[key] = entity
+		if entity.classname == "func_ladder":
+			var lo: Array = entity.bounds_min
+			var hi: Array = entity.bounds_max
+			ladders.append(AABB(Vector3(lo[0],lo[1],lo[2]),Vector3(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2])).grow(0.4))
+	var bodies := {}
+	for mesh: MeshInstance3D in map_root.find_children("brush_*","MeshInstance3D",true,false):
+		var key := str(mesh.name).get_slice("_",1)
+		var entity: Dictionary = brushes[key]
+		if entity.classname in ["func_door","func_door_rotating","func_breakable"]:
+			if not bodies.has(key):
+				var body := preload("res://scripts/map_brush.gd").new()
+				map_root.add_child(body)
+				body.configure(entity)
+				bodies[key] = body
+				map_brushes.append(body)
+			mesh.reparent(bodies[key],false)
+			var collider := CollisionShape3D.new()
+			collider.shape = mesh.mesh.create_trimesh_shape()
+			bodies[key].add_child(collider)
+		elif entity.classname in ["func_ladder","func_illusionary","func_water"] or str(entity.classname).begins_with("trigger_"):
+			mesh.set_meta("non_solid",true)
+			if entity.classname == "func_ladder" or str(entity.classname).begins_with("trigger_"): mesh.hide()
 	var collision_faces := PackedVector3Array()
 	_collect_collision_faces(map_root, collision_faces)
 	if collision_faces.size() >= 3:
@@ -210,6 +244,7 @@ func _load_map() -> void:
 
 
 func _collect_collision_faces(node: Node, faces: PackedVector3Array) -> void:
+	if node is StaticBody3D or node.has_meta("non_solid"): return
 	if node is MeshInstance3D and node.mesh != null:
 		var mesh_faces: PackedVector3Array = node.mesh.get_faces()
 		var mesh_transform := (node as MeshInstance3D).global_transform
@@ -357,6 +392,10 @@ func _update_movement(delta: float) -> void:
 	var motion := Vector3(player.velocity.x, 0.0, player.velocity.z) * delta
 	if player.is_on_floor() and player.velocity.y <= 0 and not motion.is_zero_approx():
 		_step_up(motion)
+	for ladder in ladders:
+		if ladder.has_point(player.position+Vector3.UP) and not motion.is_zero_approx():
+			player.velocity.y = 2.5 if camera.rotation.x > -0.4 else -2.5
+			break
 	player.move_and_slide()
 	_update_role_animation(input.length_squared() > 0.01)
 
@@ -506,7 +545,7 @@ func _equip_current_weapon(draw_animation: String) -> void:
 	if viewmodel_animation != null:
 		if weapon == "m4a1" and viewmodel_animation.has_animation("draw_unsil"):
 			_attach_rifle_sounds()
-			_attach_muzzle_flash()
+			if _is_practice(): _attach_muzzle_flash()
 		viewmodel_animation.animation_finished.connect(_on_viewmodel_animation_finished)
 	_play_viewmodel_animation(draw_animation)
 

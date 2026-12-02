@@ -1,0 +1,14 @@
+{
+  "sources": {
+    "cstrike/maps/zm_abyss.nav": "eea56f7e463c83cba5a1d49b8b647110851a6ca4134b5afd726c371b578c66be",
+    "cstrike/maps/zm_abyss.bsp": "b050cbf1990ac7855a2d16af5ac45278695312793175b52a8245330487f05145",
+    "cstrike/BotProfile.db": "390179a843d2ed1b82a0994c6720205c14bebb0553ae720f7116842573e27ed8"
+  },
+  "output": "assets/maps/zm_abyss_routes.json",
+  "output_sha256": "59b6e62147a61930060b58ab8d67f3952b69b137c544f1ffcbe10903a64de67b",
+  "nav_bsp_size": 2692276,
+  "actual_bsp_size": 2861044,
+  "version": 5,
+  "areas": 896,
+  "links": 3218
+}

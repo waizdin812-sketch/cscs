@@ -1,6 +1,6 @@
 # CSCS 离线 FPS 重建
 
-在 64 位 Windows 上双击 [CSCS.exe](build/windows-x64/CSCS.exe)。选择模式、阵营和角色，设定局数后点击“开始比赛”。爆破可选 2 对 2 或 5 对 5，生化Ⅲ可选 4、8 或 16 人，其余位置由本机 AI 填充。第八阶段起可在 `cf_dust` 与 `de_dust2` 间切换。在 `de_dust2` 的生化比赛中可寻找地图补给箱。EXE 内嵌地图、角色、武器、音频与中文字体。
+在 64 位 Windows 上双击 [CSCS.exe](build/windows-x64/CSCS.exe)。选择模式、阵营和角色，设定局数后点击“开始比赛”。爆破可选 2 对 2 或 5 对 5，生化Ⅲ可选 4、8 或 16 人，其余位置由本机 AI 填充。第十阶段共五张地图。爆破支持 `cf_dust`、`de_dust2`、`de_inferno`、`de_nuke`，生化Ⅲ支持 `cf_dust`、`de_dust2`、`zm_abyss`。在 `de_dust2` 的生化比赛中可寻找地图补给箱。EXE 内嵌地图、角色、武器、音频与中文字体。
 
 ## 操作
 
@@ -32,6 +32,7 @@
 | [第七阶段](build/milestones/CSCS-Phase7.exe) | 扩充局内商店，5 对 5 爆破，可选比赛局数与整场结算 |
 | [第八阶段](build/milestones/CSCS-Phase8.exe) | 生化Ⅲ六类感染者、人数决定的英雄与首名感染者、地图补给 |
 | [第九阶段](build/milestones/CSCS-Phase9.exe) | 完整离线入口，包含生化自定义身份 |
+| [第十阶段](build/milestones/CSCS-Phase10.exe) | 五图大厅、可交互地图实体和逐枪开火效果 |
 
 第六至九阶段的试玩入口共用同一份游戏程序，入口文件名选择角色名单和开放模式。单独复制阶段 EXE 时保留文件名。也可用启动参数选择同一入口，例如 `CSCS.exe -- --stage=4`。
 
@@ -44,12 +45,15 @@ python tools/build_assets.py
 python tools/build_catalog.py
 python tools/build_nav.py cf_dust
 python tools/build_nav.py de_dust2
+for map in de_inferno de_nuke zm_abyss; do python tools/build_nav.py "$map"; done
+python tools/build_muzzles.py
 python tools/build_catalog.py --verify
 godot --headless --editor --import
 godot --path .
-godot --headless --export-release "Windows Desktop" build/windows-x64/CSCS.exe
-python tools/check_windows_package.py build/windows-x64/CSCS.exe
-python tools/publish_windows.py build/windows-x64/CSCS.exe
+mkdir -p build/phase10
+godot --headless --export-release "Windows Desktop" build/phase10/CSCS.exe
+python tools/check_windows_package.py build/phase10/CSCS.exe
+python tools/publish_windows.py build/phase10/CSCS.exe
 ```
 
 转换器以只读方式打开相邻原游戏目录，将结果写入本工程。地图、模型、配置和音效的来源可查 [第一阶段素材清单](assets/source_manifest.json)、[扩充素材清单](assets/catalog_sources.json) 和 [NAV 清单](assets/maps/cf_dust_routes_manifest.json)。菜单使用单独随包的 Noto Sans SC 字体。[字体许可证](assets/ui/OFL.txt)
@@ -57,6 +61,8 @@ python tools/publish_windows.py build/windows-x64/CSCS.exe
 局内物品共 106 把主副枪、10 件近战、16 件投掷物及 C4。僵尸手雷要求感染者身份。扩展型号的价格、资源复用和未确认线索见[逐件目录](第六至九阶段装备总表.csv)及[候选去重说明](第六至九阶段装备候选去重.md)。角色、武器、感染形态和辅助装备的画面见[逐项截图索引](tmp/第六至九阶段截图索引.md)。
 
 ## 验证与差距
+
+第十阶段的五图配置、原版对照、Wine 回归和已知差异见[第十阶段实现与验收](第十阶段实现与验收.md)。
 
 第六至九阶段的 Windows 构建散列、54 人逐角数据、商店实测、跨模式比赛和录音见[实现与验收记录](第六至九阶段实现与验收.md)。
 

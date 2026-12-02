@@ -15,7 +15,7 @@ func configure(match_node, settings: Dictionary) -> void:
 	data = settings
 
 func enabled() -> bool:
-	return game != null and game.mode == "infection" and game.stage in ["8","9"] and not data.is_empty()
+	return game != null and game.mode == "infection" and game.stage.to_int() >= 8 and not data.is_empty()
 
 func reset() -> void:
 	announced_second = 0
@@ -27,7 +27,7 @@ func reset() -> void:
 	supply_clock = 0
 
 func custom_mode() -> bool:
-	return enabled() and game.stage == "9" and game.menu.custom_identity != ""
+	return enabled() and game.stage.to_int() >= 9 and game.menu.custom_identity != ""
 
 func entry(f) -> Dictionary:
 	if f.custom_id == "survivor": return game.catalog.roles[f.custom_model]

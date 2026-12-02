@@ -1,0 +1,2790 @@
+[
+  {
+    "sounds": "1",
+    "wad": "f:\\counterstrike\\cstrike\\chateau.wad;f:\\counterstrike\\cstrike\\corvette.wad;f:\\counterstrike\\cstrike\\cs_bdog.wad;f:\\counterstrike\\cstrike\\cs_clan1_mill.wad;f:\\counterstrike\\cstrike\\cs_havana.wad;f:\\counterstrike\\cstrike\\cs_office.wad;f:\\counterstrike\\cstrike\\cstrike.wad;f:\\counterstrike\\cstrike\\de_airstrip.wad;f:\\counterstrike\\cstrike\\de_aztec.wad;f:\\counterstrike\\cstrike\\de_piranesi.wad;f:\\counterstrike\\cstrike\\decals.wad;f:\\counterstrike\\cstrike\\freon.wad;f:\\counterstrike\\cstrike\\gbx2.wad;f:\\counterstrike\\cstrike\\halflife.wad;f:\\counterstrike\\cstrike\\liquids.wad;f:\\counterstrike\\cstrike\\ns-yama.wad;f:\\counterstrike\\cstrike\\ns.wad;f:\\counterstrike\\cstrike\\op4ctf.wad;f:\\counterstrike\\cstrike\\tfc.wad;f:\\counterstrike\\cstrike\\tfc2.wad;f:\\counterstrike\\cstrike\\wall_lab.wad;f:\\counterstrike\\cstrike\\xeno.wad;",
+    "mapversion": "220",
+    "MaxRange": "8000",
+    "skyname": "green",
+    "classname": "worldspawn"
+  },
+  {
+    "model": "*1",
+    "skin": "-1",
+    "spawnflags": "0",
+    "renderamt": "255",
+    "rendermode": "4",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      4.7752,
+      4.876799999999999,
+      -6.5024
+    ],
+    "bounds_max": [
+      4.876799999999999,
+      5.6895999999999995,
+      -0.1016
+    ]
+  },
+  {
+    "model": "*2",
+    "skin": "-1",
+    "spawnflags": "0",
+    "renderamt": "255",
+    "rendermode": "4",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      -3.1496,
+      4.876799999999999,
+      -0.1016
+    ],
+    "bounds_max": [
+      4.876799999999999,
+      5.6895999999999995,
+      -0.0
+    ]
+  },
+  {
+    "model": "*3",
+    "renderamt": "255",
+    "rendermode": "4",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      -3.2512,
+      4.876799999999999,
+      -1.6256
+    ],
+    "bounds_max": [
+      -3.1496,
+      5.6895999999999995,
+      -0.0
+    ]
+  },
+  {
+    "model": "*4",
+    "skin": "-1",
+    "rendermode": "4",
+    "renderamt": "255",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      2.8194,
+      7.0104,
+      -6.5024
+    ],
+    "bounds_max": [
+      7.3152,
+      9.2456,
+      -2.0065999999999997
+    ]
+  },
+  {
+    "model": "*5",
+    "renderamt": "255",
+    "rendermode": "4",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      -16.256,
+      4.876799999999999,
+      7.416799999999999
+    ],
+    "bounds_max": [
+      -16.1544,
+      5.6895999999999995,
+      13.817599999999999
+    ]
+  },
+  {
+    "model": "*6",
+    "renderamt": "255",
+    "rendermode": "4",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      -16.256,
+      4.876799999999999,
+      7.3152
+    ],
+    "bounds_max": [
+      -14.6304,
+      5.6895999999999995,
+      7.416799999999999
+    ]
+  },
+  {
+    "model": "*7",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      -16.1544,
+      4.876799999999999,
+      7.416799999999999
+    ],
+    "bounds_max": [
+      -16.052799999999998,
+      8.128,
+      7.5184
+    ]
+  },
+  {
+    "model": "*8",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      -16.1544,
+      4.876799999999999,
+      12.242799999999999
+    ],
+    "bounds_max": [
+      -16.052799999999998,
+      8.128,
+      12.3444
+    ]
+  },
+  {
+    "model": "*9",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      -21.2344,
+      1.6256,
+      3.302
+    ],
+    "bounds_max": [
+      -21.1836,
+      2.4383999999999997,
+      3.3528
+    ]
+  },
+  {
+    "model": "*10",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      -21.2344,
+      1.6256,
+      6.6548
+    ],
+    "bounds_max": [
+      -21.1836,
+      2.4383999999999997,
+      6.7056
+    ]
+  },
+  {
+    "model": "*11",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      -21.2344,
+      2.3876,
+      3.3528
+    ],
+    "bounds_max": [
+      -21.1836,
+      2.4383999999999997,
+      6.6548
+    ]
+  },
+  {
+    "model": "*12",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      -21.2344,
+      1.6256,
+      4.9784
+    ],
+    "bounds_max": [
+      -21.1836,
+      2.4383999999999997,
+      5.0291999999999994
+    ]
+  },
+  {
+    "model": "*13",
+    "skin": "-1",
+    "renderamt": "255",
+    "rendermode": "4",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      24.384,
+      6.5531999999999995,
+      0.0508
+    ],
+    "bounds_max": [
+      24.5872,
+      8.9408,
+      6.0451999999999995
+    ]
+  },
+  {
+    "model": "*14",
+    "spawnflags": "0",
+    "skin": "-1",
+    "rendermode": "4",
+    "renderamt": "255",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      -0.1016,
+      7.3152,
+      -23.571199999999997
+    ],
+    "bounds_max": [
+      0.0,
+      8.128,
+      -19.1008
+    ]
+  },
+  {
+    "model": "*15",
+    "renderamt": "255",
+    "rendermode": "4",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      -0.0,
+      2.4383999999999997,
+      -23.368
+    ],
+    "bounds_max": [
+      0.8128,
+      8.128,
+      -22.5552
+    ]
+  },
+  {
+    "model": "*16",
+    "renderamt": "255",
+    "rendermode": "4",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      62.5856,
+      4.064,
+      -3.9623999999999997
+    ],
+    "bounds_max": [
+      62.636399999999995,
+      6.8072,
+      -0.9144
+    ]
+  },
+  {
+    "model": "*17",
+    "renderamt": "255",
+    "rendermode": "4",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      62.5856,
+      4.064,
+      -7.2136
+    ],
+    "bounds_max": [
+      62.636399999999995,
+      6.8072,
+      -4.1655999999999995
+    ]
+  },
+  {
+    "model": "*18",
+    "renderamt": "255",
+    "rendermode": "4",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      62.5856,
+      4.064,
+      -10.4648
+    ],
+    "bounds_max": [
+      62.636399999999995,
+      6.8072,
+      -7.416799999999999
+    ]
+  },
+  {
+    "model": "*19",
+    "renderamt": "255",
+    "rendermode": "4",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      62.5856,
+      4.064,
+      -13.716
+    ],
+    "bounds_max": [
+      62.636399999999995,
+      6.8072,
+      -10.668
+    ]
+  },
+  {
+    "model": "*20",
+    "rendermode": "4",
+    "renderamt": "255",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      62.2808,
+      6.8072,
+      -3.9623999999999997
+    ],
+    "bounds_max": [
+      62.636399999999995,
+      7.3152,
+      -0.9144
+    ]
+  },
+  {
+    "model": "*21",
+    "rendermode": "4",
+    "renderamt": "255",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      62.2808,
+      6.8072,
+      -7.2136
+    ],
+    "bounds_max": [
+      62.636399999999995,
+      7.3152,
+      -4.1655999999999995
+    ]
+  },
+  {
+    "model": "*22",
+    "rendermode": "4",
+    "renderamt": "255",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      62.2808,
+      6.8072,
+      -10.4648
+    ],
+    "bounds_max": [
+      62.636399999999995,
+      7.3152,
+      -7.416799999999999
+    ]
+  },
+  {
+    "model": "*23",
+    "rendermode": "4",
+    "renderamt": "255",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      62.2808,
+      6.8072,
+      -13.716
+    ],
+    "bounds_max": [
+      62.636399999999995,
+      7.3152,
+      -10.668
+    ]
+  },
+  {
+    "model": "*24",
+    "renderamt": "255",
+    "rendermode": "4",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      62.8904,
+      4.064,
+      -0.6604
+    ],
+    "bounds_max": [
+      65.9384,
+      6.8072,
+      -0.6095999999999999
+    ]
+  },
+  {
+    "model": "*25",
+    "rendermode": "4",
+    "renderamt": "255",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      62.8904,
+      6.8072,
+      -0.6604
+    ],
+    "bounds_max": [
+      65.9384,
+      7.3152,
+      -0.30479999999999996
+    ]
+  },
+  {
+    "model": "*26",
+    "renderamt": "255",
+    "rendermode": "4",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      66.1416,
+      4.064,
+      -0.6604
+    ],
+    "bounds_max": [
+      68.2752,
+      6.8072,
+      -0.6095999999999999
+    ]
+  },
+  {
+    "model": "*27",
+    "rendermode": "4",
+    "renderamt": "255",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      66.1416,
+      6.8072,
+      -0.6604
+    ],
+    "bounds_max": [
+      68.2752,
+      7.3152,
+      -0.30479999999999996
+    ]
+  },
+  {
+    "model": "*28",
+    "rendermode": "4",
+    "renderamt": "255",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      62.2808,
+      6.8072,
+      -0.7111999999999999
+    ],
+    "bounds_max": [
+      62.636399999999995,
+      7.3152,
+      -0.30479999999999996
+    ]
+  },
+  {
+    "model": "*29",
+    "rendermode": "4",
+    "renderamt": "255",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      62.2808,
+      6.8072,
+      -0.6604
+    ],
+    "bounds_max": [
+      62.6872,
+      7.3152,
+      -0.30479999999999996
+    ]
+  },
+  {
+    "model": "*30",
+    "renderamt": "255",
+    "rendermode": "4",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      62.5856,
+      4.064,
+      -16.9672
+    ],
+    "bounds_max": [
+      62.636399999999995,
+      6.8072,
+      -13.9192
+    ]
+  },
+  {
+    "model": "*31",
+    "rendermode": "4",
+    "renderamt": "255",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      62.2808,
+      6.8072,
+      -16.9672
+    ],
+    "bounds_max": [
+      62.636399999999995,
+      7.3152,
+      -13.9192
+    ]
+  },
+  {
+    "model": "*32",
+    "renderamt": "255",
+    "rendermode": "4",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      62.560199999999995,
+      5.4864,
+      -2.032
+    ],
+    "bounds_max": [
+      62.5856,
+      6.5024,
+      -1.2191999999999998
+    ]
+  },
+  {
+    "model": "*33",
+    "rendermode": "4",
+    "renderamt": "255",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      48.768,
+      8.0772,
+      -17.8816
+    ],
+    "bounds_max": [
+      54.864,
+      8.128,
+      -4.876799999999999
+    ]
+  },
+  {
+    "model": "*34",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      45.516799999999996,
+      8.026399999999999,
+      -18.288
+    ],
+    "bounds_max": [
+      55.270399999999995,
+      8.128,
+      -4.4704
+    ]
+  },
+  {
+    "model": "*35",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      62.179199999999994,
+      4.064,
+      -17.0688
+    ],
+    "bounds_max": [
+      66.1416,
+      7.3152,
+      -0.2032
+    ]
+  },
+  {
+    "model": "*36",
+    "spawnflags": "0",
+    "skin": "-1",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      63.398399999999995,
+      4.064,
+      -17.0688
+    ],
+    "bounds_max": [
+      68.2752,
+      9.9568,
+      -0.8128
+    ]
+  },
+  {
+    "model": "*37",
+    "rendermode": "4",
+    "renderamt": "255",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      32.9184,
+      8.0772,
+      -31.699199999999998
+    ],
+    "bounds_max": [
+      41.0464,
+      8.128,
+      -25.1968
+    ]
+  },
+  {
+    "model": "*38",
+    "rendermode": "4",
+    "renderamt": "255",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      32.9184,
+      8.0772,
+      -24.790399999999998
+    ],
+    "bounds_max": [
+      41.0464,
+      8.128,
+      -19.9136
+    ]
+  },
+  {
+    "model": "*39",
+    "rendermode": "4",
+    "renderamt": "255",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      41.452799999999996,
+      8.0772,
+      -31.699199999999998
+    ],
+    "bounds_max": [
+      47.142399999999995,
+      8.128,
+      -25.1968
+    ]
+  },
+  {
+    "model": "*40",
+    "rendermode": "4",
+    "renderamt": "255",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      47.5488,
+      8.0772,
+      -31.699199999999998
+    ],
+    "bounds_max": [
+      50.8,
+      8.128,
+      -25.1968
+    ]
+  },
+  {
+    "model": "*41",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      50.8,
+      8.026399999999999,
+      -31.699199999999998
+    ],
+    "bounds_max": [
+      51.206399999999995,
+      8.128,
+      -25.1968
+    ]
+  },
+  {
+    "model": "*42",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      47.142399999999995,
+      8.026399999999999,
+      -31.699199999999998
+    ],
+    "bounds_max": [
+      47.5488,
+      8.128,
+      -25.1968
+    ]
+  },
+  {
+    "model": "*43",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      41.0464,
+      8.026399999999999,
+      -31.699199999999998
+    ],
+    "bounds_max": [
+      41.452799999999996,
+      8.128,
+      -25.1968
+    ]
+  },
+  {
+    "model": "*44",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      32.9184,
+      8.026399999999999,
+      -25.1968
+    ],
+    "bounds_max": [
+      41.0464,
+      8.128,
+      -24.790399999999998
+    ]
+  },
+  {
+    "model": "*45",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      32.9184,
+      8.026399999999999,
+      -19.9136
+    ],
+    "bounds_max": [
+      41.0464,
+      8.128,
+      -19.507199999999997
+    ]
+  },
+  {
+    "origin": "1736 16 384",
+    "_fade": "1.0",
+    "pitch": "-60",
+    "_light": "255 255 128 115",
+    "angles": "0 270 0",
+    "classname": "light_environment"
+  },
+  {
+    "origin": "-752 496 384",
+    "_fade": "1.0",
+    "pitch": "-60",
+    "_light": "255 255 128 115",
+    "angles": "0 270 0",
+    "classname": "light_environment"
+  },
+  {
+    "origin": "-64 -136 384",
+    "_fade": "1.0",
+    "pitch": "-60",
+    "_light": "255 255 128 115",
+    "angles": "0 270 0",
+    "classname": "light_environment"
+  },
+  {
+    "model": "*46",
+    "spawnflags": "0",
+    "skin": "-1",
+    "renderamt": "255",
+    "rendermode": "4",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      -16.052799999999998,
+      4.876799999999999,
+      -7.7216
+    ],
+    "bounds_max": [
+      -6.5024,
+      5.6895999999999995,
+      -7.62
+    ]
+  },
+  {
+    "model": "*47",
+    "skin": "-1",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      -16.052799999999998,
+      6.5024,
+      -10.16
+    ],
+    "bounds_max": [
+      0.2032,
+      6.908799999999999,
+      15.849599999999999
+    ]
+  },
+  {
+    "model": "*48",
+    "renderamt": "255",
+    "rendermode": "4",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      -35.6616,
+      4.064,
+      -3.2512
+    ],
+    "bounds_max": [
+      -35.559999999999995,
+      4.876799999999999,
+      12.395199999999999
+    ]
+  },
+  {
+    "model": "*49",
+    "renderamt": "255",
+    "rendermode": "4",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      -35.1536,
+      4.064,
+      12.801599999999999
+    ],
+    "bounds_max": [
+      -29.2608,
+      4.876799999999999,
+      12.9032
+    ]
+  },
+  {
+    "model": "*50",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      -31.9024,
+      2.4383999999999997,
+      -3.4543999999999997
+    ],
+    "bounds_max": [
+      -31.699199999999998,
+      2.8447999999999998,
+      -3.2512
+    ]
+  },
+  {
+    "model": "*51",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      -29.464,
+      2.4383999999999997,
+      -9.753599999999999
+    ],
+    "bounds_max": [
+      -29.2608,
+      2.8447999999999998,
+      -9.5504
+    ]
+  },
+  {
+    "model": "*52",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      -31.089599999999997,
+      2.4383999999999997,
+      -16.256
+    ],
+    "bounds_max": [
+      -30.8864,
+      2.8447999999999998,
+      -16.052799999999998
+    ]
+  },
+  {
+    "model": "*53",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      67.056,
+      2.032,
+      -63.398399999999995
+    ],
+    "bounds_max": [
+      69.088,
+      6.908799999999999,
+      -44.704
+    ]
+  },
+  {
+    "model": "*54",
+    "renderamt": "255",
+    "rendermode": "4",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      66.2432,
+      2.032,
+      -60.1472
+    ],
+    "bounds_max": [
+      66.5988,
+      5.2832,
+      -44.0944
+    ]
+  },
+  {
+    "model": "*55",
+    "rendermode": "4",
+    "renderamt": "255",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      66.2432,
+      2.032,
+      -63.398399999999995
+    ],
+    "bounds_max": [
+      66.5988,
+      5.2832,
+      -60.3504
+    ]
+  },
+  {
+    "model": "*56",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      66.1416,
+      2.032,
+      -63.6016
+    ],
+    "bounds_max": [
+      66.64959999999999,
+      5.2832,
+      -43.8912
+    ]
+  },
+  {
+    "origin": "2400 2208 128",
+    "angles": "0 180 0",
+    "classname": "info_player_start"
+  },
+  {
+    "origin": "2400 2352 128",
+    "angles": "0 180 0",
+    "classname": "info_player_start"
+  },
+  {
+    "origin": "2304 2016 128",
+    "angles": "0 180 0",
+    "classname": "info_player_start"
+  },
+  {
+    "origin": "2400 2464 128",
+    "angles": "0 180 0",
+    "classname": "info_player_start"
+  },
+  {
+    "origin": "2304 1904 128",
+    "angles": "0 180 0",
+    "classname": "info_player_start"
+  },
+  {
+    "origin": "2256 2464 128",
+    "angles": "0 180 0",
+    "classname": "info_player_start"
+  },
+  {
+    "origin": "2512 2352 128",
+    "angles": "0 180 0",
+    "classname": "info_player_start"
+  },
+  {
+    "origin": "2512 2208 128",
+    "angles": "0 180 0",
+    "classname": "info_player_start"
+  },
+  {
+    "origin": "2416 2112 128",
+    "angles": "0 180 0",
+    "classname": "info_player_start"
+  },
+  {
+    "origin": "2416 1968 128",
+    "angles": "0 180 0",
+    "classname": "info_player_start"
+  },
+  {
+    "origin": "2512 2112 128",
+    "angles": "0 180 0",
+    "classname": "info_player_start"
+  },
+  {
+    "origin": "2528 2000 128",
+    "angles": "0 180 0",
+    "classname": "info_player_start"
+  },
+  {
+    "origin": "2416 1840 128",
+    "angles": "0 180 0",
+    "classname": "info_player_start"
+  },
+  {
+    "origin": "2528 1872 128",
+    "angles": "0 180 0",
+    "classname": "info_player_start"
+  },
+  {
+    "origin": "2304 2320 128",
+    "angles": "0 180 0",
+    "classname": "info_player_start"
+  },
+  {
+    "origin": "2512 2464 128",
+    "angles": "0 180 0",
+    "classname": "info_player_start"
+  },
+  {
+    "origin": "-1544 264 -16",
+    "angles": "0 271 0",
+    "classname": "info_player_deathmatch"
+  },
+  {
+    "origin": "-1656 512 -16",
+    "angles": "0 271 0",
+    "classname": "info_player_deathmatch"
+  },
+  {
+    "origin": "-1744 720 -16",
+    "angles": "0 271 0",
+    "classname": "info_player_deathmatch"
+  },
+  {
+    "origin": "-1616 720 -16",
+    "angles": "0 271 0",
+    "classname": "info_player_deathmatch"
+  },
+  {
+    "origin": "-1472 688 -16",
+    "angles": "0 271 0",
+    "classname": "info_player_deathmatch"
+  },
+  {
+    "origin": "-1472 560 -16",
+    "angles": "0 271 0",
+    "classname": "info_player_deathmatch"
+  },
+  {
+    "origin": "-1584 608 -16",
+    "angles": "0 271 0",
+    "classname": "info_player_deathmatch"
+  },
+  {
+    "origin": "-1728 592 -16",
+    "angles": "0 271 0",
+    "classname": "info_player_deathmatch"
+  },
+  {
+    "origin": "-1792 512 -16",
+    "angles": "0 271 0",
+    "classname": "info_player_deathmatch"
+  },
+  {
+    "origin": "-1712 432 -16",
+    "angles": "0 271 0",
+    "classname": "info_player_deathmatch"
+  },
+  {
+    "origin": "-1568 496 -16",
+    "angles": "0 271 0",
+    "classname": "info_player_deathmatch"
+  },
+  {
+    "origin": "-1536 368 -16",
+    "angles": "0 271 0",
+    "classname": "info_player_deathmatch"
+  },
+  {
+    "origin": "-1664 336 -16",
+    "angles": "0 271 0",
+    "classname": "info_player_deathmatch"
+  },
+  {
+    "origin": "-1632 224 -16",
+    "angles": "0 271 0",
+    "classname": "info_player_deathmatch"
+  },
+  {
+    "origin": "-1448 232 -16",
+    "angles": "0 271 0",
+    "classname": "info_player_deathmatch"
+  },
+  {
+    "origin": "-1536 144 -16",
+    "angles": "0 271 0",
+    "classname": "info_player_deathmatch"
+  },
+  {
+    "model": "*57",
+    "skin": "-1",
+    "renderamt": "255",
+    "rendermode": "4",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      34.1376,
+      6.400799999999999,
+      -30.8864
+    ],
+    "bounds_max": [
+      55.0672,
+      8.026399999999999,
+      -4.572
+    ]
+  },
+  {
+    "model": "*58",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      53.2384,
+      2.4383999999999997,
+      3.6576
+    ],
+    "bounds_max": [
+      53.4416,
+      6.7056,
+      3.8608
+    ]
+  },
+  {
+    "model": "*59",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      53.2384,
+      2.4383999999999997,
+      11.176
+    ],
+    "bounds_max": [
+      53.4416,
+      6.7056,
+      11.379199999999999
+    ]
+  },
+  {
+    "model": "*60",
+    "skin": "-1",
+    "spawnflags": "0",
+    "renderamt": "255",
+    "rendermode": "4",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      53.5432,
+      6.908799999999999,
+      3.2512
+    ],
+    "bounds_max": [
+      53.6448,
+      7.7216,
+      13.0048
+    ]
+  },
+  {
+    "model": "*61",
+    "skin": "-1",
+    "spawnflags": "0",
+    "renderamt": "255",
+    "rendermode": "4",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      49.1744,
+      6.908799999999999,
+      3.2512
+    ],
+    "bounds_max": [
+      53.5432,
+      7.7216,
+      3.3528
+    ]
+  },
+  {
+    "model": "*62",
+    "skin": "-1",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      21.1328,
+      6.5024,
+      14.4272
+    ],
+    "bounds_max": [
+      21.336,
+      6.908799999999999,
+      14.6304
+    ]
+  },
+  {
+    "model": "*63",
+    "skin": "-1",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      21.1328,
+      6.5024,
+      7.3152
+    ],
+    "bounds_max": [
+      47.142399999999995,
+      9.144,
+      17.8816
+    ]
+  },
+  {
+    "model": "*64",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      31.496,
+      6.908799999999999,
+      7.5184
+    ],
+    "bounds_max": [
+      37.9984,
+      6.9342,
+      10.769599999999999
+    ]
+  },
+  {
+    "model": "*65",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      40.233599999999996,
+      6.908799999999999,
+      7.5184
+    ],
+    "bounds_max": [
+      46.736,
+      6.9342,
+      10.769599999999999
+    ]
+  },
+  {
+    "origin": "259 2802 160",
+    "texture": "{target",
+    "classname": "infodecal"
+  },
+  {
+    "model": "*66",
+    "skin": "-1",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      1.524,
+      6.5024,
+      9.753599999999999
+    ],
+    "bounds_max": [
+      1.7271999999999998,
+      6.908799999999999,
+      9.9568
+    ]
+  },
+  {
+    "model": "*67",
+    "skin": "-1",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      1.524,
+      6.5024,
+      12.801599999999999
+    ],
+    "bounds_max": [
+      1.7271999999999998,
+      6.908799999999999,
+      13.0048
+    ]
+  },
+  {
+    "model": "*68",
+    "skin": "-1",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      9.5504,
+      5.892799999999999,
+      11.2776
+    ],
+    "bounds_max": [
+      9.753599999999999,
+      6.2992,
+      11.4808
+    ]
+  },
+  {
+    "model": "*69",
+    "origin": "302 -314 172",
+    "distance": "90",
+    "wait": "4",
+    "speed": "100",
+    "angles": "0 0 0",
+    "rendercolor": "0 0 0",
+    "classname": "func_door_rotating",
+    "bounds_min": [
+      0.0,
+      -1.1176,
+      -0.0508
+    ],
+    "bounds_max": [
+      1.6256,
+      1.6256,
+      0.0508
+    ]
+  },
+  {
+    "origin": "2235 952 128",
+    "texture": "{capsw",
+    "classname": "infodecal"
+  },
+  {
+    "origin": "2254 952 127",
+    "texture": "{capsv",
+    "classname": "infodecal"
+  },
+  {
+    "origin": "2273 952 129",
+    "texture": "{capsu",
+    "classname": "infodecal"
+  },
+  {
+    "origin": "2312 952 128",
+    "texture": "{capsm",
+    "classname": "infodecal"
+  },
+  {
+    "origin": "2329 952 125",
+    "texture": "{capso",
+    "classname": "infodecal"
+  },
+  {
+    "origin": "2349 952 125",
+    "texture": "{capst",
+    "classname": "infodecal"
+  },
+  {
+    "origin": "2368 952 121",
+    "texture": "{capso",
+    "classname": "infodecal"
+  },
+  {
+    "model": "*70",
+    "skin": "-1",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      15.849599999999999,
+      5.6895999999999995,
+      18.4912
+    ],
+    "bounds_max": [
+      16.052799999999998,
+      6.096,
+      18.694399999999998
+    ]
+  },
+  {
+    "model": "*71",
+    "skin": "-1",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      15.849599999999999,
+      5.6895999999999995,
+      15.4432
+    ],
+    "bounds_max": [
+      16.052799999999998,
+      6.096,
+      15.6464
+    ]
+  },
+  {
+    "model": "*72",
+    "skin": "-1",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      8.128,
+      5.6895999999999995,
+      18.4912
+    ],
+    "bounds_max": [
+      8.331199999999999,
+      6.096,
+      18.694399999999998
+    ]
+  },
+  {
+    "model": "*73",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      9.144,
+      3.2512,
+      15.6464
+    ],
+    "bounds_max": [
+      15.24,
+      3.2765999999999997,
+      18.4912
+    ]
+  },
+  {
+    "model": "*74",
+    "material": "2",
+    "health": "1",
+    "renderamt": "255",
+    "rendermode": "4",
+    "rendercolor": "0 0 0",
+    "classname": "func_breakable",
+    "bounds_min": [
+      27.2288,
+      6.908799999999999,
+      6.5024
+    ],
+    "bounds_max": [
+      28.8544,
+      8.128,
+      7.3152
+    ]
+  },
+  {
+    "model": "*75",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      -9.6012,
+      0.508,
+      -0.8128
+    ],
+    "bounds_max": [
+      -7.874,
+      2.2352,
+      0.8128
+    ]
+  },
+  {
+    "model": "*76",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      6.0451999999999995,
+      1.6256,
+      4.4704
+    ],
+    "bounds_max": [
+      7.8994,
+      4.9784,
+      6.096
+    ]
+  },
+  {
+    "model": "*77",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      1.2191999999999998,
+      2.6416,
+      -39.5732
+    ],
+    "bounds_max": [
+      3.4036,
+      4.2672,
+      -37.388799999999996
+    ]
+  },
+  {
+    "model": "*78",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      7.924799999999999,
+      3.2003999999999997,
+      -53.7464
+    ],
+    "bounds_max": [
+      11.2776,
+      4.826,
+      -50.1904
+    ]
+  },
+  {
+    "model": "*79",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      9.525,
+      3.2003999999999997,
+      -51.434999999999995
+    ],
+    "bounds_max": [
+      11.2014,
+      4.4196,
+      -49.7586
+    ]
+  },
+  {
+    "model": "*80",
+    "skin": "-1",
+    "spawnflags": "0",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      11.049,
+      3.4543999999999997,
+      -45.5422
+    ],
+    "bounds_max": [
+      11.3284,
+      8.2296,
+      -45.211999999999996
+    ]
+  },
+  {
+    "model": "*81",
+    "skin": "-1",
+    "spawnflags": "0",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      6.3754,
+      2.8447999999999998,
+      -36.195
+    ],
+    "bounds_max": [
+      6.6548,
+      8.2296,
+      -35.864799999999995
+    ]
+  },
+  {
+    "model": "*82",
+    "skin": "-1",
+    "spawnflags": "0",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      63.398399999999995,
+      5.892799999999999,
+      -7.3152
+    ],
+    "bounds_max": [
+      68.2752,
+      9.9568,
+      -5.2832
+    ]
+  },
+  {
+    "model": "*83",
+    "skin": "-1",
+    "spawnflags": "0",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      63.398399999999995,
+      5.892799999999999,
+      -4.876799999999999
+    ],
+    "bounds_max": [
+      68.2752,
+      9.9568,
+      -2.8447999999999998
+    ]
+  },
+  {
+    "model": "*84",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      -0.127,
+      1.1683999999999999,
+      4.2672
+    ],
+    "bounds_max": [
+      3.2258,
+      4.1148,
+      6.096
+    ]
+  },
+  {
+    "model": "*85",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      -15.620999999999999,
+      0.15239999999999998,
+      5.4864
+    ],
+    "bounds_max": [
+      -12.2174,
+      3.556,
+      7.112
+    ]
+  },
+  {
+    "model": "*86",
+    "skin": "-1",
+    "spawnflags": "0",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      11.4808,
+      4.3688,
+      -12.7
+    ],
+    "bounds_max": [
+      12.9032,
+      4.4704,
+      -12.5984
+    ]
+  },
+  {
+    "model": "*87",
+    "skin": "-1",
+    "spawnflags": "0",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      17.8816,
+      4.3688,
+      -9.652
+    ],
+    "bounds_max": [
+      17.9832,
+      4.4704,
+      -8.2296
+    ]
+  },
+  {
+    "model": "*88",
+    "skin": "-1",
+    "spawnflags": "0",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      17.8816,
+      4.3688,
+      -6.400799999999999
+    ],
+    "bounds_max": [
+      17.9832,
+      4.4704,
+      -4.9784
+    ]
+  },
+  {
+    "model": "*89",
+    "skin": "-1",
+    "spawnflags": "0",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      17.8816,
+      4.3688,
+      -3.1496
+    ],
+    "bounds_max": [
+      17.9832,
+      4.4704,
+      -1.7271999999999998
+    ]
+  },
+  {
+    "model": "*90",
+    "skin": "-1",
+    "spawnflags": "0",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      8.5344,
+      4.876799999999999,
+      -0.0
+    ],
+    "bounds_max": [
+      10.363199999999999,
+      4.9784,
+      0.1016
+    ]
+  },
+  {
+    "model": "*91",
+    "skin": "-1",
+    "spawnflags": "0",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      12.5984,
+      4.876799999999999,
+      -0.0
+    ],
+    "bounds_max": [
+      14.4272,
+      4.9784,
+      0.1016
+    ]
+  },
+  {
+    "model": "*92",
+    "skin": "-1",
+    "spawnflags": "0",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      10.4648,
+      6.400799999999999,
+      7.62
+    ],
+    "bounds_max": [
+      12.2936,
+      6.5024,
+      7.7216
+    ]
+  },
+  {
+    "model": "*93",
+    "skin": "-1",
+    "spawnflags": "0",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      14.528799999999999,
+      6.400799999999999,
+      7.62
+    ],
+    "bounds_max": [
+      16.357599999999998,
+      6.5024,
+      7.7216
+    ]
+  },
+  {
+    "model": "*94",
+    "skin": "-1",
+    "spawnflags": "0",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      -22.758399999999998,
+      4.064,
+      9.652
+    ],
+    "bounds_max": [
+      -22.6568,
+      4.1655999999999995,
+      11.4808
+    ]
+  },
+  {
+    "model": "*95",
+    "skin": "-1",
+    "spawnflags": "0",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      -22.758399999999998,
+      4.064,
+      4.7752
+    ],
+    "bounds_max": [
+      -22.6568,
+      4.1655999999999995,
+      6.604
+    ]
+  },
+  {
+    "model": "*96",
+    "skin": "-1",
+    "spawnflags": "0",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      -21.1328,
+      4.064,
+      -0.1016
+    ],
+    "bounds_max": [
+      -21.0312,
+      4.1655999999999995,
+      1.7271999999999998
+    ]
+  },
+  {
+    "model": "*97",
+    "skin": "-1",
+    "spawnflags": "0",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      -21.1328,
+      4.064,
+      -4.9784
+    ],
+    "bounds_max": [
+      -21.0312,
+      4.1655999999999995,
+      -3.1496
+    ]
+  },
+  {
+    "model": "*98",
+    "skin": "-1",
+    "spawnflags": "0",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      -22.758399999999998,
+      4.064,
+      -11.4808
+    ],
+    "bounds_max": [
+      -22.6568,
+      4.1655999999999995,
+      -9.652
+    ]
+  },
+  {
+    "model": "*99",
+    "skin": "-1",
+    "spawnflags": "0",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      -22.758399999999998,
+      4.064,
+      -16.357599999999998
+    ],
+    "bounds_max": [
+      -22.6568,
+      4.1655999999999995,
+      -14.528799999999999
+    ]
+  },
+  {
+    "model": "*100",
+    "skin": "-1",
+    "spawnflags": "0",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      9.652,
+      3.8608,
+      -18.796
+    ],
+    "bounds_max": [
+      11.4808,
+      3.9623999999999997,
+      -18.694399999999998
+    ]
+  },
+  {
+    "model": "*101",
+    "skin": "-1",
+    "spawnflags": "0",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      16.1544,
+      3.8608,
+      -17.0688
+    ],
+    "bounds_max": [
+      17.9832,
+      3.9623999999999997,
+      -16.9672
+    ]
+  },
+  {
+    "model": "*102",
+    "skin": "-1",
+    "spawnflags": "0",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      21.0312,
+      3.8608,
+      -17.0688
+    ],
+    "bounds_max": [
+      22.86,
+      3.9623999999999997,
+      -16.9672
+    ]
+  },
+  {
+    "model": "*103",
+    "skin": "-1",
+    "spawnflags": "0",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      0.4064,
+      5.6895999999999995,
+      -13.716
+    ],
+    "bounds_max": [
+      0.508,
+      5.7912,
+      -12.2936
+    ]
+  },
+  {
+    "model": "*104",
+    "skin": "-1",
+    "spawnflags": "0",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      0.4064,
+      5.6895999999999995,
+      -17.779999999999998
+    ],
+    "bounds_max": [
+      0.508,
+      5.7912,
+      -16.357599999999998
+    ]
+  },
+  {
+    "model": "*105",
+    "skin": "-1",
+    "spawnflags": "0",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      18.5928,
+      6.400799999999999,
+      11.2776
+    ],
+    "bounds_max": [
+      20.421599999999998,
+      6.5024,
+      11.379199999999999
+    ]
+  },
+  {
+    "model": "*106",
+    "skin": "-1",
+    "spawnflags": "0",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      25.907999999999998,
+      6.908799999999999,
+      -10.668
+    ],
+    "bounds_max": [
+      27.330399999999997,
+      7.0104,
+      -10.5664
+    ]
+  },
+  {
+    "model": "*107",
+    "skin": "-1",
+    "spawnflags": "0",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      30.1752,
+      6.908799999999999,
+      -10.668
+    ],
+    "bounds_max": [
+      31.5976,
+      7.0104,
+      -10.5664
+    ]
+  },
+  {
+    "model": "*108",
+    "skin": "-1",
+    "spawnflags": "0",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      14.528799999999999,
+      7.416799999999999,
+      -45.6184
+    ],
+    "bounds_max": [
+      16.357599999999998,
+      7.5184,
+      -45.516799999999996
+    ]
+  },
+  {
+    "model": "*109",
+    "skin": "-1",
+    "spawnflags": "0",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      19.4056,
+      7.416799999999999,
+      -45.6184
+    ],
+    "bounds_max": [
+      21.2344,
+      7.5184,
+      -45.516799999999996
+    ]
+  },
+  {
+    "model": "*110",
+    "skin": "-1",
+    "spawnflags": "0",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      6.400799999999999,
+      5.9944,
+      -35.052
+    ],
+    "bounds_max": [
+      6.5024,
+      6.096,
+      -33.2232
+    ]
+  },
+  {
+    "model": "*111",
+    "skin": "-1",
+    "spawnflags": "0",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      6.400799999999999,
+      5.9944,
+      -31.8008
+    ],
+    "bounds_max": [
+      6.5024,
+      6.096,
+      -29.971999999999998
+    ]
+  },
+  {
+    "model": "*112",
+    "skin": "-1",
+    "spawnflags": "0",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      -35.864799999999995,
+      3.1496,
+      -12.2936
+    ],
+    "bounds_max": [
+      -35.7632,
+      3.2512,
+      -8.8392
+    ]
+  },
+  {
+    "model": "*113",
+    "skin": "-1",
+    "spawnflags": "0",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      -35.864799999999995,
+      3.1496,
+      -17.1704
+    ],
+    "bounds_max": [
+      -35.7632,
+      3.2512,
+      -13.716
+    ]
+  },
+  {
+    "model": "*114",
+    "skin": "-1",
+    "spawnflags": "0",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      -35.864799999999995,
+      3.1496,
+      -22.0472
+    ],
+    "bounds_max": [
+      -35.7632,
+      3.2512,
+      -18.5928
+    ]
+  },
+  {
+    "model": "*115",
+    "skin": "-1",
+    "spawnflags": "0",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      32.9184,
+      5.384799999999999,
+      -23.4696
+    ],
+    "bounds_max": [
+      33.019999999999996,
+      5.4864,
+      -22.0472
+    ]
+  },
+  {
+    "model": "*116",
+    "skin": "-1",
+    "spawnflags": "0",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      32.9184,
+      5.384799999999999,
+      -26.7208
+    ],
+    "bounds_max": [
+      33.019999999999996,
+      5.4864,
+      -25.298399999999997
+    ]
+  },
+  {
+    "model": "*117",
+    "skin": "-1",
+    "spawnflags": "0",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      32.9184,
+      5.384799999999999,
+      -29.971999999999998
+    ],
+    "bounds_max": [
+      33.019999999999996,
+      5.4864,
+      -28.549599999999998
+    ]
+  },
+  {
+    "origin": "2087 431 160",
+    "texture": "{target",
+    "classname": "infodecal"
+  },
+  {
+    "model": "*118",
+    "skin": "-1",
+    "spawnflags": "0",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      40.9448,
+      8.636,
+      -8.8392
+    ],
+    "bounds_max": [
+      41.0464,
+      8.7376,
+      -7.416799999999999
+    ]
+  },
+  {
+    "model": "*119",
+    "skin": "-1",
+    "spawnflags": "0",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      40.9448,
+      8.636,
+      -15.3416
+    ],
+    "bounds_max": [
+      41.0464,
+      8.7376,
+      -13.9192
+    ]
+  },
+  {
+    "model": "*120",
+    "skin": "-1",
+    "spawnflags": "0",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      39.2176,
+      4.064,
+      -18.694399999999998
+    ],
+    "bounds_max": [
+      39.623999999999995,
+      8.128,
+      -18.288
+    ]
+  },
+  {
+    "model": "*121",
+    "skin": "-1",
+    "spawnflags": "0",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      18.288,
+      2.4383999999999997,
+      7.5184
+    ],
+    "bounds_max": [
+      18.694399999999998,
+      6.5024,
+      7.924799999999999
+    ]
+  },
+  {
+    "model": "*122",
+    "skin": "-1",
+    "spawnflags": "0",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      -16.4592,
+      0.0,
+      -11.5824
+    ],
+    "bounds_max": [
+      -16.052799999999998,
+      4.064,
+      -11.176
+    ]
+  },
+  {
+    "model": "*123",
+    "skin": "-1",
+    "spawnflags": "0",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      39.2176,
+      4.064,
+      -4.7752
+    ],
+    "bounds_max": [
+      39.623999999999995,
+      8.128,
+      -4.3688
+    ]
+  },
+  {
+    "model": "*124",
+    "skin": "-1",
+    "spawnflags": "0",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      1.4223999999999999,
+      2.4383999999999997,
+      -11.5824
+    ],
+    "bounds_max": [
+      1.8288,
+      6.5024,
+      -11.176
+    ]
+  },
+  {
+    "model": "*125",
+    "skin": "-1",
+    "spawnflags": "0",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      11.5824,
+      3.2512,
+      -46.1264
+    ],
+    "bounds_max": [
+      11.9888,
+      7.3152,
+      -45.72
+    ]
+  },
+  {
+    "model": "*126",
+    "skin": "-1",
+    "spawnflags": "0",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      48.5648,
+      3.6576,
+      -66.03999999999999
+    ],
+    "bounds_max": [
+      48.971199999999996,
+      7.7216,
+      -65.6336
+    ]
+  },
+  {
+    "model": "*127",
+    "skin": "-1",
+    "spawnflags": "0",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      61.163199999999996,
+      4.064,
+      2.6416
+    ],
+    "bounds_max": [
+      61.569599999999994,
+      8.128,
+      3.048
+    ]
+  },
+  {
+    "model": "*128",
+    "skin": "-1",
+    "spawnflags": "0",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      -47.3456,
+      -1.6256,
+      -15.849599999999999
+    ],
+    "bounds_max": [
+      -46.9392,
+      2.4383999999999997,
+      -15.4432
+    ]
+  },
+  {
+    "model": "*129",
+    "skin": "-1",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      62.179199999999994,
+      6.1975999999999996,
+      -31.699199999999998
+    ],
+    "bounds_max": [
+      62.3824,
+      6.604,
+      -31.496
+    ]
+  },
+  {
+    "model": "*130",
+    "skin": "-1",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      60.1472,
+      6.1975999999999996,
+      -37.9984
+    ],
+    "bounds_max": [
+      60.3504,
+      6.604,
+      -37.7952
+    ]
+  },
+  {
+    "model": "*131",
+    "skin": "-1",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      64.4144,
+      6.1975999999999996,
+      -35.9664
+    ],
+    "bounds_max": [
+      64.6176,
+      6.604,
+      -35.7632
+    ]
+  },
+  {
+    "model": "*132",
+    "skin": "-1",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      69.6976,
+      6.1975999999999996,
+      -30.276799999999998
+    ],
+    "bounds_max": [
+      69.9008,
+      6.604,
+      -30.0736
+    ]
+  },
+  {
+    "model": "*133",
+    "skin": "-1",
+    "spawnflags": "0",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      56.6928,
+      2.032,
+      -51.0032
+    ],
+    "bounds_max": [
+      57.099199999999996,
+      6.096,
+      -50.596799999999995
+    ]
+  },
+  {
+    "model": "*134",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      55.6768,
+      9.753599999999999,
+      -71.3232
+    ],
+    "bounds_max": [
+      56.0832,
+      10.5664,
+      -70.3072
+    ]
+  },
+  {
+    "model": "*135",
+    "skin": "-1",
+    "spawnflags": "0",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      -41.9608,
+      9.753599999999999,
+      -22.758399999999998
+    ],
+    "bounds_max": [
+      -41.5544,
+      10.5664,
+      -22.352
+    ]
+  },
+  {
+    "model": "*136",
+    "skin": "-1",
+    "spawnflags": "0",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      -41.3512,
+      9.753599999999999,
+      -22.758399999999998
+    ],
+    "bounds_max": [
+      -40.9448,
+      10.5664,
+      -22.352
+    ]
+  },
+  {
+    "model": "*137",
+    "skin": "-1",
+    "spawnflags": "0",
+    "renderamt": "255",
+    "rendermode": "4",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      -15.6464,
+      1.6256,
+      -12.192
+    ],
+    "bounds_max": [
+      -14.0208,
+      2.4383999999999997,
+      -12.090399999999999
+    ]
+  },
+  {
+    "model": "*138",
+    "skin": "-1",
+    "spawnflags": "0",
+    "renderamt": "255",
+    "rendermode": "4",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      -15.6464,
+      1.6256,
+      -12.192
+    ],
+    "bounds_max": [
+      -15.544799999999999,
+      2.4383999999999997,
+      -10.5664
+    ]
+  },
+  {
+    "model": "*139",
+    "skin": "-1",
+    "spawnflags": "0",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      30.1752,
+      5.384799999999999,
+      -17.0688
+    ],
+    "bounds_max": [
+      31.5976,
+      5.4864,
+      -16.9672
+    ]
+  },
+  {
+    "model": "*140",
+    "skin": "-1",
+    "spawnflags": "0",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      50.4952,
+      5.1815999999999995,
+      -50.3936
+    ],
+    "bounds_max": [
+      51.9176,
+      5.2832,
+      -50.291999999999994
+    ]
+  },
+  {
+    "model": "*141",
+    "skin": "-1",
+    "spawnflags": "0",
+    "rendercolor": "0 0 0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      53.7464,
+      5.1815999999999995,
+      -50.3936
+    ],
+    "bounds_max": [
+      55.1688,
+      5.2832,
+      -50.291999999999994
+    ]
+  },
+  {
+    "model": "*142",
+    "spawnflags": "0",
+    "rendercolor": "0 0 0",
+    "classname": "func_ladder",
+    "bounds_min": [
+      0.1016,
+      2.4383999999999997,
+      -23.368
+    ],
+    "bounds_max": [
+      0.9144,
+      8.128,
+      -22.5552
+    ]
+  },
+  {
+    "model": "*143",
+    "rendercolor": "0 0 0",
+    "classname": "func_bomb_target",
+    "bounds_min": [
+      45.516799999999996,
+      4.0893999999999995,
+      -18.288
+    ],
+    "bounds_max": [
+      55.270399999999995,
+      5.715,
+      -4.876799999999999
+    ]
+  },
+  {
+    "model": "*144",
+    "rendercolor": "0 0 0",
+    "classname": "func_bomb_target",
+    "bounds_min": [
+      3.2512,
+      4.064,
+      -74.77759999999999
+    ],
+    "bounds_max": [
+      11.379199999999999,
+      5.6895999999999995,
+      -66.64959999999999
+    ]
+  },
+  {
+    "model": "*145",
+    "rendermode": "2",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      48.5648,
+      2.032,
+      -66.03999999999999
+    ],
+    "bounds_max": [
+      57.099199999999996,
+      7.7216,
+      -50.596799999999995
+    ]
+  },
+  {
+    "model": "*146",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      -6.5024,
+      4.6735999999999995,
+      -19.304
+    ],
+    "bounds_max": [
+      -6.2992,
+      5.08,
+      -19.1008
+    ]
+  },
+  {
+    "model": "*147",
+    "rendermode": "2",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      39.2176,
+      4.064,
+      -4.7752
+    ],
+    "bounds_max": [
+      39.623999999999995,
+      8.128,
+      -4.3688
+    ]
+  },
+  {
+    "model": "*148",
+    "rendermode": "2",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      39.2176,
+      4.064,
+      -18.694399999999998
+    ],
+    "bounds_max": [
+      39.623999999999995,
+      8.128,
+      -18.288
+    ]
+  },
+  {
+    "model": "*149",
+    "rendermode": "2",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      1.4223999999999999,
+      2.4383999999999997,
+      -11.5824
+    ],
+    "bounds_max": [
+      1.8288,
+      6.5024,
+      -11.176
+    ]
+  },
+  {
+    "model": "*150",
+    "rendermode": "2",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      11.5824,
+      3.2512,
+      -46.1264
+    ],
+    "bounds_max": [
+      11.9888,
+      7.3152,
+      -45.72
+    ]
+  },
+  {
+    "model": "*151",
+    "rendermode": "2",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      -16.4592,
+      0.0,
+      -11.5824
+    ],
+    "bounds_max": [
+      -16.052799999999998,
+      4.064,
+      -11.176
+    ]
+  },
+  {
+    "model": "*152",
+    "rendermode": "2",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      -47.3456,
+      -1.6256,
+      -15.849599999999999
+    ],
+    "bounds_max": [
+      -46.9392,
+      2.4383999999999997,
+      -15.4432
+    ]
+  },
+  {
+    "model": "*153",
+    "rendermode": "2",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      18.288,
+      2.4383999999999997,
+      7.5184
+    ],
+    "bounds_max": [
+      18.694399999999998,
+      6.5024,
+      7.924799999999999
+    ]
+  },
+  {
+    "model": "*154",
+    "rendermode": "2",
+    "rendercolor": "0 0 0",
+    "classname": "func_wall",
+    "bounds_min": [
+      61.163199999999996,
+      4.064,
+      2.6416
+    ],
+    "bounds_max": [
+      61.569599999999994,
+      8.128,
+      3.048
+    ]
+  }
+]

@@ -7,7 +7,7 @@ const PROFILES := {"CSCS-Phase2":"2", "CSCS-Phase3":"3", "CSCS-Phase4":"4",
 
 func _ready() -> void:
 	var executable := OS.get_executable_path().get_file().get_basename()
-	var stage := str(PROFILES.get(executable,"9"))
+	var stage := str(PROFILES.get(executable,"10"))
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--stage="): stage = arg.trim_prefix("--stage=").to_lower()
 		if arg == "--practice" or arg.begins_with("--role=") or arg.begins_with("--weapon="):

@@ -1,0 +1,23 @@
+L 12/02/2026 - 16:12:19: Log file started (file "cstrike\addons\amxmodx\logs\cscs-events.log") (game "cstrike") (amx "1.8.1.3746")
+L 12/02/2026 - 16:12:19: 2.102 TextMsg #Game_connected
+L 12/02/2026 - 16:12:19: 2.122 SetFOV 90
+L 12/02/2026 - 16:12:20: 2.910 TextMsg #Game_join_ct
+L 12/02/2026 - 16:12:20: 3.392 SetFOV 90
+L 12/02/2026 - 16:12:20: 3.392 TextMsg #Game_scoring
+L 12/02/2026 - 16:12:20: 3.492 TextMsg #Game_connected
+L 12/02/2026 - 16:12:20: 3.492 TextMsg #Game_join_terrorist
+L 12/02/2026 - 16:12:20: 3.492 TextMsg #Game_connected
+L 12/02/2026 - 16:12:20: 3.492 TextMsg #Game_join_ct
+L 12/02/2026 - 16:12:21: 3.492 TextMsg #Game_connected
+L 12/02/2026 - 16:12:21: 3.492 TextMsg #Game_join_terrorist
+L 12/02/2026 - 16:12:21: 3.545 TextMsg #Game_Commencing
+L 12/02/2026 - 16:12:21: 4.036 TextMsg #Game_will_restart_in
+L 12/02/2026 - 16:12:21: 4.036 TextMsg #Game_will_restart_in_console
+L 12/02/2026 - 16:12:22: 5.055 TeamScore CT 0
+L 12/02/2026 - 16:12:22: 5.055 TeamScore TERRORIST 0
+L 12/02/2026 - 16:12:22: 5.055 SetFOV 90
+L 12/02/2026 - 16:13:28: 71.063 SendAudio %!MRAD_terwin
+L 12/02/2026 - 16:13:28: 71.063 TextMsg #Hostages_Not_Rescued
+L 12/02/2026 - 16:13:28: 71.063 TeamScore CT 0
+L 12/02/2026 - 16:13:28: 71.063 TeamScore TERRORIST 1
+L 12/02/2026 - 16:13:33: 76.077 SetFOV 90

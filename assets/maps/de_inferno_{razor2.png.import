@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://ce6jbvtac7fo6"
+path="res://.godot/imported/de_inferno_{razor2.png-d8d9f0c07a6b0fa86fb0d30d1b7a599d.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "585730501d73c2e08d38b663b3e8f613"
+}
+
+[deps]
+
+source_file="res://assets/maps/de_inferno_{razor2.png"
+dest_files=["res://.godot/imported/de_inferno_{razor2.png-d8d9f0c07a6b0fa86fb0d30d1b7a599d.ctex"]
+
+[params]
+
+compress/mode=0
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=1

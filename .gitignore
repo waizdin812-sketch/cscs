@@ -122,3 +122,30 @@ Thumbs.db
 
 !/tmp/verification/
 !/tmp/verification/routes.gd
+
+# 第十阶段保留汇总、画面对照与测量记录，逐帧 PNG 和 Wine 临时构建日志在本机查看。
+!/tmp/phase10/
+!/tmp/phase10/开火画面对照.jpg
+!/tmp/phase10/five-maps.json
+!/tmp/phase10/original-crc.json
+!/tmp/phase10/audio/
+!/tmp/phase10/audio/measurements.tsv
+!/tmp/phase10/audio/audio-restart.json
+!/tmp/phase10/ai-reference/
+!/tmp/phase10/ai-reference/sight.csv
+!/tmp/phase10/abyss-reference/
+!/tmp/phase10/abyss-reference/cscs-events.log
+!/tmp/phase10/reference/
+!/tmp/phase10/reference/cscs-account.csv
+
+# 角色登记 CSV 在 Godot 编辑器中自动生成的翻译导入物
+/第六阶段角色总表.csv.import
+/第六阶段角色总表.*.translation
+!/tmp/phase10/windows-cc711ec27dfa-20261202T085804Z-3916261/
+!/tmp/phase10/windows-cc711ec27dfa-20261202T085804Z-3916261/match-Windows-phase10-gallery.json
+!/tmp/phase10/windows-cc711ec27dfa-20261202T085804Z-3916255/
+!/tmp/phase10/windows-cc711ec27dfa-20261202T085804Z-3916255/match-Windows-phase10-series.json
+!/tmp/phase10/windows-cc711ec27dfa-20261202T085804Z-3916265/
+!/tmp/phase10/windows-cc711ec27dfa-20261202T085804Z-3916265/match-Windows-phase10-routes.json
+!/tmp/phase10/windows-cc711ec27dfa-20261202T085804Z-3916214/
+!/tmp/phase10/windows-cc711ec27dfa-20261202T085804Z-3916214/match-Windows-phase10-guns.json

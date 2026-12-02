@@ -41,8 +41,22 @@ func set_weapon_state(rounds: int, spare: int, rifle: bool, inside_zone: bool, r
 		queue_redraw()
 
 
+var contacts: Array[Dictionary] = []
+
+func add_contact(relative: Vector3, objective: bool) -> void:
+	var offset := Vector2(relative.x,relative.z).limit_length(42)
+	contacts.append({"pos":Vector2(RADAR.get_size())*0.5+offset, "height":relative.y,"objective":objective})
+
 func _draw() -> void:
 	draw_texture(RADAR, Vector2.ZERO, Color(1, 1, 1, 0.28))
+	for contact in contacts:
+		var pos: Vector2 = contact.pos
+		var color := Color.ORANGE if contact.objective else Color.SKY_BLUE
+		draw_circle(pos,2.5,color)
+		if absf(contact.height)>2.5:
+			var sign_y := -signf(contact.height)
+			draw_line(pos+Vector2(-3,0),pos+Vector2(0,sign_y*5),color,1.5)
+			draw_line(pos+Vector2(3,0),pos+Vector2(0,sign_y*5),color,1.5)
 	var baseline := size.y - 34
 	draw_texture_rect_region(SHEET, Rect2(10, baseline, 24, 24), Rect2(48, 25, 24, 24), GOLD)
 	_number(health, Vector2(41, baseline))

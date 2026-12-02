@@ -1,0 +1,2631 @@
+[
+  {
+    "wad": "\\games\\half-life\\valve\\halflife.wad;\\games\\half-life\\valve\\cstrike.wad;",
+    "gametitle": "0",
+    "startdark": "0",
+    "MaxRange": "6500",
+    "skyname": "desert",
+    "classname": "worldspawn"
+  },
+  {
+    "model": "*1",
+    "classname": "func_wall",
+    "bounds_min": [
+      15.4432,
+      -7.5184,
+      37.388799999999996
+    ],
+    "bounds_max": [
+      17.0688,
+      -7.3152,
+      39.014399999999995
+    ]
+  },
+  {
+    "model": "*2",
+    "classname": "func_wall",
+    "bounds_min": [
+      15.4432,
+      -7.5184,
+      6.5024
+    ],
+    "bounds_max": [
+      17.0688,
+      -7.3152,
+      8.128
+    ]
+  },
+  {
+    "model": "*3",
+    "rendercolor": "0 0 0",
+    "renderfx": "0",
+    "skin": "-1",
+    "renderamt": "255",
+    "rendermode": "4",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      8.5344,
+      -1.8288,
+      21.843999999999998
+    ],
+    "bounds_max": [
+      23.9776,
+      -0.508,
+      23.6728
+    ]
+  },
+  {
+    "model": "*4",
+    "classname": "func_wall",
+    "bounds_min": [
+      12.090399999999999,
+      -2.1336,
+      21.9456
+    ],
+    "bounds_max": [
+      20.421599999999998,
+      -1.9304,
+      23.571199999999997
+    ]
+  },
+  {
+    "model": "*5",
+    "skin": "-1",
+    "renderamt": "255",
+    "rendermode": "4",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      22.9616,
+      -4.2672,
+      9.753599999999999
+    ],
+    "bounds_max": [
+      23.1648,
+      -3.048,
+      35.7632
+    ]
+  },
+  {
+    "model": "*6",
+    "skin": "-1",
+    "renderamt": "255",
+    "rendermode": "4",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      9.347199999999999,
+      -4.2672,
+      9.753599999999999
+    ],
+    "bounds_max": [
+      9.5504,
+      -3.048,
+      35.7632
+    ]
+  },
+  {
+    "model": "*7",
+    "classname": "func_wall",
+    "bounds_min": [
+      10.16,
+      -8.331199999999999,
+      22.733
+    ],
+    "bounds_max": [
+      11.176,
+      -7.924799999999999,
+      22.758399999999998
+    ]
+  },
+  {
+    "origin": "320 -504 -344",
+    "texture": "{C1A3_ORG1",
+    "classname": "infodecal"
+  },
+  {
+    "model": "*8",
+    "classname": "func_ladder",
+    "bounds_min": [
+      5.6895999999999995,
+      -10.363199999999999,
+      19.9136
+    ],
+    "bounds_max": [
+      5.7912,
+      -2.4383999999999997,
+      20.726399999999998
+    ]
+  },
+  {
+    "model": "*9",
+    "rendercolor": "0 0 0",
+    "renderamt": "255",
+    "rendermode": "4",
+    "renderfx": "0",
+    "classname": "func_wall",
+    "bounds_min": [
+      5.7912,
+      -10.363199999999999,
+      19.9136
+    ],
+    "bounds_max": [
+      5.892799999999999,
+      -2.4383999999999997,
+      20.726399999999998
+    ]
+  },
+  {
+    "origin": "-135 -776 -255",
+    "model": "sprites/flare1.spr",
+    "rendercolor": "244 241 136",
+    "renderamt": "100",
+    "rendermode": "3",
+    "renderfx": "14",
+    "classname": "env_glow"
+  },
+  {
+    "origin": "-136 -776 -267",
+    "_sky": "0",
+    "pitch": "90",
+    "_cone2": "64",
+    "_cone": "32",
+    "_light": "247 249 157 100",
+    "classname": "light_spot"
+  },
+  {
+    "origin": "-136 -776 -259",
+    "style": "0",
+    "_light": "247 249 157 75",
+    "classname": "light"
+  },
+  {
+    "origin": "-135 -1016 -255",
+    "model": "sprites/flare1.spr",
+    "rendercolor": "244 241 136",
+    "renderamt": "100",
+    "rendermode": "3",
+    "renderfx": "14",
+    "classname": "env_glow"
+  },
+  {
+    "origin": "-136 -1016 -267",
+    "_sky": "0",
+    "pitch": "90",
+    "_cone2": "64",
+    "_cone": "32",
+    "_light": "247 249 157 100",
+    "classname": "light_spot"
+  },
+  {
+    "origin": "-136 -1016 -259",
+    "style": "0",
+    "_light": "247 249 157 75",
+    "classname": "light"
+  },
+  {
+    "origin": "-135 -448 -255",
+    "model": "sprites/flare1.spr",
+    "rendercolor": "244 241 136",
+    "renderamt": "100",
+    "rendermode": "3",
+    "renderfx": "14",
+    "classname": "env_glow"
+  },
+  {
+    "origin": "-136 -448 -267",
+    "_sky": "0",
+    "pitch": "90",
+    "_cone2": "64",
+    "_cone": "32",
+    "_light": "247 249 157 100",
+    "classname": "light_spot"
+  },
+  {
+    "origin": "-136 -448 -259",
+    "style": "0",
+    "_light": "247 249 157 75",
+    "classname": "light"
+  },
+  {
+    "origin": "161 -456 -255",
+    "model": "sprites/flare1.spr",
+    "rendercolor": "244 241 136",
+    "renderamt": "100",
+    "rendermode": "3",
+    "renderfx": "14",
+    "classname": "env_glow"
+  },
+  {
+    "origin": "160 -456 -267",
+    "_sky": "0",
+    "pitch": "90",
+    "_cone2": "64",
+    "_cone": "32",
+    "_light": "247 249 157 100",
+    "classname": "light_spot"
+  },
+  {
+    "origin": "160 -456 -259",
+    "style": "0",
+    "_light": "247 249 157 75",
+    "classname": "light"
+  },
+  {
+    "model": "*10",
+    "rendercolor": "0 0 0",
+    "renderamt": "0",
+    "rendermode": "0",
+    "renderfx": "0",
+    "classname": "func_wall",
+    "bounds_min": [
+      -4.064,
+      -10.5664,
+      7.5184
+    ],
+    "bounds_max": [
+      -1.016,
+      -9.525,
+      9.144
+    ]
+  },
+  {
+    "origin": "161 -224 -255",
+    "model": "sprites/flare1.spr",
+    "rendercolor": "244 241 136",
+    "renderamt": "100",
+    "rendermode": "3",
+    "renderfx": "14",
+    "classname": "env_glow"
+  },
+  {
+    "origin": "160 -224 -267",
+    "_sky": "0",
+    "pitch": "90",
+    "_cone2": "64",
+    "_cone": "32",
+    "_light": "247 249 157 100",
+    "classname": "light_spot"
+  },
+  {
+    "origin": "160 -224 -259",
+    "style": "0",
+    "_light": "247 249 157 75",
+    "classname": "light"
+  },
+  {
+    "model": "*11",
+    "skin": "-1",
+    "renderamt": "255",
+    "rendermode": "4",
+    "renderfx": "0",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      26.0096,
+      -2.2352,
+      35.712399999999995
+    ],
+    "bounds_max": [
+      28.0416,
+      -1.4223999999999999,
+      38.608
+    ]
+  },
+  {
+    "model": "*12",
+    "classname": "func_ladder",
+    "bounds_min": [
+      26.517599999999998,
+      -10.363199999999999,
+      10.16
+    ],
+    "bounds_max": [
+      26.6192,
+      -2.2352,
+      10.9728
+    ]
+  },
+  {
+    "model": "*13",
+    "rendercolor": "0 0 0",
+    "renderamt": "255",
+    "rendermode": "4",
+    "renderfx": "0",
+    "classname": "func_wall",
+    "bounds_min": [
+      26.416,
+      -10.363199999999999,
+      10.16
+    ],
+    "bounds_max": [
+      26.517599999999998,
+      -2.2352,
+      10.9728
+    ]
+  },
+  {
+    "origin": "1121 -312 -255",
+    "model": "sprites/flare1.spr",
+    "rendercolor": "244 241 136",
+    "renderamt": "100",
+    "rendermode": "3",
+    "renderfx": "14",
+    "classname": "env_glow"
+  },
+  {
+    "origin": "1120 -312 -267",
+    "_sky": "0",
+    "pitch": "90",
+    "_cone2": "64",
+    "_cone": "32",
+    "_light": "247 249 157 100",
+    "classname": "light_spot"
+  },
+  {
+    "origin": "1120 -312 -259",
+    "style": "0",
+    "_light": "247 249 157 75",
+    "classname": "light"
+  },
+  {
+    "origin": "1273 -312 -255",
+    "model": "sprites/flare1.spr",
+    "rendercolor": "244 241 136",
+    "renderamt": "100",
+    "rendermode": "3",
+    "renderfx": "14",
+    "classname": "env_glow"
+  },
+  {
+    "origin": "1272 -312 -267",
+    "_sky": "0",
+    "pitch": "90",
+    "_cone2": "64",
+    "_cone": "32",
+    "_light": "247 249 157 100",
+    "classname": "light_spot"
+  },
+  {
+    "origin": "1272 -312 -259",
+    "style": "0",
+    "_light": "247 249 157 75",
+    "classname": "light"
+  },
+  {
+    "model": "*14",
+    "rendercolor": "0 0 0",
+    "renderfx": "0",
+    "skin": "-1",
+    "renderamt": "255",
+    "rendermode": "4",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      8.5344,
+      -1.8288,
+      -13.0048
+    ],
+    "bounds_max": [
+      23.9776,
+      -0.508,
+      -11.176
+    ]
+  },
+  {
+    "model": "*15",
+    "classname": "func_wall",
+    "bounds_min": [
+      12.090399999999999,
+      -2.1336,
+      -12.9032
+    ],
+    "bounds_max": [
+      20.421599999999998,
+      -1.9304,
+      -11.2776
+    ]
+  },
+  {
+    "model": "*16",
+    "rendercolor": "0 0 0",
+    "renderfx": "0",
+    "skin": "-1",
+    "renderamt": "255",
+    "rendermode": "4",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      8.5344,
+      -1.8288,
+      -3.048
+    ],
+    "bounds_max": [
+      23.9776,
+      -0.508,
+      -1.2191999999999998
+    ]
+  },
+  {
+    "model": "*17",
+    "classname": "func_wall",
+    "bounds_min": [
+      12.090399999999999,
+      -2.1336,
+      -2.9463999999999997
+    ],
+    "bounds_max": [
+      20.421599999999998,
+      -1.9304,
+      -1.3208
+    ]
+  },
+  {
+    "model": "*18",
+    "skin": "-1",
+    "renderamt": "255",
+    "rendermode": "4",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      22.9616,
+      -4.2672,
+      -20.32
+    ],
+    "bounds_max": [
+      23.1648,
+      -3.048,
+      6.5024
+    ]
+  },
+  {
+    "model": "*19",
+    "skin": "-1",
+    "renderamt": "255",
+    "rendermode": "4",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      9.347199999999999,
+      -4.2672,
+      -20.32
+    ],
+    "bounds_max": [
+      9.5504,
+      -3.048,
+      6.5024
+    ]
+  },
+  {
+    "origin": "512 296 -144",
+    "_light": "251 166 38 80",
+    "classname": "light"
+  },
+  {
+    "origin": "640 296 -144",
+    "_light": "251 166 38 80",
+    "classname": "light"
+  },
+  {
+    "origin": "768 296 -144",
+    "_light": "251 166 38 80",
+    "classname": "light"
+  },
+  {
+    "model": "*20",
+    "skin": "-1",
+    "renderamt": "255",
+    "rendermode": "4",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      12.192,
+      -10.5664,
+      -8.128
+    ],
+    "bounds_max": [
+      20.32,
+      -9.753599999999999,
+      -8.026399999999999
+    ]
+  },
+  {
+    "origin": "640 336 -432",
+    "renderfx": "0",
+    "rendermode": "3",
+    "model": "sprites/flare1.spr",
+    "rendercolor": "240 40 15",
+    "renderamt": "240",
+    "classname": "env_glow"
+  },
+  {
+    "origin": "552 336 -432",
+    "renderfx": "0",
+    "rendermode": "3",
+    "model": "sprites/flare1.spr",
+    "rendercolor": "240 40 15",
+    "renderamt": "240",
+    "classname": "env_glow"
+  },
+  {
+    "origin": "728 336 -432",
+    "renderfx": "0",
+    "rendermode": "3",
+    "model": "sprites/flare1.spr",
+    "rendercolor": "240 40 15",
+    "renderamt": "240",
+    "classname": "env_glow"
+  },
+  {
+    "model": "*21",
+    "classname": "func_wall",
+    "bounds_min": [
+      12.192,
+      -5.08,
+      -25.1968
+    ],
+    "bounds_max": [
+      20.32,
+      -4.876799999999999,
+      -21.1328
+    ]
+  },
+  {
+    "model": "*22",
+    "classname": "func_wall",
+    "bounds_min": [
+      12.192,
+      -11.4808,
+      -3.1496
+    ],
+    "bounds_max": [
+      20.32,
+      -11.379199999999999,
+      -2.9463999999999997
+    ]
+  },
+  {
+    "origin": "760 -464 -472",
+    "renderfx": "0",
+    "rendermode": "3",
+    "model": "sprites/flare1.spr",
+    "rendercolor": "240 40 15",
+    "renderamt": "240",
+    "classname": "env_glow"
+  },
+  {
+    "origin": "520 -464 -472",
+    "renderfx": "0",
+    "rendermode": "3",
+    "model": "sprites/flare1.spr",
+    "rendercolor": "240 40 15",
+    "renderamt": "240",
+    "classname": "env_glow"
+  },
+  {
+    "model": "*23",
+    "classname": "func_wall",
+    "bounds_min": [
+      13.0048,
+      -12.192,
+      11.379199999999999
+    ],
+    "bounds_max": [
+      19.507199999999997,
+      -11.785599999999999,
+      11.785599999999999
+    ]
+  },
+  {
+    "origin": "760 -1264 -472",
+    "renderfx": "0",
+    "rendermode": "3",
+    "model": "sprites/flare1.spr",
+    "rendercolor": "240 40 15",
+    "renderamt": "240",
+    "classname": "env_glow"
+  },
+  {
+    "origin": "520 -1264 -472",
+    "renderfx": "0",
+    "rendermode": "3",
+    "model": "sprites/flare1.spr",
+    "rendercolor": "240 40 15",
+    "renderamt": "240",
+    "classname": "env_glow"
+  },
+  {
+    "model": "*24",
+    "classname": "func_wall",
+    "bounds_min": [
+      13.0048,
+      -12.192,
+      32.105599999999995
+    ],
+    "bounds_max": [
+      19.507199999999997,
+      -11.785599999999999,
+      32.512
+    ]
+  },
+  {
+    "origin": "641 -728 -515",
+    "model": "sprites/flare1.spr",
+    "rendercolor": "244 241 136",
+    "renderamt": "100",
+    "rendermode": "3",
+    "renderfx": "14",
+    "classname": "env_glow"
+  },
+  {
+    "origin": "640 -728 -527",
+    "_sky": "0",
+    "pitch": "90",
+    "_cone2": "64",
+    "_cone": "32",
+    "_light": "247 249 157 100",
+    "classname": "light_spot"
+  },
+  {
+    "origin": "640 -728 -519",
+    "style": "0",
+    "_light": "247 249 157 75",
+    "classname": "light"
+  },
+  {
+    "origin": "641 -544 -515",
+    "model": "sprites/flare1.spr",
+    "rendercolor": "244 241 136",
+    "renderamt": "100",
+    "rendermode": "3",
+    "renderfx": "14",
+    "classname": "env_glow"
+  },
+  {
+    "origin": "640 -544 -527",
+    "_sky": "0",
+    "pitch": "90",
+    "_cone2": "64",
+    "_cone": "32",
+    "_light": "247 249 157 100",
+    "classname": "light_spot"
+  },
+  {
+    "origin": "640 -544 -519",
+    "style": "0",
+    "_light": "247 249 157 75",
+    "classname": "light"
+  },
+  {
+    "origin": "641 -888 -515",
+    "model": "sprites/flare1.spr",
+    "rendercolor": "244 241 136",
+    "renderamt": "100",
+    "rendermode": "3",
+    "renderfx": "14",
+    "classname": "env_glow"
+  },
+  {
+    "origin": "640 -888 -527",
+    "_sky": "0",
+    "pitch": "90",
+    "_cone2": "64",
+    "_cone": "32",
+    "_light": "247 249 157 100",
+    "classname": "light_spot"
+  },
+  {
+    "origin": "640 -888 -519",
+    "style": "0",
+    "_light": "247 249 157 75",
+    "classname": "light"
+  },
+  {
+    "origin": "641 -1056 -515",
+    "model": "sprites/flare1.spr",
+    "rendercolor": "244 241 136",
+    "renderamt": "100",
+    "rendermode": "3",
+    "renderfx": "14",
+    "classname": "env_glow"
+  },
+  {
+    "origin": "640 -1056 -527",
+    "_sky": "0",
+    "pitch": "90",
+    "_cone2": "64",
+    "_cone": "32",
+    "_light": "247 249 157 100",
+    "classname": "light_spot"
+  },
+  {
+    "origin": "640 -1056 -519",
+    "style": "0",
+    "_light": "247 249 157 75",
+    "classname": "light"
+  },
+  {
+    "model": "*25",
+    "classname": "func_wall",
+    "bounds_min": [
+      24.3586,
+      -17.5768,
+      21.1328
+    ],
+    "bounds_max": [
+      24.384,
+      -17.0688,
+      22.148799999999998
+    ]
+  },
+  {
+    "origin": "928 -856 -680",
+    "_light": "245 230 139 50",
+    "classname": "light"
+  },
+  {
+    "model": "*26",
+    "classname": "func_wall",
+    "bounds_min": [
+      30.0736,
+      -13.208,
+      11.379199999999999
+    ],
+    "bounds_max": [
+      31.699199999999998,
+      -13.0048,
+      18.694399999999998
+    ]
+  },
+  {
+    "model": "*27",
+    "explodemagnitude": "0",
+    "spawnobject": "0",
+    "delay": "0",
+    "explosion": "0",
+    "material": "0",
+    "health": "40",
+    "rendercolor": "0 0 0",
+    "renderamt": "150",
+    "rendermode": "2",
+    "classname": "func_breakable",
+    "bounds_min": [
+      27.330399999999997,
+      -15.4432,
+      12.192
+    ],
+    "bounds_max": [
+      27.5336,
+      -13.4112,
+      17.8816
+    ]
+  },
+  {
+    "model": "*28",
+    "classname": "func_wall",
+    "bounds_min": [
+      9.753599999999999,
+      -12.395199999999999,
+      0.6095999999999999
+    ],
+    "bounds_max": [
+      22.758399999999998,
+      -12.192,
+      2.2352
+    ]
+  },
+  {
+    "origin": "1216 -600 -560",
+    "_light": "255 255 255 100",
+    "classname": "light"
+  },
+  {
+    "origin": "640 -608 -560",
+    "_light": "255 255 255 100",
+    "classname": "light"
+  },
+  {
+    "origin": "640 -736 -560",
+    "_light": "255 255 255 100",
+    "classname": "light"
+  },
+  {
+    "origin": "288 -112 -344",
+    "texture": "{C1A3_ORG2",
+    "classname": "infodecal"
+  },
+  {
+    "model": "*29",
+    "explodemagnitude": "0",
+    "spawnobject": "0",
+    "explosion": "1",
+    "material": "2",
+    "health": "20",
+    "renderamt": "255",
+    "rendermode": "4",
+    "classname": "func_breakable",
+    "bounds_min": [
+      19.9136,
+      -15.24,
+      33.528
+    ],
+    "bounds_max": [
+      21.539199999999997,
+      -13.6144,
+      33.7312
+    ]
+  },
+  {
+    "model": "*30",
+    "explodemagnitude": "0",
+    "spawnobject": "0",
+    "explosion": "1",
+    "material": "2",
+    "health": "20",
+    "renderamt": "255",
+    "rendermode": "4",
+    "classname": "func_breakable",
+    "bounds_min": [
+      19.9136,
+      -10.363199999999999,
+      35.7632
+    ],
+    "bounds_max": [
+      21.539199999999997,
+      -8.7376,
+      35.9664
+    ]
+  },
+  {
+    "origin": "512 -1984 -192",
+    "_light": "251 232 187 70",
+    "pitch": "-70",
+    "angle": "45",
+    "classname": "light_environment"
+  },
+  {
+    "origin": "3216 -528 -308",
+    "angle": "180",
+    "classname": "info_player_start"
+  },
+  {
+    "model": "*31",
+    "classname": "func_wall",
+    "bounds_min": [
+      45.516799999999996,
+      -7.5184,
+      40.64
+    ],
+    "bounds_max": [
+      47.142399999999995,
+      -7.3152,
+      42.2656
+    ]
+  },
+  {
+    "model": "*32",
+    "rendercolor": "0 0 0",
+    "renderfx": "0",
+    "skin": "-1",
+    "renderamt": "255",
+    "rendermode": "4",
+    "classname": "func_illusionary",
+    "bounds_min": [
+      49.1744,
+      -4.1655999999999995,
+      43.8912
+    ],
+    "bounds_max": [
+      51.0032,
+      -2.8447999999999998,
+      58.5216
+    ]
+  },
+  {
+    "origin": "1940 -2140 -180",
+    "MaxDelay": "20",
+    "spawnflags": "64",
+    "classname": "env_spark"
+  },
+  {
+    "model": "*33",
+    "classname": "func_wall",
+    "bounds_min": [
+      47.675799999999995,
+      -10.5664,
+      56.0832
+    ],
+    "bounds_max": [
+      52.832,
+      -5.6895999999999995,
+      57.099199999999996
+    ]
+  },
+  {
+    "model": "*34",
+    "renderamt": "255",
+    "rendermode": "4",
+    "classname": "func_wall",
+    "bounds_min": [
+      -23.1648,
+      -10.5664,
+      23.571199999999997
+    ],
+    "bounds_max": [
+      -17.3228,
+      -10.4648,
+      30.48
+    ]
+  },
+  {
+    "origin": "-2848 -528 -200",
+    "renderfx": "0",
+    "rendermode": "3",
+    "model": "sprites/flare1.spr",
+    "rendercolor": "240 40 15",
+    "renderamt": "240",
+    "classname": "env_glow"
+  },
+  {
+    "origin": "2241 -2024 -255",
+    "model": "sprites/flare1.spr",
+    "rendercolor": "244 241 136",
+    "renderamt": "100",
+    "rendermode": "3",
+    "renderfx": "14",
+    "classname": "env_glow"
+  },
+  {
+    "origin": "2240 -2024 -267",
+    "_sky": "0",
+    "pitch": "90",
+    "_cone2": "64",
+    "_cone": "32",
+    "_light": "247 249 157 100",
+    "classname": "light_spot"
+  },
+  {
+    "origin": "2240 -2024 -259",
+    "style": "0",
+    "_light": "247 249 157 75",
+    "classname": "light"
+  },
+  {
+    "model": "*35",
+    "classname": "func_wall",
+    "bounds_min": [
+      49.1744,
+      -10.5664,
+      48.361599999999996
+    ],
+    "bounds_max": [
+      50.8,
+      -8.9408,
+      49.9872
+    ]
+  },
+  {
+    "model": "*36",
+    "classname": "func_wall",
+    "bounds_min": [
+      -13.817599999999999,
+      -10.5664,
+      32.512
+    ],
+    "bounds_max": [
+      -12.192,
+      -8.9408,
+      34.1376
+    ]
+  },
+  {
+    "origin": "639 -648 -416",
+    "texture": "{TARGET",
+    "classname": "infodecal"
+  },
+  {
+    "origin": "639 -896 -768",
+    "texture": "{TARGET",
+    "classname": "infodecal"
+  },
+  {
+    "origin": "3344 -464 -308",
+    "angle": "180",
+    "classname": "info_player_start"
+  },
+  {
+    "origin": "3184 -400 -308",
+    "angle": "180",
+    "classname": "info_player_start"
+  },
+  {
+    "origin": "3456 -736 -308",
+    "angle": "180",
+    "classname": "info_player_start"
+  },
+  {
+    "origin": "3312 -624 -308",
+    "angle": "180",
+    "classname": "info_player_start"
+  },
+  {
+    "origin": "3440 -592 -308",
+    "angle": "180",
+    "classname": "info_player_start"
+  },
+  {
+    "origin": "3056 -608 -308",
+    "angle": "180",
+    "classname": "info_player_start"
+  },
+  {
+    "origin": "3184 -688 -308",
+    "angle": "180",
+    "classname": "info_player_start"
+  },
+  {
+    "origin": "3296 -768 -308",
+    "angle": "180",
+    "classname": "info_player_start"
+  },
+  {
+    "origin": "3072 -480 -308",
+    "angle": "180",
+    "classname": "info_player_start"
+  },
+  {
+    "origin": "-2720 -1088 -368",
+    "angle": "270",
+    "classname": "info_player_deathmatch"
+  },
+  {
+    "origin": "-2800 -672 -368",
+    "angle": "270",
+    "classname": "info_player_deathmatch"
+  },
+  {
+    "origin": "-2240 -1056 -336",
+    "angle": "270",
+    "classname": "info_player_deathmatch"
+  },
+  {
+    "origin": "-2928 -768 -368",
+    "angle": "303",
+    "classname": "info_player_deathmatch"
+  },
+  {
+    "origin": "-2880 -912 -368",
+    "angle": "302",
+    "classname": "info_player_deathmatch"
+  },
+  {
+    "origin": "-2784 -800 -368",
+    "angle": "270",
+    "classname": "info_player_deathmatch"
+  },
+  {
+    "origin": "-2736 -960 -368",
+    "angle": "304",
+    "classname": "info_player_deathmatch"
+  },
+  {
+    "origin": "-2576 -1152 -368",
+    "angle": "317",
+    "classname": "info_player_deathmatch"
+  },
+  {
+    "origin": "-2544 -992 -368",
+    "angle": "309",
+    "classname": "info_player_deathmatch"
+  },
+  {
+    "origin": "-2224 -880 -336",
+    "angle": "310",
+    "classname": "info_player_deathmatch"
+  },
+  {
+    "model": "*37",
+    "classname": "func_ladder",
+    "bounds_min": [
+      21.336,
+      -15.0368,
+      36.169599999999996
+    ],
+    "bounds_max": [
+      21.4376,
+      -10.363199999999999,
+      36.9824
+    ]
+  },
+  {
+    "model": "*38",
+    "rendercolor": "0 0 0",
+    "renderamt": "255",
+    "rendermode": "4",
+    "renderfx": "0",
+    "classname": "func_wall",
+    "bounds_min": [
+      21.4376,
+      -15.0368,
+      36.169599999999996
+    ],
+    "bounds_max": [
+      21.539199999999997,
+      -10.363199999999999,
+      36.9824
+    ]
+  },
+  {
+    "origin": "3328 -1104 -136",
+    "renderfx": "0",
+    "rendermode": "3",
+    "model": "sprites/flare1.spr",
+    "rendercolor": "240 40 15",
+    "renderamt": "240",
+    "classname": "env_glow"
+  },
+  {
+    "model": "*39",
+    "classname": "func_wall",
+    "bounds_min": [
+      43.8912,
+      -8.9408,
+      18.288
+    ],
+    "bounds_max": [
+      45.9232,
+      -7.7216,
+      20.726399999999998
+    ]
+  },
+  {
+    "model": "*40",
+    "wait": "2",
+    "delay": "0",
+    "sounds": "3",
+    "style": "32",
+    "target": "GlassDoor2",
+    "classname": "trigger_multiple",
+    "bounds_min": [
+      5.6895999999999995,
+      -18.5928,
+      24.0792
+    ],
+    "bounds_max": [
+      6.5024,
+      -16.9672,
+      25.7048
+    ]
+  },
+  {
+    "model": "*41",
+    "unlocked_sentence": "0",
+    "locked_sentence": "0",
+    "unlocked_sound": "0",
+    "locked_sound": "0",
+    "health": "0",
+    "dmg": "0",
+    "lip": "-12",
+    "wait": "10",
+    "renderfx": "0",
+    "stopsnd": "0",
+    "movesnd": "0",
+    "speed": "50",
+    "rendercolor": "0",
+    "renderamt": "96",
+    "rendermode": "2",
+    "targetname": "GlassDoor2",
+    "spawnflags": "4",
+    "angle": "270",
+    "classname": "func_door",
+    "bounds_min": [
+      6.0451999999999995,
+      -19.1008,
+      25.0952
+    ],
+    "bounds_max": [
+      6.1468,
+      -16.764,
+      26.416
+    ]
+  },
+  {
+    "model": "*42",
+    "unlocked_sentence": "0",
+    "locked_sentence": "0",
+    "unlocked_sound": "0",
+    "locked_sound": "0",
+    "health": "0",
+    "delay": "0",
+    "rendermode": "0",
+    "renderfx": "0",
+    "dmg": "0",
+    "lip": "4",
+    "wait": "10",
+    "stopsnd": "5",
+    "movesnd": "5",
+    "speed": "50",
+    "rendercolor": "0 0 0",
+    "renderamt": "0",
+    "targetname": "GlassDoor2",
+    "spawnflags": "4",
+    "angle": "90",
+    "classname": "func_door",
+    "bounds_min": [
+      5.9944,
+      -19.304,
+      23.1648
+    ],
+    "bounds_max": [
+      6.1975999999999996,
+      -16.5608,
+      24.892
+    ]
+  },
+  {
+    "model": "*43",
+    "unlocked_sentence": "0",
+    "locked_sentence": "0",
+    "unlocked_sound": "0",
+    "locked_sound": "0",
+    "health": "0",
+    "dmg": "0",
+    "lip": "-12",
+    "wait": "10",
+    "renderfx": "0",
+    "stopsnd": "0",
+    "movesnd": "0",
+    "speed": "50",
+    "rendercolor": "0",
+    "renderamt": "96",
+    "rendermode": "2",
+    "targetname": "GlassDoor2",
+    "spawnflags": "4",
+    "angle": "90",
+    "classname": "func_door",
+    "bounds_min": [
+      6.0451999999999995,
+      -19.1008,
+      23.368
+    ],
+    "bounds_max": [
+      6.1468,
+      -16.764,
+      24.6888
+    ]
+  },
+  {
+    "model": "*44",
+    "unlocked_sentence": "0",
+    "locked_sentence": "0",
+    "unlocked_sound": "0",
+    "locked_sound": "0",
+    "health": "0",
+    "delay": "0",
+    "rendermode": "0",
+    "renderfx": "0",
+    "dmg": "0",
+    "lip": "4",
+    "wait": "10",
+    "stopsnd": "5",
+    "movesnd": "5",
+    "speed": "50",
+    "rendercolor": "0 0 0",
+    "renderamt": "0",
+    "targetname": "GlassDoor2",
+    "spawnflags": "4",
+    "angle": "270",
+    "classname": "func_door",
+    "bounds_min": [
+      5.9944,
+      -19.304,
+      24.892
+    ],
+    "bounds_max": [
+      6.1975999999999996,
+      -16.5608,
+      26.6192
+    ]
+  },
+  {
+    "model": "*45",
+    "classname": "func_wall",
+    "bounds_min": [
+      37.7952,
+      -16.256,
+      19.1008
+    ],
+    "bounds_max": [
+      41.8592,
+      -16.052799999999998,
+      20.726399999999998
+    ]
+  },
+  {
+    "model": "*46",
+    "classname": "func_wall",
+    "bounds_min": [
+      37.7952,
+      -16.256,
+      29.057599999999997
+    ],
+    "bounds_max": [
+      41.8592,
+      -16.052799999999998,
+      30.6832
+    ]
+  },
+  {
+    "model": "*47",
+    "classname": "func_wall",
+    "bounds_min": [
+      37.7952,
+      -16.256,
+      39.014399999999995
+    ],
+    "bounds_max": [
+      41.8592,
+      -16.052799999999998,
+      40.64
+    ]
+  },
+  {
+    "model": "*48",
+    "classname": "func_wall",
+    "bounds_min": [
+      43.4848,
+      -14.224,
+      41.8592
+    ],
+    "bounds_max": [
+      43.8912,
+      -13.4112,
+      42.672
+    ]
+  },
+  {
+    "model": "*49",
+    "classname": "func_wall",
+    "bounds_min": [
+      40.64,
+      -14.224,
+      16.662399999999998
+    ],
+    "bounds_max": [
+      41.8592,
+      -13.4112,
+      17.8816
+    ]
+  },
+  {
+    "model": "*50",
+    "classname": "func_wall",
+    "bounds_min": [
+      43.4848,
+      -15.0368,
+      41.8592
+    ],
+    "bounds_max": [
+      43.8912,
+      -14.224,
+      42.672
+    ]
+  },
+  {
+    "origin": "1897 -2272 -513",
+    "model": "sprites/flare1.spr",
+    "rendercolor": "244 241 136",
+    "renderamt": "100",
+    "rendermode": "3",
+    "renderfx": "14",
+    "classname": "env_glow"
+  },
+  {
+    "origin": "1896 -2272 -525",
+    "_sky": "0",
+    "pitch": "90",
+    "_cone2": "64",
+    "_cone": "32",
+    "_light": "247 249 157 100",
+    "classname": "light_spot"
+  },
+  {
+    "origin": "1896 -2272 -517",
+    "style": "0",
+    "_light": "247 249 157 75",
+    "classname": "light"
+  },
+  {
+    "origin": "2025 -2272 -513",
+    "model": "sprites/flare1.spr",
+    "rendercolor": "244 241 136",
+    "renderamt": "100",
+    "rendermode": "3",
+    "renderfx": "14",
+    "classname": "env_glow"
+  },
+  {
+    "origin": "2024 -2272 -525",
+    "_sky": "0",
+    "pitch": "90",
+    "_cone2": "64",
+    "_cone": "32",
+    "_light": "247 249 157 100",
+    "classname": "light_spot"
+  },
+  {
+    "origin": "2024 -2272 -517",
+    "style": "0",
+    "_light": "247 249 157 75",
+    "classname": "light"
+  },
+  {
+    "model": "*51",
+    "classname": "func_wall",
+    "bounds_min": [
+      -9.347199999999999,
+      -16.256,
+      29.667199999999998
+    ],
+    "bounds_max": [
+      -5.2832,
+      -16.052799999999998,
+      31.2928
+    ]
+  },
+  {
+    "model": "*52",
+    "explodemagnitude": "0",
+    "spawnobject": "0",
+    "explosion": "1",
+    "material": "2",
+    "health": "20",
+    "renderamt": "255",
+    "rendermode": "4",
+    "classname": "func_breakable",
+    "bounds_min": [
+      10.9728,
+      -15.24,
+      33.528
+    ],
+    "bounds_max": [
+      12.5984,
+      -13.6144,
+      33.7312
+    ]
+  },
+  {
+    "model": "*53",
+    "explodemagnitude": "0",
+    "spawnobject": "0",
+    "explosion": "1",
+    "material": "2",
+    "health": "20",
+    "renderamt": "255",
+    "rendermode": "4",
+    "classname": "func_breakable",
+    "bounds_min": [
+      10.9728,
+      -10.363199999999999,
+      35.7632
+    ],
+    "bounds_max": [
+      12.5984,
+      -8.7376,
+      35.9664
+    ]
+  },
+  {
+    "model": "*54",
+    "classname": "func_wall",
+    "bounds_min": [
+      15.4432,
+      -10.5664,
+      52.425599999999996
+    ],
+    "bounds_max": [
+      16.662399999999998,
+      -9.347199999999999,
+      53.6448
+    ]
+  },
+  {
+    "model": "*55",
+    "classname": "func_wall",
+    "bounds_min": [
+      5.2832,
+      -10.5664,
+      52.0192
+    ],
+    "bounds_max": [
+      6.5024,
+      -9.347199999999999,
+      53.2384
+    ]
+  },
+  {
+    "model": "*56",
+    "rendercolor": "0 0 0",
+    "renderamt": "120",
+    "rendermode": "2",
+    "explodemagnitude": "0",
+    "spawnobject": "0",
+    "delay": "0",
+    "explosion": "1",
+    "material": "0",
+    "health": "20",
+    "classname": "func_breakable",
+    "bounds_min": [
+      26.7208,
+      -9.2456,
+      20.116799999999998
+    ],
+    "bounds_max": [
+      28.1432,
+      -8.2296,
+      20.2184
+    ]
+  },
+  {
+    "model": "*57",
+    "classname": "func_wall",
+    "bounds_min": [
+      -9.347199999999999,
+      -16.256,
+      39.014399999999995
+    ],
+    "bounds_max": [
+      -5.2832,
+      -16.052799999999998,
+      40.64
+    ]
+  },
+  {
+    "model": "*58",
+    "classname": "func_wall",
+    "bounds_min": [
+      -9.347199999999999,
+      -14.224,
+      22.758399999999998
+    ],
+    "bounds_max": [
+      -8.128,
+      -13.4112,
+      23.9776
+    ]
+  },
+  {
+    "model": "*59",
+    "renderamt": "120",
+    "rendermode": "2",
+    "explodemagnitude": "0",
+    "spawnobject": "0",
+    "delay": "0",
+    "explosion": "1",
+    "material": "0",
+    "health": "20",
+    "classname": "func_breakable",
+    "bounds_min": [
+      28.3464,
+      -9.2456,
+      20.116799999999998
+    ],
+    "bounds_max": [
+      29.7688,
+      -8.2296,
+      20.2184
+    ]
+  },
+  {
+    "model": "*60",
+    "origin": "306 -1310 -368",
+    "unlocked_sentence": "0",
+    "locked_sentence": "0",
+    "unlocked_sound": "0",
+    "locked_sound": "0",
+    "health": "0",
+    "delay": "0",
+    "lip": "0",
+    "wait": "4",
+    "stopsnd": "0",
+    "speed": "100",
+    "rendercolor": "0 0 0",
+    "renderamt": "0",
+    "rendermode": "0",
+    "renderfx": "0",
+    "angles": "0 0 0",
+    "_minlight": "0",
+    "distance": "90",
+    "dmg": "0",
+    "movesnd": "10",
+    "spawnflags": "32",
+    "classname": "func_door_rotating",
+    "bounds_min": [
+      -0.0508,
+      -1.2191999999999998,
+      -1.5748
+    ],
+    "bounds_max": [
+      0.0508,
+      1.2191999999999998,
+      0.0508
+    ]
+  },
+  {
+    "origin": "760 -2608 -472",
+    "renderfx": "0",
+    "rendermode": "3",
+    "model": "sprites/flare1.spr",
+    "rendercolor": "240 40 15",
+    "renderamt": "240",
+    "classname": "env_glow"
+  },
+  {
+    "origin": "520 -2608 -472",
+    "renderfx": "0",
+    "rendermode": "3",
+    "model": "sprites/flare1.spr",
+    "rendercolor": "240 40 15",
+    "renderamt": "240",
+    "classname": "env_glow"
+  },
+  {
+    "model": "*61",
+    "classname": "func_wall",
+    "bounds_min": [
+      13.0048,
+      -12.192,
+      66.2432
+    ],
+    "bounds_max": [
+      19.507199999999997,
+      -11.785599999999999,
+      66.64959999999999
+    ]
+  },
+  {
+    "origin": "760 -1808 -472",
+    "renderfx": "0",
+    "rendermode": "3",
+    "model": "sprites/flare1.spr",
+    "rendercolor": "240 40 15",
+    "renderamt": "240",
+    "classname": "env_glow"
+  },
+  {
+    "origin": "520 -1808 -472",
+    "renderfx": "0",
+    "rendermode": "3",
+    "model": "sprites/flare1.spr",
+    "rendercolor": "240 40 15",
+    "renderamt": "240",
+    "classname": "env_glow"
+  },
+  {
+    "model": "*62",
+    "classname": "func_wall",
+    "bounds_min": [
+      13.0048,
+      -12.192,
+      45.516799999999996
+    ],
+    "bounds_max": [
+      19.507199999999997,
+      -11.785599999999999,
+      45.9232
+    ]
+  },
+  {
+    "origin": "641 -2344 -515",
+    "model": "sprites/flare1.spr",
+    "rendercolor": "244 241 136",
+    "renderamt": "100",
+    "rendermode": "3",
+    "renderfx": "14",
+    "classname": "env_glow"
+  },
+  {
+    "origin": "640 -2344 -527",
+    "_sky": "0",
+    "pitch": "90",
+    "_cone2": "64",
+    "_cone": "32",
+    "_light": "247 249 157 100",
+    "classname": "light_spot"
+  },
+  {
+    "origin": "640 -2344 -519",
+    "style": "0",
+    "_light": "247 249 157 75",
+    "classname": "light"
+  },
+  {
+    "origin": "641 -2528 -515",
+    "model": "sprites/flare1.spr",
+    "rendercolor": "244 241 136",
+    "renderamt": "100",
+    "rendermode": "3",
+    "renderfx": "14",
+    "classname": "env_glow"
+  },
+  {
+    "origin": "640 -2528 -527",
+    "_sky": "0",
+    "pitch": "90",
+    "_cone2": "64",
+    "_cone": "32",
+    "_light": "247 249 157 100",
+    "classname": "light_spot"
+  },
+  {
+    "origin": "640 -2528 -519",
+    "style": "0",
+    "_light": "247 249 157 75",
+    "classname": "light"
+  },
+  {
+    "origin": "641 -2184 -515",
+    "model": "sprites/flare1.spr",
+    "rendercolor": "244 241 136",
+    "renderamt": "100",
+    "rendermode": "3",
+    "renderfx": "14",
+    "classname": "env_glow"
+  },
+  {
+    "origin": "640 -2184 -527",
+    "_sky": "0",
+    "pitch": "90",
+    "_cone2": "64",
+    "_cone": "32",
+    "_light": "247 249 157 100",
+    "classname": "light_spot"
+  },
+  {
+    "origin": "640 -2184 -519",
+    "style": "0",
+    "_light": "247 249 157 75",
+    "classname": "light"
+  },
+  {
+    "origin": "641 -2016 -515",
+    "model": "sprites/flare1.spr",
+    "rendercolor": "244 241 136",
+    "renderamt": "100",
+    "rendermode": "3",
+    "renderfx": "14",
+    "classname": "env_glow"
+  },
+  {
+    "origin": "640 -2016 -527",
+    "_sky": "0",
+    "pitch": "90",
+    "_cone2": "64",
+    "_cone": "32",
+    "_light": "247 249 157 100",
+    "classname": "light_spot"
+  },
+  {
+    "origin": "640 -2016 -519",
+    "style": "0",
+    "_light": "247 249 157 75",
+    "classname": "light"
+  },
+  {
+    "origin": "640 -2464 -560",
+    "_light": "255 255 255 100",
+    "classname": "light"
+  },
+  {
+    "origin": "640 -2336 -560",
+    "_light": "255 255 255 100",
+    "classname": "light"
+  },
+  {
+    "model": "*63",
+    "explodemagnitude": "0",
+    "spawnobject": "0",
+    "explosion": "1",
+    "material": "2",
+    "health": "20",
+    "renderamt": "255",
+    "rendermode": "4",
+    "classname": "func_breakable",
+    "bounds_min": [
+      19.9136,
+      -15.24,
+      44.297599999999996
+    ],
+    "bounds_max": [
+      21.539199999999997,
+      -13.6144,
+      44.5008
+    ]
+  },
+  {
+    "model": "*64",
+    "explodemagnitude": "0",
+    "spawnobject": "0",
+    "explosion": "1",
+    "material": "2",
+    "health": "20",
+    "renderamt": "255",
+    "rendermode": "4",
+    "classname": "func_breakable",
+    "bounds_min": [
+      10.9728,
+      -15.24,
+      44.297599999999996
+    ],
+    "bounds_max": [
+      12.5984,
+      -13.6144,
+      44.5008
+    ]
+  },
+  {
+    "model": "*65",
+    "classname": "func_wall",
+    "bounds_min": [
+      37.7952,
+      -16.256,
+      47.5488
+    ],
+    "bounds_max": [
+      41.8592,
+      -16.052799999999998,
+      49.1744
+    ]
+  },
+  {
+    "model": "*66",
+    "wait": "2",
+    "delay": "0",
+    "sounds": "3",
+    "style": "32",
+    "target": "GlassDoor3",
+    "classname": "trigger_multiple",
+    "bounds_min": [
+      26.0096,
+      -18.5928,
+      52.324
+    ],
+    "bounds_max": [
+      26.8224,
+      -16.9672,
+      53.9496
+    ]
+  },
+  {
+    "model": "*67",
+    "unlocked_sentence": "0",
+    "locked_sentence": "0",
+    "unlocked_sound": "0",
+    "locked_sound": "0",
+    "health": "0",
+    "dmg": "0",
+    "lip": "-12",
+    "wait": "10",
+    "renderfx": "0",
+    "stopsnd": "0",
+    "movesnd": "0",
+    "speed": "50",
+    "rendercolor": "0",
+    "renderamt": "96",
+    "rendermode": "2",
+    "targetname": "GlassDoor3",
+    "spawnflags": "4",
+    "angle": "270",
+    "classname": "func_door",
+    "bounds_min": [
+      26.365199999999998,
+      -19.1008,
+      53.339999999999996
+    ],
+    "bounds_max": [
+      26.4668,
+      -16.764,
+      54.660799999999995
+    ]
+  },
+  {
+    "model": "*68",
+    "unlocked_sentence": "0",
+    "locked_sentence": "0",
+    "unlocked_sound": "0",
+    "locked_sound": "0",
+    "health": "0",
+    "delay": "0",
+    "rendermode": "0",
+    "renderfx": "0",
+    "dmg": "0",
+    "lip": "4",
+    "wait": "10",
+    "stopsnd": "5",
+    "movesnd": "5",
+    "speed": "50",
+    "rendercolor": "0 0 0",
+    "renderamt": "0",
+    "targetname": "GlassDoor3",
+    "spawnflags": "4",
+    "angle": "90",
+    "classname": "func_door",
+    "bounds_min": [
+      26.3144,
+      -19.304,
+      51.4096
+    ],
+    "bounds_max": [
+      26.517599999999998,
+      -16.5608,
+      53.1368
+    ]
+  },
+  {
+    "model": "*69",
+    "unlocked_sentence": "0",
+    "locked_sentence": "0",
+    "unlocked_sound": "0",
+    "locked_sound": "0",
+    "health": "0",
+    "dmg": "0",
+    "lip": "-12",
+    "wait": "10",
+    "renderfx": "0",
+    "stopsnd": "0",
+    "movesnd": "0",
+    "speed": "50",
+    "rendercolor": "0",
+    "renderamt": "96",
+    "rendermode": "2",
+    "targetname": "GlassDoor3",
+    "spawnflags": "4",
+    "angle": "90",
+    "classname": "func_door",
+    "bounds_min": [
+      26.365199999999998,
+      -19.1008,
+      51.6128
+    ],
+    "bounds_max": [
+      26.4668,
+      -16.764,
+      52.9336
+    ]
+  },
+  {
+    "model": "*70",
+    "unlocked_sentence": "0",
+    "locked_sentence": "0",
+    "unlocked_sound": "0",
+    "locked_sound": "0",
+    "health": "0",
+    "delay": "0",
+    "rendermode": "0",
+    "renderfx": "0",
+    "dmg": "0",
+    "lip": "4",
+    "wait": "10",
+    "stopsnd": "5",
+    "movesnd": "5",
+    "speed": "50",
+    "rendercolor": "0 0 0",
+    "renderamt": "0",
+    "targetname": "GlassDoor3",
+    "spawnflags": "4",
+    "angle": "270",
+    "classname": "func_door",
+    "bounds_min": [
+      26.3144,
+      -19.304,
+      53.1368
+    ],
+    "bounds_max": [
+      26.517599999999998,
+      -16.5608,
+      54.864
+    ]
+  },
+  {
+    "model": "*71",
+    "wait": "2",
+    "delay": "0",
+    "sounds": "3",
+    "style": "32",
+    "target": "GlassDoor4",
+    "classname": "trigger_multiple",
+    "bounds_min": [
+      5.6895999999999995,
+      -18.5928,
+      52.324
+    ],
+    "bounds_max": [
+      6.5024,
+      -16.9672,
+      53.9496
+    ]
+  },
+  {
+    "model": "*72",
+    "unlocked_sentence": "0",
+    "locked_sentence": "0",
+    "unlocked_sound": "0",
+    "locked_sound": "0",
+    "health": "0",
+    "dmg": "0",
+    "lip": "-12",
+    "wait": "10",
+    "renderfx": "0",
+    "stopsnd": "0",
+    "movesnd": "0",
+    "speed": "50",
+    "rendercolor": "0",
+    "renderamt": "96",
+    "rendermode": "2",
+    "targetname": "GlassDoor4",
+    "spawnflags": "4",
+    "angle": "270",
+    "classname": "func_door",
+    "bounds_min": [
+      6.0451999999999995,
+      -19.1008,
+      53.339999999999996
+    ],
+    "bounds_max": [
+      6.1468,
+      -16.764,
+      54.660799999999995
+    ]
+  },
+  {
+    "model": "*73",
+    "unlocked_sentence": "0",
+    "locked_sentence": "0",
+    "unlocked_sound": "0",
+    "locked_sound": "0",
+    "health": "0",
+    "delay": "0",
+    "rendermode": "0",
+    "renderfx": "0",
+    "dmg": "0",
+    "lip": "4",
+    "wait": "10",
+    "stopsnd": "5",
+    "movesnd": "5",
+    "speed": "50",
+    "rendercolor": "0 0 0",
+    "renderamt": "0",
+    "targetname": "GlassDoor4",
+    "spawnflags": "4",
+    "angle": "90",
+    "classname": "func_door",
+    "bounds_min": [
+      5.9944,
+      -19.304,
+      51.4096
+    ],
+    "bounds_max": [
+      6.1975999999999996,
+      -16.5608,
+      53.1368
+    ]
+  },
+  {
+    "model": "*74",
+    "unlocked_sentence": "0",
+    "locked_sentence": "0",
+    "unlocked_sound": "0",
+    "locked_sound": "0",
+    "health": "0",
+    "dmg": "0",
+    "lip": "-12",
+    "wait": "10",
+    "renderfx": "0",
+    "stopsnd": "0",
+    "movesnd": "0",
+    "speed": "50",
+    "rendercolor": "0",
+    "renderamt": "96",
+    "rendermode": "2",
+    "targetname": "GlassDoor4",
+    "spawnflags": "4",
+    "angle": "90",
+    "classname": "func_door",
+    "bounds_min": [
+      6.0451999999999995,
+      -19.1008,
+      51.6128
+    ],
+    "bounds_max": [
+      6.1468,
+      -16.764,
+      52.9336
+    ]
+  },
+  {
+    "model": "*75",
+    "unlocked_sentence": "0",
+    "locked_sentence": "0",
+    "unlocked_sound": "0",
+    "locked_sound": "0",
+    "health": "0",
+    "delay": "0",
+    "rendermode": "0",
+    "renderfx": "0",
+    "dmg": "0",
+    "lip": "4",
+    "wait": "10",
+    "stopsnd": "5",
+    "movesnd": "5",
+    "speed": "50",
+    "rendercolor": "0 0 0",
+    "renderamt": "0",
+    "targetname": "GlassDoor4",
+    "spawnflags": "4",
+    "angle": "270",
+    "classname": "func_door",
+    "bounds_min": [
+      5.9944,
+      -19.304,
+      53.1368
+    ],
+    "bounds_max": [
+      6.1975999999999996,
+      -16.5608,
+      54.864
+    ]
+  },
+  {
+    "model": "*76",
+    "classname": "func_wall",
+    "bounds_min": [
+      -9.347199999999999,
+      -16.256,
+      47.142399999999995
+    ],
+    "bounds_max": [
+      -5.2832,
+      -16.052799999999998,
+      48.768
+    ]
+  },
+  {
+    "model": "*77",
+    "classname": "func_wall",
+    "bounds_min": [
+      -9.347199999999999,
+      -14.224,
+      54.051199999999994
+    ],
+    "bounds_max": [
+      -8.128,
+      -13.4112,
+      55.270399999999995
+    ]
+  },
+  {
+    "model": "*78",
+    "classname": "func_ladder",
+    "bounds_min": [
+      12.395199999999999,
+      -15.0368,
+      36.169599999999996
+    ],
+    "bounds_max": [
+      12.4968,
+      -10.363199999999999,
+      36.9824
+    ]
+  },
+  {
+    "model": "*79",
+    "rendercolor": "0 0 0",
+    "renderamt": "255",
+    "rendermode": "4",
+    "renderfx": "0",
+    "classname": "func_wall",
+    "bounds_min": [
+      12.4968,
+      -15.0368,
+      36.169599999999996
+    ],
+    "bounds_max": [
+      12.5984,
+      -10.363199999999999,
+      36.9824
+    ]
+  },
+  {
+    "model": "*80",
+    "wait": "2",
+    "delay": "0",
+    "sounds": "3",
+    "style": "32",
+    "target": "GlassDoor1",
+    "classname": "trigger_multiple",
+    "bounds_min": [
+      26.0096,
+      -18.5928,
+      24.0792
+    ],
+    "bounds_max": [
+      26.8224,
+      -16.9672,
+      25.7048
+    ]
+  },
+  {
+    "model": "*81",
+    "unlocked_sentence": "0",
+    "locked_sentence": "0",
+    "unlocked_sound": "0",
+    "locked_sound": "0",
+    "health": "0",
+    "dmg": "0",
+    "lip": "-12",
+    "wait": "10",
+    "renderfx": "0",
+    "stopsnd": "0",
+    "movesnd": "0",
+    "speed": "50",
+    "rendercolor": "0",
+    "renderamt": "96",
+    "rendermode": "2",
+    "targetname": "GlassDoor1",
+    "spawnflags": "4",
+    "angle": "270",
+    "classname": "func_door",
+    "bounds_min": [
+      26.365199999999998,
+      -19.1008,
+      25.0952
+    ],
+    "bounds_max": [
+      26.4668,
+      -16.764,
+      26.416
+    ]
+  },
+  {
+    "model": "*82",
+    "unlocked_sentence": "0",
+    "locked_sentence": "0",
+    "unlocked_sound": "0",
+    "locked_sound": "0",
+    "health": "0",
+    "delay": "0",
+    "rendermode": "0",
+    "renderfx": "0",
+    "dmg": "0",
+    "lip": "4",
+    "wait": "10",
+    "stopsnd": "5",
+    "movesnd": "5",
+    "speed": "50",
+    "rendercolor": "0 0 0",
+    "renderamt": "0",
+    "targetname": "GlassDoor1",
+    "spawnflags": "4",
+    "angle": "90",
+    "classname": "func_door",
+    "bounds_min": [
+      26.3144,
+      -19.304,
+      23.1648
+    ],
+    "bounds_max": [
+      26.517599999999998,
+      -16.5608,
+      24.892
+    ]
+  },
+  {
+    "model": "*83",
+    "unlocked_sentence": "0",
+    "locked_sentence": "0",
+    "unlocked_sound": "0",
+    "locked_sound": "0",
+    "health": "0",
+    "dmg": "0",
+    "lip": "-12",
+    "wait": "10",
+    "renderfx": "0",
+    "stopsnd": "0",
+    "movesnd": "0",
+    "speed": "50",
+    "rendercolor": "0",
+    "renderamt": "96",
+    "rendermode": "2",
+    "targetname": "GlassDoor1",
+    "spawnflags": "4",
+    "angle": "90",
+    "classname": "func_door",
+    "bounds_min": [
+      26.365199999999998,
+      -19.1008,
+      23.368
+    ],
+    "bounds_max": [
+      26.4668,
+      -16.764,
+      24.6888
+    ]
+  },
+  {
+    "model": "*84",
+    "unlocked_sentence": "0",
+    "locked_sentence": "0",
+    "unlocked_sound": "0",
+    "locked_sound": "0",
+    "health": "0",
+    "delay": "0",
+    "rendermode": "0",
+    "renderfx": "0",
+    "dmg": "0",
+    "lip": "4",
+    "wait": "10",
+    "stopsnd": "5",
+    "movesnd": "5",
+    "speed": "50",
+    "rendercolor": "0 0 0",
+    "renderamt": "0",
+    "targetname": "GlassDoor1",
+    "spawnflags": "4",
+    "angle": "270",
+    "classname": "func_door",
+    "bounds_min": [
+      26.3144,
+      -19.304,
+      24.892
+    ],
+    "bounds_max": [
+      26.517599999999998,
+      -16.5608,
+      26.6192
+    ]
+  },
+  {
+    "origin": "640 -1568 -568",
+    "_light": "138 168 244 15",
+    "classname": "light"
+  },
+  {
+    "origin": "-2160 -896 -336",
+    "cspinup": "0",
+    "lfomodvol": "0",
+    "lfomodpitch": "0",
+    "lforate": "0",
+    "lfotype": "0",
+    "spindown": "0",
+    "spinup": "0",
+    "pitchstart": "100",
+    "pitch": "100",
+    "fadeout": "0",
+    "fadein": "0",
+    "volstart": "6",
+    "preset": "0",
+    "health": "4",
+    "message": "ambience/cricket.wav",
+    "spawnflags": "2",
+    "classname": "ambient_generic"
+  },
+  {
+    "origin": "1728 -832 -336",
+    "cspinup": "0",
+    "lfomodvol": "0",
+    "lfomodpitch": "0",
+    "lforate": "0",
+    "lfotype": "0",
+    "spindown": "0",
+    "spinup": "0",
+    "pitchstart": "100",
+    "pitch": "100",
+    "fadeout": "0",
+    "fadein": "0",
+    "volstart": "6",
+    "preset": "0",
+    "health": "4",
+    "message": "ambience/cricket.wav",
+    "spawnflags": "2",
+    "classname": "ambient_generic"
+  },
+  {
+    "model": "*85",
+    "classname": "func_bomb_target",
+    "bounds_min": [
+      13.817599999999999,
+      -10.5664,
+      14.6304
+    ],
+    "bounds_max": [
+      20.726399999999998,
+      -8.128,
+      24.790399999999998
+    ]
+  },
+  {
+    "model": "*86",
+    "classname": "func_bomb_target",
+    "bounds_min": [
+      13.4112,
+      -19.507199999999997,
+      19.9136
+    ],
+    "bounds_max": [
+      19.507199999999997,
+      -17.0688,
+      26.0096
+    ]
+  },
+  {
+    "origin": "446 -1144 -580",
+    "buying": "0",
+    "bombradius": "350",
+    "classname": "info_map_parameters"
+  },
+  {
+    "origin": "1072 -2416 16",
+    "wait": "10",
+    "delay": "0",
+    "target": "cam1",
+    "angle": "116",
+    "classname": "trigger_camera"
+  },
+  {
+    "origin": "912 -1712 -128",
+    "targetname": "cam1",
+    "classname": "info_target"
+  },
+  {
+    "origin": "640 -1440 32",
+    "wait": "10",
+    "delay": "0",
+    "target": "cam2",
+    "angle": "116",
+    "classname": "trigger_camera"
+  },
+  {
+    "origin": "640 -688 -304",
+    "targetname": "cam2",
+    "classname": "info_target"
+  },
+  {
+    "origin": "896 -1296 -560",
+    "wait": "10",
+    "delay": "0",
+    "target": "cam3",
+    "angle": "116",
+    "classname": "trigger_camera"
+  },
+  {
+    "origin": "416 -880 -672",
+    "targetname": "cam3",
+    "classname": "info_target"
+  },
+  {
+    "origin": "-3320 -1200 -432",
+    "_light": "248 232 120 20",
+    "classname": "light"
+  },
+  {
+    "origin": "-3240 -1200 -432",
+    "_light": "250 187 118 120",
+    "classname": "light"
+  },
+  {
+    "model": "*87",
+    "classname": "func_wall",
+    "bounds_min": [
+      11.379199999999999,
+      -19.507199999999997,
+      51.053999999999995
+    ],
+    "bounds_max": [
+      15.7988,
+      -16.256,
+      56.489599999999996
+    ]
+  },
+  {
+    "model": "*88",
+    "classname": "func_wall",
+    "bounds_min": [
+      14.833599999999999,
+      -12.192,
+      -21.1328
+    ],
+    "bounds_max": [
+      16.052799999999998,
+      -10.9728,
+      -19.9136
+    ]
+  },
+  {
+    "model": "*89",
+    "classname": "func_wall",
+    "bounds_min": [
+      16.052799999999998,
+      -10.5664,
+      20.32
+    ],
+    "bounds_max": [
+      17.272,
+      -9.347199999999999,
+      21.539199999999997
+    ]
+  },
+  {
+    "model": "*90",
+    "classname": "func_wall",
+    "bounds_min": [
+      19.304,
+      -10.5664,
+      21.539199999999997
+    ],
+    "bounds_max": [
+      20.5232,
+      -9.347199999999999,
+      22.758399999999998
+    ]
+  },
+  {
+    "model": "*91",
+    "classname": "func_wall",
+    "bounds_min": [
+      14.0208,
+      -10.5664,
+      26.416
+    ],
+    "bounds_max": [
+      15.24,
+      -9.347199999999999,
+      27.635199999999998
+    ]
+  },
+  {
+    "model": "*92",
+    "classname": "func_wall",
+    "bounds_min": [
+      12.395199999999999,
+      -8.9408,
+      26.416
+    ],
+    "bounds_max": [
+      13.6144,
+      -7.7216,
+      27.635199999999998
+    ]
+  },
+  {
+    "model": "*93",
+    "classname": "func_wall",
+    "bounds_min": [
+      -6.2992,
+      -10.5664,
+      10.16
+    ],
+    "bounds_max": [
+      -4.6735999999999995,
+      -9.525,
+      12.801599999999999
+    ]
+  },
+  {
+    "model": "*94",
+    "classname": "func_wall",
+    "bounds_min": [
+      13.4112,
+      -19.507199999999997,
+      28.0416
+    ],
+    "bounds_max": [
+      15.849599999999999,
+      -16.256,
+      30.48
+    ]
+  },
+  {
+    "origin": "640 -2860 -668",
+    "_light": "252 208 129 70",
+    "angle": "270",
+    "classname": "light"
+  },
+  {
+    "origin": "664 -2860 -616",
+    "_light": "252 208 129 50",
+    "angle": "270",
+    "classname": "light"
+  }
+]

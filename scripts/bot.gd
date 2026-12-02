@@ -8,6 +8,8 @@ const SIGHT_RANGE := 72.0
 const REACTION := 0.4 # BotProfile.db, Template Normal.
 const MEMORY := 3.0
 
+var use_view_cone := false
+var ladder_volumes: Array[AABB] = []
 var routes: Routes
 var state := "search"
 var last_seen := Vector3.INF
@@ -112,6 +114,10 @@ func has_sight(target: CharacterBody3D) -> bool:
 	var chest := target.global_position + Vector3.UP
 	if eye.distance_squared_to(chest) > SIGHT_RANGE * SIGHT_RANGE:
 		return false
+	var offset := target.global_position - global_position
+	var horizontal := Vector3(offset.x,0,offset.z)
+	if use_view_cone and horizontal.length_squared() > 0.01 and (-global_basis.z).dot(horizontal.normalized()) < 0.5:
+		return false
 	var query := PhysicsRayQueryParameters3D.create(eye, chest)
 	query.exclude = [get_rid()]
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
@@ -159,6 +165,11 @@ func tick(delta: float, target: CharacterBody3D, destination: Vector3, melee: bo
 	velocity.z = direction.z * speed + impact_velocity.z
 	impact_velocity = impact_velocity.move_toward(Vector3.ZERO,10.0*delta)
 	velocity.y -= 20.32 * gravity_factor * delta
+	if waypoint < route.size():
+		for ladder in ladder_volumes:
+			if ladder.has_point(global_position+Vector3.UP) and absf(route[waypoint].y-global_position.y)>0.4:
+				velocity.y = signf(route[waypoint].y-global_position.y)*2.5
+				break
 	_step_and_slide(direction, delta)
 	_action_time = maxf(0.0, _action_time - delta)
 	if _action_time <= 0.0:
@@ -207,7 +218,7 @@ func _walk_direction(goal: Vector3, delta: float) -> Vector3:
 	while waypoint < route.size():
 		var offset := route[waypoint] - global_position
 		offset.y = 0
-		if offset.length_squared() > 0.20:
+		if offset.length_squared() > 0.20 or (not ladder_volumes.is_empty() and absf(route[waypoint].y-global_position.y)>1.2 and ladder_volumes.any(func(box: AABB): return box.has_point(global_position+Vector3.UP))):
 			break
 		waypoint += 1
 	if waypoint >= route.size():

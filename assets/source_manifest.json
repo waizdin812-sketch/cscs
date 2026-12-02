@@ -35,6 +35,105 @@
       "output": "assets/maps/de_dust2.glb",
       "entities_output": "assets/maps/de_dust2_entities.json",
       "lightmap_output": "assets/maps/de_dust2_lightmap.png"
+    },
+    {
+      "source": "cstrike/maps/de_inferno.bsp",
+      "source_sha256": "d5dcf0aa4d36a0d446ed22e45b841ebc0b9e9d6c8d73b0151ba0d75afd908d5b",
+      "wad_dependencies": [
+        {
+          "source": "cstrike/chateau.wad",
+          "sha256": "c236931e1f8ed1d62006e329e5e944ad6cb72dc790d7a4938c7a29e5d446041c"
+        },
+        {
+          "source": "cstrike/cs_bdog.wad",
+          "sha256": "92196844259b7fd81b53c1a9c4a9604378a8cf97ec08ab4adc33e435af5bc979"
+        },
+        {
+          "source": "cstrike/cs_office.wad",
+          "sha256": "88bd8e7ea8914e9ca6d5a89cf1abe2151f228af8fb2f13fd7543222877f2b1be"
+        },
+        {
+          "source": "cstrike/cstrike.wad",
+          "sha256": "63bd011178c7563e38168de21bf6cd0d09c5e7c25f7936dea5f0c5200bfad267"
+        },
+        {
+          "source": "cstrike/de_airstrip.wad",
+          "sha256": "fe272c4c7364abcef59f65a72b9d2fbb4dac69c1621ec0cac4a3350a40b0924e"
+        },
+        {
+          "source": "cstrike/de_aztec.wad",
+          "sha256": "e4d9eb97af5af9c93d8eb437a8535cd2799f248b361b1deb7c6945913411d08d"
+        },
+        {
+          "source": "cstrike/de_piranesi.wad",
+          "sha256": "f12097f4ba7908029a079d152066e3d866419831747a9c41d4de085a34526fb2"
+        },
+        {
+          "source": "cstrike/decals.wad",
+          "sha256": "08ece3fdc50699ac330256acd33b6b6e61c53d88e0172093cf9c5173c1ccbda0"
+        },
+        {
+          "source": "valve/halflife.wad",
+          "sha256": "38ababf773463fdf6133005d13e543098fc42392b458057f239469b764691300"
+        },
+        {
+          "source": "valve/liquids.wad",
+          "sha256": "0f5c3ae49af4e72f4f26752c1fd5dfbea8f88859f1097badf8733fa6093a8f95"
+        },
+        {
+          "source": "valve/xeno.wad",
+          "sha256": "d63e152db6d950f671356c4da0d8a1966e0d940a2166b61678e3a6d46644cd7c"
+        }
+      ],
+      "output": "assets/maps/de_inferno.glb",
+      "entities_output": "assets/maps/de_inferno_entities.json",
+      "lightmap_output": "assets/maps/de_inferno_lightmap.png"
+    },
+    {
+      "source": "cstrike/maps/de_nuke.bsp",
+      "source_sha256": "85e6386ffe33a25c2283100e36db7cb5e993cfa070924322339f48725360eeaa",
+      "wad_dependencies": [
+        {
+          "source": "valve/halflife.wad",
+          "sha256": "38ababf773463fdf6133005d13e543098fc42392b458057f239469b764691300"
+        },
+        {
+          "source": "cstrike/cstrike.wad",
+          "sha256": "63bd011178c7563e38168de21bf6cd0d09c5e7c25f7936dea5f0c5200bfad267"
+        }
+      ],
+      "output": "assets/maps/de_nuke.glb",
+      "entities_output": "assets/maps/de_nuke_entities.json",
+      "lightmap_output": "assets/maps/de_nuke_lightmap.png"
+    },
+    {
+      "source": "cstrike/maps/zm_abyss.bsp",
+      "source_sha256": "b050cbf1990ac7855a2d16af5ac45278695312793175b52a8245330487f05145",
+      "wad_dependencies": [
+        {
+          "source": "valve/halflife.wad",
+          "sha256": "38ababf773463fdf6133005d13e543098fc42392b458057f239469b764691300"
+        },
+        {
+          "source": "cstrike/decals.wad",
+          "sha256": "08ece3fdc50699ac330256acd33b6b6e61c53d88e0172093cf9c5173c1ccbda0"
+        },
+        {
+          "source": "cstrike/cs_camouflage.wad",
+          "sha256": "ff91b69d2ebf5d7c0e1ffc0faaf4082ca7062a62b63e55d4b2c00c84f865584d"
+        },
+        {
+          "source": "cstrike/zm_abyss.wad",
+          "sha256": "22d72d43cbdc876e09c73a36005d22422c44f1c311f2356043dfd39a6c0b1ee1"
+        },
+        {
+          "source": "cstrike/cs_common.wad",
+          "sha256": "fd924cd5ea988110e0c59ad4069d358a982d0ec1b81dd48d49cf935d669e01f3"
+        }
+      ],
+      "output": "assets/maps/zm_abyss.glb",
+      "entities_output": "assets/maps/zm_abyss_entities.json",
+      "lightmap_output": "assets/maps/zm_abyss_lightmap.png"
     }
   ],
   "sprites": [
@@ -84,6 +183,66 @@
       "source": "valve/gfx/env/desertdn.tga",
       "source_sha256": "d2090c210857d47681ec77db8ff69c3457b255832741e8f709c86e07feed32eb",
       "output": "assets/sky/desertdn.png"
+    },
+    {
+      "source": "cstrike/gfx/env/Desrt.tga",
+      "source_sha256": "a97fec049ec866a5281015f7711cb114b9c7fb7012dae89978a6c7d449b00ab5",
+      "output": "assets/sky/desrt.png"
+    },
+    {
+      "source": "cstrike/gfx/env/Deslf.tga",
+      "source_sha256": "e162c7371d74a94d8b9ae01381861e5f4677fa0d31d0eda4c331d928b5943cc7",
+      "output": "assets/sky/deslf.png"
+    },
+    {
+      "source": "cstrike/gfx/env/Desbk.tga",
+      "source_sha256": "fc59b40b15ca79ee2c8896fe105f56a5e417f1701535a286b862547470e28b70",
+      "output": "assets/sky/desbk.png"
+    },
+    {
+      "source": "cstrike/gfx/env/Desft.tga",
+      "source_sha256": "b88bb20225f781f41a5d65e6e984e658390a7e5a8754db74372479638f94e003",
+      "output": "assets/sky/desft.png"
+    },
+    {
+      "source": "cstrike/gfx/env/Desup.tga",
+      "source_sha256": "f726e6882bdb6a768e83036646169f738eed69ae05b35954300ef05278733f22",
+      "output": "assets/sky/desup.png"
+    },
+    {
+      "source": "cstrike/gfx/env/Desdn.tga",
+      "source_sha256": "7c8b2a82350af60257003114899f81859d3929cdff48eea6cbf10e1c77fe9ff4",
+      "output": "assets/sky/desdn.png"
+    },
+    {
+      "source": "cstrike/gfx/env/greenrt.tga",
+      "source_sha256": "b3a9d762d834456d259e64e0a014da5969a3cd45ad3341416670ea5c36e8b85f",
+      "output": "assets/sky/greenrt.png"
+    },
+    {
+      "source": "cstrike/gfx/env/greenlf.tga",
+      "source_sha256": "995d66eefe8ea844c55a5a7bb204ba84f2837fc819b30612514b22da339682bd",
+      "output": "assets/sky/greenlf.png"
+    },
+    {
+      "source": "cstrike/gfx/env/greenbk.tga",
+      "source_sha256": "bf021ea16902188d03dbfc48ddf5e22416d337cca94a89b029f7a882e48e53c6",
+      "output": "assets/sky/greenbk.png"
+    },
+    {
+      "source": "cstrike/gfx/env/greenft.tga",
+      "source_sha256": "4b4ba90a7a39b43ccae281b9060df8ff6916c68b523310215e9e1689e4d5fef3",
+      "output": "assets/sky/greenft.png"
+    },
+    {
+      "source": "cstrike/gfx/env/greenup.tga",
+      "source_sha256": "94b16ce773fd16494a86e540d668bd3e65052f178951f22ffed19e16fd7c066f",
+      "output": "assets/sky/greenup.png"
+    },
+    {
+      "source": "cstrike/gfx/env/greendn.tga",
+      "source_sha256": "9fe2a79b830ad51dc7afdafc45e61cfc433d7fd21e16fdab5b7e03a7dc0d56bd",
+      "output": "assets/sky/greendn.png"
     }
   ],
   "impact": {
@@ -357,6 +516,11 @@
       "source": "cstrike/sound/player/pl_step4.wav",
       "source_sha256": "233580d4dadaf111df1ceaa2f1e93d2f7e487b34ce4a90f86f29f0241e3a36dc",
       "output": "assets/sounds/pl_step4.wav"
+    },
+    {
+      "source": "valve/sound/ambience/cricket.wav",
+      "source_sha256": "35bf913227f1a3ca32c6050625cdc947ed79659384e5a0313ddffdf8ff43afb3",
+      "output": "assets/sounds/cricket.wav"
     }
   ],
   "runtime_reference_files": [
