@@ -1,0 +1,7 @@
+{
+  "reference": "../CSOLdzb_chs3_new.zip",
+  "method": "read-only file length and CRC32 comparison, cscs excluded",
+  "checked": 11244,
+  "matched": 11244,
+  "differences": []
+}

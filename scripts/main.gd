@@ -11,7 +11,7 @@ const ANNA_KNIFE := "res://assets/viewmodels/knife_anna.glb"
 const GOLD_SRC_UNIT := 0.0254
 const WALK_SPEED := 5.84
 const GRAVITY := 800.0 * GOLD_SRC_UNIT
-const JUMP_SPEED := 6.82
+const JUMP_SPEED := 6.65
 
 var buy_zones := {"gsg9": [], "anna": []}
 var player: CharacterBody3D
@@ -19,6 +19,8 @@ var camera: Camera3D
 var third_person_camera: Camera3D
 var weapon_overlay := SubViewportContainer.new()
 var weapon_camera := Camera3D.new()
+var recoil_angle := 0.0
+var applied_recoil := 0.0
 var gait_time := 0.0
 var viewmodel_root: Node3D
 var viewmodel: Node3D
@@ -34,6 +36,7 @@ const SLASH_SOUNDS := [preload("res://assets/sounds/knife_slash1.wav"), preload(
 var slash_index := 0
 var muzzle_flash: Sprite3D
 var flash_time := 0.0
+var practice: RefCounted
 var role := "gsg9"
 var weapon := "m4a1"
 var ammo := 30
@@ -44,7 +47,18 @@ var shot_cooldown := 0.0
 var reload_time := 0.0
 
 
+func _is_practice() -> bool:
+	return true
+
+
 func _ready() -> void:
+	if _is_practice():
+		var definitions: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/catalog.json"))
+		practice = preload("res://scripts/fighter.gd").new(definitions,"gsg9")
+		practice.spawn(false)
+		practice.give("m4a1")
+		practice.reserve[practice.ammo_type("m4a1")] = 90
+		practice.action_time = 0
 	add_child(weapon_audio)
 	_setup_input()
 	_setup_environment()
@@ -80,9 +94,11 @@ func _physics_process(delta: float) -> void:
 	if third_person_mode:
 		_position_inspection_camera()
 	_update_weapon_timers(delta)
-	if Input.is_action_pressed("fire"):
+	var pressed := Input.is_action_pressed("fire")
+	if weapon == "m4a1": pressed = practice.m4_trigger(pressed)
+	if pressed:
 		_fire()
-	if Input.is_action_just_pressed("reload"):
+	if Input.is_action_pressed("reload"):
 		_reload()
 	if Input.is_action_just_pressed("weapon_m4"):
 		_set_weapon("m4a1")
@@ -331,7 +347,7 @@ func _update_movement(delta: float) -> void:
 	player.velocity.x = horizontal.x
 	player.velocity.z = horizontal.z
 	if not player.is_on_floor():
-		player.velocity.y -= GRAVITY * delta
+		player.velocity.y -= _gravity() * delta
 	elif Input.is_action_just_pressed("jump"):
 		player.velocity.y = JUMP_SPEED
 	else:
@@ -343,11 +359,19 @@ func _update_movement(delta: float) -> void:
 	_update_role_animation(input.length_squared() > 0.01)
 
 
+func _gravity() -> float:
+	return GRAVITY
+
+
 func _movement_speed() -> float:
 	return 250.0 * GOLD_SRC_UNIT if weapon == "knife" else WALK_SPEED
 
 
 func _update_view_bob(delta: float) -> void:
+	var pitch := camera.rotation.x - deg_to_rad(applied_recoil)
+	recoil_angle = move_toward(recoil_angle,0.0,(8.0+recoil_angle*0.5)*delta)
+	applied_recoil = recoil_angle
+	camera.rotation.x = clampf(pitch + deg_to_rad(applied_recoil),deg_to_rad(-89),deg_to_rad(89))
 	if not player.is_on_floor():
 		return
 	gait_time = fmod(gait_time + delta, 0.8)
@@ -374,34 +398,33 @@ func _update_weapon_timers(delta: float) -> void:
 	flash_time = maxf(0.0, flash_time - delta)
 	if is_instance_valid(muzzle_flash):
 		muzzle_flash.visible = flash_time > 0.0
-	shot_cooldown = maxf(0.0, shot_cooldown - delta)
-	if reloading:
-		reload_time -= delta
-		if reload_time <= 0.0:
-			var loaded := mini(30 - ammo, reserve_ammo)
-			ammo += loaded
-			reserve_ammo -= loaded
-			reloading = false
+	practice.tick(delta)
+	_sync_practice()
+
+
+func _sync_practice() -> void:
+	ammo = int(practice.clips["m4a1"])
+	reserve_ammo = int(practice.reserve[practice.ammo_type("m4a1")])
+	shot_cooldown = practice.action_time
+	reloading = practice.reloading
+	reload_time = practice.action_time if reloading else 0.0
 
 
 func _fire() -> void:
+	if not practice.attack(): return
+	_sync_practice()
 	if weapon == "knife":
-		if shot_cooldown <= 0.0:
-			shot_cooldown = 0.65
-			_play_viewmodel_animation("midslash%d" % (slash_index + 1))
-			weapon_audio.stream = SLASH_SOUNDS[slash_index]
-			weapon_audio.play()
-			slash_index = 1 - slash_index
-		return
-	if reloading or ammo <= 0 or shot_cooldown > 0.0:
+		_play_viewmodel_animation("midslash%d" % (slash_index + 1))
+		weapon_audio.stream = SLASH_SOUNDS[slash_index]
+		weapon_audio.play()
+		slash_index = 1 - slash_index
 		return
 	weapon_audio.stream = SHOT_SOUND
 	weapon_audio.play()
 	flash_time = 0.045
 	if is_instance_valid(muzzle_flash):
 		muzzle_flash.visible = true
-	ammo -= 1
-	shot_cooldown = 0.09
+	recoil_angle = minf(recoil_angle+0.65,8.0)
 	_play_viewmodel_animation("shoot1_unsil")
 	var query := PhysicsRayQueryParameters3D.create(camera.global_position,
 		camera.global_position - camera.global_basis.z * 80.0)
@@ -428,25 +451,27 @@ func _place_impact(hit: Dictionary) -> void:
 
 
 func _reload() -> void:
-	if weapon != "m4a1" or reloading or ammo >= 30 or reserve_ammo <= 0:
-		return
-	reloading = true
-	reload_time = viewmodel_animation.get_animation("reload_unsil").length
-	_play_viewmodel_animation("reload_unsil")
+	if weapon == "m4a1" and practice.start_reload():
+		_sync_practice()
+		_play_viewmodel_animation("reload_unsil")
 
 
 func _set_weapon(next_weapon: String) -> void:
 	if weapon == next_weapon:
 		return
 	weapon = next_weapon
-	reloading = false
+	practice.equip(weapon)
+	_sync_practice()
 	_equip_current_weapon("draw_unsil" if weapon == "m4a1" else "draw")
 
 
 func _set_role(next_role: String) -> void:
 	if role == next_role:
 		return
-	reloading = false
+	practice.cancel_action()
+	practice.role_id = "yuri2" if next_role == "anna" else next_role
+	practice.team = practice.catalog.roles[practice.role_id].team
+	_sync_practice()
 	role = next_role
 	get_window().title = "CSCS · " + ("GSG9" if role == "gsg9" else "yuri2")
 	_load_role_character()

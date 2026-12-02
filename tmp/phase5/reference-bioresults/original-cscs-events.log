@@ -1,0 +1,32 @@
+L 12/01/2026 - 23:40:13: Log file started (file "cstrike\addons\amxmodx\logs\cscs-events.log") (game "cstrike") (amx "1.8.1.3746")
+L 12/01/2026 - 23:40:13: 2.104 TextMsg #Game_connected
+L 12/01/2026 - 23:40:14: 2.955 TextMsg #Game_join_ct
+L 12/01/2026 - 23:40:15: 3.423 TextMsg #Game_scoring
+L 12/01/2026 - 23:40:37: 2.077 TextMsg #Game_connected
+L 12/01/2026 - 23:40:38: 3.501 TextMsg #Game_join_ct
+L 12/01/2026 - 23:40:39: 3.986 TextMsg #Game_scoring
+L 12/01/2026 - 23:40:44: 9.211 TextMsg #Game_connected
+L 12/01/2026 - 23:40:44: 9.211 TextMsg #Game_join_terrorist
+L 12/01/2026 - 23:40:44: 9.211 TextMsg #Game_connected
+L 12/01/2026 - 23:40:44: 9.211 TextMsg #Game_join_ct
+L 12/01/2026 - 23:40:44: 9.211 TextMsg #Game_connected
+L 12/01/2026 - 23:40:44: 9.211 TextMsg #Game_join_terrorist
+L 12/01/2026 - 23:40:44: 9.276 TextMsg #Game_Commencing
+L 12/01/2026 - 23:40:45: 10.221 TextMsg #Game_will_restart_in
+L 12/01/2026 - 23:40:45: 10.221 TextMsg #Game_will_restart_in_console
+L 12/01/2026 - 23:40:46: 11.225 TeamScore CT 0
+L 12/01/2026 - 23:40:46: 11.225 TeamScore TERRORIST 0
+L 12/01/2026 - 23:41:52: 77.255 SendAudio %!MRAD_terwin
+L 12/01/2026 - 23:41:52: 77.255 TextMsg #Hostages_Not_Rescued
+L 12/01/2026 - 23:41:52: 77.255 TeamScore CT 0
+L 12/01/2026 - 23:41:52: 77.255 TeamScore TERRORIST 1
+L 12/01/2026 - 23:42:06: 90.571 TextMsg #Game_will_restart_in
+L 12/01/2026 - 23:42:06: 90.571 TextMsg #Game_will_restart_in_console
+L 12/01/2026 - 23:42:06: 91.574 TeamScore CT 0
+L 12/01/2026 - 23:42:06: 91.574 TeamScore TERRORIST 0
+L 12/01/2026 - 23:42:37: 121.960 DeathMsg 1 1 world
+L 12/01/2026 - 23:42:54: 139.016 DeathMsg 3 4 knife
+L 12/01/2026 - 23:42:54: 139.016 SendAudio %!MRAD_terwin
+L 12/01/2026 - 23:42:54: 139.016 TeamScore CT 0
+L 12/01/2026 - 23:42:54: 139.016 TeamScore TERRORIST 1
+L 12/01/2026 - 23:42:54: 139.016 TextMsg #Terrorists_Win

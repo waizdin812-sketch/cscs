@@ -1,0 +1,39 @@
+wine: created the configuration directory '/tmp/prefix'
+reg: The operation completed successfully
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+OpenGL API 4.5 (Core Profile) Mesa 22.3.0 - Compatibility - Using Device: Mesa/X.org - llvmpipe (LLVM 15.0.0, 256 bits)
+
+MATCH gallery platform=Windows failures=0 purchases=0 roles=0 bot_roles=16 outcomes=[]
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+
+MATCH roles platform=Windows failures=0 purchases=0 roles=16 bot_roles=16 outcomes=[]
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+
+Distinct guns passed 52
+MATCH guns platform=Windows failures=0 purchases=89 roles=0 bot_roles=2 outcomes=[]
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+
+MATCH gear platform=Windows failures=0 purchases=0 roles=0 bot_roles=1 outcomes=[]
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+
+MATCH rules platform=Windows failures=0 purchases=0 roles=0 bot_roles=8 outcomes=[{ "mode": "duel", "round": 1, "winner": "T", "reason": "警察全灭", "scores": { "CT": 0, "T": 1, "human": 0, "infected": 0 } }, { "mode": "duel", "round": 2, "winner": "CT", "reason": "匪徒全灭", "scores": { "CT": 1, "T": 1, "human": 0, "infected": 0 } }, { "mode": "duel", "round": 1, "winner": "CT", "reason": "匪徒全灭", "scores": { "CT": 1, "T": 0, "human": 0, "infected": 0 } }, { "mode": "duel", "round": 2, "winner": "T", "reason": "警察全灭", "scores": { "CT": 1, "T": 1, "human": 0, "infected": 0 } }, { "mode": "objective", "round": 1, "winner": "T", "reason": "警察全灭", "scores": { "CT": 0, "T": 1, "human": 0, "infected": 0 } }, { "mode": "objective", "round": 2, "winner": "CT", "reason": "匪徒全灭", "scores": { "CT": 1, "T": 1, "human": 0, "infected": 0 } }, { "mode": "objective", "round": 3, "winner": "CT", "reason": "回合超时", "scores": { "CT": 2, "T": 1, "human": 0, "infected": 0 } }, { "mode": "objective", "round": 4, "winner": "T", "reason": "目标倒计时结束", "scores": { "CT": 2, "T": 2, "human": 0, "infected": 0 } }, { "mode": "objective", "round": 5, "winner": "CT", "reason": "目标已解除", "scores": { "CT": 3, "T": 2, "human": 0, "infected": 0 } }, { "mode": "infection", "round": 1, "winner": "infected", "reason": "全员感染", "scores": { "CT": 0, "T": 0, "human": 0, "infected": 1 } }, { "mode": "infection", "round": 2, "winner": "infected", "reason": "地图时限", "scores": { "CT": 0, "T": 0, "human": 0, "infected": 2 } }, { "mode": "infection", "round": 3, "winner": "human", "reason": "感染者全部倒下", "scores": { "CT": 0, "T": 0, "human": 1, "infected": 2 } }]
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+
+MATCH kit platform=Windows failures=0 purchases=0 roles=0 bot_roles=3 outcomes=[{ "mode": "objective", "round": 1, "winner": "CT", "reason": "目标已解除", "scores": { "CT": 1, "T": 0, "human": 0, "infected": 0 } }]
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+
+infection contact frame=23 infected=2 player=true
+infection contact frame=48 infected=3 player=true
+infection contact frame=73 infected=4 player=true
+MATCH infection-ai platform=Windows failures=0 purchases=0 roles=0 bot_roles=3 outcomes=[{ "mode": "infection", "round": 1, "winner": "infected", "reason": "全员感染", "scores": { "CT": 0, "T": 0, "human": 0, "infected": 1 } }]
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+
+MATCH bio-revive platform=Windows failures=0 purchases=0 roles=0 bot_roles=3 outcomes=[{ "mode": "infection", "round": 1, "winner": "human", "reason": "感染者全部倒下", "scores": { "CT": 0, "T": 0, "human": 1, "infected": 0 } }]
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+OpenGL API 4.5 (Core Profile) Mesa 22.3.0 - Compatibility - Using Device: Mesa/X.org - llvmpipe (LLVM 15.0.0, 256 bits)
+
+WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
+   at: cleanup (core/object/object.cpp:2378)
+ERROR: 1 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:614)
+X connection to :99 broken (explicit kill or server shutdown).

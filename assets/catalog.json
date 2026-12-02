@@ -1,0 +1,6881 @@
+{
+  "roles": {
+    "gsg9": {
+      "id": "gsg9",
+      "name": "第九大队",
+      "model": "res://assets/catalog/players/gsg9.glb",
+      "animations": {
+        "idle": "idle1",
+        "aim": "ref_aim_rifle",
+        "walk": "walk",
+        "run": "run",
+        "jump": "jump",
+        "shoot": "ref_shoot_rifle",
+        "reload": "ref_reload_rifle",
+        "death": "death1",
+        "crouch": "crouch_idle",
+        "crouchwalk": "crouchrun"
+      },
+      "weapon_animations": {
+        "carbine": {
+          "aim": "ref_aim_carbine",
+          "shoot": "ref_shoot_carbine",
+          "reload": "ref_reload_carbine"
+        },
+        "onehanded": {
+          "aim": "ref_aim_onehanded",
+          "shoot": "ref_shoot_onehanded",
+          "reload": "ref_reload_onehanded"
+        },
+        "dualpistols": {
+          "aim": "ref_aim_dualpistols",
+          "shoot": "ref_shoot_dualpistols",
+          "reload": "ref_reload_dualpistols"
+        },
+        "mp5": {
+          "aim": "ref_aim_mp5",
+          "shoot": "ref_shoot_mp5",
+          "reload": "ref_reload_mp5"
+        },
+        "shotgun": {
+          "aim": "ref_aim_shotgun",
+          "shoot": "ref_shoot_shotgun",
+          "reload": "ref_reload_shotgun"
+        },
+        "m249": {
+          "aim": "ref_aim_m249",
+          "shoot": "ref_shoot_m249",
+          "reload": "ref_reload_m249"
+        },
+        "grenade": {
+          "aim": "ref_aim_grenade",
+          "shoot": "ref_shoot_grenade"
+        },
+        "c4": {
+          "aim": "ref_aim_c4",
+          "shoot": "ref_shoot_c4",
+          "reload": "ref_reload_c4"
+        },
+        "knife": {
+          "aim": "ref_aim_knife",
+          "shoot": "ref_shoot_knife"
+        },
+        "ak47": {
+          "aim": "ref_aim_ak47",
+          "shoot": "ref_shoot_ak47",
+          "reload": "ref_reload_ak47"
+        }
+      },
+      "team": "CT",
+      "sex": "male",
+      "hand": 0,
+      "preview": "res://assets/catalog/portraits/gsg9.png"
+    },
+    "urban": {
+      "id": "urban",
+      "name": "海豹突击队",
+      "model": "res://assets/catalog/players/urban.glb",
+      "animations": {
+        "idle": "idle1",
+        "aim": "ref_aim_rifle",
+        "walk": "walk",
+        "run": "run",
+        "jump": "jump",
+        "shoot": "ref_shoot_rifle",
+        "reload": "ref_reload_rifle",
+        "death": "death1",
+        "crouch": "crouch_idle",
+        "crouchwalk": "crouchrun"
+      },
+      "weapon_animations": {
+        "carbine": {
+          "aim": "ref_aim_carbine",
+          "shoot": "ref_shoot_carbine",
+          "reload": "ref_reload_carbine"
+        },
+        "onehanded": {
+          "aim": "ref_aim_onehanded",
+          "shoot": "ref_shoot_onehanded",
+          "reload": "ref_reload_onehanded"
+        },
+        "dualpistols": {
+          "aim": "ref_aim_dualpistols",
+          "shoot": "ref_shoot_dualpistols",
+          "reload": "ref_reload_dualpistols"
+        },
+        "mp5": {
+          "aim": "ref_aim_mp5",
+          "shoot": "ref_shoot_mp5",
+          "reload": "ref_reload_mp5"
+        },
+        "shotgun": {
+          "aim": "ref_aim_shotgun",
+          "shoot": "ref_shoot_shotgun",
+          "reload": "ref_reload_shotgun"
+        },
+        "m249": {
+          "aim": "ref_aim_m249",
+          "shoot": "ref_shoot_m249",
+          "reload": "ref_reload_m249"
+        },
+        "grenade": {
+          "aim": "ref_aim_grenade",
+          "shoot": "ref_shoot_grenade"
+        },
+        "c4": {
+          "aim": "ref_aim_c4",
+          "shoot": "ref_shoot_c4",
+          "reload": "ref_reload_c4"
+        },
+        "knife": {
+          "aim": "ref_aim_knife",
+          "shoot": "ref_shoot_knife"
+        },
+        "ak47": {
+          "aim": "ref_aim_ak47",
+          "shoot": "ref_shoot_ak47",
+          "reload": "ref_reload_ak47"
+        }
+      },
+      "team": "CT",
+      "sex": "male",
+      "hand": 0,
+      "preview": "res://assets/catalog/portraits/urban.png"
+    },
+    "sas": {
+      "id": "sas",
+      "name": "皇家特勤队",
+      "model": "res://assets/catalog/players/sas.glb",
+      "animations": {
+        "idle": "idle1",
+        "aim": "ref_aim_rifle",
+        "walk": "walk",
+        "run": "run",
+        "jump": "jump",
+        "shoot": "ref_shoot_rifle",
+        "reload": "ref_reload_rifle",
+        "death": "death1",
+        "crouch": "crouch_idle",
+        "crouchwalk": "crouchrun"
+      },
+      "weapon_animations": {
+        "carbine": {
+          "aim": "ref_aim_carbine",
+          "shoot": "ref_shoot_carbine",
+          "reload": "ref_reload_carbine"
+        },
+        "onehanded": {
+          "aim": "ref_aim_onehanded",
+          "shoot": "ref_shoot_onehanded",
+          "reload": "ref_reload_onehanded"
+        },
+        "dualpistols": {
+          "aim": "ref_aim_dualpistols",
+          "shoot": "ref_shoot_dualpistols",
+          "reload": "ref_reload_dualpistols"
+        },
+        "mp5": {
+          "aim": "ref_aim_mp5",
+          "shoot": "ref_shoot_mp5",
+          "reload": "ref_reload_mp5"
+        },
+        "shotgun": {
+          "aim": "ref_aim_shotgun",
+          "shoot": "ref_shoot_shotgun",
+          "reload": "ref_reload_shotgun"
+        },
+        "m249": {
+          "aim": "ref_aim_m249",
+          "shoot": "ref_shoot_m249",
+          "reload": "ref_reload_m249"
+        },
+        "grenade": {
+          "aim": "ref_aim_grenade",
+          "shoot": "ref_shoot_grenade"
+        },
+        "c4": {
+          "aim": "ref_aim_c4",
+          "shoot": "ref_shoot_c4",
+          "reload": "ref_reload_c4"
+        },
+        "knife": {
+          "aim": "ref_aim_knife",
+          "shoot": "ref_shoot_knife"
+        },
+        "ak47": {
+          "aim": "ref_aim_ak47",
+          "shoot": "ref_shoot_ak47",
+          "reload": "ref_reload_ak47"
+        }
+      },
+      "team": "CT",
+      "sex": "male",
+      "hand": 0,
+      "preview": "res://assets/catalog/portraits/sas.png"
+    },
+    "choijiyoon": {
+      "id": "choijiyoon",
+      "name": "崔智云",
+      "model": "res://assets/catalog/players/choijiyoon.glb",
+      "animations": {
+        "idle": "idle1",
+        "aim": "ref_aim_rifle",
+        "walk": "walk",
+        "run": "run",
+        "jump": "jump",
+        "shoot": "ref_shoot_rifle",
+        "reload": "ref_reload_rifle",
+        "death": "death1",
+        "crouch": "crouch_idle",
+        "crouchwalk": "crouchrun"
+      },
+      "weapon_animations": {
+        "carbine": {
+          "aim": "ref_aim_carbine",
+          "shoot": "ref_shoot_carbine",
+          "reload": "ref_reload_carbine"
+        },
+        "onehanded": {
+          "aim": "ref_aim_onehanded",
+          "shoot": "ref_shoot_onehanded",
+          "reload": "ref_reload_onehanded"
+        },
+        "dualpistols": {},
+        "mp5": {
+          "aim": "ref_aim_mp5",
+          "shoot": "ref_shoot_mp5",
+          "reload": "ref_reload_mp5"
+        },
+        "shotgun": {
+          "aim": "ref_aim_shotgun",
+          "shoot": "ref_shoot_shotgun",
+          "reload": "ref_reload_shotgun"
+        },
+        "m249": {
+          "aim": "ref_aim_m249",
+          "shoot": "ref_shoot_m249",
+          "reload": "ref_reload_m249"
+        },
+        "grenade": {
+          "aim": "ref_aim_grenade",
+          "shoot": "ref_shoot_grenade"
+        },
+        "c4": {
+          "aim": "ref_aim_c4",
+          "shoot": "ref_shoot_c4",
+          "reload": "ref_reload_c4"
+        },
+        "knife": {
+          "aim": "ref_aim_knife",
+          "shoot": "ref_shoot_knife"
+        },
+        "ak47": {
+          "aim": "ref_aim_ak47",
+          "shoot": "ref_shoot_ak47",
+          "reload": "ref_reload_ak47"
+        }
+      },
+      "team": "CT",
+      "sex": "female",
+      "hand": 1,
+      "preview": "res://assets/catalog/portraits/choijiyoon.png"
+    },
+    "natasha": {
+      "id": "natasha",
+      "name": "娜塔莎",
+      "model": "res://assets/catalog/players/natasha.glb",
+      "animations": {
+        "idle": "idle1",
+        "aim": "ref_aim_rifle",
+        "walk": "walk",
+        "run": "run",
+        "jump": "jump",
+        "shoot": "ref_shoot_rifle",
+        "reload": "ref_reload_rifle",
+        "death": "death1",
+        "crouch": "crouch_idle",
+        "crouchwalk": "crouchrun"
+      },
+      "weapon_animations": {
+        "carbine": {
+          "aim": "ref_aim_carbine",
+          "shoot": "ref_shoot_carbine",
+          "reload": "ref_reload_carbine"
+        },
+        "onehanded": {
+          "aim": "ref_aim_onehanded",
+          "shoot": "ref_shoot_onehanded",
+          "reload": "ref_reload_onehanded"
+        },
+        "dualpistols": {},
+        "mp5": {
+          "aim": "ref_aim_mp5",
+          "shoot": "ref_shoot_mp5",
+          "reload": "ref_reload_mp5"
+        },
+        "shotgun": {
+          "aim": "ref_aim_shotgun",
+          "shoot": "ref_shoot_shotgun",
+          "reload": "ref_reload_shotgun"
+        },
+        "m249": {
+          "aim": "ref_aim_m249",
+          "shoot": "ref_shoot_m249",
+          "reload": "ref_reload_m249"
+        },
+        "grenade": {
+          "aim": "ref_aim_grenade",
+          "shoot": "ref_shoot_grenade"
+        },
+        "c4": {
+          "aim": "ref_aim_c4",
+          "shoot": "ref_shoot_c4",
+          "reload": "ref_reload_c4"
+        },
+        "knife": {
+          "aim": "ref_aim_knife",
+          "shoot": "ref_shoot_knife"
+        },
+        "ak47": {
+          "aim": "ref_aim_ak47",
+          "shoot": "ref_shoot_ak47",
+          "reload": "ref_reload_ak47"
+        }
+      },
+      "team": "CT",
+      "sex": "female",
+      "hand": 1,
+      "preview": "res://assets/catalog/portraits/natasha.png"
+    },
+    "lciay": {
+      "id": "lciay",
+      "name": "露西亚",
+      "model": "res://assets/catalog/players/lciay.glb",
+      "animations": {
+        "idle": "idle1",
+        "aim": "ref_aim_rifle",
+        "walk": "walk",
+        "run": "run",
+        "jump": "jump",
+        "shoot": "ref_shoot_rifle",
+        "reload": "ref_reload_rifle",
+        "death": "death1",
+        "crouch": "crouch_idle",
+        "crouchwalk": "crouchrun"
+      },
+      "weapon_animations": {
+        "carbine": {
+          "aim": "ref_aim_carbine",
+          "shoot": "ref_shoot_carbine",
+          "reload": "ref_reload_carbine"
+        },
+        "onehanded": {
+          "aim": "ref_aim_onehanded",
+          "shoot": "ref_shoot_onehanded",
+          "reload": "ref_reload_onehanded"
+        },
+        "dualpistols": {
+          "aim": "ref_aim_dualpistols",
+          "shoot": "ref_shoot_dualpistols",
+          "reload": "ref_reload_dualpistols"
+        },
+        "mp5": {
+          "aim": "ref_aim_mp5",
+          "shoot": "ref_shoot_mp5",
+          "reload": "ref_reload_mp5"
+        },
+        "shotgun": {
+          "aim": "ref_aim_shotgun",
+          "shoot": "ref_shoot_shotgun",
+          "reload": "ref_reload_shotgun"
+        },
+        "m249": {
+          "aim": "ref_aim_m249",
+          "shoot": "ref_shoot_m249",
+          "reload": "ref_reload_m249"
+        },
+        "grenade": {
+          "aim": "ref_aim_grenade",
+          "shoot": "ref_shoot_grenade"
+        },
+        "c4": {
+          "aim": "ref_aim_c4",
+          "shoot": "ref_shoot_c4",
+          "reload": "ref_reload_c4"
+        },
+        "knife": {
+          "aim": "ref_aim_knife",
+          "shoot": "ref_shoot_knife"
+        },
+        "ak47": {
+          "aim": "ref_aim_ak47",
+          "shoot": "ref_shoot_ak47",
+          "reload": "ref_reload_ak47"
+        }
+      },
+      "team": "CT",
+      "sex": "female",
+      "hand": 1,
+      "preview": "res://assets/catalog/portraits/lciay.png"
+    },
+    "leet": {
+      "id": "leet",
+      "name": "代号L337",
+      "model": "res://assets/catalog/players/leet.glb",
+      "animations": {
+        "idle": "idle1",
+        "aim": "ref_aim_rifle",
+        "walk": "walk",
+        "run": "run",
+        "jump": "jump",
+        "shoot": "ref_shoot_rifle",
+        "reload": "ref_reload_rifle",
+        "death": "death1",
+        "crouch": "crouch_idle",
+        "crouchwalk": "crouchrun"
+      },
+      "weapon_animations": {
+        "carbine": {
+          "aim": "ref_aim_carbine",
+          "shoot": "ref_shoot_carbine",
+          "reload": "ref_reload_carbine"
+        },
+        "onehanded": {
+          "aim": "ref_aim_onehanded",
+          "shoot": "ref_shoot_onehanded",
+          "reload": "ref_reload_onehanded"
+        },
+        "dualpistols": {
+          "aim": "ref_aim_dualpistols",
+          "shoot": "ref_shoot_dualpistols",
+          "reload": "ref_reload_dualpistols"
+        },
+        "mp5": {
+          "aim": "ref_aim_mp5",
+          "shoot": "ref_shoot_mp5",
+          "reload": "ref_reload_mp5"
+        },
+        "shotgun": {
+          "aim": "ref_aim_shotgun",
+          "shoot": "ref_shoot_shotgun",
+          "reload": "ref_reload_shotgun"
+        },
+        "m249": {
+          "aim": "ref_aim_m249",
+          "shoot": "ref_shoot_m249",
+          "reload": "ref_reload_m249"
+        },
+        "grenade": {
+          "aim": "ref_aim_grenade",
+          "shoot": "ref_shoot_grenade"
+        },
+        "c4": {
+          "aim": "ref_aim_c4",
+          "shoot": "ref_shoot_c4",
+          "reload": "ref_reload_c4"
+        },
+        "knife": {
+          "aim": "ref_aim_knife",
+          "shoot": "ref_shoot_knife"
+        },
+        "ak47": {
+          "aim": "ref_aim_ak47",
+          "shoot": "ref_shoot_ak47",
+          "reload": "ref_reload_ak47"
+        }
+      },
+      "team": "T",
+      "sex": "male",
+      "hand": 0,
+      "preview": "res://assets/catalog/portraits/leet.png"
+    },
+    "arctic": {
+      "id": "arctic",
+      "name": "极地战士",
+      "model": "res://assets/catalog/players/arctic.glb",
+      "animations": {
+        "idle": "idle1",
+        "aim": "ref_aim_rifle",
+        "walk": "walk",
+        "run": "run",
+        "jump": "jump",
+        "shoot": "ref_shoot_rifle",
+        "reload": "ref_reload_rifle",
+        "death": "death1",
+        "crouch": "crouch_idle",
+        "crouchwalk": "crouchrun"
+      },
+      "weapon_animations": {
+        "carbine": {
+          "aim": "ref_aim_carbine",
+          "shoot": "ref_shoot_carbine",
+          "reload": "ref_reload_carbine"
+        },
+        "onehanded": {
+          "aim": "ref_aim_onehanded",
+          "shoot": "ref_shoot_onehanded",
+          "reload": "ref_reload_onehanded"
+        },
+        "dualpistols": {
+          "aim": "ref_aim_dualpistols",
+          "shoot": "ref_shoot_dualpistols",
+          "reload": "ref_reload_dualpistols"
+        },
+        "mp5": {
+          "aim": "ref_aim_mp5",
+          "shoot": "ref_shoot_mp5",
+          "reload": "ref_reload_mp5"
+        },
+        "shotgun": {
+          "aim": "ref_aim_shotgun",
+          "shoot": "ref_shoot_shotgun",
+          "reload": "ref_reload_shotgun"
+        },
+        "m249": {
+          "aim": "ref_aim_m249",
+          "shoot": "ref_shoot_m249",
+          "reload": "ref_reload_m249"
+        },
+        "grenade": {
+          "aim": "ref_aim_grenade",
+          "shoot": "ref_shoot_grenade"
+        },
+        "c4": {
+          "aim": "ref_aim_c4",
+          "shoot": "ref_shoot_c4",
+          "reload": "ref_reload_c4"
+        },
+        "knife": {
+          "aim": "ref_aim_knife",
+          "shoot": "ref_shoot_knife"
+        },
+        "ak47": {
+          "aim": "ref_aim_ak47",
+          "shoot": "ref_shoot_ak47",
+          "reload": "ref_reload_ak47"
+        }
+      },
+      "team": "T",
+      "sex": "male",
+      "hand": 0,
+      "preview": "res://assets/catalog/portraits/arctic.png"
+    },
+    "yuri": {
+      "id": "yuri",
+      "name": "安娜",
+      "model": "res://assets/catalog/players/yuri.glb",
+      "animations": {
+        "idle": "idle1",
+        "aim": "ref_aim_rifle",
+        "walk": "walk",
+        "run": "run",
+        "jump": "jump",
+        "shoot": "ref_shoot_rifle",
+        "reload": "ref_reload_rifle",
+        "death": "death1",
+        "crouch": "crouch_idle",
+        "crouchwalk": "crouchrun"
+      },
+      "weapon_animations": {
+        "carbine": {
+          "aim": "ref_aim_carbine",
+          "shoot": "ref_shoot_carbine",
+          "reload": "ref_reload_carbine"
+        },
+        "onehanded": {
+          "aim": "ref_aim_onehanded",
+          "shoot": "ref_shoot_onehanded",
+          "reload": "ref_reload_onehanded"
+        },
+        "dualpistols": {},
+        "mp5": {
+          "aim": "ref_aim_mp5",
+          "shoot": "ref_shoot_mp5",
+          "reload": "ref_reload_mp5"
+        },
+        "shotgun": {
+          "aim": "ref_aim_shotgun",
+          "shoot": "ref_shoot_shotgun",
+          "reload": "ref_reload_shotgun"
+        },
+        "m249": {
+          "aim": "ref_aim_m249",
+          "shoot": "ref_shoot_m249",
+          "reload": "ref_reload_m249"
+        },
+        "grenade": {
+          "aim": "ref_aim_grenade",
+          "shoot": "ref_shoot_grenade"
+        },
+        "c4": {
+          "aim": "ref_aim_c4",
+          "shoot": "ref_shoot_c4",
+          "reload": "ref_reload_c4"
+        },
+        "knife": {
+          "aim": "ref_aim_knife",
+          "shoot": "ref_shoot_knife"
+        },
+        "ak47": {
+          "aim": "ref_aim_ak47",
+          "shoot": "ref_shoot_ak47",
+          "reload": "ref_reload_ak47"
+        }
+      },
+      "team": "T",
+      "sex": "female",
+      "hand": 1,
+      "preview": "res://assets/catalog/portraits/yuri.png"
+    },
+    "yuri2": {
+      "id": "yuri2",
+      "name": "安娜(Limited Edition)",
+      "model": "res://assets/catalog/players/yuri2.glb",
+      "animations": {
+        "idle": "idle1",
+        "aim": "ref_aim_rifle",
+        "walk": "walk",
+        "run": "run",
+        "jump": "jump",
+        "shoot": "ref_shoot_rifle",
+        "reload": "ref_reload_rifle",
+        "death": "death1",
+        "crouch": "crouch_idle",
+        "crouchwalk": "crouchrun"
+      },
+      "weapon_animations": {
+        "carbine": {
+          "aim": "ref_aim_carbine",
+          "shoot": "ref_shoot_carbine",
+          "reload": "ref_reload_carbine"
+        },
+        "onehanded": {
+          "aim": "ref_aim_onehanded",
+          "shoot": "ref_shoot_onehanded",
+          "reload": "ref_reload_onehanded"
+        },
+        "dualpistols": {},
+        "mp5": {
+          "aim": "ref_aim_mp5",
+          "shoot": "ref_shoot_mp5",
+          "reload": "ref_reload_mp5"
+        },
+        "shotgun": {
+          "aim": "ref_aim_shotgun",
+          "shoot": "ref_shoot_shotgun",
+          "reload": "ref_reload_shotgun"
+        },
+        "m249": {
+          "aim": "ref_aim_m249",
+          "shoot": "ref_shoot_m249",
+          "reload": "ref_reload_m249"
+        },
+        "grenade": {
+          "aim": "ref_aim_grenade",
+          "shoot": "ref_shoot_grenade"
+        },
+        "c4": {
+          "aim": "ref_aim_c4",
+          "shoot": "ref_shoot_c4",
+          "reload": "ref_reload_c4"
+        },
+        "knife": {
+          "aim": "ref_aim_knife",
+          "shoot": "ref_shoot_knife"
+        },
+        "ak47": {
+          "aim": "ref_aim_ak47",
+          "shoot": "ref_shoot_ak47",
+          "reload": "ref_reload_ak47"
+        }
+      },
+      "team": "T",
+      "sex": "female",
+      "hand": 1,
+      "preview": "res://assets/catalog/portraits/yuri2.png"
+    },
+    "jennifer": {
+      "id": "jennifer",
+      "name": "杰西卡",
+      "model": "res://assets/catalog/players/jennifer.glb",
+      "animations": {
+        "idle": "idle1",
+        "aim": "ref_aim_rifle",
+        "walk": "walk",
+        "run": "run",
+        "jump": "jump",
+        "shoot": "ref_shoot_rifle",
+        "reload": "ref_reload_rifle",
+        "death": "death1",
+        "crouch": "crouch_idle",
+        "crouchwalk": "crouchrun"
+      },
+      "weapon_animations": {
+        "carbine": {
+          "aim": "ref_aim_carbine",
+          "shoot": "ref_shoot_carbine",
+          "reload": "ref_reload_carbine"
+        },
+        "onehanded": {
+          "aim": "ref_aim_onehanded",
+          "shoot": "ref_shoot_onehanded",
+          "reload": "ref_reload_onehanded"
+        },
+        "dualpistols": {},
+        "mp5": {
+          "aim": "ref_aim_mp5",
+          "shoot": "ref_shoot_mp5",
+          "reload": "ref_reload_mp5"
+        },
+        "shotgun": {
+          "aim": "ref_aim_shotgun",
+          "shoot": "ref_shoot_shotgun",
+          "reload": "ref_reload_shotgun"
+        },
+        "m249": {
+          "aim": "ref_aim_m249",
+          "shoot": "ref_shoot_m249",
+          "reload": "ref_reload_m249"
+        },
+        "grenade": {
+          "aim": "ref_aim_grenade",
+          "shoot": "ref_shoot_grenade"
+        },
+        "c4": {
+          "aim": "ref_aim_c4",
+          "shoot": "ref_shoot_c4",
+          "reload": "ref_reload_c4"
+        },
+        "knife": {
+          "aim": "ref_aim_knife",
+          "shoot": "ref_shoot_knife"
+        },
+        "ak47": {
+          "aim": "ref_aim_ak47",
+          "shoot": "ref_shoot_ak47",
+          "reload": "ref_reload_ak47"
+        }
+      },
+      "team": "T",
+      "sex": "female",
+      "hand": 1,
+      "preview": "res://assets/catalog/portraits/jennifer.png"
+    },
+    "ritsuka": {
+      "id": "ritsuka",
+      "name": "伊琳娜",
+      "model": "res://assets/catalog/players/ritsuka.glb",
+      "animations": {
+        "idle": "idle1",
+        "aim": "ref_aim_rifle",
+        "walk": "walk",
+        "run": "run",
+        "jump": "jump",
+        "shoot": "ref_shoot_rifle",
+        "reload": "ref_reload_rifle",
+        "death": "death1",
+        "crouch": "crouch_idle",
+        "crouchwalk": "crouchrun"
+      },
+      "weapon_animations": {
+        "carbine": {
+          "aim": "ref_aim_carbine",
+          "shoot": "ref_shoot_carbine",
+          "reload": "ref_reload_carbine"
+        },
+        "onehanded": {
+          "aim": "ref_aim_onehanded",
+          "shoot": "ref_shoot_onehanded",
+          "reload": "ref_reload_onehanded"
+        },
+        "dualpistols": {},
+        "mp5": {
+          "aim": "ref_aim_mp5",
+          "shoot": "ref_shoot_mp5",
+          "reload": "ref_reload_mp5"
+        },
+        "shotgun": {
+          "aim": "ref_aim_shotgun",
+          "shoot": "ref_shoot_shotgun",
+          "reload": "ref_reload_shotgun"
+        },
+        "m249": {
+          "aim": "ref_aim_m249",
+          "shoot": "ref_shoot_m249",
+          "reload": "ref_reload_m249"
+        },
+        "grenade": {
+          "aim": "ref_aim_grenade",
+          "shoot": "ref_shoot_grenade"
+        },
+        "c4": {
+          "aim": "ref_aim_c4",
+          "shoot": "ref_shoot_c4",
+          "reload": "ref_reload_c4"
+        },
+        "knife": {
+          "aim": "ref_aim_knife",
+          "shoot": "ref_shoot_knife"
+        },
+        "ak47": {
+          "aim": "ref_aim_ak47",
+          "shoot": "ref_shoot_ak47",
+          "reload": "ref_reload_ak47"
+        }
+      },
+      "team": "T",
+      "sex": "female",
+      "hand": 1,
+      "preview": "res://assets/catalog/portraits/ritsuka.png"
+    },
+    "gign": {
+      "id": "gign",
+      "name": "武装行动组",
+      "model": "res://assets/catalog/players/gign.glb",
+      "animations": {
+        "idle": "idle1",
+        "aim": "ref_aim_rifle",
+        "walk": "walk",
+        "run": "run",
+        "jump": "jump",
+        "shoot": "ref_shoot_rifle",
+        "reload": "ref_reload_rifle",
+        "death": "death1",
+        "crouch": "crouch_idle",
+        "crouchwalk": "crouchrun"
+      },
+      "weapon_animations": {
+        "carbine": {
+          "aim": "ref_aim_carbine",
+          "shoot": "ref_shoot_carbine",
+          "reload": "ref_reload_carbine"
+        },
+        "onehanded": {
+          "aim": "ref_aim_onehanded",
+          "shoot": "ref_shoot_onehanded",
+          "reload": "ref_reload_onehanded"
+        },
+        "dualpistols": {
+          "aim": "ref_aim_dualpistols",
+          "shoot": "ref_shoot_dualpistols",
+          "reload": "ref_reload_dualpistols"
+        },
+        "mp5": {
+          "aim": "ref_aim_mp5",
+          "shoot": "ref_shoot_mp5",
+          "reload": "ref_reload_mp5"
+        },
+        "shotgun": {
+          "aim": "ref_aim_shotgun",
+          "shoot": "ref_shoot_shotgun",
+          "reload": "ref_reload_shotgun"
+        },
+        "m249": {
+          "aim": "ref_aim_m249",
+          "shoot": "ref_shoot_m249",
+          "reload": "ref_reload_m249"
+        },
+        "grenade": {
+          "aim": "ref_aim_grenade",
+          "shoot": "ref_shoot_grenade"
+        },
+        "c4": {
+          "aim": "ref_aim_c4",
+          "shoot": "ref_shoot_c4",
+          "reload": "ref_reload_c4"
+        },
+        "knife": {
+          "aim": "ref_aim_knife",
+          "shoot": "ref_shoot_knife"
+        },
+        "ak47": {
+          "aim": "ref_aim_ak47",
+          "shoot": "ref_shoot_ak47",
+          "reload": "ref_reload_ak47"
+        }
+      },
+      "team": "CT",
+      "sex": "male",
+      "hand": 0,
+      "preview": "res://assets/catalog/portraits/gign.png"
+    },
+    "chngirl01": {
+      "id": "chngirl01",
+      "name": "梦瑶",
+      "model": "res://assets/catalog/players/chngirl01.glb",
+      "animations": {
+        "idle": "idle1",
+        "aim": "ref_aim_rifle",
+        "walk": "walk",
+        "run": "run",
+        "jump": "jump",
+        "shoot": "ref_shoot_rifle",
+        "reload": "ref_reload_rifle",
+        "death": "death1",
+        "crouch": "crouch_idle",
+        "crouchwalk": "crouchrun"
+      },
+      "weapon_animations": {
+        "carbine": {
+          "aim": "ref_aim_carbine",
+          "shoot": "ref_shoot_carbine",
+          "reload": "ref_reload_carbine"
+        },
+        "onehanded": {
+          "aim": "ref_aim_onehanded",
+          "shoot": "ref_shoot_onehanded",
+          "reload": "ref_reload_onehanded"
+        },
+        "dualpistols": {},
+        "mp5": {
+          "aim": "ref_aim_mp5",
+          "shoot": "ref_shoot_mp5",
+          "reload": "ref_reload_mp5"
+        },
+        "shotgun": {
+          "aim": "ref_aim_shotgun",
+          "shoot": "ref_shoot_shotgun",
+          "reload": "ref_reload_shotgun"
+        },
+        "m249": {
+          "aim": "ref_aim_m249",
+          "shoot": "ref_shoot_m249",
+          "reload": "ref_reload_m249"
+        },
+        "grenade": {
+          "aim": "ref_aim_grenade",
+          "shoot": "ref_shoot_grenade"
+        },
+        "c4": {
+          "aim": "ref_aim_c4",
+          "shoot": "ref_shoot_c4",
+          "reload": "ref_reload_c4"
+        },
+        "knife": {
+          "aim": "ref_aim_knife",
+          "shoot": "ref_shoot_knife"
+        },
+        "ak47": {
+          "aim": "ref_aim_ak47",
+          "shoot": "ref_shoot_ak47",
+          "reload": "ref_reload_ak47"
+        }
+      },
+      "team": "CT",
+      "sex": "female",
+      "hand": 1,
+      "preview": "res://assets/catalog/portraits/chngirl01.png"
+    },
+    "guerilla": {
+      "id": "guerilla",
+      "name": "狂蟒游击队",
+      "model": "res://assets/catalog/players/guerilla.glb",
+      "animations": {
+        "idle": "idle1",
+        "aim": "ref_aim_rifle",
+        "walk": "walk",
+        "run": "run",
+        "jump": "jump",
+        "shoot": "ref_shoot_rifle",
+        "reload": "ref_reload_rifle",
+        "death": "death1",
+        "crouch": "crouch_idle",
+        "crouchwalk": "crouchrun"
+      },
+      "weapon_animations": {
+        "carbine": {
+          "aim": "ref_aim_carbine",
+          "shoot": "ref_shoot_carbine",
+          "reload": "ref_reload_carbine"
+        },
+        "onehanded": {
+          "aim": "ref_aim_onehanded",
+          "shoot": "ref_shoot_onehanded",
+          "reload": "ref_reload_onehanded"
+        },
+        "dualpistols": {
+          "aim": "ref_aim_dualpistols",
+          "shoot": "ref_shoot_dualpistols",
+          "reload": "ref_reload_dualpistols"
+        },
+        "mp5": {
+          "aim": "ref_aim_mp5",
+          "shoot": "ref_shoot_mp5",
+          "reload": "ref_reload_mp5"
+        },
+        "shotgun": {
+          "aim": "ref_aim_shotgun",
+          "shoot": "ref_shoot_shotgun",
+          "reload": "ref_reload_shotgun"
+        },
+        "m249": {
+          "aim": "ref_aim_m249",
+          "shoot": "ref_shoot_m249",
+          "reload": "ref_reload_m249"
+        },
+        "grenade": {
+          "aim": "ref_aim_grenade",
+          "shoot": "ref_shoot_grenade"
+        },
+        "c4": {
+          "aim": "ref_aim_c4",
+          "shoot": "ref_shoot_c4",
+          "reload": "ref_reload_c4"
+        },
+        "knife": {
+          "aim": "ref_aim_knife",
+          "shoot": "ref_shoot_knife"
+        },
+        "ak47": {
+          "aim": "ref_aim_ak47",
+          "shoot": "ref_shoot_ak47",
+          "reload": "ref_reload_ak47"
+        }
+      },
+      "team": "T",
+      "sex": "male",
+      "hand": 0,
+      "preview": "res://assets/catalog/portraits/guerilla.png"
+    },
+    "jpngirl01": {
+      "id": "jpngirl01",
+      "name": "熏",
+      "model": "res://assets/catalog/players/jpngirl01.glb",
+      "animations": {
+        "idle": "idle1",
+        "aim": "ref_aim_rifle",
+        "walk": "walk",
+        "run": "run",
+        "jump": "jump",
+        "shoot": "ref_shoot_rifle",
+        "reload": "ref_reload_rifle",
+        "death": "death1",
+        "crouch": "crouch_idle",
+        "crouchwalk": "crouchrun"
+      },
+      "weapon_animations": {
+        "carbine": {
+          "aim": "ref_aim_carbine",
+          "shoot": "ref_shoot_carbine",
+          "reload": "ref_reload_carbine"
+        },
+        "onehanded": {
+          "aim": "ref_aim_onehanded",
+          "shoot": "ref_shoot_onehanded",
+          "reload": "ref_reload_onehanded"
+        },
+        "dualpistols": {},
+        "mp5": {
+          "aim": "ref_aim_mp5",
+          "shoot": "ref_shoot_mp5",
+          "reload": "ref_reload_mp5"
+        },
+        "shotgun": {
+          "aim": "ref_aim_shotgun",
+          "shoot": "ref_shoot_shotgun",
+          "reload": "ref_reload_shotgun"
+        },
+        "m249": {
+          "aim": "ref_aim_m249",
+          "shoot": "ref_shoot_m249",
+          "reload": "ref_reload_m249"
+        },
+        "grenade": {
+          "aim": "ref_aim_grenade",
+          "shoot": "ref_shoot_grenade"
+        },
+        "c4": {
+          "aim": "ref_aim_c4",
+          "shoot": "ref_shoot_c4",
+          "reload": "ref_reload_c4"
+        },
+        "knife": {
+          "aim": "ref_aim_knife",
+          "shoot": "ref_shoot_knife"
+        },
+        "ak47": {
+          "aim": "ref_aim_ak47",
+          "shoot": "ref_shoot_ak47",
+          "reload": "ref_reload_ak47"
+        }
+      },
+      "team": "T",
+      "sex": "female",
+      "hand": 1,
+      "preview": "res://assets/catalog/portraits/jpngirl01.png"
+    }
+  },
+  "weapons": {
+    "glock18": {
+      "id": "glock18",
+      "name": "Glock 18",
+      "category": "pistol",
+      "slot": "secondary",
+      "team": "both",
+      "price": 400,
+      "clip": 20,
+      "reserve": 120,
+      "damage": 25,
+      "interval": 0.15,
+      "base": "glock18",
+      "buyable": true,
+      "speed_units": 250,
+      "ammo_type": "9mm",
+      "view": {
+        "0": "res://assets/catalog/view/glock18_0.glb",
+        "1": "res://assets/catalog/view/glock18_1.glb"
+      },
+      "animations": {
+        "idle": "idle1",
+        "shoot": "shoot",
+        "reload": "reload",
+        "draw": "draw",
+        "shoot_alt": "shoot2",
+        "shoot_empty": "shoot_empty"
+      },
+      "animation_times": {
+        "add_silencer": 1.3,
+        "draw": 1.08889,
+        "idle1": 0.625,
+        "reload": 2.14286,
+        "shoot": 0.75,
+        "shoot2": 0.75,
+        "shoot_empty": 0.57143
+      },
+      "events": {
+        "draw": [
+          {
+            "time": 0.37778,
+            "sound": "res://assets/catalog/sounds/weapons/slideback1.wav"
+          }
+        ],
+        "reload": [
+          {
+            "time": 0.45714,
+            "sound": "res://assets/catalog/sounds/weapons/clipout1.wav"
+          },
+          {
+            "time": 1.37143,
+            "sound": "res://assets/catalog/sounds/weapons/clipin1.wav"
+          },
+          {
+            "time": 1.77143,
+            "sound": "res://assets/catalog/sounds/weapons/sliderelease1.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/glock18.glb",
+      "world": "res://assets/catalog/world/glock18.glb",
+      "droppable": true,
+      "pellets": 1,
+      "automatic": false,
+      "zoom": [],
+      "special": "burst",
+      "reload_time": 2.14286,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/glock18-2.wav",
+        "draw": "res://assets/catalog/sounds/weapons/slideback1.wav",
+        "reload": "res://assets/catalog/sounds/weapons/clipout1.wav"
+      },
+      "hud": "res://assets/catalog/hud/glock18.png",
+      "preview": "res://assets/catalog/equipment/glock18.png"
+    },
+    "usp": {
+      "id": "usp",
+      "name": "USP",
+      "category": "pistol",
+      "slot": "secondary",
+      "team": "both",
+      "price": 500,
+      "clip": 12,
+      "reserve": 100,
+      "damage": 34,
+      "interval": 0.15,
+      "base": "usp",
+      "buyable": true,
+      "speed_units": 250,
+      "ammo_type": "45acp",
+      "view": {
+        "0": "res://assets/catalog/view/usp_0.glb",
+        "1": "res://assets/catalog/view/usp_1.glb"
+      },
+      "animations": {
+        "idle": "idle_unsil",
+        "shoot": "shoot1_unsil",
+        "reload": "reload_unsil",
+        "draw": "draw_unsil",
+        "secondary": "add_silencer",
+        "shoot_alt": "shoot2_unsil",
+        "shoot_empty": "shootlast_unsil",
+        "silenced_idle": "idle",
+        "silenced_shoot": "shoot1",
+        "silenced_reload": "reload",
+        "silenced_draw": "draw",
+        "unsilence": "detach_silencer"
+      },
+      "animation_times": {
+        "add_silencer": 3.10811,
+        "detach_silencer": 3.10811,
+        "draw": 1.0,
+        "draw_unsil": 1.0,
+        "idle": 0.625,
+        "idle_unsil": 1.875,
+        "reload": 2.7027,
+        "reload_unsil": 2.7027,
+        "shoot1": 1.0,
+        "shoot1_unsil": 1.0,
+        "shoot2_unsil": 1.0,
+        "shootlast_unsil": 0.9375
+      },
+      "events": {
+        "add_silencer": [
+          {
+            "time": 1.02703,
+            "sound": "res://assets/catalog/sounds/weapons/usp_silencer_on.wav"
+          }
+        ],
+        "detach_silencer": [
+          {
+            "time": 0.78378,
+            "sound": "res://assets/catalog/sounds/weapons/usp_silencer_off.wav"
+          }
+        ],
+        "draw": [
+          {
+            "time": 0.02083,
+            "sound": "res://assets/catalog/sounds/weapons/de_deploy.wav"
+          },
+          {
+            "time": 0.54167,
+            "sound": "res://assets/catalog/sounds/weapons/usp_slideback.wav"
+          }
+        ],
+        "draw_unsil": [
+          {
+            "time": 0.02083,
+            "sound": "res://assets/catalog/sounds/weapons/de_deploy.wav"
+          },
+          {
+            "time": 0.54167,
+            "sound": "res://assets/catalog/sounds/weapons/usp_slideback.wav"
+          }
+        ],
+        "reload": [
+          {
+            "time": 0.45946,
+            "sound": "res://assets/catalog/sounds/weapons/usp_clipout.wav"
+          },
+          {
+            "time": 1.08108,
+            "sound": "res://assets/catalog/sounds/weapons/usp_clipin.wav"
+          },
+          {
+            "time": 2.21622,
+            "sound": "res://assets/catalog/sounds/weapons/usp_sliderelease.wav"
+          }
+        ],
+        "reload_unsil": [
+          {
+            "time": 0.45946,
+            "sound": "res://assets/catalog/sounds/weapons/usp_clipout.wav"
+          },
+          {
+            "time": 1.08108,
+            "sound": "res://assets/catalog/sounds/weapons/usp_clipin.wav"
+          },
+          {
+            "time": 2.21622,
+            "sound": "res://assets/catalog/sounds/weapons/usp_sliderelease.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/usp.glb",
+      "world": "res://assets/catalog/world/usp.glb",
+      "droppable": true,
+      "pellets": 1,
+      "automatic": false,
+      "zoom": [],
+      "special": "silencer",
+      "reload_time": 2.7027,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/usp_unsil-1.wav",
+        "draw": "res://assets/catalog/sounds/weapons/de_deploy.wav",
+        "reload": "res://assets/catalog/sounds/weapons/usp_clipout.wav",
+        "silenced_shoot": "res://assets/catalog/sounds/weapons/usp1.wav"
+      },
+      "hud": "res://assets/catalog/hud/usp.png",
+      "preview": "res://assets/catalog/equipment/usp.png"
+    },
+    "p228": {
+      "id": "p228",
+      "name": "P228",
+      "category": "pistol",
+      "slot": "secondary",
+      "team": "both",
+      "price": 600,
+      "clip": 13,
+      "reserve": 52,
+      "damage": 32,
+      "interval": 0.15,
+      "base": "p228",
+      "buyable": true,
+      "speed_units": 250,
+      "ammo_type": "357SIG",
+      "view": {
+        "0": "res://assets/catalog/view/p228_0.glb",
+        "1": "res://assets/catalog/view/p228_1.glb"
+      },
+      "animations": {
+        "idle": "idle1",
+        "shoot": "shoot1",
+        "reload": "reload",
+        "draw": "draw",
+        "shoot_alt": "shoot2",
+        "shoot_empty": "shoot_empty"
+      },
+      "animation_times": {
+        "draw": 1.0,
+        "idle1": 0.625,
+        "reload": 2.71429,
+        "shoot1": 0.73529,
+        "shoot2": 0.73529,
+        "shoot_empty": 0.73529
+      },
+      "events": {
+        "draw": [
+          {
+            "time": 0.03333,
+            "sound": "res://assets/catalog/sounds/weapons/de_deploy.wav"
+          },
+          {
+            "time": 0.5,
+            "sound": "res://assets/catalog/sounds/weapons/p228_slidepull.wav"
+          }
+        ],
+        "reload": [
+          {
+            "time": 0.68571,
+            "sound": "res://assets/catalog/sounds/weapons/p228_clipout.wav"
+          },
+          {
+            "time": 1.4,
+            "sound": "res://assets/catalog/sounds/weapons/p228_clipin.wav"
+          },
+          {
+            "time": 2.31429,
+            "sound": "res://assets/catalog/sounds/weapons/p228_sliderelease.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/p228.glb",
+      "world": "res://assets/catalog/world/p228.glb",
+      "droppable": true,
+      "pellets": 1,
+      "automatic": false,
+      "zoom": [],
+      "special": "",
+      "reload_time": 2.71429,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/p228-1.wav",
+        "draw": "res://assets/catalog/sounds/weapons/de_deploy.wav",
+        "reload": "res://assets/catalog/sounds/weapons/p228_clipout.wav"
+      },
+      "hud": "res://assets/catalog/hud/p228.png",
+      "preview": "res://assets/catalog/equipment/p228.png"
+    },
+    "deagle": {
+      "id": "deagle",
+      "name": "Desert Eagle",
+      "category": "pistol",
+      "slot": "secondary",
+      "team": "both",
+      "price": 650,
+      "clip": 7,
+      "reserve": 35,
+      "damage": 54,
+      "interval": 0.225,
+      "base": "deagle",
+      "buyable": true,
+      "speed_units": 250,
+      "ammo_type": "50AE",
+      "view": {
+        "0": "res://assets/catalog/view/deagle_0.glb",
+        "1": "res://assets/catalog/view/deagle_1.glb"
+      },
+      "animations": {
+        "idle": "idle1",
+        "shoot": "shoot1",
+        "reload": "reload",
+        "draw": "draw",
+        "shoot_alt": "shoot2",
+        "shoot_empty": "shoot_empty"
+      },
+      "animation_times": {
+        "draw": 1.0,
+        "idle1": 0.0625,
+        "reload": 2.16667,
+        "shoot1": 0.575,
+        "shoot2": 0.575,
+        "shoot_empty": 0.575
+      },
+      "events": {
+        "draw": [
+          {
+            "time": 0.03333,
+            "sound": "res://assets/catalog/sounds/weapons/de_deploy.wav"
+          }
+        ],
+        "reload": [
+          {
+            "time": 0.46667,
+            "sound": "res://assets/catalog/sounds/weapons/de_clipout.wav"
+          },
+          {
+            "time": 1.13333,
+            "sound": "res://assets/catalog/sounds/weapons/de_clipin.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/deagle.glb",
+      "world": "res://assets/catalog/world/deagle.glb",
+      "droppable": true,
+      "pellets": 1,
+      "automatic": false,
+      "zoom": [],
+      "special": "",
+      "reload_time": 2.16667,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/deagle-1.wav",
+        "draw": "res://assets/catalog/sounds/weapons/de_deploy.wav",
+        "reload": "res://assets/catalog/sounds/weapons/de_clipout.wav"
+      },
+      "hud": "res://assets/catalog/hud/deagle.png",
+      "preview": "res://assets/catalog/equipment/deagle.png"
+    },
+    "fiveseven": {
+      "id": "fiveseven",
+      "name": "Five-SeveN",
+      "category": "pistol",
+      "slot": "secondary",
+      "team": "CT",
+      "price": 750,
+      "clip": 20,
+      "reserve": 100,
+      "damage": 20,
+      "interval": 0.15,
+      "base": "fiveseven",
+      "buyable": true,
+      "speed_units": 250,
+      "ammo_type": "57mm",
+      "view": {
+        "0": "res://assets/catalog/view/fiveseven_0.glb",
+        "1": "res://assets/catalog/view/fiveseven_1.glb"
+      },
+      "animations": {
+        "idle": "idle1",
+        "shoot": "shoot1",
+        "reload": "reload",
+        "draw": "draw",
+        "shoot_alt": "shoot2",
+        "shoot_empty": "shoot_empty"
+      },
+      "animation_times": {
+        "draw": 1.0,
+        "idle1": 0.125,
+        "reload": 3.2,
+        "shoot1": 0.63889,
+        "shoot2": 0.63889,
+        "shoot_empty": 0.63889
+      },
+      "events": {
+        "draw": [
+          {
+            "time": 0.43333,
+            "sound": "res://assets/catalog/sounds/weapons/fiveseven_slidepull.wav"
+          }
+        ],
+        "reload": [
+          {
+            "time": 0.5,
+            "sound": "res://assets/catalog/sounds/weapons/fiveseven_clipout.wav"
+          },
+          {
+            "time": 1.36667,
+            "sound": "res://assets/catalog/sounds/weapons/fiveseven_clipin.wav"
+          },
+          {
+            "time": 2.5,
+            "sound": "res://assets/catalog/sounds/weapons/fiveseven_sliderelease.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/fiveseven.glb",
+      "world": "res://assets/catalog/world/fiveseven.glb",
+      "droppable": true,
+      "pellets": 1,
+      "automatic": false,
+      "zoom": [],
+      "special": "",
+      "reload_time": 3.2,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/fiveseven-1.wav",
+        "draw": "res://assets/catalog/sounds/weapons/fiveseven_slidepull.wav",
+        "reload": "res://assets/catalog/sounds/weapons/fiveseven_clipout.wav"
+      },
+      "hud": "res://assets/catalog/hud/fiveseven.png",
+      "preview": "res://assets/catalog/equipment/fiveseven.png"
+    },
+    "elite": {
+      "id": "elite",
+      "name": "Dual Elites",
+      "category": "pistol",
+      "slot": "secondary",
+      "team": "T",
+      "price": 800,
+      "clip": 30,
+      "reserve": 120,
+      "damage": 36,
+      "interval": 0.122,
+      "base": "elite",
+      "buyable": true,
+      "speed_units": 250,
+      "ammo_type": "9mm",
+      "view": {
+        "0": "res://assets/catalog/view/elite_0.glb",
+        "1": "res://assets/catalog/view/elite_1.glb"
+      },
+      "animations": {
+        "idle": "idle",
+        "shoot": "shoot_left1",
+        "reload": "reload",
+        "draw": "draw",
+        "shoot_alt": "shoot_right1",
+        "shoot_empty": "shoot_leftlast"
+      },
+      "animation_times": {
+        "draw": 1.06667,
+        "idle": 0.5,
+        "reload": 4.56667,
+        "shoot_left1": 1.0,
+        "shoot_leftlast": 1.0,
+        "shoot_right1": 1.0
+      },
+      "events": {
+        "draw": [
+          {
+            "time": 0.03333,
+            "sound": "res://assets/catalog/sounds/weapons/elite_deploy.wav"
+          }
+        ],
+        "reload": [
+          {
+            "time": 0.2,
+            "sound": "res://assets/catalog/sounds/weapons/elite_reloadstart.wav"
+          },
+          {
+            "time": 1.46667,
+            "sound": "res://assets/catalog/sounds/weapons/elite_leftclipin.wav"
+          },
+          {
+            "time": 2.43333,
+            "sound": "res://assets/catalog/sounds/weapons/elite_clipout.wav"
+          },
+          {
+            "time": 2.73333,
+            "sound": "res://assets/catalog/sounds/weapons/elite_sliderelease.wav"
+          },
+          {
+            "time": 3.73333,
+            "sound": "res://assets/catalog/sounds/weapons/elite_rightclipin.wav"
+          },
+          {
+            "time": 4.16667,
+            "sound": "res://assets/catalog/sounds/weapons/elite_sliderelease.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/elite.glb",
+      "world": "res://assets/catalog/world/elite.glb",
+      "droppable": true,
+      "pellets": 1,
+      "automatic": false,
+      "zoom": [],
+      "special": "",
+      "reload_time": 4.56667,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/elite_fire.wav",
+        "draw": "res://assets/catalog/sounds/weapons/elite_deploy.wav",
+        "reload": "res://assets/catalog/sounds/weapons/elite_reloadstart.wav"
+      },
+      "hud": "res://assets/catalog/hud/elite.png",
+      "preview": "res://assets/catalog/hud/elite.png"
+    },
+    "tmp": {
+      "id": "tmp",
+      "name": "TMP",
+      "category": "smg",
+      "slot": "primary",
+      "team": "CT",
+      "price": 1250,
+      "clip": 30,
+      "reserve": 120,
+      "damage": 20,
+      "interval": 0.07,
+      "base": "tmp",
+      "buyable": true,
+      "speed_units": 250,
+      "ammo_type": "9mm",
+      "view": {
+        "0": "res://assets/catalog/view/tmp_0.glb",
+        "1": "res://assets/catalog/view/tmp_1.glb"
+      },
+      "animations": {
+        "idle": "idle1",
+        "shoot": "shoot_1",
+        "reload": "reload",
+        "draw": "draw",
+        "shoot_alt": "shoot_2"
+      },
+      "animation_times": {
+        "draw": 0.88889,
+        "idle1": 0.66667,
+        "reload": 2.12,
+        "shoot_1": 0.8,
+        "shoot_2": 0.8
+      },
+      "events": {
+        "draw": [
+          {
+            "time": 0.88889,
+            "sound": "res://assets/catalog/sounds/items/cliprelease1.wav"
+          }
+        ],
+        "reload": [
+          {
+            "time": 0.48,
+            "sound": "res://assets/catalog/sounds/weapons/clipout1.wav"
+          },
+          {
+            "time": 1.28,
+            "sound": "res://assets/catalog/sounds/weapons/clipin1.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/tmp.glb",
+      "world": "res://assets/catalog/world/tmp.glb",
+      "droppable": true,
+      "pellets": 1,
+      "automatic": true,
+      "zoom": [],
+      "special": "",
+      "reload_time": 2.12,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/tmp-1.wav",
+        "draw": "res://assets/catalog/sounds/items/cliprelease1.wav",
+        "reload": "res://assets/catalog/sounds/weapons/clipout1.wav"
+      },
+      "hud": "res://assets/catalog/hud/tmp.png",
+      "preview": "res://assets/catalog/equipment/tmp.png"
+    },
+    "mac10": {
+      "id": "mac10",
+      "name": "MAC-10",
+      "category": "smg",
+      "slot": "primary",
+      "team": "T",
+      "price": 1400,
+      "clip": 30,
+      "reserve": 100,
+      "damage": 29,
+      "interval": 0.075,
+      "base": "mac10",
+      "buyable": true,
+      "speed_units": 250,
+      "ammo_type": "45acp",
+      "view": {
+        "0": "res://assets/catalog/view/mac10_0.glb",
+        "1": "res://assets/catalog/view/mac10_1.glb"
+      },
+      "animations": {
+        "idle": "idle1",
+        "shoot": "shoot1",
+        "reload": "reload",
+        "draw": "draw",
+        "shoot_alt": "shoot2"
+      },
+      "animation_times": {
+        "draw": 0.90909,
+        "idle1": 0.66667,
+        "reload": 3.14286,
+        "shoot1": 0.92593,
+        "shoot2": 0.92593
+      },
+      "events": {
+        "draw": [
+          {
+            "time": 0.66667,
+            "sound": "res://assets/catalog/sounds/items/cliprelease1.wav"
+          }
+        ],
+        "reload": [
+          {
+            "time": 0.62857,
+            "sound": "res://assets/catalog/sounds/weapons/mac10_clipout.wav"
+          },
+          {
+            "time": 1.57143,
+            "sound": "res://assets/catalog/sounds/weapons/mac10_clipin.wav"
+          },
+          {
+            "time": 2.48571,
+            "sound": "res://assets/catalog/sounds/weapons/mac10_boltpull.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/mac10.glb",
+      "world": "res://assets/catalog/world/mac10.glb",
+      "droppable": true,
+      "pellets": 1,
+      "automatic": true,
+      "zoom": [],
+      "special": "",
+      "reload_time": 3.14286,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/mac10-1.wav",
+        "draw": "res://assets/catalog/sounds/items/cliprelease1.wav",
+        "reload": "res://assets/catalog/sounds/weapons/mac10_clipout.wav"
+      },
+      "hud": "res://assets/catalog/hud/mac10.png",
+      "preview": "res://assets/catalog/equipment/mac10.png"
+    },
+    "mp5navy": {
+      "id": "mp5navy",
+      "name": "MP5",
+      "category": "smg",
+      "slot": "primary",
+      "team": "both",
+      "price": 1500,
+      "clip": 30,
+      "reserve": 120,
+      "damage": 26,
+      "interval": 0.075,
+      "base": "mp5navy",
+      "buyable": true,
+      "speed_units": 250,
+      "ammo_type": "9mm",
+      "view": {
+        "0": "res://assets/catalog/view/mp5navy_0.glb",
+        "1": "res://assets/catalog/view/mp5navy_1.glb"
+      },
+      "animations": {
+        "idle": "idle1",
+        "shoot": "shoot1",
+        "reload": "reload",
+        "draw": "draw",
+        "shoot_alt": "shoot2"
+      },
+      "animation_times": {
+        "draw": 0.85714,
+        "idle1": 0.66667,
+        "reload": 2.63158,
+        "shoot1": 0.66667,
+        "shoot2": 0.66667
+      },
+      "events": {
+        "draw": [
+          {
+            "time": 0.37143,
+            "sound": "res://assets/catalog/sounds/weapons/mp5_slideback.wav"
+          }
+        ],
+        "reload": [
+          {
+            "time": 0.39474,
+            "sound": "res://assets/catalog/sounds/weapons/mp5_clipout.wav"
+          },
+          {
+            "time": 1.21053,
+            "sound": "res://assets/catalog/sounds/weapons/mp5_clipin.wav"
+          },
+          {
+            "time": 2.02632,
+            "sound": "res://assets/catalog/sounds/weapons/mp5_slideback.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/mp5navy.glb",
+      "world": "res://assets/catalog/world/mp5navy.glb",
+      "droppable": true,
+      "pellets": 1,
+      "automatic": true,
+      "zoom": [],
+      "special": "",
+      "reload_time": 2.63158,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/mp5-1.wav",
+        "draw": "res://assets/catalog/sounds/weapons/mp5_slideback.wav",
+        "reload": "res://assets/catalog/sounds/weapons/mp5_clipout.wav"
+      },
+      "hud": "res://assets/catalog/hud/mp5navy.png",
+      "preview": "res://assets/catalog/equipment/mp5navy.png"
+    },
+    "ump45": {
+      "id": "ump45",
+      "name": "UMP45",
+      "category": "smg",
+      "slot": "primary",
+      "team": "both",
+      "price": 1700,
+      "clip": 25,
+      "reserve": 100,
+      "damage": 30,
+      "interval": 0.1,
+      "base": "ump45",
+      "buyable": true,
+      "speed_units": 250,
+      "ammo_type": "45acp",
+      "view": {
+        "0": "res://assets/catalog/view/ump45_0.glb",
+        "1": "res://assets/catalog/view/ump45_1.glb"
+      },
+      "animations": {
+        "idle": "idle1",
+        "shoot": "shoot1",
+        "reload": "reload",
+        "draw": "draw",
+        "shoot_alt": "shoot2"
+      },
+      "animation_times": {
+        "draw": 1.0,
+        "idle1": 0.16667,
+        "reload": 3.48485,
+        "shoot1": 0.4375,
+        "shoot2": 0.4375
+      },
+      "events": {
+        "reload": [
+          {
+            "time": 0.69697,
+            "sound": "res://assets/catalog/sounds/weapons/ump45_clipout.wav"
+          },
+          {
+            "time": 1.78788,
+            "sound": "res://assets/catalog/sounds/weapons/ump45_clipin.wav"
+          },
+          {
+            "time": 2.60606,
+            "sound": "res://assets/catalog/sounds/weapons/ump45_boltslap.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/ump45.glb",
+      "world": "res://assets/catalog/world/ump45.glb",
+      "droppable": true,
+      "pellets": 1,
+      "automatic": true,
+      "zoom": [],
+      "special": "",
+      "reload_time": 3.48485,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/ump45-1.wav",
+        "draw": "",
+        "reload": "res://assets/catalog/sounds/weapons/ump45_clipout.wav"
+      },
+      "hud": "res://assets/catalog/hud/ump45.png",
+      "preview": "res://assets/catalog/equipment/ump45.png"
+    },
+    "p90": {
+      "id": "p90",
+      "name": "P90",
+      "category": "smg",
+      "slot": "primary",
+      "team": "both",
+      "price": 2350,
+      "clip": 50,
+      "reserve": 100,
+      "damage": 21,
+      "interval": 0.066,
+      "base": "p90",
+      "buyable": true,
+      "speed_units": 245,
+      "ammo_type": "57mm",
+      "view": {
+        "0": "res://assets/catalog/view/p90_0.glb",
+        "1": "res://assets/catalog/view/p90_1.glb"
+      },
+      "animations": {
+        "idle": "idle",
+        "shoot": "shoot1",
+        "reload": "reload",
+        "draw": "draw",
+        "shoot_alt": "shoot2"
+      },
+      "animation_times": {
+        "draw": 1.03333,
+        "idle": 0.26667,
+        "reload": 3.375,
+        "shoot1": 0.4,
+        "shoot2": 0.46667
+      },
+      "events": {
+        "draw": [
+          {
+            "time": 0.3,
+            "sound": "res://assets/catalog/sounds/weapons/p90_boltpull.wav"
+          }
+        ],
+        "reload": [
+          {
+            "time": 0.425,
+            "sound": "res://assets/catalog/sounds/weapons/p90_cliprelease.wav"
+          },
+          {
+            "time": 0.875,
+            "sound": "res://assets/catalog/sounds/weapons/p90_clipout.wav"
+          },
+          {
+            "time": 1.875,
+            "sound": "res://assets/catalog/sounds/weapons/p90_clipin.wav"
+          },
+          {
+            "time": 2.7,
+            "sound": "res://assets/catalog/sounds/weapons/p90_boltpull.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/p90.glb",
+      "world": "res://assets/catalog/world/p90.glb",
+      "droppable": true,
+      "pellets": 1,
+      "automatic": true,
+      "zoom": [],
+      "special": "",
+      "reload_time": 3.375,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/p90-1.wav",
+        "draw": "res://assets/catalog/sounds/weapons/p90_boltpull.wav",
+        "reload": "res://assets/catalog/sounds/weapons/p90_cliprelease.wav"
+      },
+      "hud": "res://assets/catalog/hud/p90.png",
+      "preview": "res://assets/catalog/equipment/p90.png"
+    },
+    "m3": {
+      "id": "m3",
+      "name": "M3",
+      "category": "shotgun",
+      "slot": "primary",
+      "team": "both",
+      "price": 1700,
+      "clip": 8,
+      "reserve": 32,
+      "damage": 20,
+      "interval": 0.875,
+      "base": "m3",
+      "buyable": true,
+      "speed_units": 230,
+      "ammo_type": "buckshot",
+      "view": {
+        "0": "res://assets/catalog/view/m3_0.glb",
+        "1": "res://assets/catalog/view/m3_1.glb"
+      },
+      "animations": {
+        "idle": "idle",
+        "shoot": "shoot1",
+        "reload": "insert",
+        "draw": "draw",
+        "shoot_alt": "shoot2",
+        "reload_start": "start_reload",
+        "reload_end": "after_reload"
+      },
+      "animation_times": {
+        "after_reload": 0.86842,
+        "draw": 1.0,
+        "idle": 0.83333,
+        "insert": 0.41538,
+        "shoot1": 1.15625,
+        "shoot2": 1.0,
+        "start_reload": 0.5
+      },
+      "events": {
+        "after_reload": [
+          {
+            "time": 0.0,
+            "sound": "res://assets/catalog/sounds/weapons/m3_pump.wav"
+          }
+        ],
+        "draw": [
+          {
+            "time": 0.36667,
+            "sound": "res://assets/catalog/sounds/weapons/m3_pump.wav"
+          }
+        ],
+        "insert": [
+          {
+            "time": 0.0,
+            "sound": "res://assets/catalog/sounds/weapons/m3_insertshell.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/m3.glb",
+      "world": "res://assets/catalog/world/m3.glb",
+      "droppable": true,
+      "pellets": 9,
+      "automatic": false,
+      "zoom": [],
+      "special": "shell_reload",
+      "reload_time": 0.41538,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/m3-1.wav",
+        "draw": "res://assets/catalog/sounds/weapons/m3_pump.wav",
+        "reload": "res://assets/catalog/sounds/weapons/m3_insertshell.wav"
+      },
+      "hud": "res://assets/catalog/hud/m3.png",
+      "preview": "res://assets/catalog/equipment/m3.png"
+    },
+    "xm1014": {
+      "id": "xm1014",
+      "name": "XM1014",
+      "category": "shotgun",
+      "slot": "primary",
+      "team": "both",
+      "price": 3000,
+      "clip": 7,
+      "reserve": 32,
+      "damage": 20,
+      "interval": 0.25,
+      "base": "xm1014",
+      "buyable": true,
+      "speed_units": 240,
+      "ammo_type": "buckshot",
+      "view": {
+        "0": "res://assets/catalog/view/xm1014_0.glb",
+        "1": "res://assets/catalog/view/xm1014_1.glb"
+      },
+      "animations": {
+        "idle": "idle",
+        "shoot": "shoot1",
+        "reload": "insert",
+        "draw": "draw",
+        "shoot_alt": "shoot2",
+        "reload_start": "start_reload",
+        "reload_end": "after_reload"
+      },
+      "animation_times": {
+        "after_reload": 0.4,
+        "draw": 1.0,
+        "idle": 0.66667,
+        "insert": 0.38889,
+        "shoot1": 0.5,
+        "shoot2": 0.5,
+        "start_reload": 0.66667
+      },
+      "events": {
+        "draw": [
+          {
+            "time": 0.03333,
+            "sound": "res://assets/catalog/sounds/weapons/de_deploy.wav"
+          }
+        ],
+        "start_reload": [
+          {
+            "time": 0.66667,
+            "sound": "res://assets/catalog/sounds/items/cliprelease1.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/xm1014.glb",
+      "world": "res://assets/catalog/world/xm1014.glb",
+      "droppable": true,
+      "pellets": 6,
+      "automatic": true,
+      "zoom": [],
+      "special": "shell_reload",
+      "reload_time": 0.38889,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/xm1014-1.wav",
+        "draw": "res://assets/catalog/sounds/weapons/de_deploy.wav",
+        "reload": ""
+      },
+      "hud": "res://assets/catalog/hud/xm1014.png",
+      "preview": "res://assets/catalog/equipment/xm1014.png"
+    },
+    "galil": {
+      "id": "galil",
+      "name": "Galil",
+      "category": "rifle",
+      "slot": "primary",
+      "team": "T",
+      "price": 2000,
+      "clip": 35,
+      "reserve": 90,
+      "damage": 30,
+      "interval": 0.0875,
+      "base": "galil",
+      "buyable": true,
+      "speed_units": 240,
+      "ammo_type": "556Nato",
+      "view": {
+        "0": "res://assets/catalog/view/galil_0.glb",
+        "1": "res://assets/catalog/view/galil_1.glb"
+      },
+      "animations": {
+        "idle": "idle",
+        "shoot": "shoot1",
+        "reload": "reload",
+        "draw": "draw",
+        "shoot_alt": "shoot2"
+      },
+      "animation_times": {
+        "draw": 1.0,
+        "idle": 0.03333,
+        "reload": 2.57143,
+        "shoot1": 0.85714,
+        "shoot2": 0.85714
+      },
+      "events": {
+        "draw": [
+          {
+            "time": 0.28571,
+            "sound": "res://assets/catalog/sounds/weapons/galil_boltpull.wav"
+          }
+        ],
+        "reload": [
+          {
+            "time": 0.42857,
+            "sound": "res://assets/catalog/sounds/weapons/galil_clipout.wav"
+          },
+          {
+            "time": 1.34286,
+            "sound": "res://assets/catalog/sounds/weapons/galil_clipin.wav"
+          },
+          {
+            "time": 1.85714,
+            "sound": "res://assets/catalog/sounds/weapons/galil_boltpull.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/galil.glb",
+      "world": "res://assets/catalog/world/galil.glb",
+      "droppable": true,
+      "pellets": 1,
+      "automatic": true,
+      "zoom": [],
+      "special": "",
+      "reload_time": 2.57143,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/galil-1.wav",
+        "draw": "res://assets/catalog/sounds/weapons/galil_boltpull.wav",
+        "reload": "res://assets/catalog/sounds/weapons/galil_clipout.wav"
+      },
+      "hud": "res://assets/catalog/hud/galil.png",
+      "preview": "res://assets/catalog/equipment/galil.png"
+    },
+    "famas": {
+      "id": "famas",
+      "name": "FAMAS",
+      "category": "rifle",
+      "slot": "primary",
+      "team": "CT",
+      "price": 2250,
+      "clip": 25,
+      "reserve": 90,
+      "damage": 30,
+      "interval": 0.0825,
+      "base": "famas",
+      "buyable": true,
+      "speed_units": 240,
+      "ammo_type": "556Nato",
+      "view": {
+        "0": "res://assets/catalog/view/famas_0.glb",
+        "1": "res://assets/catalog/view/famas_1.glb"
+      },
+      "animations": {
+        "idle": "idle",
+        "shoot": "shoot1",
+        "reload": "reload",
+        "draw": "draw",
+        "shoot_alt": "shoot2"
+      },
+      "animation_times": {
+        "draw": 0.85714,
+        "idle": 0.03333,
+        "reload": 3.0,
+        "shoot1": 0.85714,
+        "shoot2": 0.85714
+      },
+      "events": {
+        "draw": [
+          {
+            "time": 0.28571,
+            "sound": "res://assets/catalog/sounds/weapons/famas_forearm.wav"
+          }
+        ],
+        "reload": [
+          {
+            "time": 0.5,
+            "sound": "res://assets/catalog/sounds/weapons/famas_clipout.wav"
+          },
+          {
+            "time": 1.56667,
+            "sound": "res://assets/catalog/sounds/weapons/famas_clipin.wav"
+          },
+          {
+            "time": 2.16667,
+            "sound": "res://assets/catalog/sounds/weapons/famas_forearm.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/famas.glb",
+      "world": "res://assets/catalog/world/famas.glb",
+      "droppable": true,
+      "pellets": 1,
+      "automatic": true,
+      "zoom": [],
+      "special": "burst",
+      "reload_time": 3.0,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/famas-1.wav",
+        "draw": "res://assets/catalog/sounds/weapons/famas_forearm.wav",
+        "reload": "res://assets/catalog/sounds/weapons/famas_clipout.wav"
+      },
+      "hud": "res://assets/catalog/hud/famas.png",
+      "preview": "res://assets/catalog/equipment/famas.png"
+    },
+    "ak47": {
+      "id": "ak47",
+      "name": "AK-47",
+      "category": "rifle",
+      "slot": "primary",
+      "team": "T",
+      "price": 2500,
+      "clip": 30,
+      "reserve": 90,
+      "damage": 36,
+      "interval": 0.1,
+      "base": "ak47",
+      "buyable": true,
+      "speed_units": 221,
+      "ammo_type": "762Nato",
+      "view": {
+        "0": "res://assets/catalog/view/ak47_0.glb",
+        "1": "res://assets/catalog/view/ak47_1.glb"
+      },
+      "animations": {
+        "idle": "idle1",
+        "shoot": "shoot1",
+        "reload": "reload",
+        "draw": "draw",
+        "shoot_alt": "shoot2"
+      },
+      "animation_times": {
+        "draw": 1.0,
+        "idle1": 0.53333,
+        "reload": 2.43243,
+        "shoot1": 0.8,
+        "shoot2": 0.8
+      },
+      "events": {
+        "draw": [
+          {
+            "time": 0.36667,
+            "sound": "res://assets/catalog/sounds/weapons/ak47_boltpull.wav"
+          }
+        ],
+        "reload": [
+          {
+            "time": 0.35135,
+            "sound": "res://assets/catalog/sounds/weapons/ak47_clipout.wav"
+          },
+          {
+            "time": 1.54054,
+            "sound": "res://assets/catalog/sounds/weapons/ak47_clipin.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/ak47.glb",
+      "world": "res://assets/catalog/world/ak47.glb",
+      "droppable": true,
+      "pellets": 1,
+      "automatic": true,
+      "zoom": [],
+      "special": "",
+      "reload_time": 2.43243,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/ak47-1.wav",
+        "draw": "res://assets/catalog/sounds/weapons/ak47_boltpull.wav",
+        "reload": "res://assets/catalog/sounds/weapons/ak47_clipout.wav"
+      },
+      "hud": "res://assets/catalog/hud/ak47.png",
+      "preview": "res://assets/catalog/equipment/ak47.png"
+    },
+    "m4a1": {
+      "id": "m4a1",
+      "name": "M4A1",
+      "category": "rifle",
+      "slot": "primary",
+      "team": "CT",
+      "price": 3100,
+      "clip": 30,
+      "reserve": 90,
+      "damage": 32,
+      "interval": 0.0875,
+      "base": "m4a1",
+      "buyable": true,
+      "speed_units": 230,
+      "ammo_type": "556Nato",
+      "view": {
+        "0": "res://assets/catalog/view/m4a1_0.glb",
+        "1": "res://assets/catalog/view/m4a1_1.glb"
+      },
+      "animations": {
+        "idle": "idle_unsil",
+        "shoot": "shoot1_unsil",
+        "reload": "reload_unsil",
+        "draw": "draw_unsil",
+        "secondary": "add_silencer",
+        "shoot_alt": "shoot2_unsil",
+        "silenced_idle": "idle",
+        "silenced_shoot": "shoot1",
+        "silenced_reload": "reload",
+        "silenced_draw": "draw",
+        "unsilence": "detach_silencer"
+      },
+      "animation_times": {
+        "add_silencer": 2.0,
+        "detach_silencer": 2.0,
+        "draw": 1.0,
+        "draw_unsil": 1.0,
+        "idle": 0.0625,
+        "idle_unsil": 0.0625,
+        "reload": 3.05405,
+        "reload_unsil": 3.05405,
+        "shoot1": 1.5,
+        "shoot1_unsil": 1.5,
+        "shoot2_unsil": 1.5
+      },
+      "events": {
+        "add_silencer": [
+          {
+            "time": 0.93333,
+            "sound": "res://assets/catalog/sounds/weapons/m4a1_silencer_on.wav"
+          }
+        ],
+        "detach_silencer": [
+          {
+            "time": 0.7,
+            "sound": "res://assets/catalog/sounds/weapons/m4a1_silencer_off.wav"
+          }
+        ],
+        "draw": [
+          {
+            "time": 0.025,
+            "sound": "res://assets/catalog/sounds/weapons/m4a1_deploy.wav"
+          },
+          {
+            "time": 0.425,
+            "sound": "res://assets/catalog/sounds/weapons/m4a1_boltpull.wav"
+          }
+        ],
+        "draw_unsil": [
+          {
+            "time": 0.025,
+            "sound": "res://assets/catalog/sounds/weapons/m4a1_deploy.wav"
+          },
+          {
+            "time": 0.425,
+            "sound": "res://assets/catalog/sounds/weapons/m4a1_boltpull.wav"
+          }
+        ],
+        "reload": [
+          {
+            "time": 0.67568,
+            "sound": "res://assets/catalog/sounds/weapons/m4a1_clipout.wav"
+          },
+          {
+            "time": 1.43243,
+            "sound": "res://assets/catalog/sounds/weapons/m4a1_clipin.wav"
+          },
+          {
+            "time": 2.37838,
+            "sound": "res://assets/catalog/sounds/weapons/m4a1_boltpull.wav"
+          }
+        ],
+        "reload_unsil": [
+          {
+            "time": 0.67568,
+            "sound": "res://assets/catalog/sounds/weapons/m4a1_clipout.wav"
+          },
+          {
+            "time": 1.43243,
+            "sound": "res://assets/catalog/sounds/weapons/m4a1_clipin.wav"
+          },
+          {
+            "time": 2.37838,
+            "sound": "res://assets/catalog/sounds/weapons/m4a1_boltpull.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/m4a1.glb",
+      "world": "res://assets/catalog/world/m4a1.glb",
+      "droppable": true,
+      "pellets": 1,
+      "automatic": true,
+      "zoom": [],
+      "special": "silencer",
+      "reload_time": 3.05405,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/m4a1_unsil-1.wav",
+        "draw": "res://assets/catalog/sounds/weapons/m4a1_deploy.wav",
+        "reload": "res://assets/catalog/sounds/weapons/m4a1_clipout.wav",
+        "silenced_shoot": "res://assets/catalog/sounds/weapons/m4a1-1.wav"
+      },
+      "hud": "res://assets/catalog/hud/m4a1.png",
+      "preview": "res://assets/catalog/equipment/m4a1.png"
+    },
+    "aug": {
+      "id": "aug",
+      "name": "AUG",
+      "category": "rifle",
+      "slot": "primary",
+      "team": "CT",
+      "price": 3500,
+      "clip": 30,
+      "reserve": 90,
+      "damage": 32,
+      "interval": 0.0825,
+      "base": "aug",
+      "buyable": true,
+      "speed_units": 240,
+      "ammo_type": "556Nato",
+      "view": {
+        "0": "res://assets/catalog/view/aug_0.glb",
+        "1": "res://assets/catalog/view/aug_1.glb"
+      },
+      "animations": {
+        "idle": "idle",
+        "shoot": "shoot1",
+        "reload": "reload",
+        "draw": "draw",
+        "shoot_alt": "shoot2"
+      },
+      "animation_times": {
+        "draw": 0.85714,
+        "idle": 0.26667,
+        "reload": 3.3,
+        "shoot1": 0.85714,
+        "shoot2": 0.85714
+      },
+      "events": {
+        "draw": [
+          {
+            "time": 0.25714,
+            "sound": "res://assets/catalog/sounds/weapons/aug_forearm.wav"
+          }
+        ],
+        "reload": [
+          {
+            "time": 0.25,
+            "sound": "res://assets/catalog/sounds/weapons/aug_boltpull.wav"
+          },
+          {
+            "time": 1.25,
+            "sound": "res://assets/catalog/sounds/weapons/aug_clipout.wav"
+          },
+          {
+            "time": 2.2,
+            "sound": "res://assets/catalog/sounds/weapons/aug_clipin.wav"
+          },
+          {
+            "time": 2.8,
+            "sound": "res://assets/catalog/sounds/weapons/aug_boltslap.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/aug.glb",
+      "world": "res://assets/catalog/world/aug.glb",
+      "droppable": true,
+      "pellets": 1,
+      "automatic": true,
+      "zoom": [
+        55
+      ],
+      "special": "scope",
+      "reload_time": 3.3,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/aug-1.wav",
+        "draw": "res://assets/catalog/sounds/weapons/aug_forearm.wav",
+        "reload": "res://assets/catalog/sounds/weapons/aug_boltpull.wav"
+      },
+      "hud": "res://assets/catalog/hud/aug.png",
+      "preview": "res://assets/catalog/equipment/aug.png"
+    },
+    "sg552": {
+      "id": "sg552",
+      "name": "SG552",
+      "category": "rifle",
+      "slot": "primary",
+      "team": "T",
+      "price": 3500,
+      "clip": 30,
+      "reserve": 90,
+      "damage": 33,
+      "interval": 0.0825,
+      "base": "sg552",
+      "buyable": true,
+      "speed_units": 235,
+      "ammo_type": "556Nato",
+      "view": {
+        "0": "res://assets/catalog/view/sg552_0.glb",
+        "1": "res://assets/catalog/view/sg552_1.glb"
+      },
+      "animations": {
+        "idle": "idle",
+        "shoot": "shoot1",
+        "reload": "reload",
+        "draw": "draw",
+        "shoot_alt": "shoot2"
+      },
+      "animation_times": {
+        "draw": 1.0,
+        "idle": 0.26667,
+        "reload": 3.18919,
+        "shoot1": 0.85714,
+        "shoot2": 0.85714
+      },
+      "events": {
+        "draw": [
+          {
+            "time": 0.32432,
+            "sound": "res://assets/catalog/sounds/weapons/sg552_boltpull.wav"
+          }
+        ],
+        "reload": [
+          {
+            "time": 0.43243,
+            "sound": "res://assets/catalog/sounds/weapons/sg552_clipout.wav"
+          },
+          {
+            "time": 1.64865,
+            "sound": "res://assets/catalog/sounds/weapons/sg552_clipin.wav"
+          },
+          {
+            "time": 2.43243,
+            "sound": "res://assets/catalog/sounds/weapons/sg552_boltpull.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/sg552.glb",
+      "world": "res://assets/catalog/world/sg552.glb",
+      "droppable": true,
+      "pellets": 1,
+      "automatic": true,
+      "zoom": [
+        55
+      ],
+      "special": "scope",
+      "reload_time": 3.18919,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/sg552-1.wav",
+        "draw": "res://assets/catalog/sounds/weapons/sg552_boltpull.wav",
+        "reload": "res://assets/catalog/sounds/weapons/sg552_clipout.wav"
+      },
+      "hud": "res://assets/catalog/hud/sg552.png",
+      "preview": "res://assets/catalog/equipment/sg552.png"
+    },
+    "scout": {
+      "id": "scout",
+      "name": "Scout",
+      "category": "sniper",
+      "slot": "primary",
+      "team": "both",
+      "price": 2750,
+      "clip": 10,
+      "reserve": 90,
+      "damage": 75,
+      "interval": 1.25,
+      "base": "scout",
+      "buyable": true,
+      "speed_units": 260,
+      "ammo_type": "762Nato",
+      "view": {
+        "0": "res://assets/catalog/view/scout_0.glb",
+        "1": "res://assets/catalog/view/scout_1.glb"
+      },
+      "animations": {
+        "idle": "idle1",
+        "shoot": "shoot_1",
+        "reload": "reload",
+        "draw": "draw",
+        "shoot_alt": "shoot_2"
+      },
+      "animation_times": {
+        "draw": 1.0,
+        "idle1": 0.625,
+        "reload": 2.0,
+        "shoot_1": 1.28571,
+        "shoot_2": 1.28571
+      },
+      "events": {
+        "reload": [
+          {
+            "time": 0.43333,
+            "sound": "res://assets/catalog/sounds/weapons/scout_clipout.wav"
+          },
+          {
+            "time": 1.23333,
+            "sound": "res://assets/catalog/sounds/weapons/scout_clipin.wav"
+          }
+        ],
+        "shoot_1": [
+          {
+            "time": 0.37143,
+            "sound": "res://assets/catalog/sounds/weapons/scout_bolt.wav"
+          }
+        ],
+        "shoot_2": [
+          {
+            "time": 0.37143,
+            "sound": "res://assets/catalog/sounds/weapons/scout_bolt.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/scout.glb",
+      "world": "res://assets/catalog/world/scout.glb",
+      "droppable": true,
+      "pellets": 1,
+      "automatic": false,
+      "zoom": [
+        40,
+        15
+      ],
+      "special": "scope",
+      "reload_time": 2.0,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/scout_fire-1.wav",
+        "draw": "",
+        "reload": "res://assets/catalog/sounds/weapons/scout_clipout.wav"
+      },
+      "scope_texture": "res://assets/catalog/effects/scope_sniper_scope.png",
+      "hud": "res://assets/catalog/hud/scout.png",
+      "preview": "res://assets/catalog/equipment/scout.png"
+    },
+    "awp": {
+      "id": "awp",
+      "name": "AWP",
+      "category": "sniper",
+      "slot": "primary",
+      "team": "both",
+      "price": 4750,
+      "clip": 10,
+      "reserve": 30,
+      "damage": 115,
+      "interval": 1.45,
+      "base": "awp",
+      "buyable": true,
+      "speed_units": 210,
+      "ammo_type": "338Magnum",
+      "view": {
+        "0": "res://assets/catalog/view/awp_0.glb",
+        "1": "res://assets/catalog/view/awp_1.glb"
+      },
+      "animations": {
+        "idle": "idle1",
+        "shoot": "shoot1",
+        "reload": "reload",
+        "draw": "draw",
+        "shoot_alt": "shoot2"
+      },
+      "animation_times": {
+        "draw": 1.0,
+        "idle1": 0.5,
+        "reload": 2.9,
+        "shoot1": 1.17143,
+        "shoot2": 1.17143
+      },
+      "events": {
+        "reload": [
+          {
+            "time": 0.86667,
+            "sound": "res://assets/catalog/sounds/weapons/awp_clipout.wav"
+          },
+          {
+            "time": 1.76667,
+            "sound": "res://assets/catalog/sounds/weapons/awp_clipin.wav"
+          }
+        ],
+        "shoot1": [
+          {
+            "time": 0.42857,
+            "sound": "res://assets/catalog/sounds/weapons/boltup.wav"
+          },
+          {
+            "time": 0.54286,
+            "sound": "res://assets/catalog/sounds/weapons/boltpull1.wav"
+          },
+          {
+            "time": 0.91429,
+            "sound": "res://assets/catalog/sounds/weapons/boltdown.wav"
+          }
+        ],
+        "shoot2": [
+          {
+            "time": 0.42857,
+            "sound": "res://assets/catalog/sounds/weapons/boltup.wav"
+          },
+          {
+            "time": 0.54286,
+            "sound": "res://assets/catalog/sounds/weapons/boltpull1.wav"
+          },
+          {
+            "time": 0.91429,
+            "sound": "res://assets/catalog/sounds/weapons/boltdown.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/awp.glb",
+      "world": "res://assets/catalog/world/awp.glb",
+      "droppable": true,
+      "pellets": 1,
+      "automatic": false,
+      "zoom": [
+        40,
+        10
+      ],
+      "special": "scope",
+      "reload_time": 2.9,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/awp1.wav",
+        "draw": "",
+        "reload": "res://assets/catalog/sounds/weapons/awp_clipout.wav"
+      },
+      "scope_texture": "res://assets/catalog/effects/scope_barrett.png",
+      "hud": "res://assets/catalog/hud/awp.png",
+      "preview": "res://assets/catalog/equipment/awp.png"
+    },
+    "g3sg1": {
+      "id": "g3sg1",
+      "name": "G3SG1",
+      "category": "sniper",
+      "slot": "primary",
+      "team": "T",
+      "price": 5000,
+      "clip": 20,
+      "reserve": 90,
+      "damage": 80,
+      "interval": 0.25,
+      "base": "g3sg1",
+      "buyable": true,
+      "speed_units": 210,
+      "ammo_type": "762Nato",
+      "view": {
+        "0": "res://assets/catalog/view/g3sg1_0.glb",
+        "1": "res://assets/catalog/view/g3sg1_1.glb"
+      },
+      "animations": {
+        "idle": "idle1",
+        "shoot": "shoot",
+        "reload": "reload",
+        "draw": "draw",
+        "shoot_alt": "shoot2"
+      },
+      "animation_times": {
+        "draw": 1.0,
+        "idle1": 0.625,
+        "reload": 3.5,
+        "shoot": 0.5,
+        "shoot2": 0.5
+      },
+      "events": {
+        "reload": [
+          {
+            "time": 0.4,
+            "sound": "res://assets/catalog/sounds/weapons/g3sg1_slide.wav"
+          },
+          {
+            "time": 1.46667,
+            "sound": "res://assets/catalog/sounds/weapons/g3sg1_clipout.wav"
+          },
+          {
+            "time": 2.2,
+            "sound": "res://assets/catalog/sounds/weapons/g3sg1_clipin.wav"
+          },
+          {
+            "time": 2.96667,
+            "sound": "res://assets/catalog/sounds/weapons/g3sg1_slide.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/g3sg1.glb",
+      "world": "res://assets/catalog/world/g3sg1.glb",
+      "droppable": true,
+      "pellets": 1,
+      "automatic": true,
+      "zoom": [
+        40,
+        15
+      ],
+      "special": "scope",
+      "reload_time": 3.5,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/g3sg1-1.wav",
+        "draw": "",
+        "reload": "res://assets/catalog/sounds/weapons/g3sg1_slide.wav"
+      },
+      "scope_texture": "res://assets/catalog/effects/scope_sniper_scope.png",
+      "hud": "res://assets/catalog/hud/g3sg1.png",
+      "preview": "res://assets/catalog/equipment/g3sg1.png"
+    },
+    "sg550": {
+      "id": "sg550",
+      "name": "SG550",
+      "category": "sniper",
+      "slot": "primary",
+      "team": "CT",
+      "price": 4200,
+      "clip": 30,
+      "reserve": 90,
+      "damage": 70,
+      "interval": 0.25,
+      "base": "sg550",
+      "buyable": true,
+      "speed_units": 210,
+      "ammo_type": "556Nato",
+      "view": {
+        "0": "res://assets/catalog/view/sg550_0.glb",
+        "1": "res://assets/catalog/view/sg550_1.glb"
+      },
+      "animations": {
+        "idle": "idle1",
+        "shoot": "shoot",
+        "reload": "reload",
+        "draw": "draw",
+        "shoot_alt": "shoot2"
+      },
+      "animation_times": {
+        "draw": 1.0,
+        "idle1": 0.125,
+        "reload": 3.78571,
+        "shoot": 1.0,
+        "shoot2": 1.0
+      },
+      "events": {
+        "reload": [
+          {
+            "time": 0.78571,
+            "sound": "res://assets/catalog/sounds/weapons/sg550_clipout.wav"
+          },
+          {
+            "time": 1.64286,
+            "sound": "res://assets/catalog/sounds/weapons/sg550_clipin.wav"
+          },
+          {
+            "time": 2.92857,
+            "sound": "res://assets/catalog/sounds/weapons/sg550_boltpull.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/sg550.glb",
+      "world": "res://assets/catalog/world/sg550.glb",
+      "droppable": true,
+      "pellets": 1,
+      "automatic": true,
+      "zoom": [
+        40,
+        15
+      ],
+      "special": "scope",
+      "reload_time": 3.78571,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/sg550-1.wav",
+        "draw": "",
+        "reload": "res://assets/catalog/sounds/weapons/sg550_clipout.wav"
+      },
+      "scope_texture": "res://assets/catalog/effects/scope_sniper_scope.png",
+      "hud": "res://assets/catalog/hud/sg550.png",
+      "preview": "res://assets/catalog/equipment/sg550.png"
+    },
+    "m249": {
+      "id": "m249",
+      "name": "M249",
+      "category": "machinegun",
+      "slot": "primary",
+      "team": "both",
+      "price": 5750,
+      "clip": 100,
+      "reserve": 200,
+      "damage": 32,
+      "interval": 0.08,
+      "base": "m249",
+      "buyable": true,
+      "speed_units": 220,
+      "ammo_type": "556NatoBox",
+      "view": {
+        "0": "res://assets/catalog/view/m249_0.glb",
+        "1": "res://assets/catalog/view/m249_1.glb"
+      },
+      "animations": {
+        "idle": "idle1",
+        "shoot": "shoot1",
+        "reload": "reload",
+        "draw": "draw",
+        "shoot_alt": "shoot2"
+      },
+      "animation_times": {
+        "draw": 1.0,
+        "idle1": 0.0625,
+        "reload": 4.66667,
+        "shoot1": 0.5,
+        "shoot2": 0.5
+      },
+      "events": {
+        "draw": [
+          {
+            "time": 0.7,
+            "sound": "res://assets/catalog/sounds/weapons/slideback1.wav"
+          }
+        ],
+        "reload": [
+          {
+            "time": 0.83333,
+            "sound": "res://assets/catalog/sounds/weapons/m249_coverup.wav"
+          },
+          {
+            "time": 1.53333,
+            "sound": "res://assets/catalog/sounds/weapons/m249_boxout.wav"
+          },
+          {
+            "time": 2.23333,
+            "sound": "res://assets/catalog/sounds/weapons/m249_boxin.wav"
+          },
+          {
+            "time": 2.9,
+            "sound": "res://assets/catalog/sounds/weapons/m249_chain.wav"
+          },
+          {
+            "time": 3.56667,
+            "sound": "res://assets/catalog/sounds/weapons/m249_coverdown.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/m249.glb",
+      "world": "res://assets/catalog/world/m249.glb",
+      "droppable": true,
+      "pellets": 1,
+      "automatic": true,
+      "zoom": [],
+      "special": "",
+      "reload_time": 4.66667,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/m249-1.wav",
+        "draw": "res://assets/catalog/sounds/weapons/slideback1.wav",
+        "reload": "res://assets/catalog/sounds/weapons/m249_coverup.wav"
+      },
+      "hud": "res://assets/catalog/hud/m249.png",
+      "preview": "res://assets/catalog/equipment/m249.png"
+    },
+    "knife": {
+      "id": "knife",
+      "name": "默认刀",
+      "category": "melee",
+      "slot": "melee",
+      "team": "both",
+      "price": 0,
+      "clip": 0,
+      "reserve": 0,
+      "damage": 25,
+      "interval": 0.4,
+      "base": "knife",
+      "buyable": false,
+      "speed_units": 250,
+      "ammo_type": "",
+      "view": {
+        "0": "res://assets/catalog/view/knife_0.glb",
+        "1": "res://assets/catalog/view/knife_1.glb"
+      },
+      "animations": {
+        "idle": "idle",
+        "shoot": "midslash1",
+        "draw": "draw",
+        "secondary": "stab",
+        "shoot_alt": "midslash2"
+      },
+      "animation_times": {
+        "draw": 1.0,
+        "idle": 12.5,
+        "midslash1": 1.18182,
+        "midslash2": 1.18182,
+        "stab": 1.31429
+      },
+      "events": {},
+      "held": "res://assets/catalog/held/knife.glb",
+      "world": "res://assets/catalog/world/knife.glb",
+      "droppable": false,
+      "pellets": 1,
+      "automatic": false,
+      "zoom": [],
+      "special": "melee",
+      "reload_time": 0,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/knife_slash1.wav",
+        "draw": "",
+        "reload": ""
+      },
+      "hud": "res://assets/catalog/hud/knife.png",
+      "preview": "res://assets/catalog/equipment/knife.png"
+    },
+    "hegrenade": {
+      "id": "hegrenade",
+      "name": "高爆手雷",
+      "category": "grenade",
+      "slot": "grenade",
+      "team": "both",
+      "price": 300,
+      "clip": 1,
+      "reserve": 0,
+      "damage": 100,
+      "interval": 1.0,
+      "base": "hegrenade",
+      "buyable": true,
+      "speed_units": 250,
+      "ammo_type": "",
+      "view": {
+        "0": "res://assets/catalog/view/hegrenade_0.glb",
+        "1": "res://assets/catalog/view/hegrenade_1.glb"
+      },
+      "animations": {
+        "idle": "idle",
+        "shoot": "throw",
+        "draw": "deploy",
+        "throw": "throw",
+        "pullpin": "pullpin"
+      },
+      "animation_times": {
+        "deploy": 0.66667,
+        "idle": 0.33333,
+        "pullpin": 0.97561,
+        "throw": 0.76667
+      },
+      "events": {
+        "pullpin": [
+          {
+            "time": 0.65854,
+            "sound": "res://assets/catalog/sounds/weapons/pinpull.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/hegrenade.glb",
+      "world": "res://assets/catalog/world/hegrenade.glb",
+      "droppable": false,
+      "pellets": 1,
+      "automatic": false,
+      "zoom": [],
+      "special": "hegrenade",
+      "reload_time": 0,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/hegrenade-1.wav",
+        "draw": "",
+        "reload": ""
+      },
+      "hud": "res://assets/catalog/hud/hegrenade.png",
+      "preview": "res://assets/catalog/hud/hegrenade.png"
+    },
+    "flashbang": {
+      "id": "flashbang",
+      "name": "闪光弹",
+      "category": "grenade",
+      "slot": "grenade",
+      "team": "both",
+      "price": 200,
+      "clip": 1,
+      "reserve": 0,
+      "damage": 0,
+      "interval": 1.0,
+      "base": "flashbang",
+      "buyable": true,
+      "speed_units": 250,
+      "ammo_type": "",
+      "view": {
+        "0": "res://assets/catalog/view/flashbang_0.glb",
+        "1": "res://assets/catalog/view/flashbang_1.glb"
+      },
+      "animations": {
+        "idle": "idle",
+        "shoot": "throw",
+        "draw": "deploy",
+        "throw": "throw",
+        "pullpin": "pullpin"
+      },
+      "animation_times": {
+        "deploy": 0.66667,
+        "idle": 0.33333,
+        "pullpin": 0.97561,
+        "throw": 0.76667
+      },
+      "events": {
+        "pullpin": [
+          {
+            "time": 0.65854,
+            "sound": "res://assets/catalog/sounds/weapons/pinpull.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/flashbang.glb",
+      "world": "res://assets/catalog/world/flashbang.glb",
+      "droppable": false,
+      "pellets": 1,
+      "automatic": false,
+      "zoom": [],
+      "special": "flashbang",
+      "reload_time": 0,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/flashbang-1.wav",
+        "draw": "",
+        "reload": ""
+      },
+      "effect_kind": "screen_fade",
+      "hud": "res://assets/catalog/hud/flashbang.png",
+      "preview": "res://assets/catalog/hud/flashbang.png"
+    },
+    "smokegrenade": {
+      "id": "smokegrenade",
+      "name": "烟雾弹",
+      "category": "grenade",
+      "slot": "grenade",
+      "team": "both",
+      "price": 300,
+      "clip": 1,
+      "reserve": 0,
+      "damage": 0,
+      "interval": 1.0,
+      "base": "smokegrenade",
+      "buyable": true,
+      "speed_units": 250,
+      "ammo_type": "",
+      "view": {
+        "0": "res://assets/catalog/view/smokegrenade_0.glb",
+        "1": "res://assets/catalog/view/smokegrenade_1.glb"
+      },
+      "animations": {
+        "idle": "idle",
+        "shoot": "throw",
+        "draw": "deploy",
+        "throw": "throw",
+        "pullpin": "pullpin"
+      },
+      "animation_times": {
+        "deploy": 0.66667,
+        "idle": 0.33333,
+        "pullpin": 0.97561,
+        "throw": 0.76667
+      },
+      "events": {
+        "pullpin": [
+          {
+            "time": 0.65854,
+            "sound": "res://assets/catalog/sounds/weapons/pinpull.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/smokegrenade.glb",
+      "world": "res://assets/catalog/world/smokegrenade.glb",
+      "droppable": false,
+      "pellets": 1,
+      "automatic": false,
+      "zoom": [],
+      "special": "smokegrenade",
+      "reload_time": 0,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/sg_explode.wav",
+        "draw": "",
+        "reload": ""
+      },
+      "effect": "res://assets/catalog/effects/smoke_1.png",
+      "effect_frames": [
+        "res://assets/catalog/effects/smoke_0.png",
+        "res://assets/catalog/effects/smoke_1.png"
+      ],
+      "effect_kind": "smoke",
+      "hud": "res://assets/catalog/hud/smokegrenade.png",
+      "preview": "res://assets/catalog/hud/smokegrenade.png"
+    },
+    "c4": {
+      "id": "c4",
+      "name": "C4",
+      "category": "objective",
+      "slot": "objective",
+      "team": "T",
+      "price": 0,
+      "clip": 1,
+      "reserve": 0,
+      "damage": 0,
+      "interval": 1.0,
+      "base": "c4",
+      "buyable": false,
+      "speed_units": 250,
+      "ammo_type": "",
+      "view": {
+        "0": "res://assets/catalog/view/c4_0.glb",
+        "1": "res://assets/catalog/view/c4_1.glb"
+      },
+      "animations": {
+        "idle": "idle1",
+        "shoot": "pressbutton",
+        "draw": "draw",
+        "plant": "pressbutton"
+      },
+      "animation_times": {
+        "draw": 0.5,
+        "idle1": 2.33333,
+        "pressbutton": 3.0303
+      },
+      "events": {
+        "pressbutton": [
+          {
+            "time": 1.18182,
+            "sound": "res://assets/catalog/sounds/weapons/c4_click.wav"
+          },
+          {
+            "time": 1.42424,
+            "sound": "res://assets/catalog/sounds/weapons/c4_click.wav"
+          },
+          {
+            "time": 1.63636,
+            "sound": "res://assets/catalog/sounds/weapons/c4_click.wav"
+          },
+          {
+            "time": 1.87879,
+            "sound": "res://assets/catalog/sounds/weapons/c4_click.wav"
+          },
+          {
+            "time": 2.12121,
+            "sound": "res://assets/catalog/sounds/weapons/c4_click.wav"
+          },
+          {
+            "time": 2.36364,
+            "sound": "res://assets/catalog/sounds/weapons/c4_click.wav"
+          },
+          {
+            "time": 2.54545,
+            "sound": "res://assets/catalog/sounds/weapons/c4_click.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/c4.glb",
+      "world": "res://assets/catalog/world/c4.glb",
+      "droppable": true,
+      "pellets": 1,
+      "automatic": false,
+      "zoom": [],
+      "special": "c4",
+      "reload_time": 0,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/c4_plant.wav",
+        "draw": "",
+        "reload": "",
+        "beep": "res://assets/catalog/sounds/weapons/c4_beep1.wav",
+        "disarm": "res://assets/catalog/sounds/weapons/c4_disarm.wav",
+        "disarmed": "res://assets/catalog/sounds/weapons/c4_disarmed.wav",
+        "explode": "res://assets/catalog/sounds/weapons/c4_explode1.wav"
+      },
+      "dropped": "res://assets/catalog/world/c4_backpack.glb",
+      "hud": "res://assets/catalog/hud/c4.png",
+      "preview": "res://assets/catalog/hud/c4.png"
+    },
+    "ak47gold": {
+      "id": "ak47gold",
+      "name": "雅金AK47",
+      "category": "rifle",
+      "slot": "primary",
+      "team": "both",
+      "price": 2500,
+      "clip": 30,
+      "reserve": 90,
+      "damage": 36,
+      "interval": 0.09,
+      "base": "ak47",
+      "buyable": true,
+      "speed_units": 221,
+      "ammo_type": "762Nato",
+      "nst": {
+        "type": "1",
+        "name": "雅金AK47",
+        "model": "ak47gold",
+        "wchange": "28",
+        "damage": "1",
+        "speed": "0.9",
+        "zoom": "0",
+        "clip": "30",
+        "ammo": "90",
+        "recoil": "0.9",
+        "gravity": "221",
+        "knockback": "0",
+        "reload": "0",
+        "deploy": "0",
+        "fastrun": "0",
+        "sight_time": "0",
+        "sight_model": "",
+        "cost": "2500",
+        "sound": "0",
+        "team": "0",
+        "buy": "1"
+      },
+      "view": {
+        "0": "res://assets/catalog/view/ak47gold_0.glb",
+        "1": "res://assets/catalog/view/ak47gold_1.glb"
+      },
+      "animations": {
+        "idle": "idle1",
+        "shoot": "shoot1",
+        "reload": "reload",
+        "draw": "draw",
+        "shoot_alt": "shoot2"
+      },
+      "animation_times": {
+        "draw": 1.0,
+        "idle1": 0.03333,
+        "reload": 2.43243,
+        "shoot1": 0.8,
+        "shoot2": 0.8
+      },
+      "events": {
+        "draw": [
+          {
+            "time": 0.36667,
+            "sound": "res://assets/catalog/sounds/weapons/ak47_boltpull.wav"
+          }
+        ],
+        "reload": [
+          {
+            "time": 0.35135,
+            "sound": "res://assets/catalog/sounds/weapons/ak47_clipout.wav"
+          },
+          {
+            "time": 1.54054,
+            "sound": "res://assets/catalog/sounds/weapons/ak47_clipin.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/ak47gold.glb",
+      "world": "res://assets/catalog/world/ak47gold.glb",
+      "droppable": true,
+      "pellets": 1,
+      "automatic": true,
+      "zoom": [],
+      "special": "",
+      "reload_time": 2.43243,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/ak47-1.wav",
+        "draw": "res://assets/catalog/sounds/weapons/ak47_boltpull.wav",
+        "reload": "res://assets/catalog/sounds/weapons/ak47_clipout.wav"
+      },
+      "hud": "res://assets/catalog/hud/ak47.png",
+      "preview": "res://assets/catalog/equipment/ak47gold.png"
+    },
+    "m4a1gold": {
+      "id": "m4a1gold",
+      "name": "炫金M4A1",
+      "category": "rifle",
+      "slot": "primary",
+      "team": "both",
+      "price": 3100,
+      "clip": 30,
+      "reserve": 90,
+      "damage": 32,
+      "interval": 0.07875,
+      "base": "m4a1",
+      "buyable": true,
+      "speed_units": 230,
+      "ammo_type": "556Nato",
+      "nst": {
+        "type": "1",
+        "name": "炫金M4A1",
+        "model": "m4a1gold",
+        "wchange": "22",
+        "damage": "1",
+        "speed": "0.9",
+        "zoom": "0",
+        "clip": "30",
+        "ammo": "90",
+        "recoil": "0.9",
+        "gravity": "230",
+        "knockback": "0",
+        "reload": "0",
+        "deploy": "0",
+        "fastrun": "0",
+        "sight_time": "0",
+        "sight_model": "",
+        "cost": "3100",
+        "sound": "0",
+        "team": "0",
+        "buy": "1"
+      },
+      "view": {
+        "0": "res://assets/catalog/view/m4a1gold_0.glb",
+        "1": "res://assets/catalog/view/m4a1gold_1.glb"
+      },
+      "animations": {
+        "idle": "idle_unsil",
+        "shoot": "shoot1_unsil",
+        "reload": "reload_unsil",
+        "draw": "draw_unsil",
+        "secondary": "add_silencer",
+        "shoot_alt": "shoot2_unsil",
+        "silenced_idle": "idle",
+        "silenced_shoot": "shoot1",
+        "silenced_reload": "reload",
+        "silenced_draw": "draw",
+        "unsilence": "detach_silencer"
+      },
+      "animation_times": {
+        "add_silencer": 2.0,
+        "detach_silencer": 2.0,
+        "draw": 1.0,
+        "draw_unsil": 1.0,
+        "idle": 2.5,
+        "idle_unsil": 2.5,
+        "reload": 3.05405,
+        "reload_unsil": 3.05405,
+        "shoot1": 1.5,
+        "shoot1_unsil": 1.5,
+        "shoot2_unsil": 1.5
+      },
+      "events": {
+        "add_silencer": [
+          {
+            "time": 0.93333,
+            "sound": "res://assets/catalog/sounds/weapons/m4a1_silencer_on.wav"
+          }
+        ],
+        "detach_silencer": [
+          {
+            "time": 0.7,
+            "sound": "res://assets/catalog/sounds/weapons/m4a1_silencer_off.wav"
+          }
+        ],
+        "draw": [
+          {
+            "time": 0.025,
+            "sound": "res://assets/catalog/sounds/weapons/m4a1_deploy.wav"
+          },
+          {
+            "time": 0.425,
+            "sound": "res://assets/catalog/sounds/weapons/m4a1_boltpull.wav"
+          }
+        ],
+        "draw_unsil": [
+          {
+            "time": 0.025,
+            "sound": "res://assets/catalog/sounds/weapons/m4a1_deploy.wav"
+          },
+          {
+            "time": 0.425,
+            "sound": "res://assets/catalog/sounds/weapons/m4a1_boltpull.wav"
+          }
+        ],
+        "reload": [
+          {
+            "time": 0.67568,
+            "sound": "res://assets/catalog/sounds/weapons/m4a1_clipout.wav"
+          },
+          {
+            "time": 1.43243,
+            "sound": "res://assets/catalog/sounds/weapons/m4a1_clipin.wav"
+          },
+          {
+            "time": 2.37838,
+            "sound": "res://assets/catalog/sounds/weapons/m4a1_boltpull.wav"
+          }
+        ],
+        "reload_unsil": [
+          {
+            "time": 0.67568,
+            "sound": "res://assets/catalog/sounds/weapons/m4a1_clipout.wav"
+          },
+          {
+            "time": 1.43243,
+            "sound": "res://assets/catalog/sounds/weapons/m4a1_clipin.wav"
+          },
+          {
+            "time": 2.37838,
+            "sound": "res://assets/catalog/sounds/weapons/m4a1_boltpull.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/m4a1gold.glb",
+      "world": "res://assets/catalog/world/m4a1gold.glb",
+      "droppable": true,
+      "pellets": 1,
+      "automatic": true,
+      "zoom": [],
+      "special": "silencer",
+      "reload_time": 3.05405,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/m4a1_unsil-1.wav",
+        "draw": "res://assets/catalog/sounds/weapons/m4a1_deploy.wav",
+        "reload": "res://assets/catalog/sounds/weapons/m4a1_clipout.wav",
+        "silenced_shoot": "res://assets/catalog/sounds/weapons/m4a1-1.wav"
+      },
+      "hud": "res://assets/catalog/hud/m4a1.png",
+      "preview": "res://assets/catalog/equipment/m4a1gold.png"
+    },
+    "ak47dragon": {
+      "id": "ak47dragon",
+      "name": "AK47·赤龙",
+      "category": "rifle",
+      "slot": "primary",
+      "team": "both",
+      "price": 2500,
+      "clip": 30,
+      "reserve": 90,
+      "damage": 40,
+      "interval": 0.1,
+      "base": "ak47",
+      "buyable": true,
+      "speed_units": 221,
+      "ammo_type": "762Nato",
+      "nst": {
+        "type": "1",
+        "name": "AK47·赤龙",
+        "model": "ak47dragon",
+        "wchange": "28",
+        "damage": "1.1",
+        "speed": "1",
+        "zoom": "0",
+        "clip": "30",
+        "ammo": "90",
+        "recoil": "1",
+        "gravity": "221",
+        "knockback": "0",
+        "reload": "0",
+        "deploy": "0",
+        "fastrun": "0",
+        "sight_time": "0",
+        "sight_model": "",
+        "cost": "2500",
+        "sound": "0",
+        "team": "0",
+        "buy": "1"
+      },
+      "view": {
+        "0": "res://assets/catalog/view/ak47dragon_0.glb",
+        "1": "res://assets/catalog/view/ak47dragon_1.glb"
+      },
+      "animations": {
+        "idle": "idle1",
+        "shoot": "shoot1",
+        "reload": "reloadD",
+        "draw": "draw",
+        "shoot_alt": "shoot2"
+      },
+      "animation_times": {
+        "draw": 1.0,
+        "idle1": 0.53333,
+        "reloadD": 2.30435,
+        "shoot1": 0.8,
+        "shoot2": 0.8
+      },
+      "events": {
+        "draw": [
+          {
+            "time": 0.36667,
+            "sound": "res://assets/catalog/sounds/weapons/ak47_boltpull.wav"
+          }
+        ],
+        "reloadD": [
+          {
+            "time": 0.47826,
+            "sound": "res://assets/catalog/sounds/weapons/svd_clipout.wav"
+          },
+          {
+            "time": 0.56522,
+            "sound": "res://assets/catalog/sounds/weapons/p90_cliprelease.wav"
+          },
+          {
+            "time": 1.78261,
+            "sound": "res://assets/catalog/sounds/weapons/ak47_clipin.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/ak47dragon.glb",
+      "world": "res://assets/catalog/world/ak47dragon.glb",
+      "droppable": true,
+      "pellets": 1,
+      "automatic": true,
+      "zoom": [],
+      "special": "",
+      "reload_time": 2.30435,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/ak47-1.wav",
+        "draw": "res://assets/catalog/sounds/weapons/ak47_boltpull.wav",
+        "reload": "res://assets/catalog/sounds/weapons/svd_clipout.wav"
+      },
+      "hud": "res://assets/catalog/hud/ak47.png",
+      "preview": "res://assets/catalog/equipment/ak47dragon.png"
+    },
+    "m4a1dragon": {
+      "id": "m4a1dragon",
+      "name": "M4A1·青龙",
+      "category": "rifle",
+      "slot": "primary",
+      "team": "both",
+      "price": 3100,
+      "clip": 30,
+      "reserve": 90,
+      "damage": 35,
+      "interval": 0.0875,
+      "base": "m4a1",
+      "buyable": true,
+      "speed_units": 230,
+      "ammo_type": "556Nato",
+      "nst": {
+        "type": "1",
+        "name": "M4A1·青龙",
+        "model": "m4a1dragon",
+        "wchange": "22",
+        "damage": "1.1",
+        "speed": "1",
+        "zoom": "0",
+        "clip": "30",
+        "ammo": "90",
+        "recoil": "1",
+        "gravity": "230",
+        "knockback": "0",
+        "reload": "0",
+        "deploy": "0",
+        "fastrun": "0",
+        "sight_time": "0",
+        "sight_model": "",
+        "cost": "3100",
+        "sound": "0",
+        "team": "0",
+        "buy": "1"
+      },
+      "view": {
+        "0": "res://assets/catalog/view/m4a1dragon_0.glb",
+        "1": "res://assets/catalog/view/m4a1dragon_1.glb"
+      },
+      "animations": {
+        "idle": "idle_unsil",
+        "shoot": "shoot1_unsil",
+        "reload": "reloadD_unsil",
+        "draw": "draw_unsil",
+        "secondary": "add_silencer",
+        "shoot_alt": "shoot2_unsil",
+        "silenced_idle": "idle",
+        "silenced_shoot": "shoot1",
+        "silenced_reload": "reloadD",
+        "silenced_draw": "draw",
+        "unsilence": "detach_silencer"
+      },
+      "animation_times": {
+        "add_silencer": 2.0,
+        "detach_silencer": 2.0,
+        "draw": 1.0,
+        "draw_unsil": 1.0,
+        "idle": 0.0625,
+        "idle_unsil": 0.0625,
+        "reloadD": 2.95652,
+        "reloadD_unsil": 2.95652,
+        "shoot1": 1.5,
+        "shoot1_unsil": 1.5,
+        "shoot2_unsil": 1.5
+      },
+      "events": {
+        "add_silencer": [
+          {
+            "time": 0.93333,
+            "sound": "res://assets/catalog/sounds/weapons/m4a1_silencer_on.wav"
+          }
+        ],
+        "detach_silencer": [
+          {
+            "time": 0.7,
+            "sound": "res://assets/catalog/sounds/weapons/m4a1_silencer_off.wav"
+          }
+        ],
+        "draw": [
+          {
+            "time": 0.025,
+            "sound": "res://assets/catalog/sounds/weapons/m4a1_deploy.wav"
+          },
+          {
+            "time": 0.425,
+            "sound": "res://assets/catalog/sounds/weapons/m4a1_boltpull.wav"
+          }
+        ],
+        "draw_unsil": [
+          {
+            "time": 0.025,
+            "sound": "res://assets/catalog/sounds/weapons/m4a1_deploy.wav"
+          },
+          {
+            "time": 0.425,
+            "sound": "res://assets/catalog/sounds/weapons/m4a1_boltpull.wav"
+          }
+        ],
+        "reloadD": [
+          {
+            "time": 0.52174,
+            "sound": "res://assets/catalog/sounds/weapons/m4a1_clipout.wav"
+          },
+          {
+            "time": 1.26087,
+            "sound": "res://assets/catalog/sounds/weapons/m4a1_clipin.wav"
+          },
+          {
+            "time": 2.56522,
+            "sound": "res://assets/catalog/sounds/weapons/m4a1_boltpull.wav"
+          }
+        ],
+        "reloadD_unsil": [
+          {
+            "time": 0.52174,
+            "sound": "res://assets/catalog/sounds/weapons/m4a1_clipout.wav"
+          },
+          {
+            "time": 1.26087,
+            "sound": "res://assets/catalog/sounds/weapons/m4a1_clipin.wav"
+          },
+          {
+            "time": 2.56522,
+            "sound": "res://assets/catalog/sounds/weapons/m4a1_boltpull.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/m4a1dragon.glb",
+      "world": "res://assets/catalog/world/m4a1dragon.glb",
+      "droppable": true,
+      "pellets": 1,
+      "automatic": true,
+      "zoom": [],
+      "special": "silencer",
+      "reload_time": 2.95652,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/m4a1_unsil-1.wav",
+        "draw": "res://assets/catalog/sounds/weapons/m4a1_deploy.wav",
+        "reload": "res://assets/catalog/sounds/weapons/m4a1_clipout.wav",
+        "silenced_shoot": "res://assets/catalog/sounds/weapons/m4a1-1.wav"
+      },
+      "hud": "res://assets/catalog/hud/m4a1.png",
+      "preview": "res://assets/catalog/equipment/m4a1dragon.png"
+    },
+    "guitar": {
+      "id": "guitar",
+      "name": "战乐灵弦",
+      "category": "rifle",
+      "slot": "primary",
+      "team": "both",
+      "price": 3200,
+      "clip": 30,
+      "reserve": 90,
+      "damage": 39,
+      "interval": 0.105,
+      "base": "galil",
+      "buyable": true,
+      "speed_units": 240,
+      "ammo_type": "556Nato",
+      "nst": {
+        "type": "1",
+        "name": "战乐灵弦",
+        "model": "guitar",
+        "wchange": "14",
+        "damage": "1.3",
+        "speed": "1.2",
+        "zoom": "0",
+        "clip": "30",
+        "ammo": "90",
+        "recoil": "0.9",
+        "gravity": "240",
+        "knockback": "0",
+        "reload": "0",
+        "deploy": "0",
+        "fastrun": "0",
+        "sight_time": "0",
+        "sight_model": "",
+        "cost": "3200",
+        "sound": "1",
+        "team": "0",
+        "buy": "1"
+      },
+      "view": {
+        "0": "res://assets/catalog/view/guitar_0.glb",
+        "1": "res://assets/catalog/view/guitar_1.glb"
+      },
+      "animations": {
+        "idle": "idle",
+        "shoot": "shoot1",
+        "reload": "reload",
+        "draw": "draw",
+        "shoot_alt": "shoot2"
+      },
+      "animation_times": {
+        "draw": 1.07143,
+        "idle": 2.0,
+        "reload": 2.57895,
+        "shoot1": 1.0,
+        "shoot2": 1.0
+      },
+      "events": {
+        "draw": [
+          {
+            "time": 0.14286,
+            "sound": "res://assets/catalog/sounds/weapons/gt_draw.wav"
+          }
+        ],
+        "reload": [
+          {
+            "time": 0.39474,
+            "sound": "res://assets/catalog/sounds/weapons/gt_clipout.wav"
+          },
+          {
+            "time": 1.21053,
+            "sound": "res://assets/catalog/sounds/weapons/gt_clipon.wav"
+          },
+          {
+            "time": 1.84211,
+            "sound": "res://assets/catalog/sounds/weapons/gt_clipin.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/guitar.glb",
+      "world": "res://assets/catalog/world/guitar.glb",
+      "droppable": true,
+      "pellets": 1,
+      "automatic": true,
+      "zoom": [],
+      "special": "",
+      "reload_time": 2.57895,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/guitar_shoot1.wav",
+        "draw": "res://assets/catalog/sounds/weapons/gt_draw.wav",
+        "reload": "res://assets/catalog/sounds/weapons/gt_clipout.wav"
+      },
+      "hud": "res://assets/catalog/hud/galil.png",
+      "preview": "res://assets/catalog/equipment/guitar.png"
+    },
+    "m4a1scope": {
+      "id": "m4a1scope",
+      "name": "焕彩M4A1",
+      "category": "rifle",
+      "slot": "primary",
+      "team": "both",
+      "price": 3100,
+      "clip": 30,
+      "reserve": 90,
+      "damage": 35,
+      "interval": 0.07838,
+      "base": "aug",
+      "buyable": true,
+      "speed_units": 230,
+      "ammo_type": "556Nato",
+      "nst": {
+        "type": "1",
+        "name": "焕彩M4A1",
+        "model": "m4a1scope",
+        "wchange": "8",
+        "damage": "1.1",
+        "speed": "0.95",
+        "zoom": "1",
+        "clip": "30",
+        "ammo": "90",
+        "recoil": "0.9",
+        "gravity": "230",
+        "knockback": "0",
+        "reload": "0",
+        "deploy": "0",
+        "fastrun": "0",
+        "sight_time": "0",
+        "sight_model": "",
+        "cost": "3100",
+        "sound": "1",
+        "team": "0",
+        "buy": "1"
+      },
+      "view": {
+        "0": "res://assets/catalog/view/m4a1scope_0.glb",
+        "1": "res://assets/catalog/view/m4a1scope_1.glb"
+      },
+      "animations": {
+        "idle": "idle",
+        "shoot": "shoot1",
+        "reload": "reload",
+        "draw": "draw",
+        "shoot_alt": "shoot2"
+      },
+      "animation_times": {
+        "draw": 1.0,
+        "idle": 0.0625,
+        "reload": 3.05405,
+        "shoot1": 1.5,
+        "shoot2": 1.5
+      },
+      "events": {
+        "draw": [
+          {
+            "time": 0.025,
+            "sound": "res://assets/catalog/sounds/weapons/m4a1_deploy.wav"
+          },
+          {
+            "time": 0.425,
+            "sound": "res://assets/catalog/sounds/weapons/m4a1_boltpull.wav"
+          }
+        ],
+        "reload": [
+          {
+            "time": 0.67568,
+            "sound": "res://assets/catalog/sounds/weapons/m4a1_clipout.wav"
+          },
+          {
+            "time": 1.43243,
+            "sound": "res://assets/catalog/sounds/weapons/m4a1_clipin.wav"
+          },
+          {
+            "time": 2.37838,
+            "sound": "res://assets/catalog/sounds/weapons/m4a1_boltpull.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/m4a1scope.glb",
+      "world": "res://assets/catalog/world/m4a1scope.glb",
+      "droppable": true,
+      "pellets": 1,
+      "automatic": true,
+      "zoom": [
+        55
+      ],
+      "special": "scope",
+      "reload_time": 3.05405,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/m4a1scope_shoot1.wav",
+        "draw": "res://assets/catalog/sounds/weapons/m4a1_deploy.wav",
+        "reload": "res://assets/catalog/sounds/weapons/m4a1_clipout.wav"
+      },
+      "hud": "res://assets/catalog/hud/aug.png",
+      "preview": "res://assets/catalog/equipment/m4a1scope.png"
+    },
+    "ak47knife": {
+      "id": "ak47knife",
+      "name": "AK47军刺",
+      "category": "rifle",
+      "slot": "primary",
+      "team": "both",
+      "price": 2500,
+      "clip": 30,
+      "reserve": 90,
+      "damage": 36,
+      "interval": 0.1,
+      "base": "ak47",
+      "buyable": true,
+      "speed_units": 221,
+      "ammo_type": "762Nato",
+      "nst": {
+        "type": "3",
+        "name": "AK47军刺",
+        "model": "ak47knife",
+        "wchange": "28",
+        "damage": "1",
+        "speed": "1.0",
+        "zoom": "0",
+        "clip": "30",
+        "ammo": "90",
+        "recoil": "0.9",
+        "gravity": "221",
+        "knockback": "0",
+        "reload": "0",
+        "deploy": "0",
+        "fastrun": "0",
+        "sight_time": "0",
+        "sight_model": "",
+        "cost": "2500",
+        "sound": "0",
+        "team": "0",
+        "buy": "1",
+        "k_time": "0.0",
+        "k_radius": "75",
+        "k_damage": "8",
+        "k_deploy": "0.5",
+        "k_knockback": "3.1"
+      },
+      "view": {
+        "0": "res://assets/catalog/view/ak47knife_0.glb",
+        "1": "res://assets/catalog/view/ak47knife_1.glb"
+      },
+      "animations": {
+        "idle": "idle1",
+        "shoot": "shoot1",
+        "reload": "reload",
+        "draw": "draw",
+        "secondary": "attack_knife",
+        "shoot_alt": "shoot2"
+      },
+      "animation_times": {
+        "attack_knife": 1.29167,
+        "draw": 1.0,
+        "idle1": 0.03333,
+        "reload": 2.43243,
+        "shoot1": 0.8,
+        "shoot2": 0.8
+      },
+      "events": {
+        "draw": [
+          {
+            "time": 0.23333,
+            "sound": "res://assets/catalog/sounds/weapons/akm_draw.wav"
+          }
+        ],
+        "reload": [
+          {
+            "time": 0.35135,
+            "sound": "res://assets/catalog/sounds/weapons/ak47_clipout.wav"
+          },
+          {
+            "time": 1.54054,
+            "sound": "res://assets/catalog/sounds/weapons/ak47_clipin.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/ak47knife.glb",
+      "world": "res://assets/catalog/world/ak47knife.glb",
+      "droppable": true,
+      "pellets": 1,
+      "automatic": true,
+      "zoom": [],
+      "special": "bayonet",
+      "reload_time": 2.43243,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/ak47-1.wav",
+        "draw": "res://assets/catalog/sounds/weapons/akm_draw.wav",
+        "reload": "res://assets/catalog/sounds/weapons/ak47_clipout.wav",
+        "secondary": "res://assets/catalog/sounds/weapons/ak47knife_hitmiss.wav"
+      },
+      "hud": "res://assets/catalog/hud/ak47.png",
+      "preview": "res://assets/catalog/equipment/ak47knife.png"
+    },
+    "f2000": {
+      "id": "f2000",
+      "name": "F2000",
+      "category": "rifle",
+      "slot": "primary",
+      "team": "both",
+      "price": 3600,
+      "clip": 30,
+      "reserve": 90,
+      "damage": 38,
+      "interval": 0.0825,
+      "base": "sg552",
+      "buyable": true,
+      "speed_units": 220,
+      "ammo_type": "556Nato",
+      "nst": {
+        "type": "1",
+        "name": "F2000",
+        "model": "f2000",
+        "wchange": "27",
+        "damage": "1.15",
+        "speed": "1",
+        "zoom": "1",
+        "clip": "30",
+        "ammo": "90",
+        "recoil": "0.9",
+        "gravity": "220",
+        "knockback": "0",
+        "reload": "0",
+        "deploy": "0",
+        "fastrun": "0",
+        "sight_time": "0",
+        "sight_model": "",
+        "cost": "3600",
+        "sound": "1",
+        "team": "0",
+        "buy": "1"
+      },
+      "view": {
+        "0": "res://assets/catalog/view/f2000_0.glb",
+        "1": "res://assets/catalog/view/f2000_1.glb"
+      },
+      "animations": {
+        "idle": "idle",
+        "shoot": "shoot1",
+        "reload": "reload",
+        "draw": "draw",
+        "shoot_alt": "shoot2"
+      },
+      "animation_times": {
+        "draw": 0.85714,
+        "idle": 0.03333,
+        "reload": 3.3,
+        "shoot1": 0.85714,
+        "shoot2": 0.85714
+      },
+      "events": {
+        "draw": [
+          {
+            "time": 0.22857,
+            "sound": "res://assets/catalog/sounds/weapons/f2000_draw.wav"
+          }
+        ],
+        "reload": [
+          {
+            "time": 0.6,
+            "sound": "res://assets/catalog/sounds/weapons/hk416_clipout.wav"
+          },
+          {
+            "time": 1.6,
+            "sound": "res://assets/catalog/sounds/weapons/hk416_clipin.wav"
+          },
+          {
+            "time": 2.03333,
+            "sound": "res://assets/catalog/sounds/weapons/svd_clipon.wav"
+          },
+          {
+            "time": 2.7,
+            "sound": "res://assets/catalog/sounds/weapons/akm_draw.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/f2000.glb",
+      "world": "res://assets/catalog/world/f2000.glb",
+      "droppable": true,
+      "pellets": 1,
+      "automatic": true,
+      "zoom": [
+        55
+      ],
+      "special": "scope",
+      "reload_time": 3.3,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/f2000_shoot1.wav",
+        "draw": "res://assets/catalog/sounds/weapons/f2000_draw.wav",
+        "reload": "res://assets/catalog/sounds/weapons/hk416_clipout.wav"
+      },
+      "hud": "res://assets/catalog/hud/sg552.png",
+      "preview": "res://assets/catalog/equipment/f2000.png"
+    },
+    "tar21": {
+      "id": "tar21",
+      "name": "塔沃尔TAR-21",
+      "category": "rifle",
+      "slot": "primary",
+      "team": "both",
+      "price": 3600,
+      "clip": 30,
+      "reserve": 90,
+      "damage": 37,
+      "interval": 0.0825,
+      "base": "aug",
+      "buyable": true,
+      "speed_units": 240,
+      "ammo_type": "556Nato",
+      "nst": {
+        "type": "1",
+        "name": "塔沃尔TAR-21",
+        "model": "tar21",
+        "wchange": "8",
+        "damage": "1.15",
+        "speed": "1.0",
+        "zoom": "3",
+        "clip": "30",
+        "ammo": "90",
+        "recoil": "1.05",
+        "gravity": "240",
+        "knockback": "11",
+        "reload": "2.8",
+        "deploy": "0.9",
+        "fastrun": "1",
+        "sight_time": "0.2",
+        "sight_model": "sight",
+        "cost": "3600",
+        "sound": "1",
+        "team": "0",
+        "buy": "1"
+      },
+      "view": {
+        "0": "res://assets/catalog/view/tar21_0.glb",
+        "1": "res://assets/catalog/view/tar21_1.glb"
+      },
+      "animations": {
+        "idle": "idle",
+        "shoot": "shoot1",
+        "reload": "reload",
+        "draw": "draw",
+        "secondary": "sight_begin",
+        "shoot_alt": "shoot2",
+        "sight_end": "sight_end"
+      },
+      "animation_times": {
+        "draw": 1.0,
+        "idle": 11.9,
+        "reload": 3.1,
+        "shoot1": 0.7,
+        "shoot2": 0.7,
+        "sight_begin": 0.33333,
+        "sight_end": 0.33333
+      },
+      "events": {
+        "reload": [
+          {
+            "time": 0.36667,
+            "sound": "res://assets/catalog/sounds/weapons/tar21_clipout.wav"
+          },
+          {
+            "time": 1.33333,
+            "sound": "res://assets/catalog/sounds/weapons/tar21_clipin.wav"
+          },
+          {
+            "time": 2.1,
+            "sound": "res://assets/catalog/sounds/weapons/tar21_boltpull.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/tar21.glb",
+      "world": "res://assets/catalog/world/tar21.glb",
+      "droppable": true,
+      "pellets": 1,
+      "automatic": true,
+      "zoom": [
+        55
+      ],
+      "special": "scope",
+      "reload_time": 2.8,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/tar21_shoot1.wav",
+        "draw": "",
+        "reload": "res://assets/catalog/sounds/weapons/tar21_clipout.wav"
+      },
+      "hud": "res://assets/catalog/hud/aug.png",
+      "preview": "res://assets/catalog/equipment/tar21.png"
+    },
+    "cartblue": {
+      "id": "cartblue",
+      "name": "皮蛋突击步枪",
+      "category": "smg",
+      "slot": "primary",
+      "team": "CT",
+      "price": 4500,
+      "clip": 30,
+      "reserve": 90,
+      "damage": 27,
+      "interval": 0.066,
+      "base": "p90",
+      "buyable": true,
+      "speed_units": 245,
+      "ammo_type": "57mm",
+      "nst": {
+        "type": "2",
+        "name": "皮蛋突击步枪",
+        "model": "cartblue",
+        "wchange": "30",
+        "damage": "1.3",
+        "speed": "1",
+        "zoom": "0",
+        "clip": "30",
+        "ammo": "90",
+        "recoil": "0.8",
+        "gravity": "245",
+        "knockback": "0",
+        "reload": "0",
+        "deploy": "0",
+        "fastrun": "0",
+        "sight_time": "0",
+        "sight_model": "",
+        "cost": "4500",
+        "sound": "2",
+        "team": "2",
+        "buy": "1",
+        "d_tchange1": "5.0",
+        "d_tchange2": "5.0",
+        "d_damage": "1.8",
+        "d_speed": "1.8",
+        "d_zoom": "1",
+        "d_recoil": "1.2",
+        "d_clip": "30",
+        "d_reload": "0",
+        "d_deploy": "0",
+        "d_sight_model": ""
+      },
+      "view": {
+        "0": "res://assets/catalog/view/cartblue_0.glb",
+        "1": "res://assets/catalog/view/cartblue_1.glb"
+      },
+      "animations": {
+        "idle": "L_Cartblue_idle",
+        "shoot": "L_Cartblue_Shoot1",
+        "reload": "L_Cartblue_reload",
+        "draw": "L_Cartblue_draw",
+        "secondary": "change_Cartblue_H",
+        "shoot_alt": "L_Cartblue_Shoot2",
+        "change": "change_Cartblue_H"
+      },
+      "animation_times": {
+        "L_Cartblue_Shoot1": 0.83333,
+        "L_Cartblue_Shoot2": 0.83333,
+        "L_Cartblue_draw": 0.96667,
+        "L_Cartblue_idle": 5.33333,
+        "L_Cartblue_reload": 3.43333,
+        "change_Cartblue_H": 4.8
+      },
+      "events": {
+        "L_Cartblue_draw": [
+          {
+            "time": 0.16667,
+            "sound": "res://assets/catalog/sounds/weapons/cart_ldraw.wav"
+          }
+        ],
+        "L_Cartblue_reload": [
+          {
+            "time": 0.33333,
+            "sound": "res://assets/catalog/sounds/weapons/cart_lclipout.wav"
+          },
+          {
+            "time": 1.83333,
+            "sound": "res://assets/catalog/sounds/weapons/cart_lclipin.wav"
+          },
+          {
+            "time": 2.5,
+            "sound": "res://assets/catalog/sounds/weapons/cart_ldraw.wav"
+          }
+        ],
+        "change_Cartblue_H": [
+          {
+            "time": 0.1,
+            "sound": "res://assets/catalog/sounds/weapons/cart_turn.wav"
+          },
+          {
+            "time": 0.9,
+            "sound": "res://assets/catalog/sounds/weapons/cart_yaho.wav"
+          },
+          {
+            "time": 1.5,
+            "sound": "res://assets/catalog/sounds/weapons/cart_jump.wav"
+          },
+          {
+            "time": 2.03333,
+            "sound": "res://assets/catalog/sounds/weapons/cart_foley4.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/cartblue.glb",
+      "world": "res://assets/catalog/world/cartblue.glb",
+      "droppable": true,
+      "pellets": 1,
+      "automatic": true,
+      "zoom": [],
+      "special": "dual_mode",
+      "reload_time": 3.43333,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/cartblue_shoot1.wav",
+        "draw": "res://assets/catalog/sounds/weapons/cart_ldraw.wav",
+        "reload": "res://assets/catalog/sounds/weapons/cart_lclipout.wav"
+      },
+      "alternate": {
+        "view": {
+          "0": "res://assets/catalog/view/cartblue_alt_0.glb",
+          "1": "res://assets/catalog/view/cartblue_alt_1.glb"
+        },
+        "animations": {
+          "idle": "H_Cartblue_idle",
+          "shoot": "H_Cartblue_Shoot1",
+          "reload": "H_Cartblue_reload",
+          "draw": "H_Cartblue_draw",
+          "secondary": "change_Cartblue_L",
+          "shoot_alt": "H_Cartblue_Shoot2",
+          "change": "change_Cartblue_L"
+        },
+        "animation_times": {
+          "H_Cartblue_Shoot1": 0.83333,
+          "H_Cartblue_Shoot2": 0.83333,
+          "H_Cartblue_draw": 1.2,
+          "H_Cartblue_idle": 5.33333,
+          "H_Cartblue_reload": 3.43333,
+          "change_Cartblue_L": 4.8
+        },
+        "events": {
+          "H_Cartblue_draw": [
+            {
+              "time": 0.3,
+              "sound": "res://assets/catalog/sounds/weapons/cart_hdraw.wav"
+            }
+          ],
+          "H_Cartblue_reload": [
+            {
+              "time": 0.5,
+              "sound": "res://assets/catalog/sounds/weapons/cart_hclipout.wav"
+            },
+            {
+              "time": 1.56667,
+              "sound": "res://assets/catalog/sounds/weapons/cart_lclipin.wav"
+            },
+            {
+              "time": 2.2,
+              "sound": "res://assets/catalog/sounds/weapons/cart_hhit.wav"
+            },
+            {
+              "time": 2.96667,
+              "sound": "res://assets/catalog/sounds/weapons/cart_spindown.wav"
+            }
+          ],
+          "change_Cartblue_L": [
+            {
+              "time": 0.33333,
+              "sound": "res://assets/catalog/sounds/weapons/cart_foley1.wav"
+            },
+            {
+              "time": 0.93333,
+              "sound": "res://assets/catalog/sounds/weapons/cart_foley2.wav"
+            },
+            {
+              "time": 1.93333,
+              "sound": "res://assets/catalog/sounds/weapons/cart_foley3.wav"
+            },
+            {
+              "time": 3.6,
+              "sound": "res://assets/catalog/sounds/weapons/cart_turn.wav"
+            }
+          ]
+        },
+        "sounds": {
+          "shoot": "res://assets/catalog/sounds/weapons/cartblue_shoot2.wav",
+          "draw": "res://assets/catalog/sounds/weapons/cart_hdraw.wav",
+          "reload": "res://assets/catalog/sounds/weapons/cart_hclipout.wav"
+        },
+        "interval": 0.1188,
+        "damage": 38,
+        "clip": 30,
+        "zoom": [
+          55
+        ],
+        "recoil": 1.2,
+        "reload_time": 3.43333
+      },
+      "hud": "res://assets/catalog/hud/p90.png",
+      "preview": "res://assets/catalog/equipment/cartblue.png"
+    },
+    "cartred": {
+      "id": "cartred",
+      "name": "宝宝突击步枪",
+      "category": "smg",
+      "slot": "primary",
+      "team": "T",
+      "price": 4500,
+      "clip": 30,
+      "reserve": 90,
+      "damage": 27,
+      "interval": 0.0792,
+      "base": "p90",
+      "buyable": true,
+      "speed_units": 245,
+      "ammo_type": "57mm",
+      "nst": {
+        "type": "2",
+        "name": "宝宝突击步枪",
+        "model": "cartred",
+        "wchange": "30",
+        "damage": "1.3",
+        "speed": "1.2",
+        "zoom": "0",
+        "clip": "30",
+        "ammo": "90",
+        "recoil": "1.0",
+        "gravity": "245",
+        "knockback": "0",
+        "reload": "0",
+        "deploy": "0",
+        "fastrun": "0",
+        "sight_time": "0",
+        "sight_model": "",
+        "cost": "4500",
+        "sound": "2",
+        "team": "1",
+        "buy": "1",
+        "d_tchange1": "4.0",
+        "d_tchange2": "4.0",
+        "d_damage": "1.7",
+        "d_speed": "1.7",
+        "d_zoom": "1",
+        "d_recoil": "1.3",
+        "d_clip": "30",
+        "d_reload": "0",
+        "d_deploy": "0",
+        "d_sight_model": ""
+      },
+      "view": {
+        "0": "res://assets/catalog/view/cartred_0.glb",
+        "1": "res://assets/catalog/view/cartred_1.glb"
+      },
+      "animations": {
+        "idle": "cso_bazzi_mg_idle",
+        "shoot": "cso_bazzi_mg_Shoot1",
+        "reload": "cso_bazzi_mg_reload",
+        "draw": "cso_bazzi_mg_draw",
+        "secondary": "change_bazzi_rifle",
+        "shoot_alt": "cso_bazzi_mg_Shoot2",
+        "change": "change_bazzi_rifle"
+      },
+      "animation_times": {
+        "change_bazzi_rifle": 4.0,
+        "cso_bazzi_mg_Shoot1": 1.0,
+        "cso_bazzi_mg_Shoot2": 1.0,
+        "cso_bazzi_mg_draw": 1.0,
+        "cso_bazzi_mg_idle": 1.25,
+        "cso_bazzi_mg_reload": 3.46667
+      },
+      "events": {
+        "change_bazzi_rifle": [
+          {
+            "time": 0.4,
+            "sound": "res://assets/catalog/sounds/weapons/cart_foley5.wav"
+          },
+          {
+            "time": 1.73333,
+            "sound": "res://assets/catalog/sounds/weapons/cart_headopen.wav"
+          }
+        ],
+        "cso_bazzi_mg_reload": [
+          {
+            "time": 0.4,
+            "sound": "res://assets/catalog/sounds/weapons/cart_rclipout.wav"
+          },
+          {
+            "time": 2.3,
+            "sound": "res://assets/catalog/sounds/weapons/cart_lclipin.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/cartred.glb",
+      "world": "res://assets/catalog/world/cartred.glb",
+      "droppable": true,
+      "pellets": 1,
+      "automatic": true,
+      "zoom": [],
+      "special": "dual_mode",
+      "reload_time": 3.46667,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/cartred_shoot1.wav",
+        "draw": "",
+        "reload": "res://assets/catalog/sounds/weapons/cart_rclipout.wav"
+      },
+      "alternate": {
+        "view": {
+          "0": "res://assets/catalog/view/cartred_alt_0.glb",
+          "1": "res://assets/catalog/view/cartred_alt_1.glb"
+        },
+        "animations": {
+          "idle": "cso_bazzi_rifle_idle",
+          "shoot": "cso_bazzi_rifle_Shoot1",
+          "reload": "cso_bazzi_rifle_reload",
+          "draw": "cso_bazzi_rifle_draw",
+          "secondary": "change_bazzi_mg",
+          "shoot_alt": "cso_bazzi_rifle_Shoot2",
+          "change": "change_bazzi_mg"
+        },
+        "animation_times": {
+          "change_bazzi_mg": 4.0,
+          "cso_bazzi_rifle_Shoot1": 1.0,
+          "cso_bazzi_rifle_Shoot2": 1.0,
+          "cso_bazzi_rifle_draw": 1.1,
+          "cso_bazzi_rifle_idle": 0.03333,
+          "cso_bazzi_rifle_reload": 3.66667
+        },
+        "events": {
+          "change_bazzi_mg": [
+            {
+              "time": 0.5,
+              "sound": "res://assets/catalog/sounds/weapons/cart_foley5.wav"
+            },
+            {
+              "time": 1.73333,
+              "sound": "res://assets/catalog/sounds/weapons/cart_headclose.wav"
+            }
+          ],
+          "cso_bazzi_rifle_reload": [
+            {
+              "time": 0.26667,
+              "sound": "res://assets/catalog/sounds/weapons/cart_rclipout.wav"
+            },
+            {
+              "time": 2.43333,
+              "sound": "res://assets/catalog/sounds/weapons/cart_lclipin.wav"
+            }
+          ]
+        },
+        "sounds": {
+          "shoot": "res://assets/catalog/sounds/weapons/cartred_shoot2.wav",
+          "draw": "",
+          "reload": "res://assets/catalog/sounds/weapons/cart_rclipout.wav"
+        },
+        "interval": 0.1122,
+        "damage": 36,
+        "clip": 30,
+        "zoom": [
+          55
+        ],
+        "recoil": 1.3,
+        "reload_time": 3.66667
+      },
+      "hud": "res://assets/catalog/hud/p90.png",
+      "preview": "res://assets/catalog/equipment/cartred.png"
+    },
+    "m24": {
+      "id": "m24",
+      "name": "狂蟒之吻(M24)",
+      "category": "sniper",
+      "slot": "primary",
+      "team": "both",
+      "price": 4500,
+      "clip": 10,
+      "reserve": 60,
+      "damage": 107,
+      "interval": 1.25,
+      "base": "scout",
+      "buyable": true,
+      "speed_units": 240,
+      "ammo_type": "762Nato",
+      "nst": {
+        "type": "1",
+        "name": "狂蟒之吻(M24)",
+        "model": "m24",
+        "wchange": "3",
+        "damage": "1.43",
+        "speed": "1",
+        "zoom": "1",
+        "clip": "10",
+        "ammo": "60",
+        "recoil": "1",
+        "gravity": "240",
+        "knockback": "0",
+        "reload": "0",
+        "deploy": "0",
+        "fastrun": "0",
+        "sight_time": "0",
+        "sight_model": "",
+        "cost": "4500",
+        "sound": "1",
+        "team": "0",
+        "buy": "1"
+      },
+      "view": {
+        "0": "res://assets/catalog/view/m24_0.glb",
+        "1": "res://assets/catalog/view/m24_1.glb"
+      },
+      "animations": {
+        "idle": "idle1",
+        "shoot": "shoot_1",
+        "reload": "reload",
+        "draw": "draw",
+        "shoot_alt": "shoot_2"
+      },
+      "animation_times": {
+        "draw": 1.0,
+        "idle1": 0.0625,
+        "reload": 2.0,
+        "shoot_1": 1.28571,
+        "shoot_2": 1.28571
+      },
+      "events": {
+        "reload": [
+          {
+            "time": 0.2,
+            "sound": "res://assets/catalog/sounds/weapons/m24_clipout.wav"
+          },
+          {
+            "time": 0.51111,
+            "sound": "res://assets/catalog/sounds/weapons/m24_foley1.wav"
+          },
+          {
+            "time": 1.11111,
+            "sound": "res://assets/catalog/sounds/weapons/m24_clipin.wav"
+          },
+          {
+            "time": 1.53333,
+            "sound": "res://assets/catalog/sounds/weapons/m24_foley2.wav"
+          }
+        ],
+        "shoot_1": [
+          {
+            "time": 0.45714,
+            "sound": "res://assets/catalog/sounds/weapons/m24_draw.wav"
+          }
+        ],
+        "shoot_2": [
+          {
+            "time": 0.45714,
+            "sound": "res://assets/catalog/sounds/weapons/m24_draw.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/m24.glb",
+      "world": "res://assets/catalog/world/m24.glb",
+      "droppable": true,
+      "pellets": 1,
+      "automatic": false,
+      "zoom": [
+        40,
+        10
+      ],
+      "special": "scope",
+      "reload_time": 2.0,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/m24_shoot1.wav",
+        "draw": "",
+        "reload": "res://assets/catalog/sounds/weapons/m24_clipout.wav"
+      },
+      "scope_texture": "res://assets/catalog/effects/scope_sniper_scope.png",
+      "hud": "res://assets/catalog/hud/scout.png",
+      "preview": "res://assets/catalog/equipment/m24.png"
+    },
+    "awpcamo": {
+      "id": "awpcamo",
+      "name": "迷彩AWP",
+      "category": "sniper",
+      "slot": "primary",
+      "team": "both",
+      "price": 4750,
+      "clip": 10,
+      "reserve": 60,
+      "damage": 127,
+      "interval": 1.45,
+      "base": "awp",
+      "buyable": true,
+      "speed_units": 210,
+      "ammo_type": "338Magnum",
+      "nst": {
+        "type": "1",
+        "name": "迷彩AWP",
+        "model": "awpcamo",
+        "wchange": "18",
+        "damage": "1.1",
+        "speed": "1",
+        "zoom": "1",
+        "clip": "10",
+        "ammo": "60",
+        "recoil": "0.9",
+        "gravity": "210",
+        "knockback": "0",
+        "reload": "0",
+        "deploy": "0",
+        "fastrun": "0",
+        "sight_time": "0",
+        "sight_model": "",
+        "cost": "4750",
+        "sound": "0",
+        "team": "0",
+        "buy": "1"
+      },
+      "view": {
+        "0": "res://assets/catalog/view/awpcamo_0.glb",
+        "1": "res://assets/catalog/view/awpcamo_1.glb"
+      },
+      "animations": {
+        "idle": "idle1",
+        "shoot": "shoot1",
+        "reload": "reload",
+        "draw": "draw",
+        "shoot_alt": "shoot2"
+      },
+      "animation_times": {
+        "draw": 1.0,
+        "idle1": 0.5,
+        "reload": 2.9,
+        "shoot1": 1.17143,
+        "shoot2": 1.17143
+      },
+      "events": {
+        "reload": [
+          {
+            "time": 0.86667,
+            "sound": "res://assets/catalog/sounds/weapons/awp_clipout.wav"
+          },
+          {
+            "time": 1.76667,
+            "sound": "res://assets/catalog/sounds/weapons/awp_clipin.wav"
+          }
+        ],
+        "shoot1": [
+          {
+            "time": 0.42857,
+            "sound": "res://assets/catalog/sounds/weapons/boltup.wav"
+          },
+          {
+            "time": 0.54286,
+            "sound": "res://assets/catalog/sounds/weapons/boltpull1.wav"
+          },
+          {
+            "time": 0.91429,
+            "sound": "res://assets/catalog/sounds/weapons/boltdown.wav"
+          }
+        ],
+        "shoot2": [
+          {
+            "time": 0.42857,
+            "sound": "res://assets/catalog/sounds/weapons/boltup.wav"
+          },
+          {
+            "time": 0.54286,
+            "sound": "res://assets/catalog/sounds/weapons/boltpull1.wav"
+          },
+          {
+            "time": 0.91429,
+            "sound": "res://assets/catalog/sounds/weapons/boltdown.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/awpcamo.glb",
+      "world": "res://assets/catalog/world/awpcamo.glb",
+      "droppable": true,
+      "pellets": 1,
+      "automatic": false,
+      "zoom": [
+        40,
+        10
+      ],
+      "special": "scope",
+      "reload_time": 2.9,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/awp1.wav",
+        "draw": "",
+        "reload": "res://assets/catalog/sounds/weapons/awp_clipout.wav"
+      },
+      "scope_texture": "res://assets/catalog/effects/scope_barrett.png",
+      "hud": "res://assets/catalog/hud/awp.png",
+      "preview": "res://assets/catalog/equipment/awpcamo.png"
+    },
+    "trg42g": {
+      "id": "trg42g",
+      "name": "芬兰之星(白金典藏)",
+      "category": "sniper",
+      "slot": "primary",
+      "team": "both",
+      "price": 4750,
+      "clip": 10,
+      "reserve": 60,
+      "damage": 127,
+      "interval": 1.2035,
+      "base": "awp",
+      "buyable": true,
+      "speed_units": 225,
+      "ammo_type": "338Magnum",
+      "nst": {
+        "type": "1",
+        "name": "芬兰之星(白金典藏)",
+        "model": "trg42g",
+        "wchange": "18",
+        "damage": "1.1",
+        "speed": "0.83",
+        "zoom": "1",
+        "clip": "10",
+        "ammo": "60",
+        "recoil": "1",
+        "gravity": "225",
+        "knockback": "0",
+        "reload": "0",
+        "deploy": "0",
+        "fastrun": "0",
+        "sight_time": "0",
+        "sight_model": "",
+        "cost": "4750",
+        "sound": "1",
+        "team": "0",
+        "buy": "1"
+      },
+      "view": {
+        "0": "res://assets/catalog/view/trg42g_0.glb",
+        "1": "res://assets/catalog/view/trg42g_1.glb"
+      },
+      "animations": {
+        "idle": "idle1",
+        "shoot": "shoot1",
+        "reload": "reload",
+        "draw": "draw",
+        "shoot_alt": "shoot2"
+      },
+      "animation_times": {
+        "draw": 1.0,
+        "idle1": 2.125,
+        "reload": 2.9,
+        "shoot1": 1.17143,
+        "shoot2": 1.17143
+      },
+      "events": {
+        "draw": [
+          {
+            "time": 0.0,
+            "sound": "res://assets/catalog/sounds/weapons/trg_foley1.wav"
+          }
+        ],
+        "reload": [
+          {
+            "time": 0.86667,
+            "sound": "res://assets/catalog/sounds/weapons/trg_clipout.wav"
+          },
+          {
+            "time": 1.76667,
+            "sound": "res://assets/catalog/sounds/weapons/trg_clipin.wav"
+          }
+        ],
+        "shoot1": [
+          {
+            "time": 0.42857,
+            "sound": "res://assets/catalog/sounds/weapons/trg_foley2.wav"
+          },
+          {
+            "time": 0.77143,
+            "sound": "res://assets/catalog/sounds/weapons/trg_foley3.wav"
+          }
+        ],
+        "shoot2": [
+          {
+            "time": 0.42857,
+            "sound": "res://assets/catalog/sounds/weapons/trg_foley2.wav"
+          },
+          {
+            "time": 0.77143,
+            "sound": "res://assets/catalog/sounds/weapons/trg_foley3.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/trg42g.glb",
+      "world": "res://assets/catalog/world/trg42g.glb",
+      "droppable": true,
+      "pellets": 1,
+      "automatic": false,
+      "zoom": [
+        40,
+        10
+      ],
+      "special": "scope",
+      "reload_time": 2.9,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/trg42g_shoot1.wav",
+        "draw": "res://assets/catalog/sounds/weapons/trg_foley1.wav",
+        "reload": "res://assets/catalog/sounds/weapons/trg_clipout.wav"
+      },
+      "scope_texture": "res://assets/catalog/effects/scope_barrett.png",
+      "hud": "res://assets/catalog/hud/awp.png",
+      "preview": "res://assets/catalog/equipment/trg42g.png"
+    },
+    "m400": {
+      "id": "m400",
+      "name": "死神M200",
+      "category": "sniper",
+      "slot": "primary",
+      "team": "both",
+      "price": 4750,
+      "clip": 10,
+      "reserve": 60,
+      "damage": 150,
+      "interval": 1.74,
+      "base": "awp",
+      "buyable": true,
+      "speed_units": 185,
+      "ammo_type": "338Magnum",
+      "nst": {
+        "type": "1",
+        "name": "死神M200",
+        "model": "m400",
+        "wchange": "18",
+        "damage": "1.3",
+        "speed": "1.2",
+        "zoom": "1",
+        "clip": "10",
+        "ammo": "60",
+        "recoil": "1",
+        "gravity": "185",
+        "knockback": "0",
+        "reload": "0",
+        "deploy": "0",
+        "fastrun": "0",
+        "sight_time": "0",
+        "sight_model": "",
+        "cost": "4750",
+        "sound": "1",
+        "team": "0",
+        "buy": "1"
+      },
+      "view": {
+        "0": "res://assets/catalog/view/m400_0.glb",
+        "1": "res://assets/catalog/view/m400_1.glb"
+      },
+      "animations": {
+        "idle": "idle1",
+        "shoot": "shoot1",
+        "reload": "reload",
+        "draw": "draw",
+        "shoot_alt": "shoot2"
+      },
+      "animation_times": {
+        "draw": 1.0,
+        "idle1": 0.0625,
+        "reload": 2.9,
+        "shoot1": 1.17143,
+        "shoot2": 1.17143
+      },
+      "events": {
+        "reload": [
+          {
+            "time": 0.86667,
+            "sound": "res://assets/catalog/sounds/weapons/m400_clipout.wav"
+          },
+          {
+            "time": 1.8,
+            "sound": "res://assets/catalog/sounds/weapons/m400_clipin.wav"
+          }
+        ],
+        "shoot1": [
+          {
+            "time": 0.48571,
+            "sound": "res://assets/catalog/sounds/weapons/m400_foley1.wav"
+          },
+          {
+            "time": 0.77143,
+            "sound": "res://assets/catalog/sounds/weapons/m400_foley2.wav"
+          }
+        ],
+        "shoot2": [
+          {
+            "time": 0.48571,
+            "sound": "res://assets/catalog/sounds/weapons/m400_foley1.wav"
+          },
+          {
+            "time": 0.77143,
+            "sound": "res://assets/catalog/sounds/weapons/m400_foley2.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/m400.glb",
+      "world": "res://assets/catalog/world/m400.glb",
+      "droppable": true,
+      "pellets": 1,
+      "automatic": false,
+      "zoom": [
+        40,
+        10
+      ],
+      "special": "scope",
+      "reload_time": 2.9,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/m400_shoot1.wav",
+        "draw": "",
+        "reload": "res://assets/catalog/sounds/weapons/m400_clipout.wav"
+      },
+      "scope_texture": "res://assets/catalog/effects/scope_barrett.png",
+      "hud": "res://assets/catalog/hud/awp.png",
+      "preview": "res://assets/catalog/equipment/m400.png"
+    },
+    "m95": {
+      "id": "m95",
+      "name": "巴雷特M95",
+      "category": "sniper",
+      "slot": "primary",
+      "team": "both",
+      "price": 5000,
+      "clip": 5,
+      "reserve": 30,
+      "damage": 426,
+      "interval": 1.74,
+      "base": "awp",
+      "buyable": true,
+      "speed_units": 170,
+      "ammo_type": "338Magnum",
+      "nst": {
+        "type": "1",
+        "name": "巴雷特M95",
+        "model": "m95",
+        "wchange": "18",
+        "damage": "3.7",
+        "speed": "1.2",
+        "zoom": "1",
+        "clip": "5",
+        "ammo": "30",
+        "recoil": "2.0",
+        "gravity": "170",
+        "knockback": "0",
+        "reload": "3.6",
+        "deploy": "0",
+        "fastrun": "0",
+        "sight_time": "0",
+        "sight_model": "",
+        "cost": "5000",
+        "sound": "1",
+        "team": "0",
+        "buy": "1"
+      },
+      "view": {
+        "0": "res://assets/catalog/view/m95_0.glb",
+        "1": "res://assets/catalog/view/m95_1.glb"
+      },
+      "animations": {
+        "idle": "idle1",
+        "shoot": "shoot1",
+        "reload": "reload",
+        "draw": "draw",
+        "shoot_alt": "shoot2"
+      },
+      "animation_times": {
+        "draw": 1.0,
+        "idle1": 4.0,
+        "reload": 3.83333,
+        "shoot1": 2.0,
+        "shoot2": 2.0
+      },
+      "events": {
+        "reload": [
+          {
+            "time": 0.93333,
+            "sound": "res://assets/catalog/sounds/weapons/m95_clipout.wav"
+          },
+          {
+            "time": 2.13333,
+            "sound": "res://assets/catalog/sounds/weapons/m95_clipin.wav"
+          }
+        ],
+        "shoot1": [
+          {
+            "time": 0.86667,
+            "sound": "res://assets/catalog/sounds/weapons/m95_boltpull.wav"
+          }
+        ],
+        "shoot2": [
+          {
+            "time": 0.86667,
+            "sound": "res://assets/catalog/sounds/weapons/m95_boltpull.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/m95.glb",
+      "world": "res://assets/catalog/world/m95.glb",
+      "droppable": true,
+      "pellets": 1,
+      "automatic": false,
+      "zoom": [
+        40,
+        10
+      ],
+      "special": "scope",
+      "reload_time": 3.6,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/m95_shoot1.wav",
+        "draw": "",
+        "reload": "res://assets/catalog/sounds/weapons/m95_clipout.wav"
+      },
+      "scope_texture": "res://assets/catalog/effects/scope_barrett.png",
+      "hud": "res://assets/catalog/hud/awp.png",
+      "preview": "res://assets/catalog/equipment/m95.png"
+    },
+    "dualkriss": {
+      "id": "dualkriss",
+      "name": "致命双刺",
+      "category": "smg",
+      "slot": "primary",
+      "team": "both",
+      "price": 2000,
+      "clip": 50,
+      "reserve": 100,
+      "damage": 29,
+      "interval": 0.066,
+      "base": "p90",
+      "buyable": true,
+      "speed_units": 240,
+      "ammo_type": "57mm",
+      "nst": {
+        "type": "1",
+        "name": "致命双刺",
+        "model": "dualkriss",
+        "wchange": "30",
+        "damage": "1.38",
+        "speed": "1.0",
+        "zoom": "0",
+        "clip": "50",
+        "ammo": "100",
+        "recoil": "0.9",
+        "gravity": "240",
+        "knockback": "0",
+        "reload": "3.2",
+        "deploy": "1.3",
+        "fastrun": "0",
+        "sight_time": "0",
+        "sight_model": "",
+        "cost": "2000",
+        "sound": "1",
+        "team": "0",
+        "buy": "1"
+      },
+      "view": {
+        "0": "res://assets/catalog/view/dualkriss_0.glb",
+        "1": "res://assets/catalog/view/dualkriss_1.glb"
+      },
+      "animations": {
+        "idle": "idle",
+        "shoot": "shoot_left1",
+        "reload": "reload",
+        "draw": "draw",
+        "shoot_alt": "shoot_right1"
+      },
+      "animation_times": {
+        "draw": 1.33333,
+        "idle": 4.0,
+        "reload": 3.33333,
+        "shoot_left1": 0.66667,
+        "shoot_right1": 0.66667
+      },
+      "events": {
+        "draw": [
+          {
+            "time": 0.33333,
+            "sound": "res://assets/catalog/sounds/weapons/dualkriss_draw.wav"
+          }
+        ],
+        "reload": [
+          {
+            "time": 0.4,
+            "sound": "res://assets/catalog/sounds/weapons/dualkriss_clipout.wav"
+          },
+          {
+            "time": 1.5,
+            "sound": "res://assets/catalog/sounds/weapons/dualkriss_clipin.wav"
+          },
+          {
+            "time": 2.23333,
+            "sound": "res://assets/catalog/sounds/weapons/dualkriss_clipin.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/dualkriss.glb",
+      "world": "res://assets/catalog/world/dualkriss.glb",
+      "droppable": true,
+      "pellets": 1,
+      "automatic": true,
+      "zoom": [],
+      "special": "",
+      "reload_time": 3.2,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/dualkriss_shoot1.wav",
+        "draw": "res://assets/catalog/sounds/weapons/dualkriss_draw.wav",
+        "reload": "res://assets/catalog/sounds/weapons/dualkriss_clipout.wav"
+      },
+      "hud": "res://assets/catalog/hud/p90.png",
+      "preview": "res://assets/catalog/equipment/dualkriss.png"
+    },
+    "m14": {
+      "id": "m14",
+      "name": "咆哮怒焰(M14 EBR)",
+      "category": "rifle",
+      "slot": "primary",
+      "team": "both",
+      "price": 3400,
+      "clip": 20,
+      "reserve": 180,
+      "damage": 60,
+      "interval": 0.11812,
+      "base": "galil",
+      "buyable": true,
+      "speed_units": 240,
+      "ammo_type": "556Nato",
+      "nst": {
+        "type": "1",
+        "name": "咆哮怒焰(M14 EBR)",
+        "model": "m14",
+        "wchange": "14",
+        "damage": "2.0",
+        "speed": "1.35",
+        "zoom": "0",
+        "clip": "20",
+        "ammo": "180",
+        "recoil": "1.4",
+        "gravity": "240",
+        "knockback": "0",
+        "reload": "0",
+        "deploy": "0",
+        "fastrun": "0",
+        "sight_time": "0",
+        "sight_model": "",
+        "cost": "3400",
+        "sound": "1",
+        "team": "0",
+        "buy": "1"
+      },
+      "view": {
+        "0": "res://assets/catalog/view/m14_0.glb",
+        "1": "res://assets/catalog/view/m14_1.glb"
+      },
+      "animations": {
+        "idle": "idle1",
+        "shoot": "shoot1_1",
+        "reload": "reload",
+        "draw": "draw"
+      },
+      "animation_times": {
+        "draw": 1.5,
+        "idle1": 1.5,
+        "reload": 3.0,
+        "shoot1_1": 1.0
+      },
+      "events": {
+        "draw": [
+          {
+            "time": 0.4,
+            "sound": "res://assets/catalog/sounds/weapons/m14_draw.wav"
+          }
+        ],
+        "reload": [
+          {
+            "time": 0.625,
+            "sound": "res://assets/catalog/sounds/weapons/m14_clipout.wav"
+          },
+          {
+            "time": 1.325,
+            "sound": "res://assets/catalog/sounds/weapons/m14_clipin.wav"
+          },
+          {
+            "time": 2.075,
+            "sound": "res://assets/catalog/sounds/weapons/m14_draw.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/m14.glb",
+      "world": "res://assets/catalog/world/m14.glb",
+      "droppable": true,
+      "pellets": 1,
+      "automatic": true,
+      "zoom": [],
+      "special": "",
+      "reload_time": 3.0,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/m14_shoot1.wav",
+        "draw": "res://assets/catalog/sounds/weapons/m14_draw.wav",
+        "reload": "res://assets/catalog/sounds/weapons/m14_clipout.wav"
+      },
+      "hud": "res://assets/catalog/hud/galil.png",
+      "preview": "res://assets/catalog/equipment/m14.png"
+    },
+    "mp5tiger": {
+      "id": "mp5tiger",
+      "name": "MP5·白虎",
+      "category": "smg",
+      "slot": "primary",
+      "team": "both",
+      "price": 1500,
+      "clip": 30,
+      "reserve": 180,
+      "damage": 29,
+      "interval": 0.075,
+      "base": "mp5navy",
+      "buyable": true,
+      "speed_units": 250,
+      "ammo_type": "9mm",
+      "nst": {
+        "type": "1",
+        "name": "MP5·白虎",
+        "model": "mp5tiger",
+        "wchange": "19",
+        "damage": "1.1",
+        "speed": "1",
+        "zoom": "0",
+        "clip": "30",
+        "ammo": "180",
+        "recoil": "0.9",
+        "gravity": "250",
+        "knockback": "0",
+        "reload": "0",
+        "deploy": "0",
+        "fastrun": "0",
+        "sight_time": "0",
+        "sight_model": "",
+        "cost": "1500",
+        "sound": "0",
+        "team": "0",
+        "buy": "1"
+      },
+      "view": {
+        "0": "res://assets/catalog/view/mp5tiger_0.glb",
+        "1": "res://assets/catalog/view/mp5tiger_1.glb"
+      },
+      "animations": {
+        "idle": "idle1",
+        "shoot": "shoot1",
+        "reload": "reload",
+        "draw": "draw",
+        "shoot_alt": "shoot2"
+      },
+      "animation_times": {
+        "draw": 0.85714,
+        "idle1": 0.66667,
+        "reload": 2.63158,
+        "shoot1": 0.66667,
+        "shoot2": 0.66667
+      },
+      "events": {
+        "draw": [
+          {
+            "time": 0.37143,
+            "sound": "res://assets/catalog/sounds/weapons/mp5_slideback.wav"
+          }
+        ],
+        "reload": [
+          {
+            "time": 0.39474,
+            "sound": "res://assets/catalog/sounds/weapons/mp5_clipout.wav"
+          },
+          {
+            "time": 1.21053,
+            "sound": "res://assets/catalog/sounds/weapons/mp5_clipin.wav"
+          },
+          {
+            "time": 2.02632,
+            "sound": "res://assets/catalog/sounds/weapons/mp5_slideback.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/mp5tiger.glb",
+      "world": "res://assets/catalog/world/mp5tiger.glb",
+      "droppable": true,
+      "pellets": 1,
+      "automatic": true,
+      "zoom": [],
+      "special": "",
+      "reload_time": 2.63158,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/mp5-1.wav",
+        "draw": "res://assets/catalog/sounds/weapons/mp5_slideback.wav",
+        "reload": "res://assets/catalog/sounds/weapons/mp5_clipout.wav"
+      },
+      "hud": "res://assets/catalog/hud/mp5navy.png",
+      "preview": "res://assets/catalog/equipment/mp5tiger.png"
+    },
+    "k1ase": {
+      "id": "k1ase",
+      "name": "K1A SE",
+      "category": "rifle",
+      "slot": "primary",
+      "team": "both",
+      "price": 2300,
+      "clip": 30,
+      "reserve": 180,
+      "damage": 36,
+      "interval": 0.0875,
+      "base": "galil",
+      "buyable": true,
+      "speed_units": 240,
+      "ammo_type": "556Nato",
+      "nst": {
+        "type": "1",
+        "name": "K1A SE",
+        "model": "k1ase",
+        "wchange": "14",
+        "damage": "1.2",
+        "speed": "1",
+        "zoom": "0",
+        "clip": "30",
+        "ammo": "180",
+        "recoil": "0.9",
+        "gravity": "240",
+        "knockback": "0",
+        "reload": "0",
+        "deploy": "0",
+        "fastrun": "0",
+        "sight_time": "0",
+        "sight_model": "",
+        "cost": "2300",
+        "sound": "1",
+        "team": "0",
+        "buy": "1"
+      },
+      "view": {
+        "0": "res://assets/catalog/view/k1ase_0.glb",
+        "1": "res://assets/catalog/view/k1ase_1.glb"
+      },
+      "animations": {
+        "idle": "idle",
+        "shoot": "shoot1",
+        "reload": "reload",
+        "draw": "draw",
+        "shoot_alt": "shoot2"
+      },
+      "animation_times": {
+        "draw": 1.23333,
+        "idle": 0.0625,
+        "reload": 2.96667,
+        "shoot1": 0.48,
+        "shoot2": 0.48
+      },
+      "events": {
+        "draw": [
+          {
+            "time": 0.16667,
+            "sound": "res://assets/catalog/sounds/weapons/k1a_foley1.wav"
+          },
+          {
+            "time": 0.7,
+            "sound": "res://assets/catalog/sounds/weapons/k1a_draw.wav"
+          }
+        ],
+        "reload": [
+          {
+            "time": 0.43333,
+            "sound": "res://assets/catalog/sounds/weapons/k1a_clipout.wav"
+          },
+          {
+            "time": 1.33333,
+            "sound": "res://assets/catalog/sounds/weapons/k1a_clipin.wav"
+          },
+          {
+            "time": 2.36667,
+            "sound": "res://assets/catalog/sounds/weapons/k1a_draw.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/k1ase.glb",
+      "world": "res://assets/catalog/world/k1ase.glb",
+      "droppable": true,
+      "pellets": 1,
+      "automatic": true,
+      "zoom": [],
+      "special": "",
+      "reload_time": 2.96667,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/k1ase_shoot1.wav",
+        "draw": "res://assets/catalog/sounds/weapons/k1a_foley1.wav",
+        "reload": "res://assets/catalog/sounds/weapons/k1a_clipout.wav"
+      },
+      "hud": "res://assets/catalog/hud/galil.png",
+      "preview": "res://assets/catalog/equipment/k1ase.png"
+    },
+    "watergun": {
+      "id": "watergun",
+      "name": "高压水冲",
+      "category": "smg",
+      "slot": "primary",
+      "team": "both",
+      "price": 2000,
+      "clip": 40,
+      "reserve": 200,
+      "damage": 15,
+      "interval": 0.0396,
+      "base": "p90",
+      "buyable": true,
+      "speed_units": 250,
+      "ammo_type": "57mm",
+      "nst": {
+        "type": "1",
+        "name": "高压水冲",
+        "model": "watergun",
+        "wchange": "30",
+        "damage": "0.7",
+        "speed": "0.6",
+        "zoom": "0",
+        "clip": "40",
+        "ammo": "200",
+        "recoil": "0.7",
+        "gravity": "250",
+        "knockback": "11",
+        "reload": "0",
+        "deploy": "0",
+        "fastrun": "0",
+        "sight_time": "0",
+        "sight_model": "",
+        "cost": "2000",
+        "sound": "1",
+        "team": "0",
+        "buy": "1"
+      },
+      "view": {
+        "0": "res://assets/catalog/view/watergun_0.glb",
+        "1": "res://assets/catalog/view/watergun_1.glb"
+      },
+      "animations": {
+        "idle": "idle1",
+        "shoot": "shoot1",
+        "reload": "reload",
+        "draw": "draw",
+        "shoot_alt": "shoot2"
+      },
+      "animation_times": {
+        "draw": 0.85714,
+        "idle1": 0.03333,
+        "reload": 3.0,
+        "shoot1": 0.66667,
+        "shoot2": 0.66667
+      },
+      "events": {
+        "draw": [
+          {
+            "time": 0.02857,
+            "sound": "res://assets/catalog/sounds/weapons/water_draw.wav"
+          }
+        ],
+        "reload": [
+          {
+            "time": 0.45714,
+            "sound": "res://assets/catalog/sounds/weapons/water_clipout.wav"
+          },
+          {
+            "time": 1.22857,
+            "sound": "res://assets/catalog/sounds/weapons/water_clipin.wav"
+          },
+          {
+            "time": 2.14286,
+            "sound": "res://assets/catalog/sounds/weapons/water_pump.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/watergun.glb",
+      "world": "res://assets/catalog/world/watergun.glb",
+      "droppable": true,
+      "pellets": 1,
+      "automatic": true,
+      "zoom": [],
+      "special": "",
+      "reload_time": 3.0,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/watergun_shoot1.wav",
+        "draw": "res://assets/catalog/sounds/weapons/water_draw.wav",
+        "reload": "res://assets/catalog/sounds/weapons/water_clipout.wav"
+      },
+      "hud": "res://assets/catalog/hud/p90.png",
+      "preview": "res://assets/catalog/equipment/watergun.png"
+    },
+    "wa2000": {
+      "id": "wa2000",
+      "name": "狂怒骑士(W2000)",
+      "category": "sniper",
+      "slot": "primary",
+      "team": "both",
+      "price": 4600,
+      "clip": 12,
+      "reserve": 84,
+      "damage": 80,
+      "interval": 0.4,
+      "base": "g3sg1",
+      "buyable": true,
+      "speed_units": 210,
+      "ammo_type": "762Nato",
+      "nst": {
+        "type": "1",
+        "name": "狂怒骑士(W2000)",
+        "model": "wa2000",
+        "wchange": "24",
+        "damage": "1.0",
+        "speed": "1.6",
+        "zoom": "1",
+        "clip": "12",
+        "ammo": "84",
+        "recoil": "0.5",
+        "gravity": "210",
+        "knockback": "0",
+        "reload": "2.5",
+        "deploy": "0",
+        "fastrun": "0",
+        "sight_time": "0",
+        "sight_model": "",
+        "cost": "4600",
+        "sound": "1",
+        "team": "0",
+        "buy": "1"
+      },
+      "view": {
+        "0": "res://assets/catalog/view/wa2000_0.glb",
+        "1": "res://assets/catalog/view/wa2000_1.glb"
+      },
+      "animations": {
+        "idle": "idle1",
+        "shoot": "shoot",
+        "reload": "reload",
+        "draw": "draw",
+        "shoot_alt": "shoot2"
+      },
+      "animation_times": {
+        "draw": 1.0,
+        "idle1": 7.5,
+        "reload": 3.0,
+        "shoot": 0.66667,
+        "shoot2": 1.0
+      },
+      "events": {
+        "reload": [
+          {
+            "time": 0.5,
+            "sound": "res://assets/catalog/sounds/weapons/wa2000_clipout1.wav"
+          },
+          {
+            "time": 1.16667,
+            "sound": "res://assets/catalog/sounds/weapons/wa2000_clipin1.wav"
+          },
+          {
+            "time": 1.46667,
+            "sound": "res://assets/catalog/sounds/weapons/wa2000_clipin2.wav"
+          },
+          {
+            "time": 2.16667,
+            "sound": "res://assets/catalog/sounds/weapons/wa2000_boltpull.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/wa2000.glb",
+      "world": "res://assets/catalog/world/wa2000.glb",
+      "droppable": true,
+      "pellets": 1,
+      "automatic": true,
+      "zoom": [
+        40,
+        10
+      ],
+      "special": "scope",
+      "reload_time": 2.5,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/wa2000_shoot1.wav",
+        "draw": "",
+        "reload": "res://assets/catalog/sounds/weapons/wa2000_clipout1.wav"
+      },
+      "scope_texture": "res://assets/catalog/effects/scope_sniper_scope.png",
+      "hud": "res://assets/catalog/hud/g3sg1.png",
+      "preview": "res://assets/catalog/equipment/wa2000.png"
+    },
+    "crossbow": {
+      "id": "crossbow",
+      "name": "追月连弩",
+      "category": "sniper",
+      "slot": "primary",
+      "team": "both",
+      "price": 3500,
+      "clip": 50,
+      "reserve": 200,
+      "damage": 42,
+      "interval": 0.15,
+      "base": "sg550",
+      "buyable": true,
+      "speed_units": 210,
+      "ammo_type": "556Nato",
+      "nst": {
+        "type": "1",
+        "name": "追月连弩",
+        "model": "crossbow",
+        "wchange": "13",
+        "damage": "0.6",
+        "speed": "0.6",
+        "zoom": "1",
+        "clip": "50",
+        "ammo": "200",
+        "recoil": "0.5",
+        "gravity": "210",
+        "knockback": "0",
+        "reload": "0",
+        "deploy": "0",
+        "fastrun": "0",
+        "sight_time": "0",
+        "sight_model": "",
+        "cost": "3500",
+        "sound": "1",
+        "team": "0",
+        "buy": "1"
+      },
+      "view": {
+        "0": "res://assets/catalog/view/crossbow_0.glb",
+        "1": "res://assets/catalog/view/crossbow_1.glb"
+      },
+      "animations": {
+        "idle": "idle1",
+        "shoot": "shoot",
+        "reload": "reload",
+        "draw": "draw",
+        "shoot_alt": "shoot2"
+      },
+      "animation_times": {
+        "draw": 1.0,
+        "idle1": 1.875,
+        "reload": 3.66667,
+        "shoot": 1.0,
+        "shoot2": 1.0
+      },
+      "events": {
+        "draw": [
+          {
+            "time": 0.3,
+            "sound": "res://assets/catalog/sounds/weapons/crossbow_draw.wav"
+          }
+        ],
+        "reload": [
+          {
+            "time": 0.7,
+            "sound": "res://assets/catalog/sounds/weapons/crossbow_foley1.wav"
+          },
+          {
+            "time": 1.46667,
+            "sound": "res://assets/catalog/sounds/weapons/crossbow_foley2.wav"
+          },
+          {
+            "time": 2.43333,
+            "sound": "res://assets/catalog/sounds/weapons/crossbow_foley3.wav"
+          },
+          {
+            "time": 2.83333,
+            "sound": "res://assets/catalog/sounds/weapons/crossbow_foley4.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/crossbow.glb",
+      "world": "res://assets/catalog/world/crossbow.glb",
+      "droppable": true,
+      "pellets": 1,
+      "automatic": true,
+      "zoom": [
+        40,
+        10
+      ],
+      "special": "scope",
+      "reload_time": 3.66667,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/crossbow_shoot1.wav",
+        "draw": "res://assets/catalog/sounds/weapons/crossbow_draw.wav",
+        "reload": "res://assets/catalog/sounds/weapons/crossbow_foley1.wav"
+      },
+      "scope_texture": "res://assets/catalog/effects/scope_sniper_scope.png",
+      "hud": "res://assets/catalog/hud/sg550.png",
+      "preview": "res://assets/catalog/equipment/crossbow.png"
+    },
+    "sl8g": {
+      "id": "sl8g",
+      "name": "猎魂金骑(装弹强化)",
+      "category": "sniper",
+      "slot": "primary",
+      "team": "both",
+      "price": 4600,
+      "clip": 25,
+      "reserve": 180,
+      "damage": 70,
+      "interval": 0.25,
+      "base": "sg550",
+      "buyable": true,
+      "speed_units": 210,
+      "ammo_type": "556Nato",
+      "nst": {
+        "type": "1",
+        "name": "猎魂金骑(装弹强化)",
+        "model": "sl8g",
+        "wchange": "13",
+        "damage": "1",
+        "speed": "1",
+        "zoom": "1",
+        "clip": "25",
+        "ammo": "180",
+        "recoil": "1",
+        "gravity": "210",
+        "knockback": "0",
+        "reload": "0",
+        "deploy": "0",
+        "fastrun": "0",
+        "sight_time": "0",
+        "sight_model": "",
+        "cost": "4600",
+        "sound": "1",
+        "team": "0",
+        "buy": "1"
+      },
+      "view": {
+        "0": "res://assets/catalog/view/sl8g_0.glb",
+        "1": "res://assets/catalog/view/sl8g_1.glb"
+      },
+      "animations": {
+        "idle": "idle1",
+        "shoot": "shoot",
+        "reload": "reload",
+        "draw": "draw",
+        "shoot_alt": "shoot2"
+      },
+      "animation_times": {
+        "draw": 1.0,
+        "idle1": 0.0625,
+        "reload": 3.4,
+        "shoot": 1.0,
+        "shoot2": 1.0
+      },
+      "events": {
+        "draw": [
+          {
+            "time": 0.33333,
+            "sound": "res://assets/catalog/sounds/weapons/sl8_draw.wav"
+          }
+        ],
+        "reload": [
+          {
+            "time": 0.73333,
+            "sound": "res://assets/catalog/sounds/weapons/sl8_clipout.wav"
+          },
+          {
+            "time": 1.53333,
+            "sound": "res://assets/catalog/sounds/weapons/sl8_clipin.wav"
+          },
+          {
+            "time": 2.6,
+            "sound": "res://assets/catalog/sounds/weapons/sl8_draw.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/sl8g.glb",
+      "world": "res://assets/catalog/world/sl8g.glb",
+      "droppable": true,
+      "pellets": 1,
+      "automatic": true,
+      "zoom": [
+        40,
+        10
+      ],
+      "special": "scope",
+      "reload_time": 3.4,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/sl8g_shoot1.wav",
+        "draw": "res://assets/catalog/sounds/weapons/sl8_draw.wav",
+        "reload": "res://assets/catalog/sounds/weapons/sl8_clipout.wav"
+      },
+      "scope_texture": "res://assets/catalog/effects/scope_sniper_scope.png",
+      "hud": "res://assets/catalog/hud/sg550.png",
+      "preview": "res://assets/catalog/equipment/sl8g.png"
+    },
+    "waterpistol": {
+      "id": "waterpistol",
+      "name": "巨目水蜥",
+      "category": "pistol",
+      "slot": "secondary",
+      "team": "both",
+      "price": 1500,
+      "clip": 40,
+      "reserve": 120,
+      "damage": 28,
+      "interval": 0.15,
+      "base": "glock18",
+      "buyable": true,
+      "speed_units": 250,
+      "ammo_type": "9mm",
+      "nst": {
+        "type": "1",
+        "name": "巨目水蜥",
+        "model": "waterpistol",
+        "wchange": "17",
+        "damage": "1.1",
+        "speed": "1",
+        "zoom": "0",
+        "clip": "40",
+        "ammo": "120",
+        "recoil": "0.9",
+        "gravity": "250",
+        "knockback": "0",
+        "reload": "0",
+        "deploy": "0",
+        "fastrun": "0",
+        "sight_time": "0",
+        "sight_model": "",
+        "cost": "1500",
+        "sound": "1",
+        "auto": "0",
+        "team": "0",
+        "buy": "1"
+      },
+      "view": {
+        "0": "res://assets/catalog/view/waterpistol_0.glb",
+        "1": "res://assets/catalog/view/waterpistol_1.glb"
+      },
+      "animations": {
+        "idle": "idle1_1",
+        "shoot": "shoot1",
+        "reload": "reload_1",
+        "draw": "draw_1",
+        "shoot_alt": "shoot2",
+        "shoot_empty": "shoot_empty"
+      },
+      "animation_times": {
+        "draw_1": 1.6,
+        "idle1_1": 3.33333,
+        "reload_1": 2.2,
+        "shoot1": 1.0,
+        "shoot2": 1.0,
+        "shoot_empty": 1.0
+      },
+      "events": {
+        "draw_1": [
+          {
+            "time": 0.4,
+            "sound": "res://assets/catalog/sounds/weapons/waterpistol_draw.wav"
+          },
+          {
+            "time": 0.93333,
+            "sound": "res://assets/catalog/sounds/weapons/waterpistol_clipin2.wav"
+          }
+        ],
+        "idle1_1": [
+          {
+            "time": 0.06667,
+            "sound": "res://assets/catalog/sounds/weapons/waterpistol_idle.wav"
+          }
+        ],
+        "reload_1": [
+          {
+            "time": 0.43333,
+            "sound": "res://assets/catalog/sounds/weapons/waterpistol_clipout1.wav"
+          },
+          {
+            "time": 1.33333,
+            "sound": "res://assets/catalog/sounds/weapons/waterpistol_clipin1.wav"
+          },
+          {
+            "time": 2.0,
+            "sound": "res://assets/catalog/sounds/weapons/waterpistol_clipin2.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/waterpistol.glb",
+      "world": "res://assets/catalog/world/waterpistol.glb",
+      "droppable": true,
+      "pellets": 1,
+      "automatic": false,
+      "zoom": [],
+      "special": "",
+      "reload_time": 2.2,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/waterpistol_shoot1.wav",
+        "draw": "res://assets/catalog/sounds/weapons/waterpistol_draw.wav",
+        "reload": "res://assets/catalog/sounds/weapons/waterpistol_clipout1.wav"
+      },
+      "hud": "res://assets/catalog/hud/glock18.png",
+      "preview": "res://assets/catalog/equipment/waterpistol.png"
+    },
+    "lugerg": {
+      "id": "lugerg",
+      "name": "至尊鲁格",
+      "category": "pistol",
+      "slot": "secondary",
+      "team": "both",
+      "price": 700,
+      "clip": 8,
+      "reserve": 120,
+      "damage": 26,
+      "interval": 0.15,
+      "base": "fiveseven",
+      "buyable": true,
+      "speed_units": 250,
+      "ammo_type": "57mm",
+      "nst": {
+        "type": "1",
+        "name": "至尊鲁格",
+        "model": "lugerg",
+        "wchange": "11",
+        "damage": "1.3",
+        "speed": "1",
+        "zoom": "0",
+        "clip": "8",
+        "ammo": "120",
+        "recoil": "1.0",
+        "gravity": "250",
+        "knockback": "0",
+        "reload": "0",
+        "deploy": "0",
+        "fastrun": "0",
+        "sight_time": "0",
+        "sight_model": "",
+        "cost": "700",
+        "sound": "1",
+        "auto": "0",
+        "team": "0",
+        "buy": "1"
+      },
+      "view": {
+        "0": "res://assets/catalog/view/lugerg_0.glb",
+        "1": "res://assets/catalog/view/lugerg_1.glb"
+      },
+      "animations": {
+        "idle": "idle1",
+        "shoot": "shoot1",
+        "reload": "reload",
+        "draw": "draw",
+        "shoot_alt": "shoot2",
+        "shoot_empty": "shoot_empty"
+      },
+      "animation_times": {
+        "draw": 1.0,
+        "idle1": 7.5,
+        "reload": 3.0,
+        "shoot1": 0.61111,
+        "shoot2": 0.61111,
+        "shoot_empty": 0.61111
+      },
+      "events": {
+        "draw": [
+          {
+            "time": 0.5,
+            "sound": "res://assets/catalog/sounds/weapons/luger_slideback.wav"
+          }
+        ],
+        "reload": [
+          {
+            "time": 0.03333,
+            "sound": "res://assets/catalog/sounds/weapons/luger_clipout1.wav"
+          },
+          {
+            "time": 0.5,
+            "sound": "res://assets/catalog/sounds/weapons/luger_clipout2.wav"
+          },
+          {
+            "time": 1.36667,
+            "sound": "res://assets/catalog/sounds/weapons/luger_clipin.wav"
+          },
+          {
+            "time": 2.36667,
+            "sound": "res://assets/catalog/sounds/weapons/luger_slideback.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/lugerg.glb",
+      "world": "res://assets/catalog/world/lugerg.glb",
+      "droppable": true,
+      "pellets": 1,
+      "automatic": false,
+      "zoom": [],
+      "special": "",
+      "reload_time": 3.0,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/lugerg_shoot1.wav",
+        "draw": "res://assets/catalog/sounds/weapons/luger_slideback.wav",
+        "reload": "res://assets/catalog/sounds/weapons/luger_clipout1.wav"
+      },
+      "hud": "res://assets/catalog/hud/fiveseven.png",
+      "preview": "res://assets/catalog/equipment/lugerg.png"
+    },
+    "deaglegold": {
+      "id": "deaglegold",
+      "name": "荒漠金鹰",
+      "category": "pistol",
+      "slot": "secondary",
+      "team": "both",
+      "price": 650,
+      "clip": 7,
+      "reserve": 91,
+      "damage": 59,
+      "interval": 0.225,
+      "base": "deagle",
+      "buyable": true,
+      "speed_units": 250,
+      "ammo_type": "50AE",
+      "nst": {
+        "type": "1",
+        "name": "荒漠金鹰",
+        "model": "deaglegold",
+        "wchange": "26",
+        "damage": "1.1",
+        "speed": "1",
+        "zoom": "0",
+        "clip": "7",
+        "ammo": "91",
+        "recoil": "0.7",
+        "gravity": "250",
+        "knockback": "11",
+        "reload": "0",
+        "deploy": "0",
+        "fastrun": "0",
+        "sight_time": "0",
+        "sight_model": "",
+        "cost": "650",
+        "sound": "0",
+        "auto": "0",
+        "team": "0",
+        "buy": "1"
+      },
+      "view": {
+        "0": "res://assets/catalog/view/deaglegold_0.glb",
+        "1": "res://assets/catalog/view/deaglegold_1.glb"
+      },
+      "animations": {
+        "idle": "idle1",
+        "shoot": "shoot1",
+        "reload": "reload",
+        "draw": "draw",
+        "shoot_alt": "shoot2",
+        "shoot_empty": "shoot_empty"
+      },
+      "animation_times": {
+        "draw": 1.0,
+        "idle1": 0.0625,
+        "reload": 2.16667,
+        "shoot1": 0.575,
+        "shoot2": 0.575,
+        "shoot_empty": 0.575
+      },
+      "events": {
+        "draw": [
+          {
+            "time": 0.03333,
+            "sound": "res://assets/catalog/sounds/weapons/de_deploy.wav"
+          }
+        ],
+        "reload": [
+          {
+            "time": 0.46667,
+            "sound": "res://assets/catalog/sounds/weapons/de_clipout.wav"
+          },
+          {
+            "time": 1.13333,
+            "sound": "res://assets/catalog/sounds/weapons/de_clipin.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/deaglegold.glb",
+      "world": "res://assets/catalog/world/deaglegold.glb",
+      "droppable": true,
+      "pellets": 1,
+      "automatic": false,
+      "zoom": [],
+      "special": "",
+      "reload_time": 2.16667,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/deagle-1.wav",
+        "draw": "res://assets/catalog/sounds/weapons/de_deploy.wav",
+        "reload": "res://assets/catalog/sounds/weapons/de_clipout.wav"
+      },
+      "hud": "res://assets/catalog/hud/deagle.png",
+      "preview": "res://assets/catalog/equipment/deaglegold.png"
+    },
+    "infinityex2": {
+      "id": "infinityex2",
+      "name": "金红双蝎",
+      "category": "pistol",
+      "slot": "secondary",
+      "team": "both",
+      "price": 1500,
+      "clip": 40,
+      "reserve": 200,
+      "damage": 61,
+      "interval": 0.122,
+      "base": "elite",
+      "buyable": true,
+      "speed_units": 250,
+      "ammo_type": "9mm",
+      "nst": {
+        "type": "2",
+        "name": "金红双蝎",
+        "model": "infinityex2",
+        "wchange": "10",
+        "damage": "1.7",
+        "speed": "1.0",
+        "zoom": "0",
+        "clip": "40",
+        "ammo": "200",
+        "recoil": "0.7",
+        "gravity": "250",
+        "knockback": "0",
+        "reload": "0",
+        "deploy": "0",
+        "fastrun": "0",
+        "sight_time": "0",
+        "sight_model": "",
+        "cost": "1500",
+        "sound": "1",
+        "auto": "1",
+        "team": "0",
+        "buy": "1",
+        "d_tchange1": "1.5",
+        "d_tchange2": "1.5",
+        "d_damage": "1.7",
+        "d_speed": "1.0",
+        "d_zoom": "0",
+        "d_recoil": "0.7",
+        "d_clip": "40",
+        "d_reload": "0",
+        "d_deploy": "0",
+        "d_sight_model": ""
+      },
+      "view": {
+        "0": "res://assets/catalog/view/infinityex2_0.glb",
+        "1": "res://assets/catalog/view/infinityex2_1.glb"
+      },
+      "animations": {
+        "idle": "idle",
+        "shoot": "shoot_left1",
+        "reload": "reload",
+        "draw": "draw",
+        "secondary": "change",
+        "shoot_alt": "shoot_right1",
+        "shoot_empty": "shoot_leftlast",
+        "change": "change"
+      },
+      "animation_times": {
+        "change": 1.2,
+        "draw": 1.2,
+        "idle": 0.0625,
+        "reload": 4.0,
+        "shoot_left1": 1.0,
+        "shoot_leftlast": 1.0,
+        "shoot_right1": 1.0
+      },
+      "events": {
+        "change": [
+          {
+            "time": 0.03333,
+            "sound": "res://assets/catalog/sounds/weapons/infi_draw.wav"
+          }
+        ],
+        "draw": [
+          {
+            "time": 0.03333,
+            "sound": "res://assets/catalog/sounds/weapons/infi_draw.wav"
+          }
+        ],
+        "reload": [
+          {
+            "time": 0.03333,
+            "sound": "res://assets/catalog/sounds/weapons/infi_clipout.wav"
+          },
+          {
+            "time": 1.5,
+            "sound": "res://assets/catalog/sounds/weapons/infi_clipin.wav"
+          },
+          {
+            "time": 2.63333,
+            "sound": "res://assets/catalog/sounds/weapons/infi_clipin.wav"
+          },
+          {
+            "time": 3.6,
+            "sound": "res://assets/catalog/sounds/weapons/infi_clipon.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/infinityex2.glb",
+      "world": "res://assets/catalog/world/infinityex2.glb",
+      "droppable": true,
+      "pellets": 1,
+      "automatic": true,
+      "zoom": [],
+      "special": "dual_mode",
+      "reload_time": 4.0,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/infinityex2_shoot1.wav",
+        "draw": "res://assets/catalog/sounds/weapons/infi_draw.wav",
+        "reload": "res://assets/catalog/sounds/weapons/infi_clipout.wav"
+      },
+      "alternate": {
+        "view": {
+          "0": "res://assets/catalog/view/infinityex2_alt_0.glb",
+          "1": "res://assets/catalog/view/infinityex2_alt_1.glb"
+        },
+        "animations": {
+          "idle": "idle",
+          "shoot": "shoot_left1",
+          "reload": "reload",
+          "draw": "draw",
+          "secondary": "change",
+          "shoot_alt": "shoot_right1",
+          "shoot_empty": "shoot_leftlast",
+          "change": "change"
+        },
+        "animation_times": {
+          "change": 1.2,
+          "draw": 1.2,
+          "idle": 0.0625,
+          "reload": 4.0,
+          "shoot_left1": 1.0,
+          "shoot_leftlast": 1.0,
+          "shoot_right1": 1.0
+        },
+        "events": {
+          "change": [
+            {
+              "time": 0.03333,
+              "sound": "res://assets/catalog/sounds/weapons/infi_draw.wav"
+            }
+          ],
+          "draw": [
+            {
+              "time": 0.03333,
+              "sound": "res://assets/catalog/sounds/weapons/infi_draw.wav"
+            }
+          ],
+          "reload": [
+            {
+              "time": 0.03333,
+              "sound": "res://assets/catalog/sounds/weapons/infi_clipout.wav"
+            },
+            {
+              "time": 1.5,
+              "sound": "res://assets/catalog/sounds/weapons/infi_clipin.wav"
+            },
+            {
+              "time": 2.63333,
+              "sound": "res://assets/catalog/sounds/weapons/infi_clipin.wav"
+            },
+            {
+              "time": 3.6,
+              "sound": "res://assets/catalog/sounds/weapons/infi_clipon.wav"
+            }
+          ]
+        },
+        "sounds": {
+          "shoot": "res://assets/catalog/sounds/weapons/infinityex2_shoot2.wav",
+          "draw": "res://assets/catalog/sounds/weapons/infi_draw.wav",
+          "reload": "res://assets/catalog/sounds/weapons/infi_clipout.wav"
+        },
+        "interval": 0.122,
+        "damage": 61,
+        "clip": 40,
+        "zoom": [],
+        "recoil": 0.7,
+        "reload_time": 4.0
+      },
+      "hud": "res://assets/catalog/hud/elite.png",
+      "preview": "res://assets/catalog/equipment/infinityex2.png"
+    },
+    "knifedragon": {
+      "id": "knifedragon",
+      "name": "龙吻",
+      "category": "melee",
+      "slot": "melee",
+      "team": "both",
+      "price": 650,
+      "clip": 0,
+      "reserve": 0,
+      "damage": 32,
+      "interval": 0.4,
+      "base": "knife",
+      "buyable": true,
+      "speed_units": 250,
+      "ammo_type": "",
+      "nst": {
+        "type": "1",
+        "name": "龙吻",
+        "model": "knifedragon",
+        "wchange": "29",
+        "damage": "1.3",
+        "gravity": "250",
+        "knockback": "0",
+        "reload": "0",
+        "deploy": "0",
+        "cost": "650",
+        "team": "0",
+        "buy": "1"
+      },
+      "view": {
+        "0": "res://assets/catalog/view/knifedragon_0.glb",
+        "1": "res://assets/catalog/view/knifedragon_1.glb"
+      },
+      "animations": {
+        "idle": "idle",
+        "shoot": "midslash1",
+        "draw": "draw",
+        "secondary": "stab",
+        "shoot_alt": "midslash2"
+      },
+      "animation_times": {
+        "draw": 1.0,
+        "idle": 12.5,
+        "midslash1": 1.18182,
+        "midslash2": 1.18182,
+        "stab": 1.31429
+      },
+      "events": {},
+      "held": "res://assets/catalog/held/knifedragon.glb",
+      "world": "",
+      "droppable": false,
+      "pellets": 1,
+      "automatic": false,
+      "zoom": [],
+      "special": "melee",
+      "reload_time": 0,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/knifedragon_miss.wav",
+        "draw": "",
+        "reload": ""
+      },
+      "hud": "res://assets/catalog/hud/knife.png",
+      "preview": "res://assets/catalog/equipment/knifedragon.png"
+    },
+    "katana": {
+      "id": "katana",
+      "name": "狂花乱舞",
+      "category": "melee",
+      "slot": "melee",
+      "team": "both",
+      "price": 700,
+      "clip": 0,
+      "reserve": 0,
+      "damage": 32,
+      "interval": 0.4,
+      "base": "knife",
+      "buyable": true,
+      "speed_units": 250,
+      "ammo_type": "",
+      "nst": {
+        "type": "1",
+        "name": "狂花乱舞",
+        "model": "katana",
+        "wchange": "29",
+        "damage": "1.3",
+        "gravity": "250",
+        "knockback": "0",
+        "reload": "0",
+        "deploy": "0",
+        "cost": "700",
+        "team": "0",
+        "buy": "1"
+      },
+      "view": {
+        "0": "res://assets/catalog/view/katana_0.glb",
+        "1": "res://assets/catalog/view/katana_1.glb"
+      },
+      "animations": {
+        "idle": "idle",
+        "shoot": "midslash1",
+        "draw": "draw",
+        "secondary": "stab",
+        "shoot_alt": "midslash2"
+      },
+      "animation_times": {
+        "draw": 1.5,
+        "idle": 7.93333,
+        "midslash1": 1.16667,
+        "midslash2": 1.16667,
+        "stab": 1.6
+      },
+      "events": {
+        "draw": [
+          {
+            "time": 0.0,
+            "sound": "res://assets/catalog/sounds/weapons/katana_draw.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/katana.glb",
+      "world": "",
+      "droppable": false,
+      "pellets": 1,
+      "automatic": false,
+      "zoom": [],
+      "special": "melee",
+      "reload_time": 0,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/katana_miss.wav",
+        "draw": "res://assets/catalog/sounds/weapons/katana_draw.wav",
+        "reload": ""
+      },
+      "hud": "res://assets/catalog/hud/knife.png",
+      "preview": "res://assets/catalog/equipment/katana.png"
+    },
+    "mastercombat": {
+      "id": "mastercombat",
+      "name": "灭灵军刺·锯刃",
+      "category": "melee",
+      "slot": "melee",
+      "team": "both",
+      "price": 800,
+      "clip": 0,
+      "reserve": 0,
+      "damage": 38,
+      "interval": 0.4,
+      "base": "knife",
+      "buyable": true,
+      "speed_units": 250,
+      "ammo_type": "",
+      "nst": {
+        "type": "1",
+        "name": "灭灵军刺·锯刃",
+        "model": "mastercombat",
+        "wchange": "29",
+        "damage": "1.5",
+        "gravity": "250",
+        "knockback": "0",
+        "reload": "0",
+        "deploy": "0",
+        "cost": "800",
+        "team": "0",
+        "buy": "1"
+      },
+      "view": {
+        "0": "res://assets/catalog/view/mastercombat_0.glb",
+        "1": "res://assets/catalog/view/mastercombat_1.glb"
+      },
+      "animations": {
+        "idle": "idle",
+        "shoot": "midslash1",
+        "draw": "draw",
+        "secondary": "stab",
+        "shoot_alt": "midslash2"
+      },
+      "animation_times": {
+        "draw": 1.33333,
+        "idle": 3.75,
+        "midslash1": 1.2,
+        "midslash2": 1.2,
+        "stab": 1.33333
+      },
+      "events": {
+        "draw": [
+          {
+            "time": 0.03333,
+            "sound": "res://assets/catalog/sounds/weapons/mastercombat_draw.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/mastercombat.glb",
+      "world": "",
+      "droppable": false,
+      "pellets": 1,
+      "automatic": false,
+      "zoom": [],
+      "special": "melee",
+      "reload_time": 0,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/mastercombat_miss.wav",
+        "draw": "res://assets/catalog/sounds/weapons/mastercombat_draw.wav",
+        "reload": ""
+      },
+      "hud": "res://assets/catalog/hud/knife.png",
+      "preview": "res://assets/catalog/equipment/mastercombat.png"
+    },
+    "strong_knife": {
+      "id": "strong_knife",
+      "name": "背刺银刃",
+      "category": "melee",
+      "slot": "melee",
+      "team": "both",
+      "price": 950,
+      "clip": 0,
+      "reserve": 0,
+      "damage": 250,
+      "interval": 0.4,
+      "base": "knife",
+      "buyable": true,
+      "speed_units": 250,
+      "ammo_type": "",
+      "nst": {
+        "type": "1",
+        "name": "背刺银刃",
+        "model": "strong_knife",
+        "wchange": "29",
+        "damage": "10",
+        "gravity": "250",
+        "knockback": "0",
+        "reload": "0",
+        "deploy": "0",
+        "cost": "950",
+        "team": "0",
+        "buy": "1"
+      },
+      "view": {
+        "0": "res://assets/catalog/view/strong_knife_0.glb",
+        "1": "res://assets/catalog/view/strong_knife_1.glb"
+      },
+      "animations": {
+        "idle": "idle",
+        "shoot": "midslash1",
+        "draw": "draw",
+        "secondary": "stab",
+        "shoot_alt": "midslash2"
+      },
+      "animation_times": {
+        "draw": 1.0,
+        "idle": 9.0,
+        "midslash1": 1.18182,
+        "midslash2": 1.18182,
+        "stab": 1.94286
+      },
+      "events": {
+        "draw": [
+          {
+            "time": 0.03333,
+            "sound": "res://assets/catalog/sounds/weapons/strong_knife_draw.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/strong_knife.glb",
+      "world": "",
+      "droppable": false,
+      "pellets": 1,
+      "automatic": false,
+      "zoom": [],
+      "special": "melee",
+      "reload_time": 0,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/strong_knife_miss.wav",
+        "draw": "res://assets/catalog/sounds/weapons/strong_knife_draw.wav",
+        "reload": ""
+      },
+      "hud": "res://assets/catalog/hud/knife.png",
+      "preview": "res://assets/catalog/equipment/strong_knife.png"
+    },
+    "cartfrag": {
+      "id": "cartfrag",
+      "name": "皮蛋爆雷",
+      "category": "grenade",
+      "slot": "grenade",
+      "team": "both",
+      "price": 310,
+      "clip": 1,
+      "reserve": 0,
+      "damage": 110,
+      "interval": 1.0,
+      "base": "hegrenade",
+      "buyable": true,
+      "speed_units": 250,
+      "ammo_type": "",
+      "nst": {
+        "type": "1",
+        "name": "皮蛋爆雷",
+        "model": "cartfrag",
+        "wchange": "4",
+        "damage": "1.1",
+        "gravity": "250",
+        "reload": "0",
+        "deploy": "0",
+        "cost": "310",
+        "explode": "1",
+        "size": "40",
+        "team": "0",
+        "buy": "1"
+      },
+      "view": {
+        "0": "res://assets/catalog/view/cartfrag_0.glb",
+        "1": "res://assets/catalog/view/cartfrag_1.glb"
+      },
+      "animations": {
+        "idle": "idle",
+        "shoot": "throw",
+        "draw": "depoly",
+        "throw": "throw",
+        "pullpin": "pullpin"
+      },
+      "animation_times": {
+        "depoly": 0.66667,
+        "idle": 0.26667,
+        "pullpin": 12.0,
+        "throw": 0.76667
+      },
+      "events": {
+        "pullpin": [
+          {
+            "time": 0.6,
+            "sound": "res://assets/catalog/sounds/weapons/cartfrag.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/cartfrag.glb",
+      "world": "res://assets/catalog/world/cartfrag.glb",
+      "droppable": false,
+      "pellets": 1,
+      "automatic": false,
+      "zoom": [],
+      "special": "hegrenade",
+      "reload_time": 0,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/cartfrag.wav",
+        "draw": "",
+        "reload": ""
+      },
+      "hud": "res://assets/catalog/hud/hegrenade.png",
+      "preview": "res://assets/catalog/equipment/cartfrag.png"
+    },
+    "fgrenade": {
+      "id": "fgrenade",
+      "name": "火焰高爆雷",
+      "category": "grenade",
+      "slot": "grenade",
+      "team": "both",
+      "price": 310,
+      "clip": 1,
+      "reserve": 0,
+      "damage": 110,
+      "interval": 1.0,
+      "base": "hegrenade",
+      "buyable": true,
+      "speed_units": 250,
+      "ammo_type": "",
+      "nst": {
+        "type": "1",
+        "name": "火焰高爆雷",
+        "model": "fgrenade",
+        "wchange": "4",
+        "damage": "1.1",
+        "gravity": "250",
+        "reload": "0",
+        "deploy": "0",
+        "cost": "310",
+        "explode": "1",
+        "size": "40",
+        "team": "0",
+        "buy": "1"
+      },
+      "view": {
+        "0": "res://assets/catalog/view/fgrenade_0.glb",
+        "1": "res://assets/catalog/view/fgrenade_1.glb"
+      },
+      "animations": {
+        "idle": "idle",
+        "shoot": "throw",
+        "draw": "deploy",
+        "throw": "throw",
+        "pullpin": "pullpin"
+      },
+      "animation_times": {
+        "deploy": 1.0,
+        "idle": 0.03333,
+        "pullpin": 0.97561,
+        "throw": 0.76667
+      },
+      "events": {
+        "pullpin": [
+          {
+            "time": 0.65854,
+            "sound": "res://assets/catalog/sounds/weapons/pinpull.wav"
+          }
+        ]
+      },
+      "held": "res://assets/catalog/held/fgrenade.glb",
+      "world": "res://assets/catalog/world/fgrenade.glb",
+      "droppable": false,
+      "pellets": 1,
+      "automatic": false,
+      "zoom": [],
+      "special": "hegrenade",
+      "reload_time": 0,
+      "sounds": {
+        "shoot": "res://assets/catalog/sounds/weapons/hegrenade-1.wav",
+        "draw": "",
+        "reload": ""
+      },
+      "hud": "res://assets/catalog/hud/hegrenade.png",
+      "preview": "res://assets/catalog/equipment/fgrenade.png"
+    }
+  },
+  "infected": {
+    "id": "speed_zombi_origin",
+    "name": "暗影芭比",
+    "model": "res://assets/catalog/players/speed_zombi_origin.glb",
+    "animations": {
+      "idle": "idle1",
+      "aim": "ref_aim_knife",
+      "walk": "walk",
+      "run": "run",
+      "jump": "jump",
+      "shoot": "ref_shoot_knife",
+      "reload": "ref_reload_rifle",
+      "death": "death1",
+      "crouch": "crouch_idle",
+      "crouchwalk": "crouchrun"
+    },
+    "weapon_animations": {},
+    "view_animations": {
+      "idle": "idle",
+      "shoot": "midslash1",
+      "draw": "draw",
+      "secondary": "stab",
+      "shoot_alt": "midslash2"
+    },
+    "view": "res://assets/catalog/view/speed_zombi.glb",
+    "sounds": {
+      "shoot": "res://assets/catalog/sounds/nst_zombie/zombi_swing_1.wav",
+      "hit": "res://assets/catalog/sounds/nst_zombie/zombi_attack_1.wav",
+      "human_win": "res://assets/catalog/sounds/nst_zombie/win_human.wav",
+      "infected_win": "res://assets/catalog/sounds/nst_zombie/win_zombie.wav",
+      "hurt": "res://assets/catalog/sounds/nst_zombie/zombi_hurt_female_1.wav",
+      "death": "res://assets/catalog/sounds/nst_zombie/zombi_death_female_1.wav"
+    },
+    "config_model": "speed_zombi",
+    "health": 1000,
+    "class_health": 800,
+    "founder_health": 3000,
+    "speed": 295,
+    "gravity": 0.7
+  }
+}

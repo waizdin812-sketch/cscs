@@ -1,0 +1,66 @@
+{
+  "ai_roles": {
+    "arctic": "res://assets/catalog/players/arctic.glb"
+  },
+  "engine": "4.4.1-stable (official)",
+  "equipment": [
+    {
+      "id": "knife",
+      "kind": "melee",
+      "target_damage": 50
+    },
+    {
+      "id": "hegrenade",
+      "kind": "hegrenade",
+      "target_damage": 21
+    },
+    {
+      "id": "flashbang",
+      "kind": "flashbang",
+      "target_damage": 0
+    },
+    {
+      "id": "smokegrenade",
+      "kind": "smokegrenade",
+      "target_damage": 0
+    },
+    {
+      "id": "knifedragon",
+      "kind": "melee",
+      "target_damage": 64
+    },
+    {
+      "id": "katana",
+      "kind": "melee",
+      "target_damage": 64
+    },
+    {
+      "id": "mastercombat",
+      "kind": "melee",
+      "target_damage": 76
+    },
+    {
+      "id": "strong_knife",
+      "kind": "melee",
+      "target_damage": 500
+    },
+    {
+      "id": "cartfrag",
+      "kind": "hegrenade",
+      "target_damage": 21
+    },
+    {
+      "id": "fgrenade",
+      "kind": "hegrenade",
+      "target_damage": 21
+    }
+  ],
+  "failures": [],
+  "outcomes": [],
+  "platform": "Windows",
+  "purchases": [],
+  "roles": {
+
+  },
+  "section": "gear"
+}

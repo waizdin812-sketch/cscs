@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://20j36ixpdcq5"
+path="res://.godot/imported/strong_knife_1_CSO_Knife.png-823a370102de58aac6eb0c6b49166bc1.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "7c57adbdf77f92d90e5a3e4cc42680ad"
+}
+
+[deps]
+
+source_file="res://assets/catalog/view/strong_knife_1_CSO_Knife.png"
+dest_files=["res://.godot/imported/strong_knife_1_CSO_Knife.png-823a370102de58aac6eb0c6b49166bc1.ctex"]
+
+[params]
+
+compress/mode=0
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=1

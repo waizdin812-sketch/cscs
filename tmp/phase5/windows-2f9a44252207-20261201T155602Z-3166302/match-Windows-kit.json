@@ -1,0 +1,30 @@
+{
+  "ai_roles": {
+    "gsg9": "res://assets/catalog/players/gsg9.glb",
+    "leet": "res://assets/catalog/players/leet.glb",
+    "yuri": "res://assets/catalog/players/yuri.glb"
+  },
+  "engine": "4.4.1-stable (official)",
+  "equipment": [],
+  "failures": [],
+  "outcomes": [
+    {
+      "mode": "objective",
+      "reason": "目标已解除",
+      "round": 1,
+      "scores": {
+        "CT": 1,
+        "T": 0,
+        "human": 0,
+        "infected": 0
+      },
+      "winner": "CT"
+    }
+  ],
+  "platform": "Windows",
+  "purchases": [],
+  "roles": {
+
+  },
+  "section": "kit"
+}

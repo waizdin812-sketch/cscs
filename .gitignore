@@ -1,21 +1,124 @@
-# Godot 缓存和本机导出凭据
+# Godot 本地缓存、编辑器凭据及导出目录
 /.godot/
 /.export_credentials.cfg
-
-# Python 缓存
-__pycache__/
-*.py[cod]
-
-# 本地导出包
 /build/*
 !/build/.gdignore
 
-# 截图、日志和原版测试副本。保留文档直接引用的验收材料。
-/tmp/*
+# Python 本地环境和缓存
+/.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# 本机文件
+.DS_Store
+Thumbs.db
+
+# 临时截图、日志、原版测试副本与历次运行默认忽略。
+/tmp/**
 !/tmp/.gdignore
+
+# 保留测试输入、测试入口及项目文档引用的验收材料。
 !/tmp/first-person-comparison.jpg
 !/tmp/original-state.txt
 
-# 操作系统生成的文件
-.DS_Store
-Thumbs.db
+!/tmp/phase2/
+!/tmp/phase2/compare-gsg9-knife.jpg
+!/tmp/phase2/compare-gsg9-m4a1.jpg
+!/tmp/phase2/compare-yuri2-knife.jpg
+!/tmp/phase2/compare-yuri2-m4a1.jpg
+!/tmp/phase2/cscs-trace.csv
+!/tmp/phase2/godot-motion-summary.csv
+!/tmp/phase2/godot-trace.csv
+!/tmp/phase2/original-keyframes.csv
+!/tmp/phase2/original-motion-summary.csv
+!/tmp/phase2/terrain_test.log
+!/tmp/phase2/trajectory-overlay.png
+!/tmp/phase2/动态测量对照.md
+
+!/tmp/phase2/reference-gait/
+!/tmp/phase2/reference-gait/compare-cycle-gsg9.jpg
+!/tmp/phase2/reference-gait/compare-cycle-yuri2.jpg
+!/tmp/phase2/reference-gait/cscs-trace.csv
+!/tmp/phase2/reference-gait/cycle-gsg9.jpg
+!/tmp/phase2/reference-gait/cycle-yuri2.jpg
+!/tmp/phase2/reference-gait/godot-gait-frames.csv
+!/tmp/phase2/reference-gait/godot-landmarks.csv
+!/tmp/phase2/reference-gait/landmarks.csv
+!/tmp/phase2/reference-gait/original-gait-frames.csv
+
+!/tmp/phase2/reference-terrain/
+!/tmp/phase2/reference-terrain/terrain-summary.csv
+
+!/tmp/phase3/
+!/tmp/phase3/cscs-account.csv
+!/tmp/phase3/qconsole.log
+
+!/tmp/phase4/
+!/tmp/phase4/catalog-coverage.json
+!/tmp/phase4/导航与遭遇记录.md
+!/tmp/phase4/购买对账.csv
+
+!/tmp/phase4/reference-catalog/
+!/tmp/phase4/reference-catalog/cscs-account.csv
+!/tmp/phase4/reference-catalog/original-nst-weapon-menu.png
+
+!/tmp/phase5/
+!/tmp/phase5/contact-ai.log
+!/tmp/phase5/cscs-account.csv
+!/tmp/phase5/match-Linux-all.json
+!/tmp/phase5/match-Linux-bio-revive.json
+!/tmp/phase5/match-Linux-gear.json
+!/tmp/phase5/milestone-launch.log
+!/tmp/phase5/original-tree-audit.json
+!/tmp/phase5/package-check.log
+!/tmp/phase5/离线对局验收记录.md
+!/tmp/phase5/胜负对账.csv
+!/tmp/phase5/角色与手型核对.csv
+
+!/tmp/phase5/reference-bioresults/
+!/tmp/phase5/reference-bioresults/cscs-account.csv
+!/tmp/phase5/reference-bioresults/original-cscs-events.log
+
+!/tmp/phase5/reference-defuse/
+!/tmp/phase5/reference-defuse/original-cscs-events.log
+
+!/tmp/phase5/reference-humanwin/
+!/tmp/phase5/reference-humanwin/original-cscs-events.log
+!/tmp/phase5/reference-humanwin/original-human-result-0.png
+
+!/tmp/phase5/reference-infection/
+!/tmp/phase5/reference-infection/cscs-account.csv
+!/tmp/phase5/reference-infection/original-bio-18.png
+!/tmp/phase5/reference-infection/qconsole.log
+
+!/tmp/phase5/reference-objective/
+!/tmp/phase5/reference-objective/cscs-object.csv
+!/tmp/phase5/reference-objective/original-cscs-events.log
+
+!/tmp/phase5/reference-scopes/
+!/tmp/phase5/reference-scopes/cscs-account.csv
+!/tmp/phase5/reference-scopes/original-cscs-events.log
+
+!/tmp/phase5/windows-2f9a44252207-20261201T155602Z-3166302/
+!/tmp/phase5/windows-2f9a44252207-20261201T155602Z-3166302/Windows验收.md
+!/tmp/phase5/windows-2f9a44252207-20261201T155602Z-3166302/exit.txt
+!/tmp/phase5/windows-2f9a44252207-20261201T155602Z-3166302/godot-boot.log
+!/tmp/phase5/windows-2f9a44252207-20261201T155602Z-3166302/godot-infection-ai.log
+!/tmp/phase5/windows-2f9a44252207-20261201T155602Z-3166302/inputs.sha256
+!/tmp/phase5/windows-2f9a44252207-20261201T155602Z-3166302/match-Windows-bio-revive.json
+!/tmp/phase5/windows-2f9a44252207-20261201T155602Z-3166302/match-Windows-gallery.json
+!/tmp/phase5/windows-2f9a44252207-20261201T155602Z-3166302/match-Windows-gear.json
+!/tmp/phase5/windows-2f9a44252207-20261201T155602Z-3166302/match-Windows-guns.json
+!/tmp/phase5/windows-2f9a44252207-20261201T155602Z-3166302/match-Windows-kit.json
+!/tmp/phase5/windows-2f9a44252207-20261201T155602Z-3166302/match-Windows-roles.json
+!/tmp/phase5/windows-2f9a44252207-20261201T155602Z-3166302/match-Windows-rules.json
+!/tmp/phase5/windows-2f9a44252207-20261201T155602Z-3166302/render-review.jpg
+!/tmp/phase5/windows-2f9a44252207-20261201T155602Z-3166302/runner.log
+
+!/tmp/phase5/windows-2f9a44252207-20261201T155804Z-3167993/
+!/tmp/phase5/windows-2f9a44252207-20261201T155804Z-3167993/awp-visual-check.jpg
+!/tmp/phase5/windows-2f9a44252207-20261201T155804Z-3167993/match-Windows-gallery.json
+
+!/tmp/verification/
+!/tmp/verification/routes.gd

@@ -1,0 +1,14 @@
+﻿模式,回合,胜方,原因,CT,T,人类,感染者
+duel,1,T,警察全灭,0,1,0,0
+duel,2,CT,匪徒全灭,1,1,0,0
+duel,1,CT,匪徒全灭,1,0,0,0
+duel,2,T,警察全灭,1,1,0,0
+objective,1,T,警察全灭,0,1,0,0
+objective,2,CT,匪徒全灭,1,1,0,0
+objective,3,CT,回合超时,2,1,0,0
+objective,4,T,目标倒计时结束,2,2,0,0
+objective,5,CT,目标已解除,3,2,0,0
+infection,1,infected,全员感染,0,0,0,1
+infection,2,infected,地图时限,0,0,0,2
+infection,3,human,感染者全部倒下,0,0,1,2
+objective,1,CT,目标已解除,1,0,0,0

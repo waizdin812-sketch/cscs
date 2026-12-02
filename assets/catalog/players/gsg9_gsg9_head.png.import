@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://c631pgks7221v"
+path="res://.godot/imported/gsg9_gsg9_head.png-b64b0d8c346b9e00b4e8b619737cf764.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "1b04d2c6b0e4d97716d5cbd1205b30b2"
+}
+
+[deps]
+
+source_file="res://assets/catalog/players/gsg9_gsg9_head.png"
+dest_files=["res://.godot/imported/gsg9_gsg9_head.png-b64b0d8c346b9e00b4e8b619737cf764.ctex"]
+
+[params]
+
+compress/mode=0
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=1

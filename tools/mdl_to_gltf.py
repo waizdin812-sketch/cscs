@@ -45,8 +45,9 @@ def pose(values):
 class Studio:
     def __init__(self, path):
         self.data = path.read_bytes()
-        if self.read(0, '4si') != (b'IDST', 10):
-            raise ValueError(f'Expected Studio v10 in {path}')
+        signature, self.version = self.read(0, '4si')
+        if signature != b'IDST' or self.version not in (9, 10):
+            raise ValueError(f'Expected GoldSrc Studio model in {path}')
         count, start = self.read(140, 'ii')
         self.bones = []
         for i in range(count):
@@ -86,6 +87,8 @@ class Studio:
                      for base, scale, offset in zip(values, scales, offsets)])
 
     def convert(self, output, body, sequences):
+        if self.version == 9 and sequences:
+            raise ValueError('Studio v9 supports static mesh conversion only')
         doc = {key: [] for key in ('nodes', 'meshes', 'materials', 'textures', 'images',
                                     'bufferViews', 'accessors', 'skins', 'animations')}
         doc.update(asset={'version': '2.0'}, scene=0, scenes=[{'nodes': [0]}])

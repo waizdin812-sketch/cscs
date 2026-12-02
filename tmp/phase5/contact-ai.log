@@ -1,0 +1,9 @@
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+WARNING: Started the engine as `root`/superuser. This is a security risk, and subsystems like audio may not work correctly.
+Set the environment variable `GODOT_SILENCE_ROOT_WARNING` to 1 to silence this warning.
+   at: setup2 (main/main.cpp:3204)
+
+infection contact frame=23 infected=2 player=true
+infection contact frame=48 infected=3 player=true
+infection contact frame=73 infected=4 player=true
+MATCH infection-ai platform=Linux failures=0 purchases=0 roles=0 bot_roles=3 outcomes=[{ "mode": "infection", "round": 1, "winner": "infected", "reason": "全员感染", "scores": { "CT": 0, "T": 0, "human": 0, "infected": 1 } }]

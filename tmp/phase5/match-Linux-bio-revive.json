@@ -1,0 +1,30 @@
+{
+  "ai_roles": {
+    "gsg9": "res://assets/catalog/players/gsg9.glb",
+    "leet": "res://assets/catalog/players/leet.glb",
+    "yuri": "res://assets/catalog/players/yuri.glb"
+  },
+  "engine": "4.4.1-stable (official)",
+  "equipment": [],
+  "failures": [],
+  "outcomes": [
+    {
+      "mode": "infection",
+      "reason": "感染者全部倒下",
+      "round": 1,
+      "scores": {
+        "CT": 0,
+        "T": 0,
+        "human": 1,
+        "infected": 0
+      },
+      "winner": "human"
+    }
+  ],
+  "platform": "Linux",
+  "purchases": [],
+  "roles": {
+
+  },
+  "section": "bio-revive"
+}

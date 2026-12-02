@@ -1,0 +1,17 @@
+{
+  "ai_roles": {
+    "leet": "res://assets/catalog/players/leet.glb",
+    "urban": "res://assets/catalog/players/urban.glb",
+    "yuri": "res://assets/catalog/players/yuri.glb"
+  },
+  "engine": "4.4.1-stable (official)",
+  "equipment": [],
+  "failures": [],
+  "outcomes": [],
+  "platform": "Windows",
+  "purchases": [],
+  "roles": {
+
+  },
+  "section": "gallery"
+}

@@ -105,6 +105,7 @@ func _run() -> void:
 	if not game.viewmodel.scene_file_path.ends_with("m4a1_anna.glb"):
 		_fail("yuri2 的 M4A1 未接入")
 		return
+	await create_timer(0.85).timeout
 	Input.action_press("reload")
 	await create_timer(3.3).timeout
 	Input.action_release("reload")

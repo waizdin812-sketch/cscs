@@ -1,0 +1,783 @@
+{
+  "stage": "asset inventory and conversion; Windows interaction results are recorded separately",
+  "roles": 16,
+  "role_ids": [
+    "gsg9",
+    "urban",
+    "sas",
+    "choijiyoon",
+    "natasha",
+    "lciay",
+    "leet",
+    "arctic",
+    "yuri",
+    "yuri2",
+    "jennifer",
+    "ritsuka",
+    "gign",
+    "chngirl01",
+    "guerilla",
+    "jpngirl01"
+  ],
+  "weapons_by_slot": {
+    "secondary": 10,
+    "primary": 42,
+    "melee": 5,
+    "grenade": 5,
+    "objective": 1
+  },
+  "native_ids": [
+    "glock18",
+    "usp",
+    "p228",
+    "deagle",
+    "fiveseven",
+    "elite",
+    "tmp",
+    "mac10",
+    "mp5navy",
+    "ump45",
+    "p90",
+    "m3",
+    "xm1014",
+    "galil",
+    "famas",
+    "ak47",
+    "m4a1",
+    "aug",
+    "sg552",
+    "scout",
+    "awp",
+    "g3sg1",
+    "sg550",
+    "m249",
+    "knife",
+    "hegrenade",
+    "flashbang",
+    "smokegrenade",
+    "c4"
+  ],
+  "nst_gameplay_config": "cstrike/addons/amxmodx/configs/nst_wpn.ini",
+  "nst_config_buyable_ids": [
+    "ak47gold",
+    "m4a1gold",
+    "ak47dragon",
+    "m4a1dragon",
+    "guitar",
+    "m4a1scope",
+    "ak47knife",
+    "f2000",
+    "tar21",
+    "cartblue",
+    "cartred",
+    "m24",
+    "awpcamo",
+    "trg42g",
+    "m400",
+    "m95",
+    "dualkriss",
+    "m14",
+    "mp5tiger",
+    "k1ase",
+    "watergun",
+    "wa2000",
+    "crossbow",
+    "sl8g",
+    "waterpistol",
+    "lugerg",
+    "deaglegold",
+    "infinityex2",
+    "knifedragon",
+    "katana",
+    "mastercombat",
+    "strong_knife",
+    "cartfrag",
+    "fgrenade"
+  ],
+  "gun_ids": [
+    "glock18",
+    "usp",
+    "p228",
+    "deagle",
+    "fiveseven",
+    "elite",
+    "tmp",
+    "mac10",
+    "mp5navy",
+    "ump45",
+    "p90",
+    "m3",
+    "xm1014",
+    "galil",
+    "famas",
+    "ak47",
+    "m4a1",
+    "aug",
+    "sg552",
+    "scout",
+    "awp",
+    "g3sg1",
+    "sg550",
+    "m249",
+    "ak47gold",
+    "m4a1gold",
+    "ak47dragon",
+    "m4a1dragon",
+    "guitar",
+    "m4a1scope",
+    "ak47knife",
+    "f2000",
+    "tar21",
+    "cartblue",
+    "cartred",
+    "m24",
+    "awpcamo",
+    "trg42g",
+    "m400",
+    "m95",
+    "dualkriss",
+    "m14",
+    "mp5tiger",
+    "k1ase",
+    "watergun",
+    "wa2000",
+    "crossbow",
+    "sl8g",
+    "waterpistol",
+    "lugerg",
+    "deaglegold",
+    "infinityex2"
+  ],
+  "modes_with_alternate_models": [
+    "cartblue",
+    "cartred",
+    "infinityex2"
+  ],
+  "conversion_check": {
+    "input_sha256_verified": 554,
+    "output_sha256_verified": 628,
+    "manifest": "assets/catalog_sources.json",
+    "body_hand_glb_clips": "verified by tools/build_catalog.py --verify"
+  },
+  "asset_exceptions": {
+    "lciay": "No same-ID vgui thumbnail. Orthographic textured portrait rendered from original lciay.mdl.",
+    "NST_melee_world": [
+      "katana",
+      "knifedragon",
+      "mastercombat",
+      "strong_knife"
+    ],
+    "NST_melee_world_reason": "No matching w_ model in original model directory. The items are configured as non-droppable.",
+    "nst_hud": "Original native weapon_s region for wchange is shared where no custom sprite definition is present. Original gear thumbnail or model render distinguishes the NST variant in previews."
+  },
+  "extra_menu_commands": [
+    {
+      "id": "whitedeath",
+      "label": "MOSIN-NAGANT",
+      "cost": 3700,
+      "teams": [
+        "CT",
+        "T"
+      ],
+      "evidence": "Both VGUI menus bind field nagant to whitedeath. v/p/w_nagant and csws_whitedeath.amxx are present. No plugin enable line found in the supplied amxmodx configs.",
+      "status": "Funded original buy attempts on both teams kept 16000 cash and the prior weapon. Excluded from this tested offline configuration.",
+      "observations": [
+        {
+          "case": "CT_whitedeath",
+          "time": 31.199,
+          "team": 2,
+          "cash_after": 16000,
+          "active_weapon": 18,
+          "viewmodel": "models/v_awp.mdl"
+        },
+        {
+          "case": "TER_whitedeath",
+          "time": 57.46,
+          "team": 1,
+          "cash_after": 16000,
+          "active_weapon": 24,
+          "viewmodel": "models/v_g3sg1.mdl"
+        }
+      ],
+      "experiment_source": "tmp/phase4/cscs-account.csv"
+    },
+    {
+      "id": "awpns",
+      "label": "AWP-NS",
+      "cost": 4500,
+      "teams": [
+        "CT",
+        "T"
+      ],
+      "evidence": "Both VGUI menus send awpns, but no same-ID model family or plugin found. classes/nagant.res has a stale awpns resource header and describes MOSIN-NAGANT.",
+      "status": "Funded original buy attempts on both teams kept 16000 cash and the prior weapon. Excluded from this tested offline configuration.",
+      "observations": [
+        {
+          "case": "CT_awpns",
+          "time": 31.938,
+          "team": 2,
+          "cash_after": 16000,
+          "active_weapon": 18,
+          "viewmodel": "models/v_awp.mdl"
+        },
+        {
+          "case": "TER_awpns",
+          "time": 58.134,
+          "team": 1,
+          "cash_after": 16000,
+          "active_weapon": 24,
+          "viewmodel": "models/v_g3sg1.mdl"
+        }
+      ],
+      "experiment_source": "tmp/phase4/cscs-account.csv"
+    }
+  ],
+  "extra_menu_source_sha256": {
+    "cstrike/resource/UI/BuyRifles_CT.res": "492825201f751bbc6d18f2cd777736230deab948fe9b972693b5dbd1d83a65ba",
+    "cstrike/resource/UI/BuyRifles_TER.res": "33254ff04d61f9e83b3772f1e1e7d90f2d6461f610a2177de892313a59bb7fb5",
+    "cstrike/classes/nagant.res": "2136892954e1e6bfd590976c0ee20b128031f51483b164fc79f8e5d98f81a037",
+    "cstrike/addons/amxmodx/configs/plugins.ini": "c3edaa30657c7c2db89539cec96ccc1a6c12ccbb9848c5c3343184788d0cb864",
+    "cstrike/addons/amxmodx/configs/plugins-nomod.ini": "ee17dc5f7e8a095a4f6b71bfd236e81847b4b936e993028756d6c26e24190da4",
+    "cstrike/addons/amxmodx/plugins/csws/csws_whitedeath.amxx": "c412327598c98d6fcf27bc9c211ef125b2fa968b408fa34d229eb874354d6180",
+    "cstrike/models/csws/whitedeath/v_nagant.mdl": "ec729e012bb4955bcf71876b2e062c2a30aa3822575fb6c9f9d19e2128af58d3",
+    "cstrike/models/csws/whitedeath/p_nagant.mdl": "33c68dffa52e63dc6d1a6a889daf22e9d61d952d0c41b56bed4896a785b5fcc4",
+    "cstrike/models/csws/whitedeath/w_nagant.mdl": "43f4e63e858abb1eb01f836e75c38dde50399c4cfdbf575986a667fbb36a0669",
+    "cstrike/resource/UI/BuyEquipment_CT.res": "f8aae98139f5d354cdcc275021684b57d500e22cfdea1fa6480bdd9d942afa3b",
+    "cstrike/resource/UI/BuyEquipment_TER.res": "e9d2f5c13bd9a88d88ef37aaeda62f9e77b9df89a4d8e224e4b0cfe3123f0763"
+  },
+  "original_mode_probes": {
+    "source": "tmp/phase4/reference-catalog/cscs-account.csv",
+    "NST_buy_results": {
+      "ak47gold": {
+        "CT": {
+          "cash_after": 13500,
+          "viewmodel_after": "models/nst_wpn/v_ak47gold.mdl",
+          "debited": true
+        },
+        "T": {
+          "cash_after": 13500,
+          "viewmodel_after": "models/nst_wpn/v_ak47gold.mdl",
+          "debited": true
+        }
+      },
+      "m4a1gold": {
+        "CT": {
+          "cash_after": 12900,
+          "viewmodel_after": "models/nst_wpn/v_m4a1gold.mdl",
+          "debited": true
+        },
+        "T": {
+          "cash_after": 12900,
+          "viewmodel_after": "models/nst_wpn/v_m4a1gold.mdl",
+          "debited": true
+        }
+      },
+      "ak47dragon": {
+        "CT": {
+          "cash_after": 13500,
+          "viewmodel_after": "models/nst_wpn/v_ak47dragon.mdl",
+          "debited": true
+        },
+        "T": {
+          "cash_after": 13500,
+          "viewmodel_after": "models/nst_wpn/v_ak47dragon.mdl",
+          "debited": true
+        }
+      },
+      "m4a1dragon": {
+        "CT": {
+          "cash_after": 12900,
+          "viewmodel_after": "models/nst_wpn/v_m4a1dragon.mdl",
+          "debited": true
+        },
+        "T": {
+          "cash_after": 12900,
+          "viewmodel_after": "models/nst_wpn/v_m4a1dragon.mdl",
+          "debited": true
+        }
+      },
+      "guitar": {
+        "CT": {
+          "cash_after": 12800,
+          "viewmodel_after": "models/nst_wpn/v_guitar.mdl",
+          "debited": true
+        },
+        "T": {
+          "cash_after": 12800,
+          "viewmodel_after": "models/nst_wpn/v_guitar.mdl",
+          "debited": true
+        }
+      },
+      "m4a1scope": {
+        "CT": {
+          "cash_after": 12900,
+          "viewmodel_after": "models/nst_wpn/v_m4a1scope.mdl",
+          "debited": true
+        },
+        "T": {
+          "cash_after": 12900,
+          "viewmodel_after": "models/nst_wpn/v_m4a1scope.mdl",
+          "debited": true
+        }
+      },
+      "ak47knife": {
+        "CT": {
+          "cash_after": 13500,
+          "viewmodel_after": "models/nst_wpn/v_ak47knife.mdl",
+          "debited": true
+        },
+        "T": {
+          "cash_after": 13500,
+          "viewmodel_after": "models/nst_wpn/v_ak47knife.mdl",
+          "debited": true
+        }
+      },
+      "f2000": {
+        "CT": {
+          "cash_after": 12400,
+          "viewmodel_after": "models/nst_wpn/v_f2000.mdl",
+          "debited": true
+        },
+        "T": {
+          "cash_after": 12400,
+          "viewmodel_after": "models/nst_wpn/v_f2000.mdl",
+          "debited": true
+        }
+      },
+      "tar21": {
+        "CT": {
+          "cash_after": 12400,
+          "viewmodel_after": "models/nst_wpn/v_tar21.mdl",
+          "debited": true
+        },
+        "T": {
+          "cash_after": 12400,
+          "viewmodel_after": "models/nst_wpn/v_tar21.mdl",
+          "debited": true
+        }
+      },
+      "cartblue": {
+        "CT": {
+          "cash_after": 11500,
+          "viewmodel_after": "models/nst_wpn/v_cartblue.mdl",
+          "debited": true
+        },
+        "T": {
+          "cash_after": 16000,
+          "viewmodel_after": "models/nst_wpn/v_tar21.mdl",
+          "debited": false
+        }
+      },
+      "cartred": {
+        "CT": {
+          "cash_after": 16000,
+          "viewmodel_after": "models/nst_wpn/v_cartblue.mdl",
+          "debited": false
+        },
+        "T": {
+          "cash_after": 11500,
+          "viewmodel_after": "models/nst_wpn/v_cartred.mdl",
+          "debited": true
+        }
+      },
+      "m24": {
+        "CT": {
+          "cash_after": 11500,
+          "viewmodel_after": "models/nst_wpn/v_m24.mdl",
+          "debited": true
+        },
+        "T": {
+          "cash_after": 11500,
+          "viewmodel_after": "models/nst_wpn/v_m24.mdl",
+          "debited": true
+        }
+      },
+      "awpcamo": {
+        "CT": {
+          "cash_after": 11250,
+          "viewmodel_after": "models/nst_wpn/v_awpcamo.mdl",
+          "debited": true
+        },
+        "T": {
+          "cash_after": 11250,
+          "viewmodel_after": "models/nst_wpn/v_awpcamo.mdl",
+          "debited": true
+        }
+      },
+      "trg42g": {
+        "CT": {
+          "cash_after": 11250,
+          "viewmodel_after": "models/nst_wpn/v_trg42g.mdl",
+          "debited": true
+        },
+        "T": {
+          "cash_after": 11250,
+          "viewmodel_after": "models/nst_wpn/v_trg42g.mdl",
+          "debited": true
+        }
+      },
+      "m400": {
+        "CT": {
+          "cash_after": 11250,
+          "viewmodel_after": "models/nst_wpn/v_m400.mdl",
+          "debited": true
+        },
+        "T": {
+          "cash_after": 11250,
+          "viewmodel_after": "models/nst_wpn/v_m400.mdl",
+          "debited": true
+        }
+      },
+      "m95": {
+        "CT": {
+          "cash_after": 11000,
+          "viewmodel_after": "models/nst_wpn/v_m95.mdl",
+          "debited": true
+        },
+        "T": {
+          "cash_after": 11000,
+          "viewmodel_after": "models/nst_wpn/v_m95.mdl",
+          "debited": true
+        }
+      },
+      "dualkriss": {
+        "CT": {
+          "cash_after": 14000,
+          "viewmodel_after": "models/nst_wpn/v_dualkriss.mdl",
+          "debited": true
+        },
+        "T": {
+          "cash_after": 14000,
+          "viewmodel_after": "models/nst_wpn/v_dualkriss.mdl",
+          "debited": true
+        }
+      },
+      "m14": {
+        "CT": {
+          "cash_after": 12600,
+          "viewmodel_after": "models/nst_wpn/v_m14.mdl",
+          "debited": true
+        },
+        "T": {
+          "cash_after": 12600,
+          "viewmodel_after": "models/nst_wpn/v_m14.mdl",
+          "debited": true
+        }
+      },
+      "mp5tiger": {
+        "CT": {
+          "cash_after": 14500,
+          "viewmodel_after": "models/nst_wpn/v_mp5tiger.mdl",
+          "debited": true
+        },
+        "T": {
+          "cash_after": 14500,
+          "viewmodel_after": "models/nst_wpn/v_mp5tiger.mdl",
+          "debited": true
+        }
+      },
+      "k1ase": {
+        "CT": {
+          "cash_after": 13700,
+          "viewmodel_after": "models/nst_wpn/v_k1ase.mdl",
+          "debited": true
+        },
+        "T": {
+          "cash_after": 13700,
+          "viewmodel_after": "models/nst_wpn/v_k1ase.mdl",
+          "debited": true
+        }
+      },
+      "watergun": {
+        "CT": {
+          "cash_after": 14000,
+          "viewmodel_after": "models/nst_wpn/v_watergun.mdl",
+          "debited": true
+        },
+        "T": {
+          "cash_after": 14000,
+          "viewmodel_after": "models/nst_wpn/v_watergun.mdl",
+          "debited": true
+        }
+      },
+      "wa2000": {
+        "CT": {
+          "cash_after": 11400,
+          "viewmodel_after": "models/nst_wpn/v_wa2000.mdl",
+          "debited": true
+        },
+        "T": {
+          "cash_after": 11400,
+          "viewmodel_after": "models/nst_wpn/v_wa2000.mdl",
+          "debited": true
+        }
+      },
+      "crossbow": {
+        "CT": {
+          "cash_after": 12500,
+          "viewmodel_after": "models/nst_wpn/v_crossbow.mdl",
+          "debited": true
+        },
+        "T": {
+          "cash_after": 12500,
+          "viewmodel_after": "models/nst_wpn/v_crossbow.mdl",
+          "debited": true
+        }
+      },
+      "sl8g": {
+        "CT": {
+          "cash_after": 11400,
+          "viewmodel_after": "models/nst_wpn/v_sl8g.mdl",
+          "debited": true
+        },
+        "T": {
+          "cash_after": 11400,
+          "viewmodel_after": "models/nst_wpn/v_sl8g.mdl",
+          "debited": true
+        }
+      },
+      "waterpistol": {
+        "CT": {
+          "cash_after": 14500,
+          "viewmodel_after": "models/nst_wpn/v_sl8g.mdl",
+          "debited": true
+        },
+        "T": {
+          "cash_after": 14500,
+          "viewmodel_after": "models/nst_wpn/v_sl8g.mdl",
+          "debited": true
+        }
+      },
+      "lugerg": {
+        "CT": {
+          "cash_after": 15300,
+          "viewmodel_after": "models/nst_wpn/v_sl8g.mdl",
+          "debited": true
+        },
+        "T": {
+          "cash_after": 15300,
+          "viewmodel_after": "models/nst_wpn/v_sl8g.mdl",
+          "debited": true
+        }
+      },
+      "deaglegold": {
+        "CT": {
+          "cash_after": 15350,
+          "viewmodel_after": "models/nst_wpn/v_sl8g.mdl",
+          "debited": true
+        },
+        "T": {
+          "cash_after": 15350,
+          "viewmodel_after": "models/nst_wpn/v_sl8g.mdl",
+          "debited": true
+        }
+      },
+      "infinityex2": {
+        "CT": {
+          "cash_after": 14500,
+          "viewmodel_after": "models/nst_wpn/v_sl8g.mdl",
+          "debited": true
+        },
+        "T": {
+          "cash_after": 14500,
+          "viewmodel_after": "models/nst_wpn/v_sl8g.mdl",
+          "debited": true
+        }
+      },
+      "knifedragon": {
+        "CT": {
+          "cash_after": 15350,
+          "viewmodel_after": "models/nst_wpn/v_sl8g.mdl",
+          "debited": true
+        },
+        "T": {
+          "cash_after": 15350,
+          "viewmodel_after": "models/nst_wpn/v_sl8g.mdl",
+          "debited": true
+        }
+      },
+      "katana": {
+        "CT": {
+          "cash_after": 15300,
+          "viewmodel_after": "models/nst_wpn/v_sl8g.mdl",
+          "debited": true
+        },
+        "T": {
+          "cash_after": 15300,
+          "viewmodel_after": "models/nst_wpn/v_sl8g.mdl",
+          "debited": true
+        }
+      },
+      "mastercombat": {
+        "CT": {
+          "cash_after": 15200,
+          "viewmodel_after": "models/nst_wpn/v_sl8g.mdl",
+          "debited": true
+        },
+        "T": {
+          "cash_after": 15200,
+          "viewmodel_after": "models/nst_wpn/v_sl8g.mdl",
+          "debited": true
+        }
+      },
+      "strong_knife": {
+        "CT": {
+          "cash_after": 15050,
+          "viewmodel_after": "models/nst_wpn/v_sl8g.mdl",
+          "debited": true
+        },
+        "T": {
+          "cash_after": 15050,
+          "viewmodel_after": "models/nst_wpn/v_sl8g.mdl",
+          "debited": true
+        }
+      },
+      "cartfrag": {
+        "CT": {
+          "cash_after": 15690,
+          "viewmodel_after": "models/nst_wpn/v_sl8g.mdl",
+          "debited": true
+        },
+        "T": {
+          "cash_after": 15690,
+          "viewmodel_after": "models/nst_wpn/v_sl8g.mdl",
+          "debited": true
+        }
+      },
+      "fgrenade": {
+        "CT": {
+          "cash_after": 15690,
+          "viewmodel_after": "models/nst_wpn/v_sl8g.mdl",
+          "debited": true
+        },
+        "T": {
+          "cash_after": 15690,
+          "viewmodel_after": "models/nst_wpn/v_sl8g.mdl",
+          "debited": true
+        }
+      }
+    },
+    "roles": {
+      "gsg9": {
+        "returned_id": "gsg9",
+        "hand": 0,
+        "requested_id_loaded": true
+      },
+      "urban": {
+        "returned_id": "urban",
+        "hand": 0,
+        "requested_id_loaded": true
+      },
+      "sas": {
+        "returned_id": "sas",
+        "hand": 0,
+        "requested_id_loaded": true
+      },
+      "choijiyoon": {
+        "returned_id": "choijiyoon",
+        "hand": 1,
+        "requested_id_loaded": true
+      },
+      "natasha": {
+        "returned_id": "choijiyoon",
+        "hand": 1,
+        "requested_id_loaded": false
+      },
+      "lciay": {
+        "returned_id": "lciay",
+        "hand": 1,
+        "requested_id_loaded": true
+      },
+      "leet": {
+        "returned_id": "leet",
+        "hand": 0,
+        "requested_id_loaded": true
+      },
+      "arctic": {
+        "returned_id": "arctic",
+        "hand": 0,
+        "requested_id_loaded": true
+      },
+      "yuri": {
+        "returned_id": "yuri",
+        "hand": 1,
+        "requested_id_loaded": true
+      },
+      "yuri2": {
+        "returned_id": "yuri2",
+        "hand": 1,
+        "requested_id_loaded": true
+      },
+      "jennifer": {
+        "returned_id": "jennifer",
+        "hand": 1,
+        "requested_id_loaded": true
+      },
+      "ritsuka": {
+        "returned_id": "ritsuka",
+        "hand": 1,
+        "requested_id_loaded": true
+      },
+      "gign": {
+        "returned_id": "gign",
+        "hand": 0,
+        "requested_id_loaded": true
+      },
+      "chngirl01": {
+        "returned_id": "gign",
+        "hand": 0,
+        "requested_id_loaded": false
+      },
+      "guerilla": {
+        "returned_id": "guerilla",
+        "hand": 0,
+        "requested_id_loaded": true
+      },
+      "jpngirl01": {
+        "returned_id": "jpngirl01",
+        "hand": 1,
+        "requested_id_loaded": true
+      }
+    }
+  },
+  "infected_class": {
+    "id": "speed_zombi_origin",
+    "name": "暗影芭比",
+    "model": "res://assets/catalog/players/speed_zombi_origin.glb",
+    "view": "res://assets/catalog/view/speed_zombi.glb",
+    "class_health": 800,
+    "health": 1000,
+    "founder_health": 3000,
+    "speed": 295,
+    "gravity": 0.7,
+    "source_runtime_trace": "tmp/phase5/reference-infection/cscs-account.csv (bio-11 through bio-18)"
+  },
+  "extra_equipment_menu_entries": [
+    {
+      "command": "vesthelm",
+      "cost": 1000,
+      "menu_teams": [
+        "CT",
+        "T"
+      ],
+      "status": "combined helmet and vest purchase missing"
+    },
+    {
+      "command": "nvgs",
+      "cost": 1250,
+      "menu_teams": [
+        "CT",
+        "T"
+      ],
+      "status": "night vision missing"
+    },
+    {
+      "command": "shield",
+      "cost": 2200,
+      "menu_teams": [
+        "CT"
+      ],
+      "status": "shield purchase, paired view/held models and shield blocking missing"
+    }
+  ]
+}

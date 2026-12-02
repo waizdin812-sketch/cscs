@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://dk10dmyywax0"
+path="res://.godot/imported/m4a1scope_1_m4a1_Gacha.png-1343a0eff7e1dcc95f7581995fd27c5f.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "caf27b35044ea9ebfe2a078a514dbef2"
+}
+
+[deps]
+
+source_file="res://assets/catalog/view/m4a1scope_1_m4a1_Gacha.png"
+dest_files=["res://.godot/imported/m4a1scope_1_m4a1_Gacha.png-1343a0eff7e1dcc95f7581995fd27c5f.ctex"]
+
+[params]
+
+compress/mode=0
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=1

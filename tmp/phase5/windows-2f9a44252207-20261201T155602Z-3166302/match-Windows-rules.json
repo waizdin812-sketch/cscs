@@ -1,0 +1,167 @@
+{
+  "ai_roles": {
+    "arctic": "res://assets/catalog/players/arctic.glb",
+    "choijiyoon": "res://assets/catalog/players/choijiyoon.glb",
+    "jennifer": "res://assets/catalog/players/jennifer.glb",
+    "leet": "res://assets/catalog/players/leet.glb",
+    "natasha": "res://assets/catalog/players/natasha.glb",
+    "ritsuka": "res://assets/catalog/players/ritsuka.glb",
+    "sas": "res://assets/catalog/players/sas.glb",
+    "urban": "res://assets/catalog/players/urban.glb"
+  },
+  "engine": "4.4.1-stable (official)",
+  "equipment": [],
+  "failures": [],
+  "outcomes": [
+    {
+      "mode": "duel",
+      "reason": "警察全灭",
+      "round": 1,
+      "scores": {
+        "CT": 0,
+        "T": 1,
+        "human": 0,
+        "infected": 0
+      },
+      "winner": "T"
+    },
+    {
+      "mode": "duel",
+      "reason": "匪徒全灭",
+      "round": 2,
+      "scores": {
+        "CT": 1,
+        "T": 1,
+        "human": 0,
+        "infected": 0
+      },
+      "winner": "CT"
+    },
+    {
+      "mode": "duel",
+      "reason": "匪徒全灭",
+      "round": 1,
+      "scores": {
+        "CT": 1,
+        "T": 0,
+        "human": 0,
+        "infected": 0
+      },
+      "winner": "CT"
+    },
+    {
+      "mode": "duel",
+      "reason": "警察全灭",
+      "round": 2,
+      "scores": {
+        "CT": 1,
+        "T": 1,
+        "human": 0,
+        "infected": 0
+      },
+      "winner": "T"
+    },
+    {
+      "mode": "objective",
+      "reason": "警察全灭",
+      "round": 1,
+      "scores": {
+        "CT": 0,
+        "T": 1,
+        "human": 0,
+        "infected": 0
+      },
+      "winner": "T"
+    },
+    {
+      "mode": "objective",
+      "reason": "匪徒全灭",
+      "round": 2,
+      "scores": {
+        "CT": 1,
+        "T": 1,
+        "human": 0,
+        "infected": 0
+      },
+      "winner": "CT"
+    },
+    {
+      "mode": "objective",
+      "reason": "回合超时",
+      "round": 3,
+      "scores": {
+        "CT": 2,
+        "T": 1,
+        "human": 0,
+        "infected": 0
+      },
+      "winner": "CT"
+    },
+    {
+      "mode": "objective",
+      "reason": "目标倒计时结束",
+      "round": 4,
+      "scores": {
+        "CT": 2,
+        "T": 2,
+        "human": 0,
+        "infected": 0
+      },
+      "winner": "T"
+    },
+    {
+      "mode": "objective",
+      "reason": "目标已解除",
+      "round": 5,
+      "scores": {
+        "CT": 3,
+        "T": 2,
+        "human": 0,
+        "infected": 0
+      },
+      "winner": "CT"
+    },
+    {
+      "mode": "infection",
+      "reason": "全员感染",
+      "round": 1,
+      "scores": {
+        "CT": 0,
+        "T": 0,
+        "human": 0,
+        "infected": 1
+      },
+      "winner": "infected"
+    },
+    {
+      "mode": "infection",
+      "reason": "地图时限",
+      "round": 2,
+      "scores": {
+        "CT": 0,
+        "T": 0,
+        "human": 0,
+        "infected": 2
+      },
+      "winner": "infected"
+    },
+    {
+      "mode": "infection",
+      "reason": "感染者全部倒下",
+      "round": 3,
+      "scores": {
+        "CT": 0,
+        "T": 0,
+        "human": 1,
+        "infected": 2
+      },
+      "winner": "human"
+    }
+  ],
+  "platform": "Windows",
+  "purchases": [],
+  "roles": {
+
+  },
+  "section": "rules"
+}

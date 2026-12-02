@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://bv5h34as6ll5k"
+path="res://.godot/imported/ak47knife_1_CSO_Woman_Knife.png-9b196c9eb401f10aefffc9314a20d9d7.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "30fc94f4e0d3d9c4fe9ab46f521d8dc1"
+}
+
+[deps]
+
+source_file="res://assets/catalog/view/ak47knife_1_CSO_Woman_Knife.png"
+dest_files=["res://.godot/imported/ak47knife_1_CSO_Woman_Knife.png-9b196c9eb401f10aefffc9314a20d9d7.ctex"]
+
+[params]
+
+compress/mode=0
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=1

@@ -1,0 +1,125 @@
+{
+  "ai_roles": {
+    "arctic": "res://assets/catalog/players/arctic.glb",
+    "chngirl01": "res://assets/catalog/players/chngirl01.glb",
+    "choijiyoon": "res://assets/catalog/players/choijiyoon.glb",
+    "gign": "res://assets/catalog/players/gign.glb",
+    "gsg9": "res://assets/catalog/players/gsg9.glb",
+    "guerilla": "res://assets/catalog/players/guerilla.glb",
+    "jennifer": "res://assets/catalog/players/jennifer.glb",
+    "jpngirl01": "res://assets/catalog/players/jpngirl01.glb",
+    "lciay": "res://assets/catalog/players/lciay.glb",
+    "leet": "res://assets/catalog/players/leet.glb",
+    "natasha": "res://assets/catalog/players/natasha.glb",
+    "ritsuka": "res://assets/catalog/players/ritsuka.glb",
+    "sas": "res://assets/catalog/players/sas.glb",
+    "urban": "res://assets/catalog/players/urban.glb",
+    "yuri": "res://assets/catalog/players/yuri.glb",
+    "yuri2": "res://assets/catalog/players/yuri2.glb"
+  },
+  "engine": "4.4.1-stable (official)",
+  "equipment": [],
+  "failures": [],
+  "outcomes": [],
+  "platform": "Windows",
+  "purchases": [],
+  "roles": {
+    "arctic": {
+      "body": "res://assets/catalog/players/arctic.glb",
+      "hand": 0.0,
+      "team": "T",
+      "view": "res://assets/catalog/view/glock18_0.glb"
+    },
+    "chngirl01": {
+      "body": "res://assets/catalog/players/chngirl01.glb",
+      "hand": 1.0,
+      "team": "CT",
+      "view": "res://assets/catalog/view/usp_1.glb"
+    },
+    "choijiyoon": {
+      "body": "res://assets/catalog/players/choijiyoon.glb",
+      "hand": 1.0,
+      "team": "CT",
+      "view": "res://assets/catalog/view/usp_1.glb"
+    },
+    "gign": {
+      "body": "res://assets/catalog/players/gign.glb",
+      "hand": 0.0,
+      "team": "CT",
+      "view": "res://assets/catalog/view/usp_0.glb"
+    },
+    "gsg9": {
+      "body": "res://assets/catalog/players/gsg9.glb",
+      "hand": 0.0,
+      "team": "CT",
+      "view": "res://assets/catalog/view/usp_0.glb"
+    },
+    "guerilla": {
+      "body": "res://assets/catalog/players/guerilla.glb",
+      "hand": 0.0,
+      "team": "T",
+      "view": "res://assets/catalog/view/glock18_0.glb"
+    },
+    "jennifer": {
+      "body": "res://assets/catalog/players/jennifer.glb",
+      "hand": 1.0,
+      "team": "T",
+      "view": "res://assets/catalog/view/glock18_1.glb"
+    },
+    "jpngirl01": {
+      "body": "res://assets/catalog/players/jpngirl01.glb",
+      "hand": 1.0,
+      "team": "T",
+      "view": "res://assets/catalog/view/glock18_1.glb"
+    },
+    "lciay": {
+      "body": "res://assets/catalog/players/lciay.glb",
+      "hand": 1.0,
+      "team": "CT",
+      "view": "res://assets/catalog/view/usp_1.glb"
+    },
+    "leet": {
+      "body": "res://assets/catalog/players/leet.glb",
+      "hand": 0.0,
+      "team": "T",
+      "view": "res://assets/catalog/view/glock18_0.glb"
+    },
+    "natasha": {
+      "body": "res://assets/catalog/players/natasha.glb",
+      "hand": 1.0,
+      "team": "CT",
+      "view": "res://assets/catalog/view/usp_1.glb"
+    },
+    "ritsuka": {
+      "body": "res://assets/catalog/players/ritsuka.glb",
+      "hand": 1.0,
+      "team": "T",
+      "view": "res://assets/catalog/view/glock18_1.glb"
+    },
+    "sas": {
+      "body": "res://assets/catalog/players/sas.glb",
+      "hand": 0.0,
+      "team": "CT",
+      "view": "res://assets/catalog/view/usp_0.glb"
+    },
+    "urban": {
+      "body": "res://assets/catalog/players/urban.glb",
+      "hand": 0.0,
+      "team": "CT",
+      "view": "res://assets/catalog/view/usp_0.glb"
+    },
+    "yuri": {
+      "body": "res://assets/catalog/players/yuri.glb",
+      "hand": 1.0,
+      "team": "T",
+      "view": "res://assets/catalog/view/glock18_1.glb"
+    },
+    "yuri2": {
+      "body": "res://assets/catalog/players/yuri2.glb",
+      "hand": 1.0,
+      "team": "T",
+      "view": "res://assets/catalog/view/glock18_1.glb"
+    }
+  },
+  "section": "roles"
+}

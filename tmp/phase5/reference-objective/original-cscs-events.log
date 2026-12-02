@@ -1,0 +1,46 @@
+L 12/01/2026 - 23:31:45: Log file started (file "cstrike\addons\amxmodx\logs\cscs-events.log") (game "cstrike") (amx "1.8.1.3746")
+L 12/01/2026 - 23:31:45: 2.063 TextMsg #Game_connected
+L 12/01/2026 - 23:31:48: 4.277 TextMsg #Game_join_ct
+L 12/01/2026 - 23:31:48: 4.767 TextMsg #Game_scoring
+L 12/01/2026 - 23:31:54: 9.995 DeathMsg 1 1 world
+L 12/01/2026 - 23:31:54: 9.995 TextMsg #Game_scoring
+L 12/01/2026 - 23:31:54: 9.995 TextMsg #Game_scoring
+L 12/01/2026 - 23:31:54: 9.995 TextMsg #Round_Draw
+L 12/01/2026 - 23:31:54: 9.995 SendAudio %!MRAD_rounddraw
+L 12/01/2026 - 23:31:59: 15.333 TextMsg #Game_connected
+L 12/01/2026 - 23:31:59: 15.333 TextMsg #Game_join_ct
+L 12/01/2026 - 23:31:59: 15.437 TextMsg #Game_Commencing
+L 12/01/2026 - 23:32:02: 18.312 TextMsg #Game_will_restart_in
+L 12/01/2026 - 23:32:02: 18.312 TextMsg #Game_will_restart_in_console
+L 12/01/2026 - 23:32:03: 19.357 TeamScore CT 0
+L 12/01/2026 - 23:32:03: 19.357 TeamScore TERRORIST 0
+L 12/01/2026 - 23:32:03: 19.357 Progress 1 0
+L 12/01/2026 - 23:32:11: 26.984 DeathMsg 1 1 world
+L 12/01/2026 - 23:32:11: 26.984 SendAudio %!MRAD_ctwin
+L 12/01/2026 - 23:32:11: 26.984 TeamScore CT 1
+L 12/01/2026 - 23:32:11: 26.984 TeamScore TERRORIST 0
+L 12/01/2026 - 23:32:11: 26.984 TextMsg #CTs_Win
+L 12/01/2026 - 23:32:11: 26.984 Progress 1 0
+L 12/01/2026 - 23:32:11: 26.984 Progress 1 0
+L 12/01/2026 - 23:32:22: 38.176 Progress 1 3
+L 12/01/2026 - 23:32:23: 39.394 Progress 1 0
+L 12/01/2026 - 23:32:24: 40.410 Progress 1 3
+L 12/01/2026 - 23:32:27: 43.628 SendAudio %!MRAD_BOMBPL
+L 12/01/2026 - 23:32:27: 43.628 TextMsg #Bomb_Planted
+L 12/01/2026 - 23:32:29: 45.345 DeathMsg 1 1 world
+L 12/01/2026 - 23:33:13: 88.848 SendAudio %!MRAD_terwin
+L 12/01/2026 - 23:33:13: 88.848 TeamScore CT 1
+L 12/01/2026 - 23:33:13: 88.848 TeamScore TERRORIST 1
+L 12/01/2026 - 23:33:13: 88.848 TextMsg #Target_Bombed
+L 12/01/2026 - 23:33:17: 92.704 TextMsg #Game_will_restart_in
+L 12/01/2026 - 23:33:17: 92.704 TextMsg #Game_will_restart_in_console
+L 12/01/2026 - 23:33:18: 93.794 TeamScore CT 0
+L 12/01/2026 - 23:33:18: 93.794 TeamScore TERRORIST 0
+L 12/01/2026 - 23:33:27: 103.418 Progress 1 3
+L 12/01/2026 - 23:33:31: 106.606 SendAudio %!MRAD_BOMBPL
+L 12/01/2026 - 23:33:31: 106.606 TextMsg #Bomb_Planted
+L 12/01/2026 - 23:33:32: 108.194 DeathMsg 1 1 world
+L 12/01/2026 - 23:33:35: 111.103 TextMsg #Game_will_restart_in
+L 12/01/2026 - 23:33:35: 111.103 TextMsg #Game_will_restart_in_console
+L 12/01/2026 - 23:33:36: 112.117 TeamScore CT 0
+L 12/01/2026 - 23:33:36: 112.117 TeamScore TERRORIST 0

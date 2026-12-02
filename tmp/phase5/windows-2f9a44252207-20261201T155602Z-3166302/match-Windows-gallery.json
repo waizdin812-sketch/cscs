@@ -1,0 +1,30 @@
+{
+  "ai_roles": {
+    "arctic": "res://assets/catalog/players/arctic.glb",
+    "chngirl01": "res://assets/catalog/players/chngirl01.glb",
+    "choijiyoon": "res://assets/catalog/players/choijiyoon.glb",
+    "gign": "res://assets/catalog/players/gign.glb",
+    "gsg9": "res://assets/catalog/players/gsg9.glb",
+    "guerilla": "res://assets/catalog/players/guerilla.glb",
+    "jennifer": "res://assets/catalog/players/jennifer.glb",
+    "jpngirl01": "res://assets/catalog/players/jpngirl01.glb",
+    "lciay": "res://assets/catalog/players/lciay.glb",
+    "leet": "res://assets/catalog/players/leet.glb",
+    "natasha": "res://assets/catalog/players/natasha.glb",
+    "ritsuka": "res://assets/catalog/players/ritsuka.glb",
+    "sas": "res://assets/catalog/players/sas.glb",
+    "urban": "res://assets/catalog/players/urban.glb",
+    "yuri": "res://assets/catalog/players/yuri.glb",
+    "yuri2": "res://assets/catalog/players/yuri2.glb"
+  },
+  "engine": "4.4.1-stable (official)",
+  "equipment": [],
+  "failures": [],
+  "outcomes": [],
+  "platform": "Windows",
+  "purchases": [],
+  "roles": {
+
+  },
+  "section": "gallery"
+}

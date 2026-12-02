@@ -1,0 +1,6 @@
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+
+infection contact frame=23 infected=2 player=true
+infection contact frame=48 infected=3 player=true
+infection contact frame=73 infected=4 player=true
+MATCH infection-ai platform=Windows failures=0 purchases=0 roles=0 bot_roles=3 outcomes=[{ "mode": "infection", "round": 1, "winner": "infected", "reason": "全员感染", "scores": { "CT": 0, "T": 0, "human": 0, "infected": 1 } }]

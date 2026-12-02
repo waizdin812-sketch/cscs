@@ -6,7 +6,7 @@ config_version=5
 [application]
 
 config/name="CSCS 重建"
-run/main_scene="res://scenes/main.tscn"
+run/main_scene="res://scenes/entry.tscn"
 
 [display]
 
@@ -20,3 +20,7 @@ window/size/window_height_override=720
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/default_filters/use_nearest_mipmap_filter=false
+
+[gui]
+
+theme/custom_font="res://assets/ui/InterfaceFont.tres"

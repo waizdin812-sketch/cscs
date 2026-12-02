@@ -1,0 +1,17 @@
+﻿role_id,队伍,手型,第一人称,全身,AI 对照
+arctic,T,0.0,res://assets/catalog/view/glock18_0.glb,res://assets/catalog/players/arctic.glb,res://assets/catalog/players/arctic.glb
+chngirl01,CT,1.0,res://assets/catalog/view/usp_1.glb,res://assets/catalog/players/chngirl01.glb,res://assets/catalog/players/chngirl01.glb
+choijiyoon,CT,1.0,res://assets/catalog/view/usp_1.glb,res://assets/catalog/players/choijiyoon.glb,res://assets/catalog/players/choijiyoon.glb
+gign,CT,0.0,res://assets/catalog/view/usp_0.glb,res://assets/catalog/players/gign.glb,res://assets/catalog/players/gign.glb
+gsg9,CT,0.0,res://assets/catalog/view/usp_0.glb,res://assets/catalog/players/gsg9.glb,res://assets/catalog/players/gsg9.glb
+guerilla,T,0.0,res://assets/catalog/view/glock18_0.glb,res://assets/catalog/players/guerilla.glb,res://assets/catalog/players/guerilla.glb
+jennifer,T,1.0,res://assets/catalog/view/glock18_1.glb,res://assets/catalog/players/jennifer.glb,res://assets/catalog/players/jennifer.glb
+jpngirl01,T,1.0,res://assets/catalog/view/glock18_1.glb,res://assets/catalog/players/jpngirl01.glb,res://assets/catalog/players/jpngirl01.glb
+lciay,CT,1.0,res://assets/catalog/view/usp_1.glb,res://assets/catalog/players/lciay.glb,res://assets/catalog/players/lciay.glb
+leet,T,0.0,res://assets/catalog/view/glock18_0.glb,res://assets/catalog/players/leet.glb,res://assets/catalog/players/leet.glb
+natasha,CT,1.0,res://assets/catalog/view/usp_1.glb,res://assets/catalog/players/natasha.glb,res://assets/catalog/players/natasha.glb
+ritsuka,T,1.0,res://assets/catalog/view/glock18_1.glb,res://assets/catalog/players/ritsuka.glb,res://assets/catalog/players/ritsuka.glb
+sas,CT,0.0,res://assets/catalog/view/usp_0.glb,res://assets/catalog/players/sas.glb,res://assets/catalog/players/sas.glb
+urban,CT,0.0,res://assets/catalog/view/usp_0.glb,res://assets/catalog/players/urban.glb,res://assets/catalog/players/urban.glb
+yuri,T,1.0,res://assets/catalog/view/glock18_1.glb,res://assets/catalog/players/yuri.glb,res://assets/catalog/players/yuri.glb
+yuri2,T,1.0,res://assets/catalog/view/glock18_1.glb,res://assets/catalog/players/yuri2.glb,res://assets/catalog/players/yuri2.glb
