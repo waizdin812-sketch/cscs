@@ -23,7 +23,7 @@ main() {
             resolution=640x360
             capture=()
             display=(--headless)
-            if [[ $section == phase10-routes || $section == phase10-guns || $section == phase10-gallery || $section == gallery || $section == series-gallery || $section == bio-gallery || $section == catalog-gallery || $section == profile6 || $section == profile7 ]]; then
+            if [[ $section == phase11-* || $section == phase10-routes || $section == phase10-guns || $section == phase10-gallery || $section == gallery || $section == series-gallery || $section == bio-gallery || $section == catalog-gallery || $section == profile6 || $section == profile7 ]]; then
                 resolution=1280x720
                 capture=(--screenshots)
                 display=()
@@ -36,6 +36,9 @@ main() {
             output=Z:/evidence
             program=/game/CSCS.exe
             case $section in
+                phase11-quality) driver=Z:/quality.gd; output=Z:/evidence/phase9 ;;
+                phase11-hands|phase11-lciay) driver=Z:/hands.gd; output=Z:/evidence/phase9 ;;
+                phase11-bench|phase11-lciay-bench|phase11-load-original|phase11-load-hd) driver=Z:/bench.gd; output=Z:/evidence/phase9 ;;
                 phase10-*) driver=Z:/phase10.gd ;;
                 catalog-gallery) driver=Z:/gallery.gd ;;
                 series|series-gallery) driver=Z:/series.gd ;;
@@ -47,6 +50,9 @@ main() {
                     ;;
                 profile[6789]) driver=Z:/profile.gd; program="/game/CSCS-Phase${section#profile}.exe" ;;
             esac
+            if [[ $section == phase11-bench || $section == phase11-lciay-bench ]]; then
+                engine_args=(--audio-driver Dummy --rendering-method gl_compatibility --disable-vsync --resolution "$resolution" --log-file "Z:/evidence/phase9/godot-$section.log")
+            fi
             if [[ $section == boot ]]; then
                 wine /game/CSCS.exe "${engine_args[@]}" --quit-after 6 || result=1
             else
@@ -58,7 +64,9 @@ main() {
     fi
 
     project=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
-    exe=${CSCS_WINDOWS_EXE:-$project/build/windows-x64/CSCS.exe}
+    default_exe=$project/build/windows-x64/CSCS.exe
+    if [[ ${1:-} == phase11-* ]]; then default_exe=$project/build/phase11/CSCS-Phase11.exe; fi
+    exe=${CSCS_WINDOWS_EXE:-$default_exe}
     sandbox=${CSCS_BWRAP:-$(command -v bwrap || true)}
     if [[ -z $sandbox ]]; then
         sandbox=$(find /root/.codex/packages/app-server-daemon/releases -path '*/codex-resources/bwrap' -type f | sort -V | tail -n 1)
@@ -73,12 +81,20 @@ main() {
     python "$project/tools/check_windows_package.py" "$exe"
     if [[ $# -eq 0 ]]; then set -- boot profile6 profile7 profile8 profile9 roster6 guns gear aux rules kit bio-control bio-normal series series-gallery; fi
     for section in "$@"; do
-        case "$section" in phase10-series|phase10-gallery|phase10-guns|phase10-routes|boot|gallery|roles|guns|gear|rules|aux|kit|infection-ai|bio-revive|entry|series|series-gallery|bio-control|bio-normal|bio-gallery|catalog-gallery|roster6|profile[6789]|all) ;; *) echo "Unknown section $section" >&2; exit 2;; esac
+        case "$section" in phase11-quality|phase11-hands|phase11-lciay|phase11-bench|phase11-lciay-bench|phase11-load-original|phase11-load-hd|phase10-series|phase10-gallery|phase10-guns|phase10-routes|boot|gallery|roles|guns|gear|rules|aux|kit|infection-ai|bio-revive|entry|series|series-gallery|bio-control|bio-normal|bio-gallery|catalog-gallery|roster6|profile[6789]|all) ;; *) echo "Unknown section $section" >&2; exit 2;; esac
     done
     hash=$(sha256sum "$exe" | cut -d' ' -f1)
     run_id="windows-${hash:0:12}-$(date -u +%Y%m%dT%H%M%SZ)-$$"
     bindings=()
-    if [[ $1 == phase10-* ]]; then
+    if [[ $1 == phase11-* ]]; then
+        log="$project/tmp/phase11/rework/$run_id"
+        mkdir -p "$log"
+        cp "$project/tests/phase11_quality.gd" "$log/quality.gd"
+        bindings+=(--ro-bind "$log/quality.gd" /quality.gd)
+        cp "$project/tests/phase11_hands.gd" "$log/hands.gd"
+        cp "$project/tests/phase11_performance.gd" "$log/bench.gd"
+        bindings+=(--bind "$log" /evidence/phase9 --ro-bind "$log/hands.gd" /hands.gd --ro-bind "$log/bench.gd" /bench.gd)
+    elif [[ $1 == phase10-* ]]; then
         log="$project/tmp/phase10/$run_id"
         mkdir -p "$log"
         cp "$project/tests/phase10_test.gd" "$log/phase10.gd"

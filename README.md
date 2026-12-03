@@ -33,6 +33,7 @@
 | [第八阶段](build/milestones/CSCS-Phase8.exe) | 生化Ⅲ六类感染者、人数决定的英雄与首名感染者、地图补给 |
 | [第九阶段](build/milestones/CSCS-Phase9.exe) | 完整离线入口，包含生化自定义身份 |
 | [第十阶段](build/milestones/CSCS-Phase10.exe) | 五图大厅、可交互地图实体和逐枪开火效果 |
+| [第十一阶段试玩](build/phase11/CSCS-Phase11.exe) | 进入大厅，打开「高清画质」并选择 CT 露西亚。第二轮返工覆盖抬腿、裤口、膝部和换弹后仰。[本轮对比图和试玩记录](tmp/phase11/rework2/收尾/交付.md) |
 
 第六至九阶段的试玩入口共用同一份游戏程序，入口文件名选择角色名单和开放模式。单独复制阶段 EXE 时保留文件名。也可用启动参数选择同一入口，例如 `CSCS.exe -- --stage=4`。
 

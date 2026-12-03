@@ -1,0 +1,28 @@
+{
+  "failures": [],
+  "platform": "Windows",
+  "samples": [
+    {
+      "distance_m": 1.8,
+      "first_response_ms": 1892.714,
+      "lod": "near",
+      "texture_bytes_above_empty": 34937762.0,
+      "through_first_draw_ms": 1900.815
+    },
+    {
+      "distance_m": 6.0,
+      "first_response_ms": 6.238,
+      "lod": "mid",
+      "texture_bytes_above_empty": 34937762.0,
+      "through_first_draw_ms": 10.284
+    },
+    {
+      "distance_m": 15.0,
+      "first_response_ms": 58.728,
+      "lod": "far",
+      "texture_bytes_above_empty": 34937762.0,
+      "through_first_draw_ms": 61.974
+    }
+  ],
+  "section": "phase11-load-hd"
+}

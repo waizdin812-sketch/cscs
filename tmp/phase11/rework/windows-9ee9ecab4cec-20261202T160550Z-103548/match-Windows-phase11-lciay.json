@@ -1,0 +1,18 @@
+{
+  "digit_checks": 10,
+  "failures": [],
+  "lobby_checks": [
+    {
+      "aim": "ref_aim_rifle",
+      "image": "match-lciay-original.png",
+      "model": "res://assets/catalog/players/lciay.glb"
+    },
+    {
+      "aim": "ref_aim_carbine",
+      "image": "match-lciay-study.png",
+      "model": "res://assets/hd/lciay_full_near.glb"
+    }
+  ],
+  "platform": "Windows",
+  "section": "phase11-lciay"
+}

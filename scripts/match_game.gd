@@ -145,9 +145,6 @@ func _switch_arena(id: String) -> void:
 		remove_child(part)
 		part.queue_free()
 	map_id = id
-	var sky := str(menu.Arenas.MAPS[id].sky)
-	for side in ["rt","lf","bk","ft","up","dn"]:
-		map_sky.set_shader_parameter(side,load("res://assets/sky/%s%s.png" % [sky,side]))
 	_load_map()
 	_first_spawn()
 	_read_arena()
@@ -235,6 +232,8 @@ func start_match(selected_mode: String, id: String) -> void:
 	if phase != "lobby" or not selected_mode in menu.modes or not catalog.roles.has(id):
 		return
 	_switch_arena(menu.arena if stage.to_int() >= 8 else "cf_dust")
+	if map_id == "cf_dust" and menu.stage >= 11:
+		preload("res://scripts/dust_detail.gd").apply(get_node("OriginalMap"), menu.detailed_hands)
 	for sound in get_tree().get_nodes_in_group("arena_ambience"): sound.play()
 	mode = selected_mode
 	if menu.music: menu.music.stop()
@@ -260,7 +259,7 @@ func start_match(selected_mode: String, id: String) -> void:
 		var bot = load("res://scripts/bot.gd").new()
 		add_child(bot)
 		state_by_body[bot] = Fighter.new(catalog,bot_role)
-		bot.setup(routes, catalog.roles[bot_role].model, "", rng.randi())
+		bot.setup(routes, _role_mesh(state_by_body[bot]), "", rng.randi())
 		bot.use_view_cone = stage.to_int() >= 10
 		bot.ladder_volumes = ladders
 	score = {"CT":0, "T":0, "human":0, "infected":0}
@@ -342,21 +341,33 @@ func _bot_visual(body: CharacterBody3D) -> void:
 		body.gravity_factor = bio.gravity(f)
 		if f.infected: body.movement_speed = bio.speed(f)*GOLD_SRC_UNIT
 	else: body.gravity_factor = 1
-	body.set_visuals(_appearance(f).model, "" if f.infected and f.definition().slot != "grenade" else f.definition().held)
+	body.set_visuals(_role_mesh(f), "" if f.infected and f.definition().slot != "grenade" else f.definition().held)
 
 func _appearance(f: Fighter) -> Dictionary:
 	if bio.enabled(): return bio.entry(f)
 	return catalog.infected if f.infected else catalog.roles[f.role_id]
 
+func _role_mesh(f: Fighter) -> String:
+	var original: String = _appearance(f).model
+	if menu.stage >= 11 and menu.detailed_hands and original == "res://assets/catalog/players/%s.glb" % f.role_id and f.role_id in ["lciay","jennifer","gsg9"]:
+		if f.role_id == "lciay": return preload("res://scripts/lciay_lod.gd").NEAR
+		return "res://assets/hd/%s_hands.glb" % f.role_id
+	return original
+
 func _body_animations(f: Fighter) -> Dictionary:
 	var entry := _appearance(f)
 	var w := f.definition()
 	var key := str(w.base)
+	if key == "m4a1" and _role_mesh(f) != entry.model: key = "carbine"
 	if w.slot == "secondary": key = "dualpistols" if key == "elite" else "onehanded"
 	elif w.category == "shotgun": key = "shotgun"
 	elif w.category == "smg": key = "mp5"
 	elif w.slot == "melee": key = "knife"
 	elif w.slot == "grenade": key = "grenade"
+	if key == "dualpistols" and f.role_id == "jennifer" and _role_mesh(f) != entry.model:
+		var dual: Dictionary = entry.animations.duplicate()
+		dual.merge(catalog.roles.lciay.weapon_animations.dualpistols, true)
+		return dual
 	var anims: Dictionary = entry.animations.duplicate()
 	anims.merge(entry.get("weapon_animations",{}).get(key,{}),true)
 	return anims
@@ -369,12 +380,17 @@ func _set_alive_collision(body: CharacterBody3D, alive: bool) -> void:
 func _character_path() -> String:
 	if local == null:
 		return super._character_path()
-	return _appearance(local).model
+	return _role_mesh(local)
 
 func _paired_shield() -> bool:
 	return local != null and local.shield and not local.infected and local.active in ["usp","glock18","p228","deagle","fiveseven"]
 
 func _current_model_path() -> String:
+	if local != null and menu.stage >= 11 and menu.detailed_hands and not local.infected and local.active == "m4a1":
+		return "res://assets/hd/view/m4a1_%d.glb" % int(_appearance(local).hand)
+	return _studio_model_path()
+
+func _studio_model_path() -> String:
 	if local == null:
 		return super._current_model_path()
 	if local.infected:
@@ -788,7 +804,7 @@ func _flash_sprite(parent: Node3D, point: Vector3, layer: int, style: int, scale
 	return sprite
 
 func _view_flash(animation_name: String) -> void:
-	var data: Dictionary = muzzle_models.get(_current_model_path(), {})
+	var data: Dictionary = muzzle_models.get(_studio_model_path(), {})
 	if data.is_empty(): return
 	var events: Array = data.events.get(animation_name, [])
 	if events.is_empty(): return
@@ -1075,7 +1091,9 @@ func _tick_effects(delta: float) -> void:
 		weapon_camera.add_child(shield_visual)
 		shield_visual.rotation_degrees = Vector3(90,0,0)
 		shield_visual.scale = Vector3.ONE * 0.36
-		for part in shield_visual.find_children("*","GeometryInstance3D",true,false): part.layers = 4
+		for part: GeometryInstance3D in shield_visual.find_children("*","GeometryInstance3D",true,false):
+			part.layers = 4
+			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if is_instance_valid(shield_visual):
 		shield_visual.visible = local.shield and not _paired_shield() and not local.infected and local.hp > 0 and local.definition().slot == "secondary" and not third_person_mode
 		shield_visual.position = Vector3(-0.08,-0.13,-0.42) if local.shield_up else Vector3(-0.36,-0.31,-0.38)

@@ -70,6 +70,7 @@ func set_visuals(role_path: String, held_path: String) -> void:
 			if scene:
 				model = scene.instantiate()
 				add_child(model)
+				preload("res://scripts/lciay_lod.gd").attach(model,role_path)
 				model.rotation.y = PI * 0.5
 				model.position.y = 36.0 * 0.0254
 				var players := model.find_children("*", "AnimationPlayer", true, false)

@@ -1,0 +1,44 @@
+{
+  "walk": {
+    "frames": 65,
+    "joints": 130,
+    "crossings": 0,
+    "intersections": []
+  },
+  "run": {
+    "frames": 37,
+    "joints": 74,
+    "crossings": 0,
+    "intersections": []
+  },
+  "crouchrun": {
+    "frames": 31,
+    "joints": 62,
+    "crossings": 0,
+    "intersections": []
+  },
+  "jump": {
+    "frames": 31,
+    "joints": 62,
+    "crossings": 0,
+    "intersections": []
+  },
+  "ref_reload_carbine": {
+    "frames": 61,
+    "joints": 122,
+    "crossings": 0,
+    "intersections": []
+  },
+  "ref_aim_rifle": {
+    "frames": 2,
+    "joints": 4,
+    "crossings": 0,
+    "intersections": []
+  },
+  "ref_shoot_knife": {
+    "frames": 41,
+    "joints": 82,
+    "crossings": 0,
+    "intersections": []
+  }
+}

@@ -11,6 +11,7 @@ const ANNA_M4 := "res://assets/viewmodels/m4a1_anna.glb"
 const GSG9_KNIFE := "res://assets/viewmodels/knife_gsg9.glb"
 const ANNA_KNIFE := "res://assets/viewmodels/knife_anna.glb"
 const GOLD_SRC_UNIT := 0.0254
+const SUN_DIRECTION := Vector3(-0.603956, 0.629320, 0.489074)
 const WALK_SPEED := 5.84
 const GRAVITY := 800.0 * GOLD_SRC_UNIT
 const JUMP_SPEED := 6.65
@@ -153,30 +154,59 @@ func _bind_key(action: StringName, key: Key) -> void:
 	InputMap.action_add_event(action, event)
 
 
-var map_sky := ShaderMaterial.new()
-
 func _setup_environment() -> void:
+	var viewport := get_viewport()
+	viewport.msaa_3d = Viewport.MSAA_4X
+	viewport.scaling_3d_scale = 1.20
+
 	var environment := WorldEnvironment.new()
 	var environment_data := Environment.new()
 	environment_data.background_mode = Environment.BG_SKY
+	var atmosphere := ProceduralSkyMaterial.new()
+	atmosphere.sky_top_color = Color("#9badbf")
+	atmosphere.sky_horizon_color = Color("#c4cdd2")
+	atmosphere.ground_horizon_color = atmosphere.sky_horizon_color.lerp(Color("#a69d8c"), 0.24)
+	atmosphere.ground_bottom_color = Color("#898478")
+	atmosphere.sky_curve = 0.27
+	atmosphere.ground_curve = 0.20
+	atmosphere.sun_angle_max = 0.0
 	var sky := Sky.new()
-	var sky_material := map_sky
-	sky_material.shader = preload("res://scripts/goldsrc_sky.gdshader")
-	for side in ["rt", "lf", "bk", "ft", "up", "dn"]:
-		sky_material.set_shader_parameter(side, load("res://assets/sky/desert%s.png" % side))
-	sky.sky_material = sky_material
+	sky.radiance_size = Sky.RADIANCE_SIZE_32
+	sky.process_mode = Sky.PROCESS_MODE_REALTIME
+	sky.sky_material = atmosphere
 	environment_data.sky = sky
 	environment_data.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	environment_data.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment_data.ambient_light_color = Color(0.72, 0.72, 0.7)
-	environment_data.ambient_light_energy = 0.65
+	environment_data.ambient_light_color = Color("#dadfe2")
+	environment_data.ambient_light_energy = 0.37
 	environment.environment = environment_data
 	add_child(environment)
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-48.0, -28.0, 0.0)
-	sun.light_energy = 1.1
+	sun.basis = Basis.looking_at(-SUN_DIRECTION, Vector3.UP)
+	sun.light_color = Color("#f2f3f2")
+	sun.light_energy = 0.47
 	sun.light_cull_mask = 7
+	sun.shadow_enabled = true
+	sun.shadow_bias = 0.047
+	sun.shadow_normal_bias = 0.68
+	sun.directional_shadow_max_distance = 42.0
+	sun.directional_shadow_blend_splits = true
 	add_child(sun)
+
+	var contact_pass := MeshInstance3D.new()
+	contact_pass.name = "ContactOcclusion"
+	var quad := QuadMesh.new()
+	quad.size = Vector2(2.0, 2.0)
+	contact_pass.mesh = quad
+	contact_pass.layers = 1
+	contact_pass.custom_aabb = AABB(Vector3(-1024, -1024, -1024), Vector3(2048, 2048, 2048))
+	contact_pass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var pass_material := ShaderMaterial.new()
+	pass_material.shader = preload("res://scripts/contact_occlusion.gdshader")
+	# Process the opaque scene before smoke, sprites and other transparent effects.
+	pass_material.render_priority = Material.RENDER_PRIORITY_MIN
+	contact_pass.material_override = pass_material
+	add_child(contact_pass)
 
 
 var map_brushes: Array[StaticBody3D] = []
@@ -190,6 +220,7 @@ func _load_map() -> void:
 	var map_root := map_scene.instantiate()
 	map_root.name = "OriginalMap"
 	add_child(map_root)
+	var lightmap := load(map_asset("_lightmap.png")) as Texture2D
 	for mesh_instance in map_root.find_children("*", "MeshInstance3D", true, false):
 		var mesh := mesh_instance as MeshInstance3D
 		for surface in mesh.mesh.get_surface_count():
@@ -197,7 +228,7 @@ func _load_map() -> void:
 			var material := ShaderMaterial.new()
 			material.shader = preload("res://scripts/bsp_surface.gdshader")
 			material.set_shader_parameter("diffuse_map", source.albedo_texture)
-			material.set_shader_parameter("light_map", load(map_asset("_lightmap.png")))
+			material.set_shader_parameter("light_map", lightmap)
 			mesh.set_surface_override_material(surface, material)
 	map_brushes.clear()
 	ladders.clear()
@@ -286,6 +317,7 @@ func _setup_player() -> void:
 	# A second depth buffer keeps nearby map walls from cutting through the arms.
 	var weapon_view := SubViewport.new()
 	weapon_view.transparent_bg = true
+	weapon_view.msaa_3d = get_viewport().msaa_3d
 	weapon_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	weapon_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	weapon_overlay.stretch = true
@@ -535,8 +567,9 @@ func _equip_current_weapon(draw_animation: String) -> void:
 	viewmodel = model_scene.instantiate()
 	viewmodel.name = "CurrentWeapon"
 	viewmodel_root.add_child(viewmodel)
-	for geometry in viewmodel.find_children("*", "GeometryInstance3D", true, false):
+	for geometry: GeometryInstance3D in viewmodel.find_children("*", "GeometryInstance3D", true, false):
 		geometry.layers = 4
+		geometry.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	viewmodel_animation = viewmodel.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if viewmodel_animation == null:
 		for child in viewmodel.find_children("*", "AnimationPlayer", true, false):
@@ -614,6 +647,7 @@ func _load_role_character() -> void:
 	role_character = character_scene.instantiate()
 	role_character.name = "RoleCharacter"
 	player.add_child(role_character)
+	preload("res://scripts/lciay_lod.gd").attach(role_character,character_path)
 	role_character.rotation.y = PI * 0.5
 	role_character.position.y = 36.0 * GOLD_SRC_UNIT
 	for node in role_character.find_children("*", "GeometryInstance3D", true, false):

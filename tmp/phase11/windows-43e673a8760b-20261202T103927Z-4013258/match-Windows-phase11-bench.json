@@ -1,0 +1,153 @@
+{
+  "failures": [],
+  "platform": "Windows",
+  "renderer": "llvmpipe (LLVM 15.0.0, 256 bits)",
+  "resolution": "(1280, 720)",
+  "samples": [
+    {
+      "actors_visible": 1,
+      "crowd": false,
+      "detailed": false,
+      "draw_calls": 33.0,
+      "frames": 682,
+      "p50_ms": 42.879,
+      "p95_ms": 51.076,
+      "repeat": 1,
+      "setup_ms": 1597.86,
+      "texture_bytes": 36181177.0
+    },
+    {
+      "actors_visible": 1,
+      "crowd": false,
+      "detailed": true,
+      "draw_calls": 37.0,
+      "frames": 652,
+      "p50_ms": 45.345,
+      "p95_ms": 53.36,
+      "repeat": 1,
+      "setup_ms": 1387.922,
+      "texture_bytes": 36181177.0
+    },
+    {
+      "actors_visible": 1,
+      "crowd": false,
+      "detailed": true,
+      "draw_calls": 37.0,
+      "frames": 655,
+      "p50_ms": 44.34,
+      "p95_ms": 55.047,
+      "repeat": 2,
+      "setup_ms": 106.209,
+      "texture_bytes": 36181177.0
+    },
+    {
+      "actors_visible": 1,
+      "crowd": false,
+      "detailed": false,
+      "draw_calls": 33.0,
+      "frames": 697,
+      "p50_ms": 42.033,
+      "p95_ms": 50.166,
+      "repeat": 2,
+      "setup_ms": 1228.075,
+      "texture_bytes": 36181177.0
+    },
+    {
+      "actors_visible": 1,
+      "crowd": false,
+      "detailed": false,
+      "draw_calls": 33.0,
+      "frames": 695,
+      "p50_ms": 42.352,
+      "p95_ms": 50.589,
+      "repeat": 3,
+      "setup_ms": 113.095,
+      "texture_bytes": 36181177.0
+    },
+    {
+      "actors_visible": 1,
+      "crowd": false,
+      "detailed": true,
+      "draw_calls": 37.0,
+      "frames": 669,
+      "p50_ms": 43.867,
+      "p95_ms": 53.293,
+      "repeat": 3,
+      "setup_ms": 1532.22,
+      "texture_bytes": 36181177.0
+    },
+    {
+      "actors_visible": 16,
+      "crowd": true,
+      "detailed": false,
+      "draw_calls": 67.0,
+      "frames": 503,
+      "p50_ms": 58.242,
+      "p95_ms": 69.168,
+      "repeat": 1,
+      "setup_ms": 2090.176,
+      "texture_bytes": 36181177.0
+    },
+    {
+      "actors_visible": 16,
+      "crowd": true,
+      "detailed": true,
+      "draw_calls": 117.0,
+      "frames": 482,
+      "p50_ms": 60.472,
+      "p95_ms": 71.925,
+      "repeat": 1,
+      "setup_ms": 2050.59,
+      "texture_bytes": 36181177.0
+    },
+    {
+      "actors_visible": 16,
+      "crowd": true,
+      "detailed": true,
+      "draw_calls": 117.0,
+      "frames": 488,
+      "p50_ms": 59.898,
+      "p95_ms": 71.657,
+      "repeat": 2,
+      "setup_ms": 193.227,
+      "texture_bytes": 36181177.0
+    },
+    {
+      "actors_visible": 16,
+      "crowd": true,
+      "detailed": false,
+      "draw_calls": 67.0,
+      "frames": 507,
+      "p50_ms": 57.732,
+      "p95_ms": 69.412,
+      "repeat": 2,
+      "setup_ms": 1663.236,
+      "texture_bytes": 36181177.0
+    },
+    {
+      "actors_visible": 16,
+      "crowd": true,
+      "detailed": false,
+      "draw_calls": 67.0,
+      "frames": 520,
+      "p50_ms": 56.565,
+      "p95_ms": 65.716,
+      "repeat": 3,
+      "setup_ms": 155.932,
+      "texture_bytes": 36181177.0
+    },
+    {
+      "actors_visible": 16,
+      "crowd": true,
+      "detailed": true,
+      "draw_calls": 117.0,
+      "frames": 499,
+      "p50_ms": 58.685,
+      "p95_ms": 68.258,
+      "repeat": 3,
+      "setup_ms": 1620.587,
+      "texture_bytes": 36181177.0
+    }
+  ],
+  "section": "phase11-bench"
+}

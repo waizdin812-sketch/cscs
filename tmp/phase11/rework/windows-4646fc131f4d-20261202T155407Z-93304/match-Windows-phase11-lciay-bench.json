@@ -1,0 +1,249 @@
+{
+  "failures": [],
+  "platform": "Windows",
+  "renderer": "llvmpipe (LLVM 15.0.0, 256 bits)",
+  "resolution": "(1280, 720)",
+  "samples": [
+    {
+      "actors_visible": 1,
+      "crowd": false,
+      "detailed": false,
+      "draw_calls": 29.0,
+      "frames": 667,
+      "grounded": 1,
+      "lciay_lods": {
+        "far": 0,
+        "mid": 0,
+        "near": 0
+      },
+      "p50_ms": 44.219,
+      "p95_ms": 53.629,
+      "primitives_submitted": 29215.0,
+      "repeat": 1,
+      "setup_ms": 224.208,
+      "texture_bytes": 143114158.0,
+      "visible_hd": 0
+    },
+    {
+      "actors_visible": 1,
+      "crowd": false,
+      "detailed": true,
+      "draw_calls": 35.0,
+      "frames": 578,
+      "grounded": 1,
+      "lciay_lods": {
+        "far": 0,
+        "mid": 0,
+        "near": 1
+      },
+      "p50_ms": 50.043,
+      "p95_ms": 62.587,
+      "primitives_submitted": 43666.0,
+      "repeat": 1,
+      "setup_ms": 177.767,
+      "texture_bytes": 141720154.0,
+      "visible_hd": 1
+    },
+    {
+      "actors_visible": 1,
+      "crowd": false,
+      "detailed": true,
+      "draw_calls": 35.0,
+      "frames": 586,
+      "grounded": 1,
+      "lciay_lods": {
+        "far": 0,
+        "mid": 0,
+        "near": 1
+      },
+      "p50_ms": 50.262,
+      "p95_ms": 60.416,
+      "primitives_submitted": 43666.0,
+      "repeat": 2,
+      "setup_ms": 478.819,
+      "texture_bytes": 141720154.0,
+      "visible_hd": 1
+    },
+    {
+      "actors_visible": 1,
+      "crowd": false,
+      "detailed": false,
+      "draw_calls": 29.0,
+      "frames": 668,
+      "grounded": 1,
+      "lciay_lods": {
+        "far": 0,
+        "mid": 0,
+        "near": 0
+      },
+      "p50_ms": 43.149,
+      "p95_ms": 54.828,
+      "primitives_submitted": 29215.0,
+      "repeat": 2,
+      "setup_ms": 390.966,
+      "texture_bytes": 143114158.0,
+      "visible_hd": 0
+    },
+    {
+      "actors_visible": 1,
+      "crowd": false,
+      "detailed": false,
+      "draw_calls": 29.0,
+      "frames": 671,
+      "grounded": 1,
+      "lciay_lods": {
+        "far": 0,
+        "mid": 0,
+        "near": 0
+      },
+      "p50_ms": 43.605,
+      "p95_ms": 52.409,
+      "primitives_submitted": 29215.0,
+      "repeat": 3,
+      "setup_ms": 139.143,
+      "texture_bytes": 143114158.0,
+      "visible_hd": 0
+    },
+    {
+      "actors_visible": 1,
+      "crowd": false,
+      "detailed": true,
+      "draw_calls": 35.0,
+      "frames": 536,
+      "grounded": 1,
+      "lciay_lods": {
+        "far": 0,
+        "mid": 0,
+        "near": 1
+      },
+      "p50_ms": 53.887,
+      "p95_ms": 66.696,
+      "primitives_submitted": 43666.0,
+      "repeat": 3,
+      "setup_ms": 176.582,
+      "texture_bytes": 141720154.0,
+      "visible_hd": 1
+    },
+    {
+      "actors_visible": 16,
+      "crowd": true,
+      "detailed": false,
+      "draw_calls": 58.0,
+      "frames": 463,
+      "grounded": 16,
+      "lciay_lods": {
+        "far": 0,
+        "mid": 0,
+        "near": 0
+      },
+      "p50_ms": 62.989,
+      "p95_ms": 78.969,
+      "primitives_submitted": 79941.0,
+      "repeat": 1,
+      "setup_ms": 1437.332,
+      "texture_bytes": 108147547.0,
+      "visible_hd": 0
+    },
+    {
+      "actors_visible": 16,
+      "crowd": true,
+      "detailed": true,
+      "draw_calls": 126.0,
+      "frames": 401,
+      "grounded": 16,
+      "lciay_lods": {
+        "far": 4,
+        "mid": 8,
+        "near": 4
+      },
+      "p50_ms": 73.575,
+      "p95_ms": 86.147,
+      "primitives_submitted": 115245.0,
+      "repeat": 1,
+      "setup_ms": 1897.502,
+      "texture_bytes": 106814983.0,
+      "visible_hd": 16
+    },
+    {
+      "actors_visible": 16,
+      "crowd": true,
+      "detailed": true,
+      "draw_calls": 126.0,
+      "frames": 399,
+      "grounded": 16,
+      "lciay_lods": {
+        "far": 4,
+        "mid": 8,
+        "near": 4
+      },
+      "p50_ms": 73.491,
+      "p95_ms": 88.985,
+      "primitives_submitted": 115245.0,
+      "repeat": 2,
+      "setup_ms": 144.723,
+      "texture_bytes": 106814983.0,
+      "visible_hd": 16
+    },
+    {
+      "actors_visible": 16,
+      "crowd": true,
+      "detailed": false,
+      "draw_calls": 58.0,
+      "frames": 466,
+      "grounded": 16,
+      "lciay_lods": {
+        "far": 0,
+        "mid": 0,
+        "near": 0
+      },
+      "p50_ms": 62.587,
+      "p95_ms": 74.099,
+      "primitives_submitted": 79941.0,
+      "repeat": 2,
+      "setup_ms": 1609.408,
+      "texture_bytes": 108147547.0,
+      "visible_hd": 0
+    },
+    {
+      "actors_visible": 16,
+      "crowd": true,
+      "detailed": false,
+      "draw_calls": 58.0,
+      "frames": 467,
+      "grounded": 16,
+      "lciay_lods": {
+        "far": 0,
+        "mid": 0,
+        "near": 0
+      },
+      "p50_ms": 62.159,
+      "p95_ms": 75.74,
+      "primitives_submitted": 79941.0,
+      "repeat": 3,
+      "setup_ms": 128.234,
+      "texture_bytes": 108147547.0,
+      "visible_hd": 0
+    },
+    {
+      "actors_visible": 16,
+      "crowd": true,
+      "detailed": true,
+      "draw_calls": 126.0,
+      "frames": 396,
+      "grounded": 16,
+      "lciay_lods": {
+        "far": 4,
+        "mid": 8,
+        "near": 4
+      },
+      "p50_ms": 74.459,
+      "p95_ms": 88.038,
+      "primitives_submitted": 115245.0,
+      "repeat": 3,
+      "setup_ms": 1655.589,
+      "texture_bytes": 106814983.0,
+      "visible_hd": 16
+    }
+  ],
+  "section": "phase11-lciay-bench"
+}

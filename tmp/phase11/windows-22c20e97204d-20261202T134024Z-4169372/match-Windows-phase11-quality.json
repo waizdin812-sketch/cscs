@@ -1,0 +1,82 @@
+{
+  "cases": [
+    {
+      "damage": 32,
+      "flash_sprites": 1,
+      "hd": false,
+      "model": "res://assets/catalog/view/m4a1_1.glb",
+      "reload_seconds": 3.05,
+      "reload_ticks": 183,
+      "shot_interval": 0.0875,
+      "silenced": false
+    },
+    {
+      "damage": 32,
+      "flash_sprites": 1,
+      "hd": false,
+      "model": "res://assets/catalog/view/m4a1_1.glb",
+      "reload_seconds": 3.05,
+      "reload_ticks": 183,
+      "shot_interval": 0.0875,
+      "silenced": true
+    },
+    {
+      "damage": 32,
+      "flash_sprites": 1,
+      "hd": true,
+      "model": "res://assets/hd/view/m4a1_1.glb",
+      "reload_seconds": 3.05,
+      "reload_ticks": 183,
+      "shot_interval": 0.0875,
+      "silenced": false
+    },
+    {
+      "damage": 32,
+      "flash_sprites": 1,
+      "hd": true,
+      "model": "res://assets/hd/view/m4a1_1.glb",
+      "reload_seconds": 3.05,
+      "reload_ticks": 183,
+      "shot_interval": 0.0875,
+      "silenced": true
+    },
+    {
+      "lod_route": [
+        [
+          1.8,
+          "near"
+        ],
+        [
+          4.61,
+          "mid"
+        ],
+        [
+          12.77,
+          "far"
+        ],
+        [
+          11.49,
+          "mid"
+        ],
+        [
+          3.59,
+          "near"
+        ]
+      ],
+      "route_frames": 105
+    },
+    {
+      "distances_m": [
+        0.45,
+        1.8
+      ],
+      "near_meshes": [
+        0,
+        3
+      ]
+    }
+  ],
+  "failures": [],
+  "platform": "Windows",
+  "section": "phase11-quality"
+}

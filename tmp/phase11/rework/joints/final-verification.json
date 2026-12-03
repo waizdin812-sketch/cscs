@@ -1,0 +1,338 @@
+{
+  "official_sha256": {
+    "master": "c2c0220d4302b997af57c5728fab33b63618acd29f9fb21f5cb3f9e0aab7a797",
+    "near": "4032c4bd6929e6ef0648fee4a19eb5bfa965ede47842031dc5b1e7deab178d31",
+    "stream_near": "e11baf010c95f34bbbe3cad168ea948e52a5fce6058a76dff040118b9ed9dc6e",
+    "mid": "c3925ce7ea425466df56430de624b017807bc7069973e39ca0777b1793a6e64c",
+    "stream_mid": "f3d5ec636ae71e077601b17c6b17219f89bc60e36a1f2e36c9abfcbe48b956a5",
+    "far": "365f7223c3a6da2151341f9514c4af1dd409e274fda0d373058a3e84d7fda31e",
+    "stream_far": "36589a5f29f243a3924cd6a09011044fb14c5b3ff1082705dcad83b0333ce65e",
+    "supports": "1caad8d0bb1e19550ddd7055c81cd5dd56a6de6a0f5e0aa47d7a317c9fe2fc14"
+  },
+  "original_body_accessors_verbatim": {
+    "POSITION": true,
+    "NORMAL": true,
+    "TEXCOORD_0": true,
+    "JOINTS_0": true,
+    "WEIGHTS_0": true
+  },
+  "approved_near_hand_and_nail_arrays_verbatim": {
+    "Hand": true,
+    "Nail": true
+  },
+  "existing_animation_arrays_verbatim": [
+    8004,
+    8004
+  ],
+  "near_bind_section_error_mm": {
+    "34_section_measurements_order": [
+      "center_x",
+      "center_z",
+      "width",
+      "depth"
+    ],
+    "mean": [
+      0.282,
+      0.386,
+      0.826,
+      0.838
+    ],
+    "maximum": [
+      0.977,
+      1.207,
+      2.987,
+      2.243
+    ]
+  },
+  "max_jump_patella": {
+    "joint_angle": 139.03964157741922,
+    "bind_arc40_90_mm": [
+      40.79,
+      91.71
+    ],
+    "pose_arc40_90_mm": [
+      39.7,
+      110.22
+    ],
+    "arc_ratio": [
+      0.973,
+      1.202
+    ],
+    "front_reach_from_pivot_mm": 18.41,
+    "femur_tibia_delta_mm": [
+      1e-05,
+      0.0
+    ]
+  },
+  "sampled_inverted_fraction_max_percent": 0.0,
+  "frames_by_clip": {
+    "walk": {
+      "frames": 65,
+      "joints": 130,
+      "crossings": 0,
+      "intersections": []
+    },
+    "run": {
+      "frames": 37,
+      "joints": 74,
+      "crossings": 0,
+      "intersections": []
+    },
+    "crouchrun": {
+      "frames": 31,
+      "joints": 62,
+      "crossings": 0,
+      "intersections": []
+    },
+    "jump": {
+      "frames": 31,
+      "joints": 62,
+      "crossings": 0,
+      "intersections": []
+    },
+    "ref_reload_carbine": {
+      "frames": 61,
+      "joints": 122,
+      "crossings": 0,
+      "intersections": []
+    },
+    "ref_aim_rifle": {
+      "frames": 2,
+      "joints": 4,
+      "crossings": 0,
+      "intersections": []
+    },
+    "ref_shoot_knife": {
+      "frames": 41,
+      "joints": 82,
+      "crossings": 0,
+      "intersections": []
+    }
+  },
+  "all_lod_components": {
+    "far": {
+      "Lknee": {
+        "open": 0,
+        "non_manifold": 0,
+        "components": 1,
+        "triangles_in_center_strip": 241
+      },
+      "Lelbow": {
+        "open": 0,
+        "non_manifold": 0,
+        "components": 1,
+        "triangles_in_center_strip": 156
+      },
+      "Rknee": {
+        "open": 0,
+        "non_manifold": 0,
+        "components": 1,
+        "triangles_in_center_strip": 243
+      },
+      "Relbow": {
+        "open": 0,
+        "non_manifold": 0,
+        "components": 1,
+        "triangles_in_center_strip": 154
+      }
+    },
+    "mid": {
+      "Lknee": {
+        "open": 0,
+        "non_manifold": 0,
+        "components": 1,
+        "triangles_in_center_strip": 447
+      },
+      "Lelbow": {
+        "open": 0,
+        "non_manifold": 0,
+        "components": 1,
+        "triangles_in_center_strip": 334
+      },
+      "Rknee": {
+        "open": 0,
+        "non_manifold": 0,
+        "components": 1,
+        "triangles_in_center_strip": 445
+      },
+      "Relbow": {
+        "open": 0,
+        "non_manifold": 0,
+        "components": 1,
+        "triangles_in_center_strip": 319
+      }
+    },
+    "near": {
+      "Lknee": {
+        "open": 0,
+        "non_manifold": 0,
+        "components": 1,
+        "triangles_in_center_strip": 2596
+      },
+      "Lelbow": {
+        "open": 0,
+        "non_manifold": 0,
+        "components": 1,
+        "triangles_in_center_strip": 1165
+      },
+      "Rknee": {
+        "open": 0,
+        "non_manifold": 0,
+        "components": 1,
+        "triangles_in_center_strip": 2503
+      },
+      "Relbow": {
+        "open": 0,
+        "non_manifold": 0,
+        "components": 1,
+        "triangles_in_center_strip": 1150
+      }
+    },
+    "master": {
+      "Lknee": {
+        "open": 0,
+        "non_manifold": 0,
+        "components": 1,
+        "triangles_in_center_strip": 7344
+      },
+      "Lelbow": {
+        "open": 0,
+        "non_manifold": 0,
+        "components": 1,
+        "triangles_in_center_strip": 3481
+      },
+      "Rknee": {
+        "open": 0,
+        "non_manifold": 0,
+        "components": 1,
+        "triangles_in_center_strip": 7328
+      },
+      "Relbow": {
+        "open": 0,
+        "non_manifold": 0,
+        "components": 1,
+        "triangles_in_center_strip": 3469
+      }
+    }
+  },
+  "contact_sampling": {
+    "master": {
+      "checks": 1170,
+      "worst_under_mm": -0.0001,
+      "worst_over_mm": 0.0001,
+      "median_abs_mm": 2e-05
+    },
+    "near": {
+      "checks": 1170,
+      "worst_under_mm": -0.0632,
+      "worst_over_mm": 0.2482,
+      "median_abs_mm": 2e-05
+    },
+    "mid": {
+      "checks": 1170,
+      "worst_under_mm": -0.0001,
+      "worst_over_mm": 1.198,
+      "median_abs_mm": 2e-05
+    },
+    "far": {
+      "checks": 1170,
+      "worst_under_mm": -0.0001,
+      "worst_over_mm": 5.53,
+      "median_abs_mm": 2e-05
+    }
+  },
+  "floor_ik": {
+    "normal_tests": 30,
+    "step_458_checks": 12,
+    "failures": [],
+    "step_90_mm": [
+      91.5998816490173,
+      3.35569679737091
+    ],
+    "step_458_range_mm": [
+      [
+        459.600001573563,
+        459.600031375885
+      ],
+      [
+        1.60005688667297,
+        1.76386535167694
+      ]
+    ],
+    "max_arm_translation_error_mm": 0.0,
+    "max_long_bone_length_error_mm": 0.00014901161193847702,
+    "floor_knee_geometry": [
+      [
+        "walk",
+        90,
+        "R",
+        65.05,
+        0
+      ],
+      [
+        "walk",
+        90,
+        "L",
+        45.91,
+        0
+      ],
+      [
+        "walk",
+        458.0,
+        "R",
+        114.36,
+        0
+      ],
+      [
+        "walk",
+        458.0,
+        "L",
+        50.41,
+        0
+      ],
+      [
+        "ref_aim_carbine",
+        458.0,
+        "R",
+        122.52,
+        0
+      ],
+      [
+        "ref_aim_carbine",
+        458.0,
+        "L",
+        29.41,
+        0
+      ],
+      [
+        "ref_shoot_carbine",
+        458.0,
+        "R",
+        122.52,
+        0
+      ],
+      [
+        "ref_shoot_carbine",
+        458.0,
+        "L",
+        29.41,
+        0
+      ],
+      [
+        "ref_reload_carbine",
+        458.0,
+        "R",
+        122.52,
+        0
+      ],
+      [
+        "ref_reload_carbine",
+        458.0,
+        "L",
+        29.41,
+        0
+      ]
+    ],
+    "helper_roundtrip": "IK cycles=24 section position error mm=0.00756160534365 angular degrees=0.05595290968074 target mm=0.00007185079909"
+  }
+}

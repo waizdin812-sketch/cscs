@@ -1,0 +1,72 @@
+{
+  "cases": [
+    {
+      "lod_route": [
+        [
+          1.8,
+          "near"
+        ],
+        [
+          4.61,
+          "mid"
+        ],
+        [
+          12.77,
+          "far"
+        ],
+        [
+          11.49,
+          "mid"
+        ],
+        [
+          3.59,
+          "near"
+        ]
+      ],
+      "route_frames": 105
+    },
+    {
+      "distances_m": [
+        0.45,
+        1.8,
+        8.0,
+        15.0,
+        0.45
+      ],
+      "near_materials": [
+        "Hand",
+        "Nail",
+        "Lciay uniform, face and coiffure",
+        "Skin and tailoring detail",
+        "Raised brass fittings",
+        "Lciay calfskin pumps",
+        "Lciay chestnut hair"
+      ],
+      "restored_parts": [
+        "Hands",
+        "Face",
+        "UpperLip",
+        "LowerLip",
+        "Eyes_L",
+        "Eyes_R",
+        "Skin",
+        "Uniform",
+        "Footwear",
+        "Headwear",
+        "Hair",
+        "Brows",
+        "Eyelashes"
+      ],
+      "streams": [
+        0,
+        3,
+        1,
+        2,
+        0
+      ]
+    }
+  ],
+  "failures": [],
+  "platform": "Linux",
+  "section": "phase11-quality"
+}

@@ -1,0 +1,52 @@
+{
+  "cf_dust": {
+    "triangles": 5409,
+    "area_m2": 13539.48,
+    "multiplier_p10_p50_p90": [
+      0.392,
+      1.0,
+      1.0
+    ],
+    "area_at_or_above_099": 0.7356
+  },
+  "de_dust2": {
+    "triangles": 2418,
+    "area_m2": 6602.36,
+    "multiplier_p10_p50_p90": [
+      0.275,
+      1.0,
+      1.0
+    ],
+    "area_at_or_above_099": 0.6265
+  },
+  "de_inferno": {
+    "triangles": 3963,
+    "area_m2": 10366.83,
+    "multiplier_p10_p50_p90": [
+      0.512,
+      1.0,
+      1.0
+    ],
+    "area_at_or_above_099": 0.7553
+  },
+  "de_nuke": {
+    "triangles": 3519,
+    "area_m2": 11329.05,
+    "multiplier_p10_p50_p90": [
+      0.215,
+      1.0,
+      1.0
+    ],
+    "area_at_or_above_099": 0.5494
+  },
+  "zm_abyss": {
+    "triangles": 1946,
+    "area_m2": 6439.28,
+    "multiplier_p10_p50_p90": [
+      0.041,
+      0.256,
+      0.64
+    ],
+    "area_at_or_above_099": 0.0068
+  }
+}

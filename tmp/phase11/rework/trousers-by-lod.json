@@ -1,0 +1,237 @@
+{
+  "near": {
+    "sha256": "4032c4bd6929e6ef0648fee4a19eb5bfa965ede47842031dc5b1e7deab178d31",
+    "clips": {
+      "walk": {
+        "outer_panel": {
+          "frames": 64,
+          "peak_pairs": 0,
+          "frames_with_crossing": 0
+        },
+        "turned_hem": {
+          "frames": 64,
+          "peak_pairs": 0,
+          "frames_with_crossing": 0
+        }
+      },
+      "crouch_idle": {
+        "outer_panel": {
+          "frames": 1,
+          "peak_pairs": 0,
+          "frames_with_crossing": 0
+        },
+        "turned_hem": {
+          "frames": 1,
+          "peak_pairs": 0,
+          "frames_with_crossing": 0
+        }
+      },
+      "crouchrun": {
+        "outer_panel": {
+          "frames": 31,
+          "peak_pairs": 0,
+          "frames_with_crossing": 0
+        },
+        "turned_hem": {
+          "frames": 31,
+          "peak_pairs": 0,
+          "frames_with_crossing": 0
+        }
+      },
+      "run": {
+        "outer_panel": {
+          "frames": 36,
+          "peak_pairs": 0,
+          "frames_with_crossing": 0
+        },
+        "turned_hem": {
+          "frames": 36,
+          "peak_pairs": 0,
+          "frames_with_crossing": 0
+        }
+      },
+      "jump": {
+        "outer_panel": {
+          "frames": 31,
+          "peak_pairs": 0,
+          "frames_with_crossing": 0
+        },
+        "turned_hem": {
+          "frames": 31,
+          "peak_pairs": 0,
+          "frames_with_crossing": 0
+        }
+      }
+    }
+  },
+  "mid": {
+    "sha256": "c3925ce7ea425466df56430de624b017807bc7069973e39ca0777b1793a6e64c",
+    "clips": {
+      "walk": {
+        "outer_panel": {
+          "frames": 64,
+          "peak_pairs": 0,
+          "frames_with_crossing": 0
+        },
+        "turned_hem": {
+          "frames": 64,
+          "peak_pairs": 0,
+          "frames_with_crossing": 0
+        }
+      },
+      "crouch_idle": {
+        "outer_panel": {
+          "frames": 1,
+          "peak_pairs": 0,
+          "frames_with_crossing": 0
+        },
+        "turned_hem": {
+          "frames": 1,
+          "peak_pairs": 0,
+          "frames_with_crossing": 0
+        }
+      },
+      "crouchrun": {
+        "outer_panel": {
+          "frames": 31,
+          "peak_pairs": 0,
+          "frames_with_crossing": 0
+        },
+        "turned_hem": {
+          "frames": 31,
+          "peak_pairs": 0,
+          "frames_with_crossing": 0
+        }
+      },
+      "run": {
+        "outer_panel": {
+          "frames": 36,
+          "peak_pairs": 0,
+          "frames_with_crossing": 0
+        },
+        "turned_hem": {
+          "frames": 36,
+          "peak_pairs": 0,
+          "frames_with_crossing": 0
+        }
+      },
+      "jump": {
+        "outer_panel": {
+          "frames": 31,
+          "peak_pairs": 0,
+          "frames_with_crossing": 0
+        },
+        "turned_hem": {
+          "frames": 31,
+          "peak_pairs": 0,
+          "frames_with_crossing": 0
+        }
+      }
+    }
+  },
+  "far": {
+    "sha256": "365f7223c3a6da2151341f9514c4af1dd409e274fda0d373058a3e84d7fda31e",
+    "clips": {
+      "walk": {
+        "outer_panel": {
+          "frames": 64,
+          "peak_pairs": 0,
+          "frames_with_crossing": 0
+        }
+      },
+      "crouch_idle": {
+        "outer_panel": {
+          "frames": 1,
+          "peak_pairs": 0,
+          "frames_with_crossing": 0
+        }
+      },
+      "crouchrun": {
+        "outer_panel": {
+          "frames": 31,
+          "peak_pairs": 0,
+          "frames_with_crossing": 0
+        }
+      },
+      "run": {
+        "outer_panel": {
+          "frames": 36,
+          "peak_pairs": 0,
+          "frames_with_crossing": 0
+        }
+      },
+      "jump": {
+        "outer_panel": {
+          "frames": 31,
+          "peak_pairs": 0,
+          "frames_with_crossing": 0
+        }
+      }
+    }
+  },
+  "master": {
+    "sha256": "c2c0220d4302b997af57c5728fab33b63618acd29f9fb21f5cb3f9e0aab7a797",
+    "clips": {
+      "walk": {
+        "outer_panel": {
+          "frames": 64,
+          "peak_pairs": 0,
+          "frames_with_crossing": 0
+        },
+        "turned_hem": {
+          "frames": 64,
+          "peak_pairs": 0,
+          "frames_with_crossing": 0
+        }
+      },
+      "crouch_idle": {
+        "outer_panel": {
+          "frames": 1,
+          "peak_pairs": 0,
+          "frames_with_crossing": 0
+        },
+        "turned_hem": {
+          "frames": 1,
+          "peak_pairs": 0,
+          "frames_with_crossing": 0
+        }
+      },
+      "crouchrun": {
+        "outer_panel": {
+          "frames": 31,
+          "peak_pairs": 0,
+          "frames_with_crossing": 0
+        },
+        "turned_hem": {
+          "frames": 31,
+          "peak_pairs": 0,
+          "frames_with_crossing": 0
+        }
+      },
+      "run": {
+        "outer_panel": {
+          "frames": 36,
+          "peak_pairs": 0,
+          "frames_with_crossing": 0
+        },
+        "turned_hem": {
+          "frames": 36,
+          "peak_pairs": 0,
+          "frames_with_crossing": 0
+        }
+      },
+      "jump": {
+        "outer_panel": {
+          "frames": 31,
+          "peak_pairs": 0,
+          "frames_with_crossing": 0
+        },
+        "turned_hem": {
+          "frames": 31,
+          "peak_pairs": 0,
+          "frames_with_crossing": 0
+        }
+      }
+    }
+  }
+}

@@ -15,6 +15,7 @@ var info := Label.new()
 var stage := 5
 const Arenas = preload("res://scripts/arena_catalog.gd")
 
+var detailed_hands := true
 var arena := "cf_dust"
 var round_limit := 5
 var team_size := 5
@@ -162,6 +163,16 @@ func lobby() -> void:
 			custom.add_item("自定义 · ZP " + catalog.bio.custom[id].name_label)
 		custom.select(maxi(0,ids.find(custom_identity)))
 		custom.item_selected.connect(func(index): custom_identity = ids[index])
+	if stage >= 11:
+		var quality := CheckButton.new()
+		quality.text = "高清画质"
+		quality.tooltip_text = "启用已重制的角色、M4A1 与地图局部素材"
+		quality.button_pressed = detailed_hands
+		top.add_child(quality)
+		quality.toggled.connect(func(enabled: bool):
+			detailed_hands = enabled
+			if enabled and selected_role=="lciay": preload("res://scripts/lciay_lod.gd").prepare()
+		)
 	select_role(selected_role)
 	button(footer, "开始比赛", func(): start_requested.emit(mode, selected_role))
 	button(footer, "退出游戏", func(): get_tree().quit())
@@ -200,6 +211,7 @@ func select_team(value: String) -> void:
 
 func select_role(id: String) -> void:
 	selected_role = id
+	if stage>=11 and detailed_hands and id=="lciay": preload("res://scripts/lciay_lod.gd").prepare()
 	var entry: Dictionary = catalog.roles[id]
 	info.text = "%s   ·   %s   ·   %s" % [entry.team, entry.name, id]
 	var path := str(entry.get("preview", ""))

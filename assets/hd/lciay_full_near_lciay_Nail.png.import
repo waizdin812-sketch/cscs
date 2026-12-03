@@ -1,0 +1,38 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://btfjyf71608uk"
+path.s3tc="res://.godot/imported/lciay_full_near_lciay_Nail.png-158692be8c9a6ef396c4e1618fca2dfe.s3tc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+generator_parameters={
+"md5": "54c06d7e23bed4932a3ef3c669424174"
+}
+
+[deps]
+
+source_file="res://assets/hd/lciay_full_near_lciay_Nail.png"
+dest_files=["res://.godot/imported/lciay_full_near_lciay_Nail.png-158692be8c9a6ef396c4e1618fca2dfe.s3tc.ctex"]
+
+[params]
+
+compress/mode=2
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=0

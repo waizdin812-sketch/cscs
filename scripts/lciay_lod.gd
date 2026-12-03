@@ -1,0 +1,123 @@
+extends Node
+
+const NEAR := "res://assets/hd/lciay_full_near.glb"
+const NEAR_PLAY := 3
+const MESHES := ["", "res://assets/hd/lciay_mid_mesh.res", "res://assets/hd/lciay_far_mesh.res", "res://assets/hd/lciay_near_mesh.res"]
+const HAND_MODELS := ["res://assets/hd/gsg9_hands.glb", "res://assets/hd/jennifer_hands.glb"]
+const LABELS := ["near", "mid", "far"]
+static var resources := {}
+static var pending := {}
+static var materials := {}
+var parts: Array[MeshInstance3D] = []
+var batch: MeshInstance3D
+var character_root: Node3D
+var body_origin: Node3D
+var tier := 0
+var active_mesh := 0
+var until_check := 0.0
+
+static func prepare() -> void:
+	for level in [1,2,NEAR_PLAY]:
+		if resources.has(level) or pending.has(level): continue
+		if ResourceLoader.load_threaded_request(MESHES[level],"ArrayMesh")==OK:
+			pending[level]=true
+
+static func ready_for(level: int) -> bool:
+	if resources.has(level): return true
+	if not pending.has(level): return false
+	var status:=ResourceLoader.load_threaded_get_status(MESHES[level])
+	if status==ResourceLoader.THREAD_LOAD_IN_PROGRESS: return false
+	if status==ResourceLoader.THREAD_LOAD_LOADED and materials.is_empty(): return false
+	pending.erase(level)
+	if status!=ResourceLoader.THREAD_LOAD_LOADED: return false
+	var mesh:=ResourceLoader.load_threaded_get(MESHES[level]) as ArrayMesh
+	if not mesh: return false
+	for surface in mesh.get_surface_count():
+		var name_:=mesh.surface_get_name(surface)
+		if not materials.has(name_):
+			push_error("Lciay LOD has unknown material "+name_)
+			return false
+		mesh.surface_set_material(surface, materials[name_])
+	resources[level]=[mesh,mesh.get_meta("rig")]
+	return true
+
+static func attach(character: Node3D, path: String) -> void:
+	if path != NEAR and path not in HAND_MODELS:
+		return
+	var meshes := character.find_children("*", "MeshInstance3D", true, false)
+	if meshes.is_empty(): return
+	for item: MeshInstance3D in meshes:
+		preload("res://scripts/character_software_textures.gd").prepare(item.mesh)
+	if path != NEAR: return
+	prepare()
+	var controller = new()
+	controller.name = "BodyLOD"
+	controller.character_root = character
+	controller.body_origin = character.get_parent() if character.get_parent() is CharacterBody3D else character
+	for part: MeshInstance3D in meshes:
+		controller.parts.append(part)
+		for surface in part.mesh.get_surface_count():
+			var material: Material = part.mesh.surface_get_material(surface)
+			materials[material.resource_name] = material
+	var anchor: MeshInstance3D = meshes[0]
+	controller.batch = MeshInstance3D.new()
+	controller.batch.name = "LciayDistanceMesh"
+	controller.batch.hide()
+	anchor.get_parent().add_child(controller.batch)
+	controller.batch.transform = anchor.transform
+	controller.batch.skeleton = controller.batch.get_path_to(anchor.get_node(anchor.skeleton))
+	controller.batch.cast_shadow = anchor.cast_shadow
+	controller.batch.layers = anchor.layers
+	character.add_child(controller)
+	preload("res://scripts/lciay_floor_ik.gd").attach(character)
+
+func _process(delta: float) -> void:
+	until_check -= delta
+	if until_check > 0.0: return
+	until_check = 0.12
+	var camera := get_viewport().get_camera_3d()
+	if camera == null or not character_root.is_visible_in_tree(): return
+	var distance := character_root.global_position.distance_to(camera.global_position)
+	# Preserve the full silhouette when the viewer leans in to inspect a face,
+	# a hand or a shoe. Measure distance to the body axis rather than its feet.
+	var eye_local := body_origin.to_local(camera.global_position)
+	var body_axis := Vector3(0.0, clampf(eye_local.y, 0.10, 1.72), 0.0)
+	var detail_distance := body_origin.to_global(body_axis).distance_to(camera.global_position)
+	var bias := lerpf(1.0, 0.18, smoothstep(0.55, 1.20, detail_distance))
+	if active_mesh == 0:
+		for part in parts: part.lod_bias = bias
+	# The distance meshes already include protected silhouette and clothing seams.
+	# Use their coarser screen-space index levels once the inspection parts are hidden.
+	batch.lod_bias = bias * 0.45
+	# Separate entry and exit distances keep the model stable near a boundary.
+	var next := tier
+	if distance < 3.8 or (tier == 0 and distance < 4.4):
+		next = 0
+	elif distance > 12.6 or (tier == 2 and distance > 11.5):
+		next = 2
+	else:
+		next = 1
+	var stream := next
+	if next == 0 and camera.projection == Camera3D.PROJECTION_PERSPECTIVE:
+		# A zoomed camera and higher resolutions retain the inspection mesh
+		# further out. The compact stream keeps the near UVs and the authored materials.
+		var screen_scale := get_viewport().get_visible_rect().size.y / 720.0
+		screen_scale *= tan(deg_to_rad(57.0) * .5) / tan(deg_to_rad(camera.fov) * .5)
+		var inspection_distance := .91 if active_mesh == NEAR_PLAY else 1.10
+		if detail_distance > inspection_distance * screen_scale:
+			stream = NEAR_PLAY
+	if stream == active_mesh: return
+	if stream != 0 and not ready_for(stream): return
+	if stream == 0:
+		batch.hide()
+		for part in parts:
+			part.lod_bias = bias
+			part.show()
+	else:
+		batch.mesh = resources[stream][0]
+		batch.skin = resources[stream][1]
+		if active_mesh == 0:
+			for part in parts: part.hide()
+		batch.show()
+	active_mesh = stream
+	tier = next

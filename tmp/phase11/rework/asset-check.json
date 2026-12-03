@@ -1,0 +1,134 @@
+{
+  "lciay_full_far.glb": {
+    "sha256": "365f7223c3a6da2151341f9514c4af1dd409e274fda0d373058a3e84d7fda31e",
+    "mesh_objects": 11,
+    "materials": 4,
+    "triangles": 17590,
+    "zero_area_faces": 0,
+    "non_unit_normals": 0,
+    "images": {
+      "Lciay identity and uniform colour": [
+        512,
+        512
+      ],
+      "Lciay fabric skin and insignia ORM": [
+        512,
+        512
+      ],
+      "Lciay woven drill pores and badge normal": [
+        512,
+        512
+      ]
+    },
+    "rig_joints": 85,
+    "clips_with_identical_original_tracks": 42,
+    "max_skin_sum_error": 1.1920928955078125e-07
+  },
+  "lciay_full_master.glb": {
+    "sha256": "c2c0220d4302b997af57c5728fab33b63618acd29f9fb21f5cb3f9e0aab7a797",
+    "mesh_objects": 63,
+    "materials": 7,
+    "triangles": 184614,
+    "zero_area_faces": 0,
+    "non_unit_normals": 0,
+    "images": {
+      "lciay_Nail": [
+        64,
+        64
+      ],
+      "lciay_HandNormal": [
+        512,
+        2048
+      ],
+      "lciay_HandColor": [
+        512,
+        2048
+      ],
+      "lciay_HandRoughness": [
+        512,
+        2048
+      ],
+      "Lciay identity and uniform colour": [
+        2048,
+        2048
+      ],
+      "Lciay fabric skin and insignia ORM": [
+        1024,
+        1024
+      ],
+      "Lciay woven drill pores and badge normal": [
+        1024,
+        1024
+      ]
+    },
+    "rig_joints": 85,
+    "clips_with_identical_original_tracks": 42,
+    "max_skin_sum_error": 1.1920928955078125e-07
+  },
+  "lciay_full_mid.glb": {
+    "sha256": "c3925ce7ea425466df56430de624b017807bc7069973e39ca0777b1793a6e64c",
+    "mesh_objects": 13,
+    "materials": 5,
+    "triangles": 31308,
+    "zero_area_faces": 0,
+    "non_unit_normals": 0,
+    "images": {
+      "Lciay identity and uniform colour": [
+        1024,
+        1024
+      ],
+      "Lciay fabric skin and insignia ORM": [
+        1024,
+        1024
+      ],
+      "Lciay woven drill pores and badge normal": [
+        1024,
+        1024
+      ]
+    },
+    "rig_joints": 85,
+    "clips_with_identical_original_tracks": 42,
+    "max_skin_sum_error": 1.1920928955078125e-07
+  },
+  "lciay_full_near.glb": {
+    "sha256": "4032c4bd6929e6ef0648fee4a19eb5bfa965ede47842031dc5b1e7deab178d31",
+    "mesh_objects": 13,
+    "materials": 7,
+    "triangles": 82429,
+    "zero_area_faces": 0,
+    "non_unit_normals": 0,
+    "images": {
+      "lciay_Nail": [
+        64,
+        64
+      ],
+      "lciay_HandNormal": [
+        512,
+        2048
+      ],
+      "lciay_HandColor": [
+        512,
+        2048
+      ],
+      "lciay_HandRoughness": [
+        512,
+        2048
+      ],
+      "Lciay identity and uniform colour": [
+        2048,
+        2048
+      ],
+      "Lciay fabric skin and insignia ORM": [
+        1024,
+        1024
+      ],
+      "Lciay woven drill pores and badge normal": [
+        1024,
+        1024
+      ]
+    },
+    "rig_joints": 85,
+    "clips_with_identical_original_tracks": 42,
+    "max_skin_sum_error": 1.1920928955078125e-07
+  }
+}

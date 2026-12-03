@@ -1,0 +1,59 @@
+[
+  {
+    "focus": "upper_body",
+    "subject_pixels": 97623,
+    "texture_only": {
+      "mean_absolute_channel_difference": 0.204,
+      "p95_max_rgb_difference": 1.0,
+      "percent_over_12": 0.0
+    },
+    "compact_only": {
+      "mean_absolute_channel_difference": 0.0,
+      "p95_max_rgb_difference": 0.0,
+      "percent_over_12": 0.0
+    },
+    "combined": {
+      "mean_absolute_channel_difference": 0.204,
+      "p95_max_rgb_difference": 1.0,
+      "percent_over_12": 0.0
+    }
+  },
+  {
+    "focus": "hand",
+    "subject_pixels": 107472,
+    "texture_only": {
+      "mean_absolute_channel_difference": 0.203,
+      "p95_max_rgb_difference": 1.0,
+      "percent_over_12": 0.0
+    },
+    "compact_only": {
+      "mean_absolute_channel_difference": 0.0,
+      "p95_max_rgb_difference": 0.0,
+      "percent_over_12": 0.0
+    },
+    "combined": {
+      "mean_absolute_channel_difference": 0.203,
+      "p95_max_rgb_difference": 1.0,
+      "percent_over_12": 0.0
+    }
+  },
+  {
+    "focus": "knee",
+    "subject_pixels": 94361,
+    "texture_only": {
+      "mean_absolute_channel_difference": 0.198,
+      "p95_max_rgb_difference": 1.0,
+      "percent_over_12": 0.01
+    },
+    "compact_only": {
+      "mean_absolute_channel_difference": 0.0,
+      "p95_max_rgb_difference": 0.0,
+      "percent_over_12": 0.0
+    },
+    "combined": {
+      "mean_absolute_channel_difference": 0.198,
+      "p95_max_rgb_difference": 1.0,
+      "percent_over_12": 0.01
+    }
+  }
+]

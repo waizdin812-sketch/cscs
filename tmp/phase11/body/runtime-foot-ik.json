@@ -1,0 +1,1338 @@
+{
+  "actor_floor_y_m": 0.0,
+  "entry": "scripts/bot.gd setup / lciay_lod.attach",
+  "failures": [],
+  "held": "res://assets/catalog/held/m4a1.glb",
+  "step_90_mm": {
+    "ankle_basis_error": 0.000000108482090865891,
+    "arm_basis_error": 0.0,
+    "arm_delta_m": 0.0,
+    "feet": [
+      {
+        "min_y_mm": 91.6708409786224,
+        "samples": 640,
+        "source_min_y_mm": -17.7688747644424
+      },
+      {
+        "min_y_mm": 1.60029530525208,
+        "samples": 640,
+        "source_min_y_mm": -24.6139466762543
+      }
+    ],
+    "left_support_mm": 0,
+    "length_error_m": 0.0000000894069671630859,
+    "lift_m": [
+      0.109439730644226,
+      0.0262142419815063
+    ],
+    "right_support_mm": 90
+  },
+  "step_then_stop_458mm": [
+    {
+      "ankle_basis_error": 0.000000146000971312787,
+      "arm_basis_error": 0.0,
+      "arm_delta_m": 0.0,
+      "clip": "walk",
+      "feet": [
+        {
+          "min_y_mm": 459.599524736404,
+          "samples": 998,
+          "source_min_y_mm": -34.9936932325363
+        },
+        {
+          "min_y_mm": 1.60010159015656,
+          "samples": 998,
+          "source_min_y_mm": -14.5563930273056
+        }
+      ],
+      "fraction": 0.75,
+      "length_error_m": 0.0000000894069671630859,
+      "lift_m": [
+        0.494593262672424,
+        0.0161564946174622
+      ],
+      "lod": 0,
+      "right_support_mm": 458.0,
+      "transition_contacts_mm": []
+    },
+    {
+      "ankle_basis_error": 0.000000149754811218372,
+      "arm_basis_error": 0.0,
+      "arm_delta_m": 0.0,
+      "clip": "ref_aim_carbine",
+      "feet": [
+        {
+          "min_y_mm": 459.835022687912,
+          "samples": 998,
+          "source_min_y_mm": 39.180725812912
+        },
+        {
+          "min_y_mm": 1.79368257522583,
+          "samples": 998,
+          "source_min_y_mm": 39.6974682807922
+        }
+      ],
+      "fraction": 0.48,
+      "length_error_m": 0.0000000596046447753906,
+      "lift_m": [
+        0.420654296875,
+        -0.0379037857055664
+      ],
+      "lod": 0,
+      "right_support_mm": 458.0,
+      "transition_contacts_mm": [
+        [
+          459.835022687912,
+          1.79368257522583
+        ],
+        [
+          459.835022687912,
+          1.79368257522583
+        ]
+      ]
+    },
+    {
+      "ankle_basis_error": 0.000000149754811218372,
+      "arm_basis_error": 0.0,
+      "arm_delta_m": 0.0,
+      "clip": "ref_shoot_carbine",
+      "feet": [
+        {
+          "min_y_mm": 459.835022687912,
+          "samples": 998,
+          "source_min_y_mm": 39.180725812912
+        },
+        {
+          "min_y_mm": 1.79368257522583,
+          "samples": 998,
+          "source_min_y_mm": 39.6974682807922
+        }
+      ],
+      "fraction": 0.25,
+      "length_error_m": 0.0000000596046447753906,
+      "lift_m": [
+        0.420654296875,
+        -0.0379037857055664
+      ],
+      "lod": 0,
+      "right_support_mm": 458.0,
+      "transition_contacts_mm": [
+        [
+          459.835022687912,
+          1.79368257522583
+        ],
+        [
+          459.835022687912,
+          1.79368257522583
+        ]
+      ]
+    },
+    {
+      "ankle_basis_error": 0.000000149754811218372,
+      "arm_basis_error": 0.0,
+      "arm_delta_m": 0.0,
+      "clip": "ref_reload_carbine",
+      "feet": [
+        {
+          "min_y_mm": 459.835022687912,
+          "samples": 998,
+          "source_min_y_mm": 39.180725812912
+        },
+        {
+          "min_y_mm": 1.79368257522583,
+          "samples": 998,
+          "source_min_y_mm": 39.6974682807922
+        }
+      ],
+      "fraction": 0.48,
+      "length_error_m": 0.0000000596046447753906,
+      "lift_m": [
+        0.420654296875,
+        -0.0379037857055664
+      ],
+      "lod": 0,
+      "right_support_mm": 458.0,
+      "transition_contacts_mm": [
+        [
+          459.835022687912,
+          1.79368257522583
+        ],
+        [
+          459.835022687912,
+          1.79368257522583
+        ]
+      ]
+    },
+    {
+      "ankle_basis_error": 0.000000146000971312787,
+      "arm_basis_error": 0.0,
+      "arm_delta_m": 0.0,
+      "clip": "walk",
+      "feet": [
+        {
+          "min_y_mm": 459.599524736404,
+          "samples": 636,
+          "source_min_y_mm": -34.9936932325363
+        },
+        {
+          "min_y_mm": 1.63739919662476,
+          "samples": 636,
+          "source_min_y_mm": -14.5190954208374
+        }
+      ],
+      "fraction": 0.75,
+      "length_error_m": 0.0000000894069671630859,
+      "lift_m": [
+        0.494593262672424,
+        0.0161564946174622
+      ],
+      "lod": 1,
+      "right_support_mm": 458.0,
+      "transition_contacts_mm": []
+    },
+    {
+      "ankle_basis_error": 0.000000149754811218372,
+      "arm_basis_error": 0.0,
+      "arm_delta_m": 0.0,
+      "clip": "ref_aim_carbine",
+      "feet": [
+        {
+          "min_y_mm": 460.213840007782,
+          "samples": 636,
+          "source_min_y_mm": 39.559543132782
+        },
+        {
+          "min_y_mm": 1.88642740249634,
+          "samples": 636,
+          "source_min_y_mm": 39.7902131080627
+        }
+      ],
+      "fraction": 0.48,
+      "length_error_m": 0.0000000596046447753906,
+      "lift_m": [
+        0.420654296875,
+        -0.0379037857055664
+      ],
+      "lod": 1,
+      "right_support_mm": 458.0,
+      "transition_contacts_mm": [
+        [
+          460.213840007782,
+          1.88642740249634
+        ],
+        [
+          460.213840007782,
+          1.88642740249634
+        ],
+        [
+          460.213840007782,
+          1.88642740249634
+        ],
+        [
+          460.213840007782,
+          1.88642740249634
+        ],
+        [
+          460.213840007782,
+          1.88642740249634
+        ],
+        [
+          460.213840007782,
+          1.88642740249634
+        ]
+      ]
+    },
+    {
+      "ankle_basis_error": 0.000000149754811218372,
+      "arm_basis_error": 0.0,
+      "arm_delta_m": 0.0,
+      "clip": "ref_shoot_carbine",
+      "feet": [
+        {
+          "min_y_mm": 460.213840007782,
+          "samples": 636,
+          "source_min_y_mm": 39.559543132782
+        },
+        {
+          "min_y_mm": 1.88642740249634,
+          "samples": 636,
+          "source_min_y_mm": 39.7902131080627
+        }
+      ],
+      "fraction": 0.25,
+      "length_error_m": 0.0000000596046447753906,
+      "lift_m": [
+        0.420654296875,
+        -0.0379037857055664
+      ],
+      "lod": 1,
+      "right_support_mm": 458.0,
+      "transition_contacts_mm": [
+        [
+          460.213840007782,
+          1.88642740249634
+        ],
+        [
+          460.213840007782,
+          1.88642740249634
+        ],
+        [
+          460.213840007782,
+          1.88642740249634
+        ],
+        [
+          460.213840007782,
+          1.88642740249634
+        ],
+        [
+          460.213840007782,
+          1.88642740249634
+        ]
+      ]
+    },
+    {
+      "ankle_basis_error": 0.000000149754811218372,
+      "arm_basis_error": 0.0,
+      "arm_delta_m": 0.0,
+      "clip": "ref_reload_carbine",
+      "feet": [
+        {
+          "min_y_mm": 460.213840007782,
+          "samples": 636,
+          "source_min_y_mm": 39.559543132782
+        },
+        {
+          "min_y_mm": 1.88642740249634,
+          "samples": 636,
+          "source_min_y_mm": 39.7902131080627
+        }
+      ],
+      "fraction": 0.48,
+      "length_error_m": 0.0000000596046447753906,
+      "lift_m": [
+        0.420654296875,
+        -0.0379037857055664
+      ],
+      "lod": 1,
+      "right_support_mm": 458.0,
+      "transition_contacts_mm": [
+        [
+          460.213840007782,
+          1.88642740249634
+        ],
+        [
+          460.213840007782,
+          1.88642740249634
+        ],
+        [
+          460.213840007782,
+          1.88642740249634
+        ],
+        [
+          460.213840007782,
+          1.88642740249634
+        ],
+        [
+          460.213840007782,
+          1.88642740249634
+        ]
+      ]
+    },
+    {
+      "ankle_basis_error": 0.000000146000971312787,
+      "arm_basis_error": 0.0,
+      "arm_delta_m": 0.0,
+      "clip": "walk",
+      "feet": [
+        {
+          "min_y_mm": 460.363924503326,
+          "samples": 180,
+          "source_min_y_mm": -34.2292934656143
+        },
+        {
+          "min_y_mm": 1.60877406597137,
+          "samples": 180,
+          "source_min_y_mm": -14.5477205514908
+        }
+      ],
+      "fraction": 0.75,
+      "length_error_m": 0.0000000894069671630859,
+      "lift_m": [
+        0.494593262672424,
+        0.0161564946174622
+      ],
+      "lod": 2,
+      "right_support_mm": 458.0,
+      "transition_contacts_mm": []
+    },
+    {
+      "ankle_basis_error": 0.000000149754811218372,
+      "arm_basis_error": 0.0,
+      "arm_delta_m": 0.0,
+      "clip": "ref_aim_carbine",
+      "feet": [
+        {
+          "min_y_mm": 461.16104722023,
+          "samples": 180,
+          "source_min_y_mm": 40.5067503452301
+        },
+        {
+          "min_y_mm": 2.6843398809433,
+          "samples": 180,
+          "source_min_y_mm": 40.5881255865097
+        }
+      ],
+      "fraction": 0.48,
+      "length_error_m": 0.0000000596046447753906,
+      "lift_m": [
+        0.420654296875,
+        -0.0379037857055664
+      ],
+      "lod": 2,
+      "right_support_mm": 458.0,
+      "transition_contacts_mm": [
+        [
+          461.16104722023,
+          2.6843398809433
+        ],
+        [
+          461.16104722023,
+          2.6843398809433
+        ],
+        [
+          461.16104722023,
+          2.6843398809433
+        ],
+        [
+          461.16104722023,
+          2.6843398809433
+        ],
+        [
+          461.16104722023,
+          2.6843398809433
+        ],
+        [
+          461.16104722023,
+          2.6843398809433
+        ],
+        [
+          461.16104722023,
+          2.6843398809433
+        ],
+        [
+          461.16104722023,
+          2.6843398809433
+        ],
+        [
+          461.16104722023,
+          2.6843398809433
+        ],
+        [
+          461.16104722023,
+          2.6843398809433
+        ]
+      ]
+    },
+    {
+      "ankle_basis_error": 0.000000149754811218372,
+      "arm_basis_error": 0.0,
+      "arm_delta_m": 0.0,
+      "clip": "ref_shoot_carbine",
+      "feet": [
+        {
+          "min_y_mm": 461.16104722023,
+          "samples": 180,
+          "source_min_y_mm": 40.5067503452301
+        },
+        {
+          "min_y_mm": 2.6843398809433,
+          "samples": 180,
+          "source_min_y_mm": 40.5881255865097
+        }
+      ],
+      "fraction": 0.25,
+      "length_error_m": 0.0000000596046447753906,
+      "lift_m": [
+        0.420654296875,
+        -0.0379037857055664
+      ],
+      "lod": 2,
+      "right_support_mm": 458.0,
+      "transition_contacts_mm": [
+        [
+          461.16104722023,
+          2.6843398809433
+        ],
+        [
+          461.16104722023,
+          2.6843398809433
+        ],
+        [
+          461.16104722023,
+          2.6843398809433
+        ],
+        [
+          461.16104722023,
+          2.6843398809433
+        ],
+        [
+          461.16104722023,
+          2.6843398809433
+        ],
+        [
+          461.16104722023,
+          2.6843398809433
+        ],
+        [
+          461.16104722023,
+          2.6843398809433
+        ],
+        [
+          461.16104722023,
+          2.6843398809433
+        ],
+        [
+          461.16104722023,
+          2.6843398809433
+        ],
+        [
+          461.16104722023,
+          2.6843398809433
+        ],
+        [
+          461.16104722023,
+          2.6843398809433
+        ]
+      ]
+    },
+    {
+      "ankle_basis_error": 0.000000149754811218372,
+      "arm_basis_error": 0.0,
+      "arm_delta_m": 0.0,
+      "clip": "ref_reload_carbine",
+      "feet": [
+        {
+          "min_y_mm": 461.16104722023,
+          "samples": 180,
+          "source_min_y_mm": 40.5067503452301
+        },
+        {
+          "min_y_mm": 2.6843398809433,
+          "samples": 180,
+          "source_min_y_mm": 40.5881255865097
+        }
+      ],
+      "fraction": 0.48,
+      "length_error_m": 0.0000000596046447753906,
+      "lift_m": [
+        0.420654296875,
+        -0.0379037857055664
+      ],
+      "lod": 2,
+      "right_support_mm": 458.0,
+      "transition_contacts_mm": [
+        [
+          461.16104722023,
+          2.6843398809433
+        ],
+        [
+          461.16104722023,
+          2.6843398809433
+        ],
+        [
+          461.16104722023,
+          2.6843398809433
+        ],
+        [
+          461.16104722023,
+          2.6843398809433
+        ],
+        [
+          461.16104722023,
+          2.6843398809433
+        ],
+        [
+          461.16104722023,
+          2.6843398809433
+        ],
+        [
+          461.16104722023,
+          2.6843398809433
+        ],
+        [
+          461.16104722023,
+          2.6843398809433
+        ],
+        [
+          461.16104722023,
+          2.6843398809433
+        ],
+        [
+          461.16104722023,
+          2.6843398809433
+        ],
+        [
+          461.16104722023,
+          2.6843398809433
+        ],
+        [
+          461.16104722023,
+          2.6843398809433
+        ]
+      ]
+    }
+  ],
+  "test_count": 30,
+  "tests": [
+    {
+      "ankle_basis_error": 0.000000178813934326172,
+      "arm_basis_error": 0.0,
+      "arm_delta_m": 0.0,
+      "clip": "crouch_idle",
+      "feet": [
+        {
+          "min_y_mm": 1.3580322265625,
+          "samples": 640,
+          "source_min_y_mm": -40.7912880182266
+        },
+        {
+          "min_y_mm": 1.99083983898163,
+          "samples": 640,
+          "source_min_y_mm": -11.7370188236237
+        }
+      ],
+      "fraction": 0.3,
+      "length_error_m": 0.0000000596046447753906,
+      "lift_m": [
+        0.0421493053436279,
+        0.0137278735637665
+      ],
+      "lod": 0
+    },
+    {
+      "ankle_basis_error": 0.0000000856006536764653,
+      "arm_basis_error": 0.0,
+      "arm_delta_m": 0.0,
+      "clip": "walk",
+      "feet": [
+        {
+          "min_y_mm": 50.3977537155151,
+          "samples": 640,
+          "source_min_y_mm": 50.3977537155151
+        },
+        {
+          "min_y_mm": 1.89153850078583,
+          "samples": 640,
+          "source_min_y_mm": -23.9308774471283
+        }
+      ],
+      "fraction": 0.05,
+      "length_error_m": 0.0000000298023223876953,
+      "lift_m": [
+        0.0,
+        0.0258224010467529
+      ],
+      "lod": 0
+    },
+    {
+      "ankle_basis_error": 0.000000143701598176449,
+      "arm_basis_error": 0.0,
+      "arm_delta_m": 0.0,
+      "clip": "walk",
+      "feet": [
+        {
+          "min_y_mm": 1.67094171047211,
+          "samples": 640,
+          "source_min_y_mm": -17.7688747644424
+        },
+        {
+          "min_y_mm": 1.60029530525208,
+          "samples": 640,
+          "source_min_y_mm": -24.6139466762543
+        }
+      ],
+      "fraction": 0.24,
+      "length_error_m": 0.0000000894069671630859,
+      "lift_m": [
+        0.0194398164749146,
+        0.0262142419815063
+      ],
+      "lod": 0
+    },
+    {
+      "ankle_basis_error": 0.000000178813934326172,
+      "arm_basis_error": 0.0,
+      "arm_delta_m": 0.0,
+      "clip": "walk",
+      "feet": [
+        {
+          "min_y_mm": 1.15442276000977,
+          "samples": 640,
+          "source_min_y_mm": -26.7028510570526
+        },
+        {
+          "min_y_mm": 49.0390658378601,
+          "samples": 640,
+          "source_min_y_mm": 49.0390658378601
+        }
+      ],
+      "fraction": 0.5,
+      "length_error_m": 0.000000119209289550781,
+      "lift_m": [
+        0.0278573036193848,
+        0.0
+      ],
+      "lod": 0
+    },
+    {
+      "ankle_basis_error": 0.00000012287812012346,
+      "arm_basis_error": 0.0,
+      "arm_delta_m": 0.0,
+      "clip": "walk",
+      "feet": [
+        {
+          "min_y_mm": 1.59965455532074,
+          "samples": 640,
+          "source_min_y_mm": -34.9936932325363
+        },
+        {
+          "min_y_mm": 1.94305181503296,
+          "samples": 640,
+          "source_min_y_mm": -14.213427901268
+        }
+      ],
+      "fraction": 0.75,
+      "length_error_m": 0.0000000894069671630859,
+      "lift_m": [
+        0.0365933179855347,
+        0.0161564946174622
+      ],
+      "lod": 0
+    },
+    {
+      "ankle_basis_error": 0.0,
+      "arm_basis_error": 0.0,
+      "arm_delta_m": 0.0,
+      "clip": "run",
+      "feet": [
+        {
+          "min_y_mm": 166.385412216187,
+          "samples": 640,
+          "source_min_y_mm": 166.385412216187
+        },
+        {
+          "min_y_mm": 29.4253379106522,
+          "samples": 640,
+          "source_min_y_mm": 29.4253379106522
+        }
+      ],
+      "fraction": 0.31,
+      "length_error_m": 0.0,
+      "lift_m": [
+        0.0,
+        0.0
+      ],
+      "lod": 0
+    },
+    {
+      "ankle_basis_error": 0.000000108482090865891,
+      "arm_basis_error": 0.0,
+      "arm_delta_m": 0.0,
+      "clip": "crouchrun",
+      "feet": [
+        {
+          "min_y_mm": 2.10505723953247,
+          "samples": 640,
+          "source_min_y_mm": 2.10505723953247
+        },
+        {
+          "min_y_mm": 1.6002357006073,
+          "samples": 640,
+          "source_min_y_mm": -45.6235110759735
+        }
+      ],
+      "fraction": 0.54,
+      "length_error_m": 0.000000119209289550781,
+      "lift_m": [
+        0.0,
+        0.0472237467765808
+      ],
+      "lod": 0
+    },
+    {
+      "ankle_basis_error": 0.000000200474616462998,
+      "arm_basis_error": 0.0,
+      "arm_delta_m": 0.0,
+      "clip": "ref_aim_carbine",
+      "feet": [
+        {
+          "min_y_mm": 1.83504819869995,
+          "samples": 640,
+          "source_min_y_mm": 39.180725812912
+        },
+        {
+          "min_y_mm": 1.79368257522583,
+          "samples": 640,
+          "source_min_y_mm": 39.6974682807922
+        }
+      ],
+      "fraction": 0.48,
+      "length_error_m": 0.0000000298023223876953,
+      "lift_m": [
+        -0.0373457074165344,
+        -0.0379037857055664
+      ],
+      "lod": 0
+    },
+    {
+      "ankle_basis_error": 0.000000200474616462998,
+      "arm_basis_error": 0.0,
+      "arm_delta_m": 0.0,
+      "clip": "ref_shoot_carbine",
+      "feet": [
+        {
+          "min_y_mm": 1.83504819869995,
+          "samples": 640,
+          "source_min_y_mm": 39.180725812912
+        },
+        {
+          "min_y_mm": 1.79368257522583,
+          "samples": 640,
+          "source_min_y_mm": 39.6974682807922
+        }
+      ],
+      "fraction": 0.25,
+      "length_error_m": 0.0000000298023223876953,
+      "lift_m": [
+        -0.0373457074165344,
+        -0.0379037857055664
+      ],
+      "lod": 0
+    },
+    {
+      "ankle_basis_error": 0.000000200474616462998,
+      "arm_basis_error": 0.0,
+      "arm_delta_m": 0.0,
+      "clip": "ref_reload_carbine",
+      "feet": [
+        {
+          "min_y_mm": 1.83504819869995,
+          "samples": 640,
+          "source_min_y_mm": 39.180725812912
+        },
+        {
+          "min_y_mm": 1.79368257522583,
+          "samples": 640,
+          "source_min_y_mm": 39.6974682807922
+        }
+      ],
+      "fraction": 0.48,
+      "length_error_m": 0.0000000298023223876953,
+      "lift_m": [
+        -0.0373457074165344,
+        -0.0379037857055664
+      ],
+      "lod": 0
+    },
+    {
+      "ankle_basis_error": 0.000000178813934326172,
+      "arm_basis_error": 0.0,
+      "arm_delta_m": 0.0,
+      "clip": "crouch_idle",
+      "feet": [
+        {
+          "min_y_mm": 1.3580322265625,
+          "samples": 636,
+          "source_min_y_mm": -40.7912880182266
+        },
+        {
+          "min_y_mm": 1.99083983898163,
+          "samples": 636,
+          "source_min_y_mm": -11.7370188236237
+        }
+      ],
+      "fraction": 0.3,
+      "length_error_m": 0.0000000596046447753906,
+      "lift_m": [
+        0.0421493053436279,
+        0.0137278735637665
+      ],
+      "lod": 1
+    },
+    {
+      "ankle_basis_error": 0.0000000856006536764653,
+      "arm_basis_error": 0.0,
+      "arm_delta_m": 0.0,
+      "clip": "walk",
+      "feet": [
+        {
+          "min_y_mm": 50.3977537155151,
+          "samples": 636,
+          "source_min_y_mm": 50.3977537155151
+        },
+        {
+          "min_y_mm": 1.89153850078583,
+          "samples": 636,
+          "source_min_y_mm": -23.9308774471283
+        }
+      ],
+      "fraction": 0.05,
+      "length_error_m": 0.0000000298023223876953,
+      "lift_m": [
+        0.0,
+        0.0258224010467529
+      ],
+      "lod": 1
+    },
+    {
+      "ankle_basis_error": 0.000000143701598176449,
+      "arm_basis_error": 0.0,
+      "arm_delta_m": 0.0,
+      "clip": "walk",
+      "feet": [
+        {
+          "min_y_mm": 1.60551071166992,
+          "samples": 636,
+          "source_min_y_mm": -17.8343206644058
+        },
+        {
+          "min_y_mm": 1.60029530525208,
+          "samples": 636,
+          "source_min_y_mm": -24.6139466762543
+        }
+      ],
+      "fraction": 0.24,
+      "length_error_m": 0.0000000894069671630859,
+      "lift_m": [
+        0.0194398164749146,
+        0.0262142419815063
+      ],
+      "lod": 1
+    },
+    {
+      "ankle_basis_error": 0.000000178813934326172,
+      "arm_basis_error": 0.0,
+      "arm_delta_m": 0.0,
+      "clip": "walk",
+      "feet": [
+        {
+          "min_y_mm": 1.18835270404816,
+          "samples": 636,
+          "source_min_y_mm": -26.6689211130142
+        },
+        {
+          "min_y_mm": 49.0390658378601,
+          "samples": 636,
+          "source_min_y_mm": 49.0390658378601
+        }
+      ],
+      "fraction": 0.5,
+      "length_error_m": 0.000000119209289550781,
+      "lift_m": [
+        0.0278573036193848,
+        0.0
+      ],
+      "lod": 1
+    },
+    {
+      "ankle_basis_error": 0.00000012287812012346,
+      "arm_basis_error": 0.0,
+      "arm_delta_m": 0.0,
+      "clip": "walk",
+      "feet": [
+        {
+          "min_y_mm": 1.59965455532074,
+          "samples": 636,
+          "source_min_y_mm": -34.9936932325363
+        },
+        {
+          "min_y_mm": 1.63739919662476,
+          "samples": 636,
+          "source_min_y_mm": -14.5190954208374
+        }
+      ],
+      "fraction": 0.75,
+      "length_error_m": 0.0000000894069671630859,
+      "lift_m": [
+        0.0365933179855347,
+        0.0161564946174622
+      ],
+      "lod": 1
+    },
+    {
+      "ankle_basis_error": 0.0,
+      "arm_basis_error": 0.0,
+      "arm_delta_m": 0.0,
+      "clip": "run",
+      "feet": [
+        {
+          "min_y_mm": 166.385412216187,
+          "samples": 636,
+          "source_min_y_mm": 166.385412216187
+        },
+        {
+          "min_y_mm": 29.3398797512054,
+          "samples": 636,
+          "source_min_y_mm": 29.3398797512054
+        }
+      ],
+      "fraction": 0.31,
+      "length_error_m": 0.0,
+      "lift_m": [
+        0.0,
+        0.0
+      ],
+      "lod": 1
+    },
+    {
+      "ankle_basis_error": 0.000000108482090865891,
+      "arm_basis_error": 0.0,
+      "arm_delta_m": 0.0,
+      "clip": "crouchrun",
+      "feet": [
+        {
+          "min_y_mm": 2.55861878395081,
+          "samples": 636,
+          "source_min_y_mm": 2.55861878395081
+        },
+        {
+          "min_y_mm": 1.6002357006073,
+          "samples": 636,
+          "source_min_y_mm": -45.6235110759735
+        }
+      ],
+      "fraction": 0.54,
+      "length_error_m": 0.000000119209289550781,
+      "lift_m": [
+        0.0,
+        0.0472237467765808
+      ],
+      "lod": 1
+    },
+    {
+      "ankle_basis_error": 0.000000200474616462998,
+      "arm_basis_error": 0.0,
+      "arm_delta_m": 0.0,
+      "clip": "ref_aim_carbine",
+      "feet": [
+        {
+          "min_y_mm": 2.21385061740875,
+          "samples": 636,
+          "source_min_y_mm": 39.559543132782
+        },
+        {
+          "min_y_mm": 1.88642740249634,
+          "samples": 636,
+          "source_min_y_mm": 39.7902131080627
+        }
+      ],
+      "fraction": 0.48,
+      "length_error_m": 0.0000000298023223876953,
+      "lift_m": [
+        -0.0373457074165344,
+        -0.0379037857055664
+      ],
+      "lod": 1
+    },
+    {
+      "ankle_basis_error": 0.000000200474616462998,
+      "arm_basis_error": 0.0,
+      "arm_delta_m": 0.0,
+      "clip": "ref_shoot_carbine",
+      "feet": [
+        {
+          "min_y_mm": 2.21385061740875,
+          "samples": 636,
+          "source_min_y_mm": 39.559543132782
+        },
+        {
+          "min_y_mm": 1.88642740249634,
+          "samples": 636,
+          "source_min_y_mm": 39.7902131080627
+        }
+      ],
+      "fraction": 0.25,
+      "length_error_m": 0.0000000298023223876953,
+      "lift_m": [
+        -0.0373457074165344,
+        -0.0379037857055664
+      ],
+      "lod": 1
+    },
+    {
+      "ankle_basis_error": 0.000000200474616462998,
+      "arm_basis_error": 0.0,
+      "arm_delta_m": 0.0,
+      "clip": "ref_reload_carbine",
+      "feet": [
+        {
+          "min_y_mm": 2.21385061740875,
+          "samples": 636,
+          "source_min_y_mm": 39.559543132782
+        },
+        {
+          "min_y_mm": 1.88642740249634,
+          "samples": 636,
+          "source_min_y_mm": 39.7902131080627
+        }
+      ],
+      "fraction": 0.48,
+      "length_error_m": 0.0000000298023223876953,
+      "lift_m": [
+        -0.0373457074165344,
+        -0.0379037857055664
+      ],
+      "lod": 1
+    },
+    {
+      "ankle_basis_error": 0.000000178813934326172,
+      "arm_basis_error": 0.0,
+      "arm_delta_m": 0.0,
+      "clip": "crouch_idle",
+      "feet": [
+        {
+          "min_y_mm": 1.3580322265625,
+          "samples": 180,
+          "source_min_y_mm": -40.7912880182266
+        },
+        {
+          "min_y_mm": 2.51838564872742,
+          "samples": 180,
+          "source_min_y_mm": -11.2094581127167
+        }
+      ],
+      "fraction": 0.3,
+      "length_error_m": 0.0000000596046447753906,
+      "lift_m": [
+        0.0421493053436279,
+        0.0137278735637665
+      ],
+      "lod": 2
+    },
+    {
+      "ankle_basis_error": 0.0000000856006536764653,
+      "arm_basis_error": 0.0,
+      "arm_delta_m": 0.0,
+      "clip": "walk",
+      "feet": [
+        {
+          "min_y_mm": 50.3977537155151,
+          "samples": 180,
+          "source_min_y_mm": 50.3977537155151
+        },
+        {
+          "min_y_mm": 2.34019756317139,
+          "samples": 180,
+          "source_min_y_mm": -23.4822034835815
+        }
+      ],
+      "fraction": 0.05,
+      "length_error_m": 0.0000000298023223876953,
+      "lift_m": [
+        0.0,
+        0.0258224010467529
+      ],
+      "lod": 2
+    },
+    {
+      "ankle_basis_error": 0.000000143701598176449,
+      "arm_basis_error": 0.0,
+      "arm_delta_m": 0.0,
+      "clip": "walk",
+      "feet": [
+        {
+          "min_y_mm": 1.60551071166992,
+          "samples": 180,
+          "source_min_y_mm": -17.8343206644058
+        },
+        {
+          "min_y_mm": 1.99571251869202,
+          "samples": 180,
+          "source_min_y_mm": -24.2185294628143
+        }
+      ],
+      "fraction": 0.24,
+      "length_error_m": 0.0000000894069671630859,
+      "lift_m": [
+        0.0194398164749146,
+        0.0262142419815063
+      ],
+      "lod": 2
+    },
+    {
+      "ankle_basis_error": 0.000000178813934326172,
+      "arm_basis_error": 0.0,
+      "arm_delta_m": 0.0,
+      "clip": "walk",
+      "feet": [
+        {
+          "min_y_mm": 3.34300100803375,
+          "samples": 180,
+          "source_min_y_mm": -24.5142728090286
+        },
+        {
+          "min_y_mm": 49.0390658378601,
+          "samples": 180,
+          "source_min_y_mm": 49.0390658378601
+        }
+      ],
+      "fraction": 0.5,
+      "length_error_m": 0.000000119209289550781,
+      "lift_m": [
+        0.0278573036193848,
+        0.0
+      ],
+      "lod": 2
+    },
+    {
+      "ankle_basis_error": 0.00000012287812012346,
+      "arm_basis_error": 0.0,
+      "arm_delta_m": 0.0,
+      "clip": "walk",
+      "feet": [
+        {
+          "min_y_mm": 2.36406922340393,
+          "samples": 180,
+          "source_min_y_mm": -34.2292934656143
+        },
+        {
+          "min_y_mm": 1.60877406597137,
+          "samples": 180,
+          "source_min_y_mm": -14.5477205514908
+        }
+      ],
+      "fraction": 0.75,
+      "length_error_m": 0.0000000894069671630859,
+      "lift_m": [
+        0.0365933179855347,
+        0.0161564946174622
+      ],
+      "lod": 2
+    },
+    {
+      "ankle_basis_error": 0.0,
+      "arm_basis_error": 0.0,
+      "arm_delta_m": 0.0,
+      "clip": "run",
+      "feet": [
+        {
+          "min_y_mm": 166.385412216187,
+          "samples": 180,
+          "source_min_y_mm": 166.385412216187
+        },
+        {
+          "min_y_mm": 29.3405055999756,
+          "samples": 180,
+          "source_min_y_mm": 29.3405055999756
+        }
+      ],
+      "fraction": 0.31,
+      "length_error_m": 0.0,
+      "lift_m": [
+        0.0,
+        0.0
+      ],
+      "lod": 2
+    },
+    {
+      "ankle_basis_error": 0.000000108482090865891,
+      "arm_basis_error": 0.0,
+      "arm_delta_m": 0.0,
+      "clip": "crouchrun",
+      "feet": [
+        {
+          "min_y_mm": 2.70219147205353,
+          "samples": 180,
+          "source_min_y_mm": 2.70219147205353
+        },
+        {
+          "min_y_mm": 2.59433686733246,
+          "samples": 180,
+          "source_min_y_mm": -44.6294248104095
+        }
+      ],
+      "fraction": 0.54,
+      "length_error_m": 0.000000119209289550781,
+      "lift_m": [
+        0.0,
+        0.0472237467765808
+      ],
+      "lod": 2
+    },
+    {
+      "ankle_basis_error": 0.000000200474616462998,
+      "arm_basis_error": 0.0,
+      "arm_delta_m": 0.0,
+      "clip": "ref_aim_carbine",
+      "feet": [
+        {
+          "min_y_mm": 3.16107273101807,
+          "samples": 180,
+          "source_min_y_mm": 40.5067503452301
+        },
+        {
+          "min_y_mm": 2.6843398809433,
+          "samples": 180,
+          "source_min_y_mm": 40.5881255865097
+        }
+      ],
+      "fraction": 0.48,
+      "length_error_m": 0.0000000298023223876953,
+      "lift_m": [
+        -0.0373457074165344,
+        -0.0379037857055664
+      ],
+      "lod": 2
+    },
+    {
+      "ankle_basis_error": 0.000000200474616462998,
+      "arm_basis_error": 0.0,
+      "arm_delta_m": 0.0,
+      "clip": "ref_shoot_carbine",
+      "feet": [
+        {
+          "min_y_mm": 3.16107273101807,
+          "samples": 180,
+          "source_min_y_mm": 40.5067503452301
+        },
+        {
+          "min_y_mm": 2.6843398809433,
+          "samples": 180,
+          "source_min_y_mm": 40.5881255865097
+        }
+      ],
+      "fraction": 0.25,
+      "length_error_m": 0.0000000298023223876953,
+      "lift_m": [
+        -0.0373457074165344,
+        -0.0379037857055664
+      ],
+      "lod": 2
+    },
+    {
+      "ankle_basis_error": 0.000000200474616462998,
+      "arm_basis_error": 0.0,
+      "arm_delta_m": 0.0,
+      "clip": "ref_reload_carbine",
+      "feet": [
+        {
+          "min_y_mm": 3.16107273101807,
+          "samples": 180,
+          "source_min_y_mm": 40.5067503452301
+        },
+        {
+          "min_y_mm": 2.6843398809433,
+          "samples": 180,
+          "source_min_y_mm": 40.5881255865097
+        }
+      ],
+      "fraction": 0.48,
+      "length_error_m": 0.0000000298023223876953,
+      "lift_m": [
+        -0.0373457074165344,
+        -0.0379037857055664
+      ],
+      "lod": 2
+    }
+  ]
+}

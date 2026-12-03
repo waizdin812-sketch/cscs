@@ -1,0 +1,86 @@
+{
+  "screen": {
+    "帽徽与帽檐": {
+      "rect_xyxy": [
+        864,
+        10,
+        1056,
+        117
+      ],
+      "mean_abs_rgb_0_255": 0.335,
+      "percent_pixels_any_channel_diff_12_plus": 0.389
+    },
+    "双眼与眼睑": {
+      "rect_xyxy": [
+        912,
+        91,
+        1010,
+        145
+      ],
+      "mean_abs_rgb_0_255": 0.23,
+      "percent_pixels_any_channel_diff_12_plus": 0.491
+    },
+    "脐窝与腹部": {
+      "rect_xyxy": [
+        891,
+        340,
+        1029,
+        415
+      ],
+      "mean_abs_rgb_0_255": 0.501,
+      "percent_pixels_any_channel_diff_12_plus": 1.304
+    },
+    "右手与指尖": {
+      "rect_xyxy": [
+        674,
+        423,
+        780,
+        561
+      ],
+      "mean_abs_rgb_0_255": 0.361,
+      "percent_pixels_any_channel_diff_12_plus": 0.656
+    }
+  },
+  "close": {
+    "帽徽与织纹": {
+      "rect_xyxy": [
+        335,
+        340,
+        855,
+        660
+      ],
+      "mean_abs_rgb_0_255": 1.121,
+      "percent_pixels_any_channel_diff_12_plus": 0.694
+    },
+    "眼睑与眼珠": {
+      "rect_xyxy": [
+        585,
+        312,
+        1105,
+        632
+      ],
+      "mean_abs_rgb_0_255": 0.504,
+      "percent_pixels_any_channel_diff_12_plus": 0.925
+    },
+    "脐窝": {
+      "rect_xyxy": [
+        340,
+        413,
+        860,
+        733
+      ],
+      "mean_abs_rgb_0_255": 0.129,
+      "percent_pixels_any_channel_diff_12_plus": 0.0
+    },
+    "手指与指甲": {
+      "rect_xyxy": [
+        320,
+        655,
+        840,
+        975
+      ],
+      "mean_abs_rgb_0_255": 0.555,
+      "percent_pixels_any_channel_diff_12_plus": 1.14
+    }
+  }
+}

@@ -1,0 +1,162 @@
+{
+  "Lwalk0.25": {
+    "joint_angle": 39.04515316049047,
+    "bind_arc40_90_mm": [
+      40.49,
+      91.44
+    ],
+    "pose_arc40_90_mm": [
+      40.49,
+      96.59
+    ],
+    "arc_ratio": [
+      1.0,
+      1.056
+    ],
+    "front_reach_from_pivot_mm": 28.37,
+    "femur_tibia_delta_mm": [
+      5e-05,
+      -6e-05
+    ]
+  },
+  "Lcrouch_idle0.5": {
+    "joint_angle": 115.93904527531222,
+    "bind_arc40_90_mm": [
+      40.49,
+      91.44
+    ],
+    "pose_arc40_90_mm": [
+      39.55,
+      99.01
+    ],
+    "arc_ratio": [
+      0.977,
+      1.083
+    ],
+    "front_reach_from_pivot_mm": 17.72,
+    "femur_tibia_delta_mm": [
+      5e-05,
+      -6e-05
+    ]
+  },
+  "Ljump0.3666667": {
+    "joint_angle": 122.9847224637149,
+    "bind_arc40_90_mm": [
+      40.49,
+      91.44
+    ],
+    "pose_arc40_90_mm": [
+      39.54,
+      102.9
+    ],
+    "arc_ratio": [
+      0.977,
+      1.125
+    ],
+    "front_reach_from_pivot_mm": 19.31,
+    "femur_tibia_delta_mm": [
+      5e-05,
+      -6e-05
+    ]
+  },
+  "Ljump0.6": {
+    "joint_angle": 39.449276557249256,
+    "bind_arc40_90_mm": [
+      40.49,
+      91.44
+    ],
+    "pose_arc40_90_mm": [
+      40.49,
+      96.62
+    ],
+    "arc_ratio": [
+      1.0,
+      1.057
+    ],
+    "front_reach_from_pivot_mm": 28.3,
+    "femur_tibia_delta_mm": [
+      5e-05,
+      -6e-05
+    ]
+  },
+  "Rwalk0.25": {
+    "joint_angle": 37.137281064450214,
+    "bind_arc40_90_mm": [
+      40.8,
+      91.8
+    ],
+    "pose_arc40_90_mm": [
+      40.8,
+      96.72
+    ],
+    "arc_ratio": [
+      1.0,
+      1.054
+    ],
+    "front_reach_from_pivot_mm": 28.33,
+    "femur_tibia_delta_mm": [
+      1e-05,
+      0.0
+    ]
+  },
+  "Rcrouch_idle0.5": {
+    "joint_angle": 95.51691258468612,
+    "bind_arc40_90_mm": [
+      40.8,
+      91.8
+    ],
+    "pose_arc40_90_mm": [
+      40.2,
+      99.06
+    ],
+    "arc_ratio": [
+      0.985,
+      1.079
+    ],
+    "front_reach_from_pivot_mm": 19.12,
+    "femur_tibia_delta_mm": [
+      1e-05,
+      0.0
+    ]
+  },
+  "Rjump0.3666667": {
+    "joint_angle": 93.83528528932739,
+    "bind_arc40_90_mm": [
+      40.8,
+      91.8
+    ],
+    "pose_arc40_90_mm": [
+      40.23,
+      99.07
+    ],
+    "arc_ratio": [
+      0.986,
+      1.079
+    ],
+    "front_reach_from_pivot_mm": 19.34,
+    "femur_tibia_delta_mm": [
+      1e-05,
+      0.0
+    ]
+  },
+  "Rjump0.6": {
+    "joint_angle": 139.03964157741922,
+    "bind_arc40_90_mm": [
+      40.8,
+      91.8
+    ],
+    "pose_arc40_90_mm": [
+      39.72,
+      110.21
+    ],
+    "arc_ratio": [
+      0.973,
+      1.2
+    ],
+    "front_reach_from_pivot_mm": 18.41,
+    "femur_tibia_delta_mm": [
+      1e-05,
+      0.0
+    ]
+  }
+}

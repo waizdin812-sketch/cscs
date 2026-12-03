@@ -1,0 +1,460 @@
+{
+  "master_sha256": "c2c0220d4302b997af57c5728fab33b63618acd29f9fb21f5cb3f9e0aab7a797",
+  "frames": {
+    "walk/00": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/01": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/02": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/03": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/04": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/05": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/06": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/07": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/08": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/09": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/10": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/11": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/12": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/13": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/14": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/15": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/16": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/17": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/18": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/19": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/20": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/21": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/22": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/23": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/24": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/25": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/26": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/27": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/28": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/29": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/30": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/31": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/32": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/33": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/34": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/35": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/36": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/37": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/38": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/39": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/40": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/41": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/42": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/43": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/44": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/45": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/46": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/47": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/48": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/49": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/50": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/51": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/52": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/53": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/54": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/55": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/56": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/57": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/58": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/59": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/60": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/61": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/62": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "walk/63": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    },
+    "crouch_idle/00": {
+      "outer_panel_crossings": 0,
+      "folded_cuff_crossings": 0,
+      "outer_lip_crossings": 0,
+      "outer_band_crossings": 0,
+      "inner_return_crossings": 0
+    }
+  }
+}
