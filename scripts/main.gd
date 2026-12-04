@@ -213,6 +213,9 @@ var map_brushes: Array[StaticBody3D] = []
 var ladders: Array[AABB] = []
 
 func _load_map() -> void:
+	if map_id == "foundry":
+		_load_foundry()
+		return
 	var map_scene := load(map_asset(".glb")) as PackedScene
 	if map_scene == null:
 		push_error("无法载入地图场景: " + map_id)
@@ -272,6 +275,35 @@ func _load_map() -> void:
 		add_child(map_body)
 	else:
 		push_error("地图没有可用三角面，无法生成碰撞")
+
+
+func _load_foundry() -> void:
+	map_brushes.clear()
+	ladders.clear()
+	var scene := load(map_asset("/district.gltf")) as PackedScene
+	if scene == null:
+		push_error("无法载入铸造街区")
+		return
+	var district := scene.instantiate()
+	for node in district.find_children("*", "MeshInstance3D", true, false):
+		var mesh := (node as MeshInstance3D).mesh
+		for surface in mesh.get_surface_count():
+			var material := mesh.surface_get_material(surface) as BaseMaterial3D
+			if material:
+				material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	district.name = "OriginalMap"
+	add_child(district)
+	var body := StaticBody3D.new()
+	body.name = "MapCollision"
+	add_child(body)
+	var boxes: Array = JSON.parse_string(FileAccess.get_file_as_string(map_asset("_collision.json")))
+	for box: Array in boxes:
+		var shape := BoxShape3D.new()
+		shape.size = Vector3(box[3], box[4], box[5])
+		var collider := CollisionShape3D.new()
+		collider.shape = shape
+		collider.position = Vector3(box[0], box[1], box[2])
+		body.add_child(collider)
 
 
 func _collect_collision_faces(node: Node, faces: PackedVector3Array) -> void:

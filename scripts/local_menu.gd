@@ -124,7 +124,7 @@ func lobby() -> void:
 		music_started = true
 	var arenas := []
 	for id in Arenas.MAPS:
-		if mode in Arenas.MAPS[id].modes and (stage >= 10 or id in ["cf_dust","de_dust2"]): arenas.append(id)
+		if stage >= int(Arenas.MAPS[id].get("min_stage", 0)) and mode in Arenas.MAPS[id].modes and (stage >= 10 or id in ["cf_dust","de_dust2"]): arenas.append(id)
 	if not arena in arenas: arena = arenas[0]
 	screen = "lobby"
 	reset()

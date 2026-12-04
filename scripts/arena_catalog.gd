@@ -6,4 +6,5 @@ const MAPS := {
 	"de_inferno": {"modes":["objective"], "sky":"green"},
 	"de_nuke": {"modes":["objective"], "sky":"desert"},
 	"zm_abyss": {"modes":["infection"], "sky":"desert", "timeout":"infected"},
+	"foundry": {"modes":["objective","infection","duel"], "min_stage":11, "timeout":"human"},
 }
