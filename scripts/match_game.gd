@@ -140,6 +140,9 @@ func _read_arena() -> void:
 
 func _switch_arena(id: String) -> void:
 	if id == map_id: return
+	if is_instance_valid(foundry_weather): foundry_weather.stop()
+	foundry_weather = null
+	foundry_architecture = null
 	for node_name in ["OriginalMap", "MapCollision"]:
 		var part := get_node(node_name)
 		remove_child(part)
@@ -170,6 +173,8 @@ func _apply_stage() -> void:
 		menu.modes = ["duel","objective"]
 
 func return_lobby() -> void:
+	if is_instance_valid(foundry_weather): foundry_weather.stop()
+	if is_instance_valid(foundry_architecture): foundry_architecture.urban.traffic.set_running(false)
 	for sound in get_tree().get_nodes_in_group("arena_ambience"): sound.stop()
 	clear_round_objects()
 	for body in state_by_body:
@@ -232,6 +237,8 @@ func start_match(selected_mode: String, id: String) -> void:
 	if phase != "lobby" or not selected_mode in menu.modes or not catalog.roles.has(id):
 		return
 	_switch_arena(menu.arena if stage.to_int() >= 8 else "cf_dust")
+	if is_instance_valid(foundry_weather): foundry_weather.start_random()
+	if is_instance_valid(foundry_architecture): foundry_architecture.urban.traffic.set_running(true)
 	if map_id == "cf_dust" and menu.stage >= 11:
 		preload("res://scripts/dust_detail.gd").apply(get_node("OriginalMap"), menu.detailed_hands)
 	for sound in get_tree().get_nodes_in_group("arena_ambience"): sound.play()
@@ -270,6 +277,7 @@ func start_match(selected_mode: String, id: String) -> void:
 	start_round()
 
 func start_round() -> void:
+	if is_instance_valid(foundry_architecture): foundry_architecture.reset_doors()
 	for brush in map_brushes: brush.reset_brush()
 	clear_round_objects()
 	round_number += 1
@@ -646,7 +654,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.keycode in [KEY_F,KEY_G] and bio.enabled() and local.infected:
 			bio.use_skill(player)
 		elif event.keycode == KEY_E:
-			_pickup(player)
+			if not is_instance_valid(foundry_architecture) or not foundry_architecture.use_door(camera):
+				_pickup(player)
 		elif event.keycode == KEY_N and local.night_vision and not local.infected:
 			night_enabled = not night_enabled
 		elif event.keycode == KEY_V:

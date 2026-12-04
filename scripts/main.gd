@@ -160,6 +160,7 @@ func _setup_environment() -> void:
 	viewport.scaling_3d_scale = 1.20
 
 	var environment := WorldEnvironment.new()
+	environment.name = "WorldLighting"
 	var environment_data := Environment.new()
 	environment_data.background_mode = Environment.BG_SKY
 	var atmosphere := ProceduralSkyMaterial.new()
@@ -182,6 +183,7 @@ func _setup_environment() -> void:
 	environment.environment = environment_data
 	add_child(environment)
 	var sun := DirectionalLight3D.new()
+	sun.name = "Daylight"
 	sun.basis = Basis.looking_at(-SUN_DIRECTION, Vector3.UP)
 	sun.light_color = Color("#f2f3f2")
 	sun.light_energy = 0.47
@@ -209,6 +211,10 @@ func _setup_environment() -> void:
 	add_child(contact_pass)
 
 
+const FoundryArchitecture := preload("res://scripts/foundry/architecture.gd")
+const FoundryWeather := preload("res://scripts/foundry/weather.gd")
+var foundry_architecture: FoundryArchitecture
+var foundry_weather: FoundryWeather
 var map_brushes: Array[StaticBody3D] = []
 var ladders: Array[AABB] = []
 
@@ -304,6 +310,15 @@ func _load_foundry() -> void:
 		collider.shape = shape
 		collider.position = Vector3(box[0], box[1], box[2])
 		body.add_child(collider)
+
+	foundry_architecture = FoundryArchitecture.new()
+	foundry_architecture.name = "FoundryArchitecture"
+	district.add_child(foundry_architecture)
+	foundry_architecture.build(district, body)
+	foundry_weather = FoundryWeather.new()
+	foundry_weather.name = "FoundryWeather"
+	district.add_child(foundry_weather)
+	foundry_weather.setup(self, district, foundry_architecture)
 
 
 func _collect_collision_faces(node: Node, faces: PackedVector3Array) -> void:
