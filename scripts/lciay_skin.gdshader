@@ -1,0 +1,38 @@
+shader_type spatial;
+render_mode cull_back;
+
+uniform sampler2D skin_color : source_color, filter_linear_mipmap_anisotropic;
+uniform sampler2D skin_detail : hint_normal, filter_linear_mipmap_anisotropic;
+uniform sampler2D skin_properties : filter_linear_mipmap_anisotropic;
+
+void fragment() {
+	ALBEDO = texture(skin_color, UV).rgb;
+	NORMAL_MAP = texture(skin_detail, UV).rgb;
+	NORMAL_MAP_DEPTH = 0.84;
+	ROUGHNESS = texture(skin_properties, UV).g;
+	METALLIC = 0.0;
+}
+
+void light() {
+	float nl = dot(NORMAL, LIGHT);
+	float light_side = max(nl, 0.0);
+	vec3 spread = vec3(.215, .175, .15);
+	vec3 wrapped = .5 * (sqrt(vec3(nl * nl) + spread * spread) + nl);
+	wrapped /= .5 * (sqrt(vec3(1.0) + spread * spread) + vec3(1.0));
+	DIFFUSE_LIGHT += wrapped * (LIGHT_COLOR * ATTENUATION / PI);
+
+	float nv = max(dot(NORMAL, VIEW), 0.002);
+	vec3 halfway = VIEW + LIGHT;
+	halfway /= max(length(halfway), 0.001);
+	float nh = max(dot(NORMAL, halfway), 0.0);
+	float vh = max(dot(VIEW, halfway), 0.0);
+	float a = max(ROUGHNESS * ROUGHNESS, .18);
+	float square = a * a;
+	float d = nh * nh * (square - 1.0) + 1.0;
+	float distribution = square / max(PI * d * d, .001);
+	float coverage = 0.5 / max(
+		light_side * sqrt(nv * nv * (1.0 - square) + square) +
+		nv * sqrt(light_side * light_side * (1.0 - square) + square), .001);
+	float fresnel = .033 + .967 * pow(1.0 - vh, 5.0);
+	SPECULAR_LIGHT += LIGHT_COLOR * (ATTENUATION * light_side * distribution * coverage * fresnel * SPECULAR_AMOUNT);
+}

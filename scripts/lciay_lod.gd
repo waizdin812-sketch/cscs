@@ -5,9 +5,12 @@ const NEAR_PLAY := 3
 const MESHES := ["", "res://assets/hd/lciay_mid_mesh.res", "res://assets/hd/lciay_far_mesh.res", "res://assets/hd/lciay_near_mesh.res"]
 const HAND_MODELS := ["res://assets/hd/gsg9_hands.glb", "res://assets/hd/jennifer_hands.glb"]
 const LABELS := ["near", "mid", "far"]
+const SKIN_SHADER := preload("res://scripts/lciay_skin.gdshader")
+const PROTECTED_PARTS := ["Skin", "Uniform", "Footwear"]
 static var resources := {}
 static var pending := {}
 static var materials := {}
+static var inspection_meshes := {}
 var parts: Array[MeshInstance3D] = []
 var batch: MeshInstance3D
 var character_root: Node3D
@@ -55,6 +58,8 @@ static func attach(character: Node3D, path: String) -> void:
 	controller.character_root = character
 	controller.body_origin = character.get_parent() if character.get_parent() is CharacterBody3D else character
 	for part: MeshInstance3D in meshes:
+		if part.name in PROTECTED_PARTS:
+			part.mesh = inspection_mesh(part)
 		controller.parts.append(part)
 		for surface in part.mesh.get_surface_count():
 			var material: Material = part.mesh.surface_get_material(surface)
@@ -70,6 +75,30 @@ static func attach(character: Node3D, path: String) -> void:
 	controller.batch.layers = anchor.layers
 	character.add_child(controller)
 	preload("res://scripts/lciay_floor_ik.gd").attach(character)
+
+static func inspection_mesh(part: MeshInstance3D) -> ArrayMesh:
+	var source := part.mesh as ArrayMesh
+	if inspection_meshes.has(source):
+		return inspection_meshes[source]
+	var mesh := source.duplicate() as ArrayMesh
+	var records: Array = mesh.get("_surfaces")
+	for record: Dictionary in records:
+		record.erase("lods")
+	mesh.set("_surfaces", records)
+	if part.name == "Skin" or part.name == "Footwear":
+		for index in mesh.get_surface_count():
+			var standard := mesh.surface_get_material(index) as StandardMaterial3D
+			if standard == null:
+				continue
+			var skin := ShaderMaterial.new()
+			skin.resource_name = standard.resource_name
+			skin.shader = SKIN_SHADER
+			skin.set_shader_parameter("skin_color", standard.albedo_texture)
+			skin.set_shader_parameter("skin_detail", standard.normal_texture)
+			skin.set_shader_parameter("skin_properties", standard.roughness_texture)
+			mesh.surface_set_material(index, skin)
+	inspection_meshes[source] = mesh
+	return mesh
 
 func _process(delta: float) -> void:
 	until_check -= delta

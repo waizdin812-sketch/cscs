@@ -171,21 +171,80 @@ func bake(character: Node3D, compact: bool) -> ArrayMesh:
 func _initialize() -> void:
 	call_deferred("run")
 
+func part(character: Node3D, name_: String) -> MeshInstance3D:
+	return character.find_child(name_, true, false) as MeshInstance3D
+
+func fixed_indices(source: ArrayMesh, error: float) -> ArrayMesh:
+	var copy := source.duplicate() as ArrayMesh
+	var records: Array = copy.get("_surfaces")
+	for record: Dictionary in records:
+		var lods: Array = record.get("lods", [])
+		for cursor in range(0, lods.size(), 2):
+			if float(lods[cursor]) > error:
+				break
+			var indices: PackedByteArray = lods[cursor + 1]
+			record.index_data = indices
+			record.index_count = indices.size() / (4 if record.vertex_count > 65535 else 2)
+		record.erase("lods")
+	copy.set("_surfaces", records)
+	return copy
+
+func use_part(target: MeshInstance3D, source: MeshInstance3D, material_source: MeshInstance3D, error: float) -> bool:
+	if not same_bind(target.skin, source.skin) or not target.transform.is_equal_approx(source.transform):
+		push_error("Lciay distance asset uses a different bind space: " + str(target.name))
+		return false
+	var replacement := fixed_indices(source.mesh as ArrayMesh, error)
+	if replacement.get_surface_count() != material_source.mesh.get_surface_count():
+		push_error("Lciay distance asset has incompatible surface count: " + str(target.name))
+		return false
+	for surface in replacement.get_surface_count():
+		replacement.surface_set_material(surface, material_source.mesh.surface_get_material(surface))
+	target.mesh = replacement
+	return true
+
 func run() -> void:
-	for level in ["near", "mid", "far"]:
+	var folder := "res://assets/hd"
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--destination="):
+			folder = arg.trim_prefix("--destination=")
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder))
+	var inspection := (load("res://assets/hd/lciay_full_near.glb") as PackedScene).instantiate() as Node3D
+	var middle := (load("res://assets/hd/lciay_full_mid.glb") as PackedScene).instantiate() as Node3D
+	root.add_child(inspection)
+	root.add_child(middle)
+	var garment := part(inspection, "Uniform")
+	var skin := part(inspection, "Skin")
+	var shoes := part(inspection, "Footwear")
+	var garment_error := {"near": .006, "mid": .022, "far": .075}
+	for level: String in ["near", "mid", "far"]:
 		var path := "res://assets/hd/lciay_full_" + str(level) + ".glb"
 		var character := (load(path) as PackedScene).instantiate() as Node3D
 		root.add_child(character)
-		var mesh := bake(character, level == "near")
+		# Keep the authored knee cage. Generic reductions across differently
+		# weighted rings can open long triangles when the knee flexes.
+		var skin_source := part(middle if level == "near" else character, "Skin")
+		if not (
+			use_part(part(character, "Skin"), skin_source, skin, 0.0)
+			and use_part(part(character, "Footwear"), part(character, "Footwear"), shoes, 0.0)
+			and use_part(part(character, "Uniform"), garment, garment, garment_error[level])
+		):
+			quit(1)
+			return
+		var mesh := bake(character, true)
 		character.free()
 		if mesh == null:
 			quit(1)
 			return
-		var destination := "res://assets/hd/lciay_" + str(level) + "_mesh.res"
+		var destination := folder.path_join("lciay_" + level + "_mesh.res")
 		var result := ResourceSaver.save(mesh, destination, ResourceSaver.FLAG_COMPRESS)
 		if result != OK:
 			push_error("Saving " + destination + " failed: " + error_string(result))
 			quit(1)
 			return
-		print(destination, " ", mesh.get_surface_count(), " surfaces, ", mesh.get_meta("parts").size(), " parts")
+		var triangles := 0
+		for surface in mesh.get_surface_count():
+			triangles += mesh.surface_get_array_index_len(surface) / 3
+		print(destination, " ", triangles, " triangles, ", mesh.get_surface_count(), " surfaces")
+	inspection.free()
+	middle.free()
 	quit()
