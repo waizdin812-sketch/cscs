@@ -54,6 +54,17 @@ var muzzle_models: Dictionary
 var effects: Array[Dictionary] = []
 var flash_overlay := ColorRect.new()
 var rng := RandomNumberGenerator.new()
+var queued_empty_reload := ""
+var death_time := 0.0
+var watched_bot: CharacterBody3D
+var watched_weapon := ""
+var watched_animation := -1
+var bot_assignments := {}
+var bot_objective_worker: CharacterBody3D
+
+func _uses_calibrated_gait() -> bool:
+	return stage.to_int() >= 12
+
 
 func _is_practice() -> bool:
 	return false
@@ -200,6 +211,11 @@ func return_lobby() -> void:
 	_set_alive_collision(player, true)
 
 func clear_round_objects() -> void:
+	bot_assignments.clear()
+	bot_objective_worker = null
+	_clear_death_view()
+	hud.damage_time = 0.0
+	queued_empty_reload = ""
 	bio.reset()
 	weapon_audio.stop()
 	for sound in get_tree().get_nodes_in_group("match_one_shots"):
@@ -241,6 +257,8 @@ func start_match(selected_mode: String, id: String) -> void:
 	if is_instance_valid(foundry_architecture): foundry_architecture.urban.traffic.set_running(true)
 	if map_id == "cf_dust" and menu.stage >= 11:
 		preload("res://scripts/dust_detail.gd").apply(get_node("OriginalMap"), menu.detailed_hands)
+	if map_id == "de_dust2" and menu.stage >= 11:
+		preload("res://scripts/dust2_detail.gd").apply(get_node("OriginalMap"), menu.detailed_hands)
 	for sound in get_tree().get_nodes_in_group("arena_ambience"): sound.play()
 	mode = selected_mode
 	if menu.music: menu.music.stop()
@@ -319,12 +337,15 @@ func start_round() -> void:
 			camera.rotation.x = 0
 			recoil_angle = 0
 			applied_recoil = 0
+			_reset_gait()
 			_set_camera_mode(false)
 			_load_role_character()
 			_refresh_weapon()
 	if mode == "objective":
 		var ts: Array = state_by_body.keys().filter(func(body): return state_by_body[body].team == "T")
 		_give_device(ts[(round_number-1)%ts.size()])
+	if stage.to_int() >= 12:
+		_assign_bot_routes()
 	_update_hud()
 
 func _bot_buy(body: CharacterBody3D) -> void:
@@ -390,34 +411,45 @@ func _character_path() -> String:
 		return super._character_path()
 	return _role_mesh(local)
 
+func _viewed_fighter() -> Fighter:
+	return state_by_body.get(watched_bot, local) if is_instance_valid(watched_bot) else local
+
+func _fighter_shield(fighter: Fighter) -> bool:
+	return fighter != null and fighter.shield and not fighter.infected and fighter.active in ["usp","glock18","p228","deagle","fiveseven"]
+
 func _paired_shield() -> bool:
-	return local != null and local.shield and not local.infected and local.active in ["usp","glock18","p228","deagle","fiveseven"]
+	return _fighter_shield(local)
 
 func _current_model_path() -> String:
-	if local != null and menu.stage >= 11 and menu.detailed_hands and not local.infected and local.active == "m4a1":
-		return "res://assets/hd/view/m4a1_%d.glb" % int(_appearance(local).hand)
+	var fighter := _viewed_fighter()
+	if fighter != null and menu.stage >= 11 and menu.detailed_hands and not fighter.infected and fighter.active == "m4a1":
+		return "res://assets/hd/view/m4a1_%d.glb" % int(_appearance(fighter).hand)
 	return _studio_model_path()
 
 func _studio_model_path() -> String:
-	if local == null:
+	var fighter := _viewed_fighter()
+	if fighter == null:
 		return super._current_model_path()
-	if local.infected:
-		return bio.hands(local).view if bio.enabled() else catalog.infected.view
-	if _paired_shield(): return "res://assets/equipment/v_shield_%s.glb" % local.active
-	return local.definition().view[str(int(_appearance(local).hand))]
+	if fighter.infected:
+		return bio.hands(fighter).view if bio.enabled() else catalog.infected.view
+	if _fighter_shield(fighter): return "res://assets/equipment/v_shield_%s.glb" % fighter.active
+	return fighter.definition().view[str(int(_appearance(fighter).hand))]
 
 func _idle_clip() -> String:
-	if local == null:
+	var fighter := _viewed_fighter()
+	if fighter == null:
 		return super._idle_clip()
-	if local.spun_up and local.definition().special == "spin": return str(_clips().get("change","idle"))
-	return str(_clips().get("silenced_idle" if local.suppressed else "idle","idle"))
+	if fighter.spun_up and fighter.definition().special == "spin": return str(_clips().get("change","idle"))
+	return str(_clips().get("silenced_idle" if fighter.suppressed else "idle","idle"))
 
 func _clips() -> Dictionary:
-	if _paired_shield(): return {"idle":"shield_idle" if local.shield_up else "idle1","shoot":"shoot1","draw":"draw","reload":"reload"}
-	if bio.enabled() and local.infected: return bio.hands(local).view_animations
-	return catalog.infected.get("view_animations",local.definition().animations) if local.infected else local.definition().animations
+	var fighter := _viewed_fighter()
+	if _fighter_shield(fighter): return {"idle":"shield_idle" if fighter.shield_up else "idle1","shoot":"shoot1","draw":"draw","reload":"reload"}
+	if bio.enabled() and fighter.infected: return bio.hands(fighter).view_animations
+	return catalog.infected.get("view_animations",fighter.definition().animations) if fighter.infected else fighter.definition().animations
 
 func _refresh_weapon() -> void:
+	queued_empty_reload = ""
 	weapon = local.active
 	_equip_current_weapon(str(_clips().get("draw",_idle_clip())))
 	_attach_studio_events()
@@ -739,23 +771,28 @@ func _physics_process(delta: float) -> void:
 	if local.definition().special == "shell_reload" and shell_count < local.clips[local.active]:
 		_play_viewmodel_animation(_clips().get("reload" if local.reloading else "reload_end","reload"))
 	_tick_effects(delta)
+	hud.tick_damage(delta)
 	if local.hp > 0:
+		if is_instance_valid(watched_bot) or death_time > 0:
+			_clear_death_view()
+			_set_camera_mode(false)
+			_refresh_weapon()
 		if phase == "active" and not menu.visible:
 			_update_movement(delta)
 			_update_view_bob(delta)
 			var semi: bool = not bool(local.definition().automatic) and local.definition().slot != "melee"
-			if Input.is_action_just_pressed("fire") and local.burst:
+			var pressed := Input.is_action_just_pressed("fire")
+			if stage.to_int() >= 12:
+				_check_empty_reload(pressed)
+			if pressed and local.burst and not local.reloading:
 				local.burst_left = 3
 			var trigger := Input.is_action_just_pressed("fire") if semi or local.burst else Input.is_action_pressed("fire")
 			if weapon == "m4a1":
 				trigger = local.m4_trigger(Input.is_action_pressed("fire"))
 			if trigger or local.burst_left > 0:
 				if _shoot(player,-camera.global_basis.z): local.burst_left = maxi(0,local.burst_left-1)
-			if not local.shield_up and Input.is_action_pressed("reload") and local.start_reload():
-				camera.fov = 90
-				_body_action("reload")
-				var action := "silenced_reload" if local.suppressed else ("reload_start" if local.definition().special == "shell_reload" else "reload")
-				_play_viewmodel_animation(_clips().get(action,"reload"))
+			if Input.is_action_pressed("reload"):
+				_reload_active_weapon()
 		else:
 			player.velocity = Vector3(0,player.velocity.y-GRAVITY*delta,0)
 			player.move_and_slide()
@@ -763,7 +800,7 @@ func _physics_process(delta: float) -> void:
 		weapon_camera.global_transform = camera.global_transform
 		if third_person_mode: _position_inspection_camera()
 	else:
-		_spectate()
+		_spectate(delta)
 	flash_time = maxf(0, flash_time-delta)
 	if is_instance_valid(muzzle_flash): muzzle_flash.visible = flash_time > 0
 	notice_time = maxf(0,notice_time-delta)
@@ -795,6 +832,30 @@ func _physics_process(delta: float) -> void:
 			_tick_rules(delta)
 	_sync_ammo()
 	_update_hud()
+
+func _check_empty_reload(pressed: bool) -> void:
+	var item := local.definition()
+	if pressed and item.slot in ["primary", "secondary"] and int(item.clip) > 0 \
+			and local.clips[local.active] == 0 and local.spare() > 0 \
+			and not local.reloading and not local.switching and not local.shield_up \
+			and interacting != player and not (item.special == "launcher" and local.alternate):
+		queued_empty_reload = local.active
+	if queued_empty_reload == "":
+		return
+	if local.active != queued_empty_reload or local.clips[local.active] > 0 or local.spare() <= 0:
+		queued_empty_reload = ""
+	elif _reload_active_weapon():
+		queued_empty_reload = ""
+
+func _reload_active_weapon() -> bool:
+	if local.shield_up or interacting == player or not local.start_reload():
+		return false
+	camera.fov = 90
+	local.burst_left = 0
+	_body_action("reload")
+	var clip := "silenced_reload" if local.suppressed else ("reload_start" if local.definition().special == "shell_reload" else "reload")
+	_play_viewmodel_animation(_clips().get(clip, "reload"))
+	return true
 
 func _flash_sprite(parent: Node3D, point: Vector3, layer: int, style: int, scale_per_pixel: float) -> Sprite3D:
 	var sprite := Sprite3D.new()
@@ -906,7 +967,7 @@ func _shoot(body: CharacterBody3D, direction: Vector3, secondary := false) -> bo
 			if f.faction != victim.faction and victim.hp > 0:
 				if f.infected:
 					if bio.enabled() and (f.custom_id == "nemesis" or victim.custom_id == "survivor"):
-						_damage(body,hit.collider,250 if f.custom_id == "nemesis" else int(w.damage),false)
+						_damage(body,hit.collider,250 if f.custom_id == "nemesis" else int(w.damage),false,hit.position,aim)
 					else:
 						_infect(hit.collider,false,body)
 						if f.custom_id != "": f.hp += 300 if f.custom_id == "leech" else 100
@@ -916,7 +977,7 @@ func _shoot(body: CharacterBody3D, direction: Vector3, secondary := false) -> bo
 					var blocked: bool = not melee and state_by_body[hit.collider].shield_up and direction.dot(-hit.collider.global_basis.z) < -0.35
 					if not blocked:
 						if bio.enabled() and victim.infected and not melee: bio.knockback(hit.collider,aim,w)
-						_damage(body,hit.collider, maxi(1,damage),headshot)
+						_damage(body,hit.collider,maxi(1,damage),headshot,hit.position,aim)
 						if melee: _play_sound(body,w.sounds.get("stab" if secondary and w.slot == "melee" else "hit",""))
 				if body == player: _crosshair_feedback()
 		else:
@@ -1119,11 +1180,16 @@ func _tick_effects(delta: float) -> void:
 			if is_instance_valid(effects[i].node): effects[i].node.queue_free()
 			effects.remove_at(i)
 
-func _damage(attacker: CharacterBody3D, victim: CharacterBody3D, amount: int, headshot: bool) -> void:
+func _damage(attacker: CharacterBody3D, victim: CharacterBody3D, amount: int, headshot: bool,
+		point := Vector3.INF, direction := Vector3.ZERO) -> void:
 	var f: Fighter = state_by_body[victim]
 	if f.hp <= 0:
 		return
-	if not f.receive_damage(amount, headshot and stage.to_int() >= 7 and not f.helmet and not f.infected):
+	var before := f.hp
+	var killed := f.receive_damage(amount, headshot and stage.to_int() >= 7 and not f.helmet and not f.infected)
+	if stage.to_int() >= 12 and before > f.hp:
+		_hit_feedback(attacker, victim, f, before - f.hp, killed, point, direction)
+	if not killed:
 		if bio.enabled() and f.infected:
 			bio.hurt(victim,amount)
 			if f.custom_id == "": _play_sound(victim,bio.data.classes[f.zombie_class].sounds.hurt)
@@ -1143,31 +1209,236 @@ func _damage(attacker: CharacterBody3D, victim: CharacterBody3D, amount: int, he
 	else:
 		menu.close()
 		weapon_overlay.hide()
-		third_person_camera.current = true
-	if stage.to_int() >= 6 and not f.infected:
+		if stage.to_int() >= 12:
+			_clear_death_view()
+			death_time = 1.2
+			_set_camera_mode(true)
+		else:
+			third_person_camera.current = true
+	if stage.to_int() >= 6 and (not f.infected or stage.to_int() >= 12):
 		victim.show()
 		if victim == player:
 			_body_action("death")
+			if stage.to_int() >= 12:
+				if role_animation and role_animation.is_playing() and role_animation.current_animation == _body_animations(local).get("death", ""):
+					death_time = maxf(death_time, role_animation.current_animation_length)
+				_position_inspection_camera()
 			if is_instance_valid(held): held.hide()
 		else:
 			victim.action("death")
-			victim.held.equip(victim.model, "")
+			if is_instance_valid(victim.held): victim.held.equip(victim.model, "")
 	if mode == "infection" and f.infected and not headshot and not bio.custom_mode():
 		revive_queue[victim] = 5.0
 	var killer: Fighter = state_by_body[attacker]
 	killer.cash = mini(16000,killer.cash+300)
 	say("%s 击败 %s" % [catalog.roles[killer.role_id].name,catalog.roles[f.role_id].name])
 
-func _spectate() -> void:
-	for body in state_by_body:
-		var f: Fighter = state_by_body[body]
-		if body != player and f.faction == local.faction and f.hp > 0:
-			third_person_camera.current = true
-			third_person_camera.global_transform = body.global_transform
-			third_person_camera.global_position += Vector3.UP*1.55 + body.global_basis.z*0.2
+func _hit_feedback(attacker: CharacterBody3D, victim: CharacterBody3D, fighter: Fighter,
+		lost: int, killed: bool, point: Vector3, direction: Vector3) -> void:
+	if victim == player or victim == watched_bot:
+		hud.show_damage(camera.to_local(attacker.global_position), lost)
+	if point.is_finite():
+		var spray := Sprite3D.new()
+		spray.texture = preload("res://assets/effects/bloodspray.png")
+		spray.hframes = 10
+		spray.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		spray.pixel_size = 0.010
+		spray.layers = 1
+		spray.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(spray)
+		spray.global_position = point - direction * 0.08
+		effects.append({"node":spray, "kind":"blood", "time":0.37})
+		var motion := spray.create_tween().set_parallel()
+		motion.tween_property(spray, "frame", 9, 0.34)
+		motion.tween_property(spray, "global_position", spray.global_position +
+			(Vector3.UP - direction) * 0.18, 0.34)
+	if fighter.infected and bio.enabled():
+		return
+	var now := Time.get_ticks_msec()
+	if not killed and now < int(victim.get_meta("next_pain", 0)):
+		return
+	victim.set_meta("next_pain", now + 260)
+	var female: bool = catalog.roles[fighter.role_id].sex == "female"
+	var variants: Array = [1, 2, 3] if killed or female else [2, 4, 5]
+	var prefix := ("f_die" if female else "die") if killed else ("f_bhit_flesh-" if female else "pl_pain")
+	_world_sound(victim.global_position + Vector3.UP,
+		"res://assets/sounds/phase12/%s%d.wav" % [prefix, variants[posmod(now + victim.get_instance_id(), variants.size())]])
+
+func _clear_death_view() -> void:
+	if is_instance_valid(watched_bot):
+		hud.damage_time = 0.0
+		if is_instance_valid(watched_bot.model):
+			watched_bot.model.show()
+		camera.position = Vector3(0, 53.0 * GOLD_SRC_UNIT, 0)
+		camera.rotation = Vector3.ZERO
+		camera.fov = 90
+		_reset_gait()
+	watched_bot = null
+	watched_weapon = ""
+	watched_animation = -1
+	death_time = 0.0
+
+func _spectate(delta := 0.0) -> void:
+	if stage.to_int() < 12:
+		for body in state_by_body:
+			var fighter: Fighter = state_by_body[body]
+			if body != player and fighter.faction == local.faction and fighter.hp > 0:
+				third_person_camera.current = true
+				third_person_camera.global_transform = body.global_transform
+				third_person_camera.global_position += Vector3.UP * 1.55 + body.global_basis.z * 0.2
+				return
+		return
+	if death_time > 0:
+		death_time = maxf(0.0, death_time - delta)
+		if death_time > 0:
 			return
+	var target := watched_bot
+	if not is_instance_valid(target) or not state_by_body.has(target) or state_by_body[target].hp <= 0 or state_by_body[target].faction != local.faction:
+		_clear_death_view()
+		target = null
+		for body: CharacterBody3D in state_by_body:
+			var fighter: Fighter = state_by_body[body]
+			if body != player and fighter.faction == local.faction and fighter.hp > 0:
+				target = body
+				break
+		if not is_instance_valid(target):
+			_set_camera_mode(true)
+			_position_inspection_camera()
+			return
+		watched_bot = target
+		viewmodel_root.position = Vector3(0.0, -GOLD_SRC_UNIT, 0.0)
+		viewmodel_root.basis = viewmodel_basis
+	var viewed: Fighter = state_by_body[target]
+	_set_camera_mode(false)
+	camera.global_transform = target.global_transform.translated(Vector3.UP * 53.0 * GOLD_SRC_UNIT)
+	camera.rotate_object_local(Vector3.RIGHT, target.view_pitch)
+	weapon_camera.global_transform = camera.global_transform
+	if is_instance_valid(target.model):
+		target.model.hide()
+	var visual := _current_model_path()
+	if watched_weapon != visual:
+		watched_weapon = visual
+		_equip_current_weapon(_idle_clip(), viewed.active)
+		watched_animation = target.action_serial
+	elif target.action_serial != watched_animation:
+		watched_animation = target.action_serial
+		if target.last_action == "shoot":
+			_play_viewmodel_animation(_clips().get("silenced_shoot" if viewed.suppressed else "shoot", _idle_clip()))
+		elif target.last_action == "reload":
+			_play_viewmodel_animation(_clips().get("reload", _idle_clip()))
+
+func _assign_bot_routes() -> void:
+	bot_assignments.clear()
+	bot_objective_worker = null
+	var order := {"CT":0, "T":0}
+	var plan_rng := RandomNumberGenerator.new()
+	plan_rng.seed = rng.seed + round_number * 6571
+	for body: CharacterBody3D in state_by_body:
+		if body == player:
+			continue
+		var fighter: Fighter = state_by_body[body]
+		var index: int = order[fighter.team]
+		order[fighter.team] += 1
+		var site := (round_number + index - 1) % maxi(sites.size(), 1)
+		var heading := plan_rng.randf_range(.1, 1.4) + index * .12
+		body.reaction_time = [0.25, 0.40, 0.30][index % 3]
+		bot_assignments[body] = {"index":index, "site":site, "depart":heading,
+			"shift":plan_rng.randf_range(11.0, 23.0), "speed":plan_rng.randf_range(.83, 1.02),
+			"patrol":index, "hold_until":0.0, "at_post":false}
+		if mode == "objective" and sites.size() > 1 and body == carrier:
+			bot_assignments[body].site = (round_number - 1) % sites.size()
+
+func _select_objective_worker() -> void:
+	bot_objective_worker = null
+	if mode != "objective" or device_status not in ["dropped", "planted"]:
+		return
+	var team := "T" if device_status == "dropped" else "CT"
+	if is_instance_valid(interacting) and state_by_body[interacting].team == team:
+		bot_objective_worker = interacting
+		return
+	var nearest := INF
+	for body: CharacterBody3D in bot_assignments:
+		var fighter: Fighter = state_by_body[body]
+		if fighter.hp <= 0 or fighter.team != team:
+			continue
+		var score := body.position.distance_squared_to(device_position)
+		if device_status == "planted" and fighter.kit:
+			score *= 0.7
+		if score < nearest:
+			nearest = score
+			bot_objective_worker = body
+
+func _bot_cover_post(body: CharacterBody3D, focus: Vector3, angle: float, distance: float) -> Vector3:
+	var wanted := focus + Vector3(cos(angle), 0, sin(angle)) * distance
+	var path: PackedVector3Array = routes.path(body.position, wanted)
+	if not path.is_empty() and absf(path[-1].y - focus.y) < 2.5:
+		return path[-1]
+	return focus
+
+func _bot_goal(body: CharacterBody3D, fighter: Fighter) -> Vector3:
+	var plan: Dictionary = bot_assignments[body]
+	if elapsed < float(plan.depart):
+		return Vector3.INF
+	if mode == "objective" and not sites.is_empty():
+		if body == bot_objective_worker:
+			return device_position
+		if device_status == "planted":
+			if not plan.has("cover") or plan.cover_origin != device_position:
+				plan.cover_origin = device_position
+				var angle := float(plan.index) * 2.4 + (0.8 if fighter.team == "T" else 0.0)
+				plan.cover = _bot_cover_post(body, device_position, angle, 4.0 + float(plan.index) * 1.1)
+			var cover: Vector3 = plan.cover
+			if body.position.distance_to(cover) < 2.0 or body.position.distance_to(device_position) < 3.0:
+				return Vector3.INF
+			return cover
+		if body == carrier:
+			return _site_center(plan.site)
+		if fighter.team == "CT":
+			var site := (int(plan.site) + floori(elapsed / float(plan.shift))) % sites.size()
+			if plan.get("post_site", -1) != site:
+				plan.post_site = site
+				plan.post = _bot_cover_post(body, _site_center(site), float(plan.index) * 2.4, 4.0)
+			var post: Vector3 = plan.post
+			if body.position.distance_to(post) < 2.0:
+				return Vector3.INF
+			return post
+		# Scout the other entry or patrol around the objective independently.
+		if elapsed < float(plan.shift):
+			var site := int(plan.site)
+			if is_instance_valid(carrier) and bot_assignments.has(carrier):
+				site = (int(bot_assignments[carrier].site) + 1) % sites.size()
+			if plan.get("scout_site", -1) != site:
+				var route: PackedVector3Array = routes.path(body.position, _site_center(site))
+				var progress := 0.50 + 0.09 * float(int(plan.index) % 4)
+				plan.scout = route[floori(route.size() * progress)] if not route.is_empty() else _site_center(site)
+				plan.scout_site = site
+			return plan.scout
+	var opposing := "CT" if fighter.team == "T" else "T"
+	if bio.enabled() and bio_started and fighter.infected:
+		opposing = "T" if int(plan.index) % 2 else "CT"
+	var enemy_start: Array = spawns[opposing]
+	var friend_start: Array = spawns[fighter.team]
+	var patrol: Array[Vector3] = [
+		enemy_start[(int(plan.index) * 3 + round_number) % enemy_start.size()].feet,
+		friend_start[(int(plan.index) * 4 + round_number) % friend_start.size()].feet
+	]
+	for index in sites.size():
+		patrol.append(_site_center((int(plan.site) + index) % sites.size()))
+	var goal := patrol[int(plan.patrol) % patrol.size()]
+	if body.position.distance_to(goal) < 2.1:
+		if not plan.at_post:
+			plan.at_post = true
+			plan.hold_until = elapsed + 0.6 + float(plan.depart)
+		if elapsed < float(plan.hold_until):
+			return Vector3.INF
+		plan.patrol += 1
+		plan.at_post = false
+		goal = patrol[int(plan.patrol) % patrol.size()]
+	return goal
 
 func _tick_bots(delta: float) -> void:
+	if stage.to_int() >= 12:
+		_select_objective_worker()
 	for brush in map_brushes: brush.tick_door(delta,state_by_body)
 	for body in state_by_body:
 		if body == player: continue
@@ -1205,6 +1476,7 @@ func _tick_bots(delta: float) -> void:
 				f.equip("knife")
 				_bot_visual(body)
 		var normal_speed: float = body.movement_speed
+		if bot_assignments.has(body): body.movement_speed *= float(bot_assignments[body].speed)
 		if f.burn_time > 0: body.movement_speed *= float(catalog.weapons.grenade_fire.slowdown)
 		var firing: bool = body.tick(delta,target,destination,melee)
 		body.movement_speed = normal_speed
@@ -1215,6 +1487,7 @@ func _tick_bots(delta: float) -> void:
 func _destination(body: CharacterBody3D) -> Vector3:
 	var f: Fighter = state_by_body[body]
 	if bio.enabled() and not f.infected and not bio.supplies.is_empty(): return bio.nearest_box(body)
+	if bot_assignments.has(body): return _bot_goal(body, f)
 	if mode == "objective":
 		if device_status == "planted":
 			if f.team == "CT" and interacting != null and interacting != body:
@@ -1367,6 +1640,7 @@ func _infect(body: CharacterBody3D, first: bool, attacker: CharacterBody3D = nul
 	_set_alive_collision(body,true)
 	if body == player:
 		menu.close()
+		_clear_death_view()
 		_set_camera_mode(false)
 		_load_role_character()
 		_refresh_weapon()
@@ -1433,23 +1707,26 @@ func say(text: String) -> void:
 
 func _update_hud() -> void:
 	if local == null: return
+	var viewed := _viewed_fighter()
+	var viewer := watched_bot if is_instance_valid(watched_bot) else player
 	var seconds := device_time if device_status == "planted" else time_left
 	if stage.to_int() >= 10:
 		hud.contacts.clear()
 		for other in state_by_body:
-			if other != player and state_by_body[other].faction == local.faction and state_by_body[other].hp > 0:
-				hud.add_contact(player.to_local(other.global_position),false)
+			if other != viewer and state_by_body[other].faction == local.faction and state_by_body[other].hp > 0:
+				hud.add_contact(viewer.to_local(other.global_position),false)
 		if mode == "objective":
-			for site in sites: hud.add_contact(player.to_local(site.get_center()),true)
-		hud.queue_redraw()
-	hud.set_weapon_state(local.clips[local.active],local.spare(),local.definition().slot not in ["melee","grenade"],_can_buy(player),ceili(seconds),local.hp,local.armor,local.cash)
+			for site in sites: hud.add_contact(viewer.to_local(site.get_center()),true)
+	hud.queue_redraw()
+	hud.set_weapon_state(viewed.clips[viewed.active],viewed.spare(),viewed.definition().slot not in ["melee","grenade"],
+		local.hp > 0 and _can_buy(player),ceili(seconds),viewed.hp,viewed.armor,viewed.cash)
 	var scoped := local.hp > 0 and local.zoom_level > 0 and sight.texture != null and not third_person_mode
 	sight.visible = scoped
 	sight_back.visible = scoped
 	sight_right.visible = scoped
 	sight_top.visible = scoped
 	sight_bottom.visible = scoped
-	weapon_overlay.visible = local.hp > 0 and not scoped and not third_person_mode
+	weapon_overlay.visible = viewed.hp > 0 and not scoped and not third_person_mode
 	weapon_icon.visible = local.hp > 0 and not menu.visible and not local.infected
 	if scoped:
 		var size := get_viewport().get_visible_rect().size
@@ -1463,7 +1740,7 @@ func _update_hud() -> void:
 		sight_top.position = Vector2(sight.position.x,0)
 		sight_bottom.size = sight_top.size
 		sight_bottom.position = Vector2(sight.position.x,size.y-sight.position.y)
-	crosshair.visible = local.hp > 0 and not scoped and not third_person_mode and not menu.visible
+	crosshair.visible = viewed.hp > 0 and not scoped and not third_person_mode and not menu.visible
 	var scoreline := "CT %d  :  %d T" % [score.CT,score.T]
 	if mode == "infection": scoreline = "人类 %d  :  %d 感染者" % [score.human,score.infected]
 	var hint := str(local.definition().name)
@@ -1482,7 +1759,7 @@ func _update_hud() -> void:
 		hint += "　补给 %.0fm" % player.position.distance_to(bio.nearest_box(player))
 	if phase == "freeze": hint += "　准备 %d 秒　[B] 购买" % ceili(-elapsed)
 	elif phase == "finished": hint = "%s 胜  ·  %s" % [winner,reason]
-	elif local.hp <= 0: hint = "已阵亡　观战中"
+	elif local.hp <= 0: hint = "观战　%s" % catalog.roles[viewed.role_id].name if is_instance_valid(watched_bot) else "已阵亡"
 	elif mode == "infection" and not bio_started: hint += "　感染倒计时 %d" % ceili(20-elapsed)
 	elif device_status == "planted": hint += "　目标已激活　CT 靠近后按住 E 解除"
 	elif carrier == player: hint += "　携带任务道具　[5] 取出　到目标区按住 E"

@@ -35,6 +35,11 @@ var _dodge := Vector3.ZERO
 var _stuck_count := 0
 var _retry := 0.0
 var _action_time := 0.0
+var reaction_time := REACTION
+var view_pitch := 0.0
+var action_serial := 0
+var last_action := ""
+
 
 
 func setup(map_routes: Routes, role_path: String, held_path: String, seed_value: int) -> void:
@@ -98,6 +103,7 @@ func stop() -> void:
 	route.clear()
 	waypoint = 0
 	velocity = Vector3.ZERO
+	view_pitch = 0.0
 	impact_velocity = Vector3.ZERO
 
 
@@ -139,7 +145,7 @@ func tick(delta: float, target: CharacterBody3D, destination: Vector3, melee: bo
 		_seen_time += delta
 		var distance := global_position.distance_to(last_seen)
 		var in_range := distance <= (MELEE_RANGE if melee else SIGHT_RANGE)
-		wants_attack = in_range and _seen_time >= REACTION
+		wants_attack = in_range and _seen_time >= reaction_time
 		state = "engage" if in_range else "pursue"
 		if in_range:
 			goal = Vector3.INF
@@ -158,9 +164,13 @@ func tick(delta: float, target: CharacterBody3D, destination: Vector3, melee: bo
 	else:
 		_goal = Vector3.INF
 	if sees_target:
+		var aim := last_seen + Vector3.UP * (1.0 - EYE) - global_position
+		view_pitch = move_toward(view_pitch, atan2(aim.y, Vector2(aim.x, aim.z).length()), 8.0 * delta)
 		_face(last_seen - global_position, delta)
 	elif direction.length_squared() > 0:
 		_face(direction, delta)
+	if not sees_target:
+		view_pitch = move_toward(view_pitch, 0.0, delta * 4.0)
 	var speed := movement_speed if movement_speed > 0.0 else (5.84 if melee else 4.7)
 	velocity.x = direction.x * speed + impact_velocity.x
 	velocity.z = direction.z * speed + impact_velocity.z
@@ -184,7 +194,10 @@ func tick(delta: float, target: CharacterBody3D, destination: Vector3, melee: bo
 
 
 func action(kind: String) -> void:
-	var fallback := "ref_shoot_rifle" if kind == "shoot" else "ref_reload_rifle"
+	last_action = kind
+	action_serial += 1
+	var fallback := {"shoot":"ref_shoot_rifle", "reload":"ref_reload_rifle",
+		"death":"death1", "hurt":"flinch"}.get(kind, "idle1") as String
 	if _play(kind, fallback, true):
 		_action_time = minf(animation.current_animation_length, 0.17 if kind == "shoot" else 1.0)
 

@@ -177,6 +177,7 @@ func infect_actor(body, founder: bool, attacker = null, initial_hp := 3000) -> v
 	game._set_alive_collision(body,true)
 	if body == game.player:
 		game.menu.close()
+		game._clear_death_view()
 		game._set_camera_mode(false)
 	refresh(body)
 	game._play_sound(body,data.comeback if revive else data.classes[f.zombie_class].sounds.hurt)

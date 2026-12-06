@@ -16,6 +16,20 @@ var round_seconds := 300
 var health := 100
 var armor := 0
 var cash := 800
+var damage_time := 0.0
+var damage_direction := Vector2.UP
+
+func show_damage(relative: Vector3, amount: int) -> void:
+	var direction := Vector2(relative.x, relative.z)
+	damage_direction = direction.normalized() if direction.length_squared() > 0.001 else Vector2.UP
+	damage_time = maxf(damage_time, clampf(0.22 + float(amount) / 140.0, 0.25, 0.62))
+	queue_redraw()
+
+func tick_damage(delta: float) -> void:
+	if damage_time > 0:
+		damage_time = maxf(0.0, damage_time - delta)
+		queue_redraw()
+
 
 func _ready() -> void:
 	var additive := CanvasItemMaterial.new()
@@ -48,6 +62,13 @@ func add_contact(relative: Vector3, objective: bool) -> void:
 	contacts.append({"pos":Vector2(RADAR.get_size())*0.5+offset, "height":relative.y,"objective":objective})
 
 func _draw() -> void:
+	if damage_time > 0:
+		var center := size * 0.5
+		var radius := minf(size.x, size.y) * 0.19
+		var angle := damage_direction.angle()
+		var alpha := minf(0.85, damage_time * 2.4)
+		draw_arc(center, radius, angle - 0.36, angle + 0.36, 24, Color(0.94, 0.05, 0.025, alpha), 5, true)
+		draw_arc(center, radius + 6, angle - 0.42, angle + 0.42, 24, Color(0.65, 0.02, 0.01, alpha * 0.34), 3, true)
 	draw_texture(RADAR, Vector2.ZERO, Color(1, 1, 1, 0.28))
 	for contact in contacts:
 		var pos: Vector2 = contact.pos

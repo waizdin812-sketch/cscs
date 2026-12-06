@@ -25,7 +25,9 @@ var weapon_camera := Camera3D.new()
 var recoil_angle := 0.0
 var applied_recoil := 0.0
 var gait_time := 0.0
+var gait_bob := 0.0
 var viewmodel_root: Node3D
+var viewmodel_basis := Basis.IDENTITY
 var viewmodel: Node3D
 var viewmodel_animation: AnimationPlayer
 var role_character: Node3D
@@ -98,7 +100,10 @@ func _physics_process(delta: float) -> void:
 		_position_inspection_camera()
 	_update_weapon_timers(delta)
 	var pressed := Input.is_action_pressed("fire")
-	if weapon == "m4a1": pressed = practice.m4_trigger(pressed)
+	if weapon == "m4a1":
+		if Input.is_action_just_pressed("fire") and practice.clips.m4a1 == 0:
+			_reload()
+		pressed = practice.m4_trigger(pressed)
 	if pressed:
 		_fire()
 	if Input.is_action_pressed("reload"):
@@ -133,6 +138,7 @@ func _setup_input() -> void:
 	_bind_key("move_left", KEY_A)
 	_bind_key("move_right", KEY_D)
 	_bind_key("jump", KEY_SPACE)
+	_bind_key("walk", KEY_SHIFT)
 	_bind_key("reload", KEY_R)
 	_bind_key("weapon_m4", KEY_1)
 	_bind_key("weapon_knife", KEY_2)
@@ -448,6 +454,8 @@ func _update_movement(delta: float) -> void:
 	if direction.length_squared() > 1.0:
 		direction = direction.normalized()
 	var speed := _movement_speed()
+	if _uses_calibrated_gait() and Input.is_action_pressed("walk"):
+		speed *= 0.52
 	var horizontal := Vector3(player.velocity.x, 0.0, player.velocity.z)
 	var grounded := player.is_on_floor()
 	if grounded and not Input.is_action_just_pressed("jump"):
@@ -492,13 +500,48 @@ func _update_view_bob(delta: float) -> void:
 	recoil_angle = move_toward(recoil_angle,0.0,(8.0+recoil_angle*0.5)*delta)
 	applied_recoil = recoil_angle
 	camera.rotation.x = clampf(pitch + deg_to_rad(applied_recoil),deg_to_rad(-89),deg_to_rad(89))
-	if not player.is_on_floor():
-		return
+	if _uses_calibrated_gait():
+		var motion := player.get_real_velocity()
+		gait_bob = _gait_sample(delta, Vector2(motion.x, motion.z).length(), player.is_on_floor())
+		_apply_gait(gait_bob)
+	elif player.is_on_floor():
+		gait_time = fmod(gait_time + delta, 0.8)
+		var speed := Vector2(player.velocity.x, player.velocity.z).length()
+		var bob := speed * 0.01 * (0.3 + 0.7 * sin(TAU * gait_time / 0.8))
+		camera.position.y = 53.0 * GOLD_SRC_UNIT + clampf(bob, -7.0 * GOLD_SRC_UNIT, 4.0 * GOLD_SRC_UNIT)
+		viewmodel_root.position = Vector3(0.0, bob - GOLD_SRC_UNIT, -0.4 * bob)
+
+
+func _uses_calibrated_gait() -> bool:
+	return true
+
+
+func _gait_sample(delta: float, speed: float, grounded: bool) -> float:
+	if not grounded:
+		return gait_bob
+	if speed < 0.01:
+		gait_time = 0.0
+		return 0.0
 	gait_time = fmod(gait_time + delta, 0.8)
-	var speed := Vector2(player.velocity.x, player.velocity.z).length()
-	var bob := speed * 0.01 * (0.3 + 0.7 * sin(TAU * gait_time / 0.8))
-	camera.position.y = 53.0 * GOLD_SRC_UNIT + clampf(bob, -7.0 * GOLD_SRC_UNIT, 4.0 * GOLD_SRC_UNIT)
-	viewmodel_root.position = Vector3(0.0, bob - GOLD_SRC_UNIT, -0.4 * bob)
+	var phase := TAU * gait_time / 0.8
+	var amplitude := clampf(speed * 0.0005, 0.0, 0.14 * GOLD_SRC_UNIT)
+	return -amplitude * cos(phase)
+
+
+func _apply_gait(bob: float) -> void:
+	# Keep the eye at its original height and animate only the held viewmodel.
+	camera.position.y = 53.0 * GOLD_SRC_UNIT
+	viewmodel_root.position = Vector3(0.0, -GOLD_SRC_UNIT + bob, -0.4 * bob)
+	var units := bob / GOLD_SRC_UNIT
+	var angles := Vector3(0.19, -0.26, -0.56) if weapon == "knife" else Vector3(0.34, -0.44, -0.54)
+	viewmodel_root.basis = Basis.from_euler(angles * deg_to_rad(units * 0.05)) * viewmodel_basis
+
+
+func _reset_gait() -> void:
+	gait_time = 0.0
+	gait_bob = 0.0
+	_apply_gait(0.0)
+
 
 
 func _step_up(motion: Vector3) -> void:
@@ -598,10 +641,12 @@ func _set_role(next_role: String) -> void:
 	_equip_current_weapon("draw_unsil" if weapon == "m4a1" else "draw")
 
 
-func _equip_current_weapon(draw_animation: String) -> void:
+func _equip_current_weapon(draw_animation: String, shown_weapon := "") -> void:
 	# Right-hand mode mirrors the rifle. Both default knife assets are right-handed already.
-	var lateral := Vector3.RIGHT if weapon == "knife" else Vector3.LEFT
-	viewmodel_root.basis = Basis(Vector3.FORWARD, Vector3.UP, lateral)
+	var visual_weapon := weapon if shown_weapon.is_empty() else shown_weapon
+	var lateral := Vector3.RIGHT if visual_weapon == "knife" else Vector3.LEFT
+	viewmodel_basis = Basis(Vector3.FORWARD, Vector3.UP, lateral)
+	viewmodel_root.basis = viewmodel_basis
 	if is_instance_valid(viewmodel):
 		viewmodel.hide()
 		viewmodel.queue_free()
@@ -623,7 +668,7 @@ func _equip_current_weapon(draw_animation: String) -> void:
 			viewmodel_animation = child as AnimationPlayer
 			break
 	if viewmodel_animation != null:
-		if weapon == "m4a1" and viewmodel_animation.has_animation("draw_unsil"):
+		if visual_weapon == "m4a1" and viewmodel_animation.has_animation("draw_unsil"):
 			_attach_rifle_sounds()
 			if _is_practice(): _attach_muzzle_flash()
 		viewmodel_animation.animation_finished.connect(_on_viewmodel_animation_finished)
