@@ -60,7 +60,7 @@ var death_time := 0.0
 var watched_bot: CharacterBody3D
 var watched_weapon := ""
 var watched_animation := -1
-var view_flash_serial := 0
+var view_flash_attachments: Array[BoneAttachment3D] = []
 var shot_rng := RandomNumberGenerator.new()
 var bot_assignments := {}
 var bot_cleared_areas := {"T": {}, "CT": {}}
@@ -970,18 +970,35 @@ func _flash_sprite(parent: Node3D, point: Vector3, layer: int, style: int, scale
 	sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	sprite.double_sided = true
 	sprite.no_depth_test = false
+	sprite.shaded = false
+	sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(sprite)
 	sprite.global_position = point
 	var timer := sprite.create_tween()
 	timer.tween_interval(0.01)
-	timer.tween_callback(sprite.queue_free)
+	timer.tween_callback(func():
+		# A sub-frame lifetime can expire before the weapon viewport draws.
+		if stage.to_int() >= 13 and layer == 4 and DisplayServer.get_name() != "headless":
+			await RenderingServer.frame_post_draw
+		if is_instance_valid(sprite):
+			sprite.queue_free()
+	)
 	return sprite
 
+func _clear_view_flash() -> void:
+	for attachment in view_flash_attachments:
+		if is_instance_valid(attachment):
+			attachment.hide()
+			attachment.queue_free()
+	view_flash_attachments.clear()
+
 func _play_viewmodel_animation(animation_name: String) -> void:
-	view_flash_serial += 1
+	_clear_view_flash()
 	super._play_viewmodel_animation(animation_name)
 
 func _view_flash(animation_name: String, max_events := -1) -> void:
+	if not is_instance_valid(viewmodel) or not weapon_overlay.is_visible_in_tree():
+		return
 	var data: Dictionary = muzzle_models.get(_studio_model_path(), {})
 	if data.is_empty(): return
 	var events: Array = data.events.get(animation_name, [])
@@ -989,7 +1006,6 @@ func _view_flash(animation_name: String, max_events := -1) -> void:
 	var skeletons := viewmodel.find_children("*","Skeleton3D",true,false)
 	if skeletons.is_empty(): return
 	var skeleton := skeletons[0] as Skeleton3D
-	var animation_serial := view_flash_serial
 	for event: Array in (events.slice(0, max_events) if max_events >= 0 else events):
 		var point: Array = data.attachments[int(event[0])]
 		var bone := skeleton.find_bone(point[0])
@@ -997,12 +1013,17 @@ func _view_flash(animation_name: String, max_events := -1) -> void:
 		var attachment := BoneAttachment3D.new()
 		skeleton.add_child(attachment)
 		attachment.bone_idx = bone
+		view_flash_attachments.append(attachment)
+		attachment.tree_exited.connect(func(): view_flash_attachments.erase(attachment), CONNECT_ONE_SHOT)
 		var option := int(event[1])
 		var delay := float(event[3]) if event.size()>3 else 0.0
 		var sequence := attachment.create_tween()
 		sequence.tween_interval(delay)
 		sequence.tween_callback(func():
-			if animation_serial != view_flash_serial or not skeleton.is_visible_in_tree():
+			if attachment.is_queued_for_deletion():
+				return
+			if not attachment.is_visible_in_tree() or not weapon_overlay.is_visible_in_tree():
+				attachment.queue_free()
 				return
 			var style := 1 + (option % 10) % 3
 			var scale_factor := floorf(option / 10.0) * 0.1
@@ -1010,9 +1031,11 @@ func _view_flash(animation_name: String, max_events := -1) -> void:
 			flash.top_level=false
 			flash.position=Vector3(point[1],point[2],point[3])
 			flash.rotation_degrees.z = randi_range(0, 20 if style == 1 else 359)
+			flash.tree_exited.connect(func():
+				if attachment.is_inside_tree() and not attachment.is_queued_for_deletion():
+					attachment.queue_free()
+			, CONNECT_ONE_SHOT)
 		)
-		sequence.tween_interval(0.065)
-		sequence.tween_callback(attachment.queue_free)
 
 func _firearm_spread(body: CharacterBody3D, fighter: Fighter, item: Dictionary, pellets: int, zoom: int) -> float:
 	var speed := Vector2(body.velocity.x, body.velocity.z).length()
@@ -1486,6 +1509,7 @@ func _hit_feedback(attacker: CharacterBody3D, victim: CharacterBody3D, fighter: 
 		"res://assets/sounds/phase12/%s%d.wav" % [prefix, variants[posmod(now + victim.get_instance_id(), variants.size())]])
 
 func _clear_death_view() -> void:
+	_clear_view_flash()
 	if is_instance_valid(watched_bot):
 		hud.damage_time = 0.0
 		if is_instance_valid(watched_bot.model):

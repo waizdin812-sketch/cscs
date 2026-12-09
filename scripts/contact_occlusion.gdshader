@@ -6,6 +6,7 @@ uniform sampler2D frame_depth : hint_depth_texture, repeat_disable, filter_neare
 
 uniform float occlusion_radius = 0.22;
 uniform float occlusion_strength = 0.55;
+uniform vec2 occlusion_view_height_range = vec2(0.0);
 const int SAMPLE_COUNT = 16;
 uniform vec4 haze_color = vec4(0.52, 0.55, 0.58, 1.0);
 uniform float haze_density = 0.004;
@@ -38,7 +39,13 @@ void fragment() {
 	}
 
 	float distance_from_camera = -p.z;
-	if (depth > 0.0001 && distance_from_camera < 34.0) {
+	float occlusion_fade = 1.0;
+	if (occlusion_view_height_range.y > occlusion_view_height_range.x) {
+		float projection_depth = PROJECTION_MATRIX[3][3] > 0.5 ? 1.0 : distance_from_camera;
+		float view_height = 2.0 * projection_depth / abs(PROJECTION_MATRIX[1][1]);
+		occlusion_fade = smoothstep(occlusion_view_height_range.x, occlusion_view_height_range.y, view_height);
+	}
+	if (depth > 0.0001 && distance_from_camera < 34.0 && occlusion_fade > 0.0) {
 		float jitter = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
 		vec2 radius = min(vec2(0.12), occlusion_radius *
 			vec2(PROJECTION_MATRIX[0][0], PROJECTION_MATRIX[1][1]) / max(2.0 * distance_from_camera, 0.1));
@@ -53,7 +60,7 @@ void fragment() {
 			float horizon = max(0.0, dot(delta, normal) / max(sample_distance, 0.001) - 0.16);
 			occlusion += horizon * (1.0 - smoothstep(0.015, occlusion_radius, sample_distance));
 		}
-		color *= 1.0 - min(occlusion * occlusion_strength * 0.25, 0.35);
+		color *= 1.0 - min(occlusion * occlusion_strength * 0.25, 0.35) * occlusion_fade;
 	}
 	if (depth > 0.0001) {
 		float haze = 1.0 - exp(-haze_density * max(distance_from_camera - haze_start, 0.0));
