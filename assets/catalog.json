@@ -4224,11 +4224,12 @@
       },
       "animations": {
         "idle": "idle1",
-        "shoot": "shoot",
+        "shoot": "shoot3",
         "reload": "reload",
         "draw": "draw",
         "shoot_alt": "shoot2",
-        "shoot_empty": "shoot_empty"
+        "shoot_empty": "shoot_empty",
+        "burst_shoot": "shoot"
       },
       "animation_times": {
         "add_silencer": 1.3,
@@ -4237,7 +4238,8 @@
         "reload": 2.14286,
         "shoot": 0.75,
         "shoot2": 0.75,
-        "shoot_empty": 0.57143
+        "shoot_empty": 0.57143,
+        "shoot3": 0.5
       },
       "events": {
         "draw": [

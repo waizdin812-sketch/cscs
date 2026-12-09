@@ -157,7 +157,7 @@ func choose(mode: String, id: String) -> void:
 	for body in game.state_by_body:
 		if body == game.player: continue
 		var bot_id: String = game.state_by_body[body].role_id
-		var matches: bool = is_instance_valid(body.model) and body.model.scene_file_path == game.catalog.roles[bot_id].model
+		var matches: bool = is_instance_valid(body.model) and body.model.scene_file_path == game._role_mesh(game.state_by_body[body])
 		check(matches,bot_id + " bot identity")
 		if matches: bots_seen[bot_id] = body.model.scene_file_path
 

@@ -20,7 +20,7 @@ var sampled_clip := ""
 var corrections := Vector2.ZERO
 var contour_meshes: Array[MeshInstance3D] = []
 
-static func attach(character: Node3D, studio := false) -> SkeletonModifier3D:
+static func attach(character: Node3D, studio := false, barefoot := false) -> SkeletonModifier3D:
 	var skeletons := character.find_children("*","Skeleton3D",true,false)
 	var animations := character.find_children("*","AnimationPlayer",true,false)
 	if skeletons.is_empty() or animations.is_empty(): return null
@@ -79,6 +79,37 @@ static func attach(character: Node3D, studio := false) -> SkeletonModifier3D:
 			leg[key+"_weights"]=toe_weights
 			leg[key+"_center"]=source[prefix+key+"_probe"]
 			leg[key+"_toe_probe"]=source[prefix+key+"_toe_probe"]
+			if barefoot:
+				var ankle_inverse := skeleton.get_bone_global_rest(leg.ankle).affine_inverse()
+				var support := PackedVector3Array()
+				var weights := PackedFloat32Array()
+				var center := Vector3.ZERO
+				var toe_center := Vector4.ZERO
+				var side := 1.0 if prefix == "L" else -1.0
+				var foot_skin := character.find_child("Skin", true, false) as MeshInstance3D
+				var surface := 2 if prefix == "L" else 3
+				var arrays := foot_skin.mesh.surface_get_arrays(surface)
+				var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+				# Keep the lowest skinned vertex of each sole cell. Include toe tips
+				# and heel edges so a pitched foot still has a real support point.
+				var cells := {}
+				for vertex in vertices:
+					if vertex.y > .035 or (vertex.z < -.018) != (key == "heel"):
+						continue
+					var cell := Vector2i(floori(vertex.x*100), floori(vertex.z*100))
+					if not cells.has(cell) or vertex.y < cells[cell].y:
+						cells[cell] = vertex
+				for vertex: Vector3 in cells.values():
+					var point := ankle_inverse * vertex
+					var weight := .68*smoothstep(.042,.100,vertex.z) if side > 0 else 0.0
+					support.append(point)
+					weights.append(weight)
+					center += point
+					toe_center += Vector4(point.x,point.y,point.z,1.0)*weight
+				leg[key] = support
+				leg[key+"_center"] = center / support.size()
+				leg[key+"_weights"] = weights
+				leg[key+"_toe_probe"] = toe_center / support.size()
 			leg[key+"_axis"]=Vector3.INF
 			leg[key+"_toe_axis"]=Vector3.INF
 			leg[key+"_toe_offset"]=INF

@@ -16,9 +16,13 @@ var stage := 5
 const Arenas = preload("res://scripts/arena_catalog.gd")
 
 var detailed_hands := true
+var lciay_base := false
+var base_choice: CheckButton
 var arena := "cf_dust"
 var round_limit := 5
 var team_size := 5
+const BOT_DIFFICULTIES := {"简单":"EASY", "普通":"NORMAL", "困难":"HARD", "专家":"EXPERT"}
+var bot_difficulty := "普通"
 var infection_players := 8
 var custom_identity := ""
 var match_options := HBoxContainer.new()
@@ -61,6 +65,18 @@ func volume_control() -> void:
 	)
 
 
+const MENU_ART := "res://assets/ui/zbot_menu/"
+var preview_frame := PanelContainer.new()
+var original_role_order: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(MENU_ART + "class_order.json"))
+
+func _list_style(asset: String, tint := Color.WHITE) -> StyleBoxTexture:
+	var style := StyleBoxTexture.new()
+	style.texture = load(MENU_ART + asset + ".png")
+	style.modulate_color = tint
+	style.content_margin_left = 9
+	style.content_margin_right = 9
+	return style
+
 func _ready() -> void:
 	layer = 8
 	var center := CenterContainer.new()
@@ -85,12 +101,14 @@ func _ready() -> void:
 	var row := HBoxContainer.new()
 	box.add_child(row)
 	row.add_child(scroll)
-	scroll.custom_minimum_size = Vector2(494, 218)
+	scroll.custom_minimum_size = Vector2(410, 218)
+	scroll.follow_focus = true
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.add_child(grid)
 	grid.columns = 2
-	row.add_child(preview)
-	preview.custom_minimum_size = Vector2(130, 130)
+	row.add_child(preview_frame)
+	preview_frame.add_child(preview)
+	preview.custom_minimum_size = Vector2(210, 218)
 	preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	box.add_child(info)
@@ -99,6 +117,14 @@ func _ready() -> void:
 func button(parent: Container, caption: String, callback: Callable) -> Button:
 	var b := Button.new()
 	b.text = caption
+	if parent == grid:
+		var texture := "blankslot_wpnmenu" if screen == "shop" else "blankslot_classmenu"
+		b.add_theme_stylebox_override("normal", _list_style(texture))
+		b.add_theme_stylebox_override("hover", _list_style(texture, Color(1.35, 1.35, 1.35)))
+		b.add_theme_stylebox_override("disabled", _list_style(texture, Color(0.65, 0.65, 0.65)))
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.custom_minimum_size.y = 26
+		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	b.pressed.connect(callback)
 	parent.add_child(b)
 	return b
@@ -112,6 +138,7 @@ func reset() -> void:
 	match_options.hide()
 	for row in [top, grid, footer, match_options]:
 		clear(row)
+	preview_frame.add_theme_stylebox_override("panel", _list_style("info_wpnmenu" if screen == "shop" else "info_classmenu"))
 	scroll.scroll_vertical = 0
 	preview.texture = null
 	info.text = ""
@@ -137,7 +164,13 @@ func lobby() -> void:
 		button(top, captions[key], select_mode.bind(key)).disabled = mode == key
 	for side in ["CT","T"]:
 		button(top, side, select_team.bind(side)).disabled = team == side
+	var role_ids: Array = original_role_order.get(team, []).duplicate()
 	for id in catalog.roles:
+		if id not in role_ids:
+			role_ids.append(id)
+	for id in role_ids:
+		if not catalog.roles.has(id):
+			continue
 		var entry: Dictionary = catalog.roles[id]
 		if entry.team == team:
 			var choice := button(grid, entry.name, select_role.bind(id))
@@ -149,6 +182,8 @@ func lobby() -> void:
 		_option("局数", [3,5,10,20], round_limit, func(v): round_limit = v)
 		if mode == "objective":
 			_option("每队人数", [2,5], team_size, func(v): team_size = v)
+			if stage >= 13:
+				_option("Bot 难度", BOT_DIFFICULTIES.keys(), bot_difficulty, func(v): bot_difficulty = v)
 		if mode == "infection" and stage >= 8:
 			_option("总人数", [4,8,16], infection_players, func(v): infection_players = v)
 		if stage >= 8:
@@ -171,8 +206,16 @@ func lobby() -> void:
 		top.add_child(quality)
 		quality.toggled.connect(func(enabled: bool):
 			detailed_hands = enabled
+			if is_instance_valid(base_choice): base_choice.disabled = not enabled
 			if enabled and selected_role=="lciay": preload("res://scripts/lciay_lod.gd").prepare()
 		)
+	if stage >= 14:
+		base_choice = CheckButton.new()
+		base_choice.text = "露西娅基础体"
+		base_choice.button_pressed = lciay_base
+		base_choice.disabled = not detailed_hands
+		top.add_child(base_choice)
+		base_choice.toggled.connect(func(enabled: bool): lciay_base = enabled)
 	select_role(selected_role)
 	button(footer, "开始比赛", func(): start_requested.emit(mode, selected_role))
 	button(footer, "退出游戏", func(): get_tree().quit())
@@ -211,6 +254,10 @@ func select_team(value: String) -> void:
 
 func select_role(id: String) -> void:
 	selected_role = id
+	if is_instance_valid(base_choice): base_choice.visible = id == "lciay"
+	for item in grid.get_children():
+		if item.has_meta("role_id"):
+			item.add_theme_color_override("font_color", Color("#ebcd84") if item.get_meta("role_id") == id else Color.WHITE)
 	if stage>=11 and detailed_hands and id=="lciay": preload("res://scripts/lciay_lod.gd").prepare()
 	var entry: Dictionary = catalog.roles[id]
 	info.text = "%s   ·   %s   ·   %s" % [entry.team, entry.name, id]
@@ -240,7 +287,7 @@ func shop(state, can_buy: bool, message := "") -> void:
 		if w.slot == "objective" or (id == "knife" and stage < 7) or w.team not in ["both", fighter.team] or (category != "" and category != w.category):
 			continue
 		var b := button(grid, "%s  $%d" % [w.name, w.price], func(): buy_requested.emit(id))
-		b.custom_minimum_size.x = 210
+		b.custom_minimum_size.x = 194
 		var show_preview := func():
 			preview.texture = load(w.preview) if w.get("preview","") != "" else null
 		b.mouse_entered.connect(show_preview)

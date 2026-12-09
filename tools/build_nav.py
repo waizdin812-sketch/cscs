@@ -32,7 +32,11 @@ def read_area(stream):
         count, = unpack(stream, "I")
         links.extend(unpack(stream, f"{count}I"))
     spots, = unpack(stream, "B")
-    stream.seek(spots * 17, 1)
+    hiding_spots = []
+    for _ in range(spots):
+        _, x, y, z, flags_spot = unpack(stream, "I3fB")
+        hiding_spots.append([round(x * UNIT, 6), round(z * UNIT, 6),
+                             round(-y * UNIT, 6), flags_spot])
     approaches, = unpack(stream, "B")
     stream.seek(approaches * 14, 1)
     encounters, = unpack(stream, "I")
@@ -43,7 +47,7 @@ def read_area(stream):
     # Bounds in Godot XZ; heights are ordered (minX,minZ), (maxX,minZ),
     # (minX,maxZ), (maxX,maxZ). NAV's north is positive Godot Z.
     geometry = [x0, -y1, x1, -y0, sw, se, nw, ne]
-    return [area_id, flags, *[round(v * UNIT, 6) for v in geometry], links]
+    return [area_id, flags, *[round(v * UNIT, 6) for v in geometry], links, hiding_spots]
 
 
 def main():
@@ -70,19 +74,19 @@ def main():
     if trailing and (pair != KNOWN_PAIRS["de_nuke"] or trailing != 29756):
         raise ValueError("Unparsed navigation data")
     ids = {row[0] for row in areas}
-    if len(ids) != count or any(set(row[-1]) - ids for row in areas):
+    if len(ids) != count or any(set(row[10]) - ids for row in areas):
         raise ValueError("Duplicate area ID or broken link")
     # Both drops enter narrow crouch vents. The standing capsule stalls on
     # the upper floor; the same bundled NAV has a traversable ramp route.
     excluded = [(2271, 2030), (2399, 2038)] if pair == KNOWN_PAIRS["de_nuke"] else []
     by_id = {row[0]: row for row in areas}
     for start, end in excluded:
-        by_id[start][-1].remove(end)
+        by_id[start][10].remove(end)
     dst.write_text(json.dumps(areas, separators=(",", ":")), encoding="utf-8")
     sources = [src, bsp, profile]
     manifest = {"sources": {str(p.relative_to(GAME)): hashlib.sha256(p.read_bytes()).hexdigest() for p in sources},
                 "output": str(dst.relative_to(PROJECT)), "output_sha256": hashlib.sha256(dst.read_bytes()).hexdigest(),
-                "excluded_standing_links": excluded, "trailing_bytes": trailing, "nav_bsp_size": bsp_size, "actual_bsp_size": bsp.stat().st_size, "version": version, "areas": count, "links": sum(len(row[-1]) for row in areas)}
+                "excluded_standing_links": excluded, "trailing_bytes": trailing, "nav_bsp_size": bsp_size, "actual_bsp_size": bsp.stat().st_size, "version": version, "areas": count, "links": sum(len(row[10]) for row in areas)}
     dst.with_name(f"{name}_routes_manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     print(manifest)
 

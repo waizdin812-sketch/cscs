@@ -1,6 +1,9 @@
 extends Node
 
+const BASE := "res://assets/hd/lciay_base.glb"
 const NEAR := "res://assets/hd/lciay_full_near.glb"
+const PHASE15_UNIFORM := "res://assets/hd/lciay15_uniform.glb"
+const PHASE15_BASE := "res://assets/hd/lciay15_base.glb"
 const NEAR_PLAY := 3
 const MESHES := ["", "res://assets/hd/lciay_mid_mesh.res", "res://assets/hd/lciay_far_mesh.res", "res://assets/hd/lciay_near_mesh.res"]
 const HAND_MODELS := ["res://assets/hd/gsg9_hands.glb", "res://assets/hd/jennifer_hands.glb"]
@@ -44,13 +47,48 @@ static func ready_for(level: int) -> bool:
 	resources[level]=[mesh,mesh.get_meta("rig")]
 	return true
 
+static func set_service_cap(character: Node3D, worn: bool) -> void:
+	for item: MeshInstance3D in character.find_children("*", "MeshInstance3D", true, false):
+		if item.name.begins_with("Headwear") or item.name.begins_with("UnderCap"):
+			item.visible = worn
+		elif item.name.begins_with("Uncovered"):
+			item.visible = not worn
+
 static func attach(character: Node3D, path: String) -> void:
-	if path != NEAR and path not in HAND_MODELS:
+	if path in [PHASE15_UNIFORM, PHASE15_BASE]:
+		set_service_cap(character, path == PHASE15_UNIFORM)
+		for item: MeshInstance3D in character.find_children("*", "MeshInstance3D", true, false):
+			preload("res://scripts/character_software_textures.gd").prepare(item.mesh)
+			for i in item.mesh.get_surface_count():
+				var standard := item.mesh.surface_get_material(i) as StandardMaterial3D
+				if standard == null:
+					continue
+				var portrait := standard.resource_name.begins_with("Portrait ")
+				if not (standard.resource_name.begins_with("Phase15 ") or portrait):
+					continue
+				var skin := ShaderMaterial.new()
+				skin.shader = preload("res://scripts/lciay_torso.gdshader") if standard.resource_name == "Phase15 body skin" else SKIN_SHADER
+				skin.set_shader_parameter("use_vertex_color", not portrait)
+				if portrait:
+					skin.set_shader_parameter("portrait_uv", true)
+				skin.set_shader_parameter("skin_color", standard.albedo_texture)
+				skin.set_shader_parameter("skin_detail", standard.normal_texture)
+				skin.set_shader_parameter("skin_properties", standard.roughness_texture)
+				item.set_surface_override_material(i, skin)
+		preload("res://scripts/lciay_floor_ik.gd").attach(character)
+		return
+	if path != NEAR and path != BASE and path not in HAND_MODELS:
 		return
 	var meshes := character.find_children("*", "MeshInstance3D", true, false)
 	if meshes.is_empty(): return
 	for item: MeshInstance3D in meshes:
 		preload("res://scripts/character_software_textures.gd").prepare(item.mesh)
+	if path == BASE:
+		for item: MeshInstance3D in meshes:
+			item.lod_bias = 128.0
+			if item.name == "Skin" or item.name == "Footwear":
+				item.mesh = inspection_mesh(item)
+		preload("res://scripts/lciay_floor_ik.gd").attach(character, false)
 	if path != NEAR: return
 	prepare()
 	var controller = new()
@@ -96,6 +134,10 @@ static func inspection_mesh(part: MeshInstance3D) -> ArrayMesh:
 			skin.set_shader_parameter("skin_color", standard.albedo_texture)
 			skin.set_shader_parameter("skin_detail", standard.normal_texture)
 			skin.set_shader_parameter("skin_properties", standard.roughness_texture)
+			if standard.resource_name == "Lucia torso pigment" or source.surface_get_name(index) == "Lucia torso pigment":
+				skin.shader = preload("res://scripts/lciay_torso.gdshader")
+				skin.set_shader_parameter("use_roughness_uv2", true)
+				skin.set_shader_parameter("detail_depth", standard.normal_scale)
 			mesh.surface_set_material(index, skin)
 	inspection_meshes[source] = mesh
 	return mesh

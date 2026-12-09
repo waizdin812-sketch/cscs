@@ -35,6 +35,7 @@ var damage_window := 0.0
 var recovery_time := 0.0
 var burst := false
 var burst_left := 0
+var burst_followup := false
 var suppressed := false
 var losses := 0
 var alternate := false
@@ -54,6 +55,7 @@ var blind := 0.0
 var trigger_held := false
 var queued_press := false
 var trigger_delay := 0.0
+var shot_pressure := 0.0
 
 func _init(definitions: Dictionary, id: String) -> void:
 	catalog = definitions
@@ -156,8 +158,10 @@ func cancel_action() -> void:
 	queued_press = false
 	trigger_delay = 0.0
 	action_time = 0
+	shot_pressure = 0.0
 	zoom_level = 0
 	burst_left = 0
+	burst_followup = false
 	burst = false
 	suppressed = false
 
@@ -177,6 +181,7 @@ func start_reload() -> bool:
 	return true
 
 func tick(delta: float) -> void:
+	shot_pressure = maxf(0.0, shot_pressure - delta * 3.0)
 	frozen_time = maxf(0,frozen_time-delta)
 	blind = maxf(0,blind-delta)
 	trigger_delay = maxf(0,trigger_delay-delta)
@@ -227,11 +232,15 @@ func attack(secondary := false) -> bool:
 	action_time = 0.8 if secondary else maxf(0.04, float(item.interval))
 	return true
 
-func receive_damage(amount: int, ignore_armor := false) -> bool:
+func receive_damage(amount: int, ignore_armor := false, ballistic := false) -> bool:
 	if hp <= 0:
 		return false
-	var absorbed := 0 if ignore_armor else mini(armor, floori(amount * 0.5))
-	armor -= absorbed
+	var armor_cost := 0
+	var absorbed := 0
+	if not ignore_armor:
+		absorbed = mini(armor * (2 if ballistic else 1), floori(amount * 0.5))
+		armor_cost = ceili(absorbed * 0.5) if ballistic else absorbed
+	armor -= armor_cost
 	hp = maxi(0, hp - amount + absorbed)
 	if hp == 0:
 		cancel_action()

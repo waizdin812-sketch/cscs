@@ -5,7 +5,11 @@
     "cstrike/BotProfile.db": "390179a843d2ed1b82a0994c6720205c14bebb0553ae720f7116842573e27ed8"
   },
   "output": "assets/maps/de_inferno_routes.json",
-  "output_sha256": "62b871b340f711a7a77333565df964c2b913a013f63e53ba247c5139a4df9f61",
+  "output_sha256": "f7da68964b5877fee72e767981d76dd4b541dad2d0075da450579175ea378e63",
+  "excluded_standing_links": [],
+  "trailing_bytes": 0,
+  "nav_bsp_size": 6269880,
+  "actual_bsp_size": 6269880,
   "version": 5,
   "areas": 663,
   "links": 2325

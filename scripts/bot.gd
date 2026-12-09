@@ -13,6 +13,12 @@ var ladder_volumes: Array[AABB] = []
 var routes: Routes
 var state := "search"
 var last_seen := Vector3.INF
+var heard_position := Vector3.INF
+var safe_time := 15.0
+var noise_age := INF
+var noise_priority := 0
+var investigating_noise := false
+var noise_check := 0.0
 var model: Node3D
 var animation: AnimationPlayer
 var animations := {}
@@ -22,6 +28,7 @@ var impact_velocity := Vector3.ZERO
 var held: HeldModel
 var route := PackedVector3Array()
 var waypoint := 0
+var crossing_fraction := 0.5
 var rng := RandomNumberGenerator.new()
 var _model_path := ""
 var _goal := Vector3.INF
@@ -35,6 +42,10 @@ var _dodge := Vector3.ZERO
 var _stuck_count := 0
 var _retry := 0.0
 var _action_time := 0.0
+var _friend_check := 0.0
+var _friend_wait := 0.0
+var _waiting_for_friend := false
+var profile: Dictionary = {}
 var reaction_time := REACTION
 var view_pitch := 0.0
 var action_serial := 0
@@ -92,6 +103,10 @@ func set_visuals(role_path: String, held_path: String) -> void:
 
 
 func stop() -> void:
+	heard_position = Vector3.INF
+	noise_age = INF
+	investigating_noise = false
+	noise_check = 0.0
 	state = "search"
 	contact_lost()
 	_goal = Vector3.INF
@@ -117,21 +132,114 @@ func contact_lost() -> void:
 func has_sight(target: CharacterBody3D) -> bool:
 	if not is_instance_valid(target) or not target.is_inside_tree():
 		return false
+	return point_visible(target.global_position + Vector3.UP, target)
+
+
+func point_visible(point: Vector3, target: CharacterBody3D = null) -> bool:
 	var eye := global_position + Vector3.UP * EYE
-	var chest := target.global_position + Vector3.UP
-	if eye.distance_squared_to(chest) > SIGHT_RANGE * SIGHT_RANGE:
+	var offset := point - eye
+	if offset.length_squared() > SIGHT_RANGE * SIGHT_RANGE:
 		return false
-	var offset := target.global_position - global_position
-	var horizontal := Vector3(offset.x,0,offset.z)
+	var horizontal := Vector3(offset.x, 0, offset.z)
 	if use_view_cone and horizontal.length_squared() > 0.01 and (-global_basis.z).dot(horizontal.normalized()) < 0.5:
 		return false
-	var query := PhysicsRayQueryParameters3D.create(eye, chest)
+	var query := PhysicsRayQueryParameters3D.create(eye, point)
 	query.exclude = [get_rid()]
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
-	return hit.get("collider") == target
+	if target:
+		return hit.get("collider") == target
+	return hit.is_empty()
 
 
-func tick(delta: float, target: CharacterBody3D, destination: Vector3, melee: bool) -> bool:
+
+func hear(position_heard: Vector3, area: int, priority: int) -> void:
+	var distance := global_position.distance_to(position_heard)
+	if noise_age < 3.0 and (priority < noise_priority or distance >= global_position.distance_to(heard_position)):
+		return
+	var error := distance * 0.2
+	var guess := Vector2(position_heard.x + rng.randf_range(-error, error), position_heard.z + rng.randf_range(-error, error))
+	heard_position = routes.surface(area, guess)
+	noise_age = 0.0
+	noise_priority = priority
+	investigating_noise = false
+
+
+func wait_for_friend(delta: float, goal: Vector3, teammates: Array[CharacterBody3D], attacking: bool) -> bool:
+	_friend_check -= delta
+	_friend_wait -= delta
+	if attacking or not goal.is_finite() or _friend_check > 0.0:
+		if attacking or not goal.is_finite():
+			_waiting_for_friend = false
+		return _waiting_for_friend and _friend_wait > 0.0
+	_friend_check = 0.5
+	var move := goal - global_position
+	var length := move.length()
+	if length <= 0.001:
+		_waiting_for_friend = false
+		return false
+	move /= length
+	var blocked := false
+	for teammate in teammates:
+		if teammate == self or not is_instance_valid(teammate) or not teammate.is_inside_tree():
+			continue
+		var offset := teammate.global_position - global_position
+		if offset.length() > 100.0 * 0.0254:
+			continue
+		var along := offset.dot(move)
+		if along <= 0.0:
+			continue
+		var nearest := global_position + move * minf(along, length)
+		if nearest.distance_to(teammate.global_position) < 30.0 * 0.0254:
+			blocked = true
+			break
+	if blocked:
+		if not _waiting_for_friend:
+			_waiting_for_friend = true
+			var aggression := float(profile.get("aggression", 0.5))
+			if aggression > 1.0:
+				aggression *= 0.01
+			_friend_wait = 5.0 - 3.0 * clampf(aggression, 0.0, 1.0)
+		elif _friend_wait <= 0.0:
+			_waiting_for_friend = false
+			_goal = Vector3.INF
+			_retry = 0.0
+			return false
+		return _friend_wait > 0.0
+	_waiting_for_friend = false
+	return false
+
+
+func update_noise(delta: float, can_investigate: bool, friends: int) -> void:
+	noise_age += delta
+	noise_check -= delta
+	if noise_age > 20.0:
+		heard_position = Vector3.INF
+	if not can_investigate or not heard_position.is_finite():
+		investigating_noise = false
+		return
+	var distance := global_position.distance_to(heard_position)
+	if distance < 1.5:
+		heard_position = Vector3.INF
+		investigating_noise = false
+		return
+	if investigating_noise or noise_check > 0.0 or noise_age < reaction_time:
+		return
+	noise_check = 0.25
+	if absf(heard_position.y - global_position.y) > 120.0 * 0.0254:
+		var path := routes.path(global_position, heard_position)
+		if path.is_empty():
+			return
+		var travel := global_position.distance_to(path[0]) + routes._route_length(path)
+		if travel > 1500.0 * 0.0254:
+			return
+		distance = maxf(distance, travel)
+	var chance := 1.0 - distance / (2000.0 * 0.0254)
+	if friends >= 3:
+		chance -= minf(0.5, friends * 0.05)
+	investigating_noise = rng.randf() <= chance
+
+
+func tick(delta: float, target: CharacterBody3D, destination: Vector3, melee: bool, teammates: Array[CharacterBody3D] = []) -> bool:
 	var sees_target := has_sight(target)
 	var wants_attack := false
 	var goal := destination
@@ -156,9 +264,15 @@ func tick(delta: float, target: CharacterBody3D, destination: Vector3, melee: bo
 		_memory_time -= delta
 		state = "investigate"
 		goal = last_seen
+	elif investigating_noise:
+		contact_lost()
+		state = "investigate_noise"
+		goal = heard_position
 	else:
 		contact_lost()
 		state = "search"
+	if wait_for_friend(delta, goal, teammates, sees_target):
+		goal = Vector3.INF
 	if goal.is_finite():
 		direction = _walk_direction(goal, delta)
 	else:
@@ -225,7 +339,7 @@ func _face(direction: Vector3, delta: float) -> void:
 func _walk_direction(goal: Vector3, delta: float) -> Vector3:
 	_retry -= delta
 	if not _goal.is_finite() or _goal.distance_squared_to(goal) > 0.64 or (route.is_empty() and _retry <= 0.0):
-		route = routes.path(global_position, goal)
+		route = routes.path(global_position, goal, crossing_fraction)
 		waypoint = 0
 		_goal = goal
 		_retry = 0.7

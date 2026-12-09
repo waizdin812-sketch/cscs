@@ -20,6 +20,7 @@ var buy_zones := {"gsg9": [], "anna": []}
 var player: CharacterBody3D
 var camera: Camera3D
 var third_person_camera: Camera3D
+var display_gamma := ColorRect.new()
 var weapon_overlay := SubViewportContainer.new()
 var weapon_camera := Camera3D.new()
 var recoil_angle := 0.0
@@ -138,6 +139,7 @@ func _setup_input() -> void:
 	_bind_key("move_left", KEY_A)
 	_bind_key("move_right", KEY_D)
 	_bind_key("jump", KEY_SPACE)
+	_bind_key("duck", KEY_CTRL)
 	_bind_key("walk", KEY_SHIFT)
 	_bind_key("reload", KEY_R)
 	_bind_key("weapon_m4", KEY_1)
@@ -223,8 +225,46 @@ var foundry_architecture: FoundryArchitecture
 var foundry_weather: FoundryWeather
 var map_brushes: Array[StaticBody3D] = []
 var ladders: Array[AABB] = []
+var floor_materials := {}
+var floor_groups := PackedStringArray()
+const STEP_GROUPS := {"M":"metal", "D":"dirt", "V":"duct", "G":"grate", "T":"tile", "S":"slosh", "N":"snow"}
+
+
+func _step_group(material: Material) -> String:
+	if material == null:
+		return "step"
+	var texture := material.resource_name.to_lower()
+	if texture.begins_with("-") or texture.begins_with("+"):
+		texture = texture.substr(2)
+	if texture.left(1) in ["{", "!", "~", " "]:
+		texture = texture.substr(1)
+	return floor_materials.get(texture.left(12), "step")
+
+
+func _floor_group(body: CharacterBody3D) -> String:
+	var query := PhysicsRayQueryParameters3D.create(body.position + Vector3.UP * 0.15, body.position + Vector3.DOWN * 0.5, 1)
+	query.exclude = [body.get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return "step"
+	var ground: CollisionObject3D = hit.collider
+	if ground.name == "MapCollision":
+		var face := int(hit.get("face_index", -1))
+		if face >= 0 and face < floor_groups.size():
+			return floor_groups[face]
+	var owner := ground.shape_find_owner(hit.shape)
+	var shape := ground.shape_owner_get_owner(owner)
+	return shape.get_meta("step_group", "step") if shape else "step"
 
 func _load_map() -> void:
+	floor_groups.clear()
+	if floor_materials.is_empty():
+		for line in FileAccess.get_file_as_string("res://assets/sounds/footsteps/materials.txt").split("\n"):
+			var words := line.strip_edges().replace("\t", " ").split(" ", false)
+			if words.size() >= 2 and words[0].length() == 1:
+				var key := words[1].to_lower().left(12)
+				if not floor_materials.has(key):
+					floor_materials[key] = STEP_GROUPS.get(words[0], "step")
 	if map_id == "foundry":
 		_load_foundry()
 		return
@@ -270,6 +310,7 @@ func _load_map() -> void:
 			mesh.reparent(bodies[key],false)
 			var collider := CollisionShape3D.new()
 			collider.shape = mesh.mesh.create_trimesh_shape()
+			collider.set_meta("step_group", _step_group(mesh.mesh.surface_get_material(0)))
 			bodies[key].add_child(collider)
 		elif entity.classname in ["func_ladder","func_illusionary","func_water"] or str(entity.classname).begins_with("trigger_"):
 			mesh.set_meta("non_solid",true)
@@ -330,6 +371,13 @@ func _load_foundry() -> void:
 func _collect_collision_faces(node: Node, faces: PackedVector3Array) -> void:
 	if node is StaticBody3D or node.has_meta("non_solid"): return
 	if node is MeshInstance3D and node.mesh != null:
+		for surface in node.mesh.get_surface_count():
+			var group := _step_group(node.mesh.surface_get_material(surface))
+			var count: int = node.mesh.surface_get_array_index_len(surface)
+			if count == 0:
+				count = node.mesh.surface_get_array_len(surface)
+			for triangle in range(count / 3):
+				floor_groups.append(group)
 		var mesh_faces: PackedVector3Array = node.mesh.get_faces()
 		var mesh_transform := (node as MeshInstance3D).global_transform
 		for vertex in mesh_faces:
@@ -338,15 +386,57 @@ func _collect_collision_faces(node: Node, faces: PackedVector3Array) -> void:
 		_collect_collision_faces(child, faces)
 
 
+var player_collision: CollisionShape3D
+var ducked := false
+var duck_time := 0.0
+var jump_recovery := 0.0
+
+
+func _set_duck_shape(active: bool) -> void:
+	ducked = active
+	var height := (36.0 if active else 72.0) * GOLD_SRC_UNIT
+	(player_collision.shape as BoxShape3D).size.y = height
+	player_collision.position.y = height * 0.5
+
+
+func _update_duck(delta: float) -> void:
+	if Input.is_action_pressed("duck"):
+		duck_time = minf(0.4, duck_time + delta)
+		if not ducked and (duck_time >= 0.4 or not player.is_on_floor()):
+			_set_duck_shape(true)
+			if not player.is_on_floor():
+				player.position.y += 18.0 * GOLD_SRC_UNIT
+		return
+	if ducked:
+		var air_offset := 0.0 if player.is_on_floor() else -18.0 * GOLD_SRC_UNIT
+		var query := PhysicsShapeQueryParameters3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = Vector3(32, 72, 32) * GOLD_SRC_UNIT - Vector3.UP * 0.002
+		query.shape = shape
+		query.transform.origin = player.global_position + Vector3.UP * (36.0 * GOLD_SRC_UNIT + air_offset)
+		query.exclude = [player.get_rid()]
+		query.collision_mask = player.collision_mask
+		if not player.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty():
+			return
+		player.position.y += air_offset
+		_set_duck_shape(false)
+	duck_time = 0.0
+
+
+func _eye_height() -> float:
+	var blend := 1.0 if ducked else smoothstep(0.0, 0.4, duck_time)
+	return lerpf(53.0, 30.0, blend) * GOLD_SRC_UNIT
+
+
 func _setup_player() -> void:
 	player = CharacterBody3D.new()
 	player.name = "Player"
-	var capsule := CapsuleShape3D.new()
-	capsule.radius = 0.32
-	capsule.height = 1.8
+	var hull := BoxShape3D.new()
+	hull.size = Vector3(32, 72, 32) * GOLD_SRC_UNIT
 	var body_collision := CollisionShape3D.new()
-	body_collision.shape = capsule
-	body_collision.position.y = 0.9
+	body_collision.shape = hull
+	body_collision.position.y = hull.size.y * 0.5
+	player_collision = body_collision
 	player.add_child(body_collision)
 	camera = Camera3D.new()
 	camera.name = "FirstPersonCamera"
@@ -424,13 +514,12 @@ func _first_spawn() -> Dictionary:
 
 
 func _setup_hud() -> void:
-	var gamma_pass := ColorRect.new()
 	var correction := ShaderMaterial.new()
 	correction.shader = preload("res://scripts/display_gamma.gdshader")
-	gamma_pass.material = correction
-	gamma_pass.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(gamma_pass)
-	gamma_pass.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	display_gamma.material = correction
+	display_gamma.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(display_gamma)
+	display_gamma.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	layer.add_child(hud)
@@ -448,20 +537,27 @@ func _setup_hud() -> void:
 
 
 func _update_movement(delta: float) -> void:
+	jump_recovery = maxf(0.0, jump_recovery - delta)
+	player_collision.rotation.y = -player.rotation.y
+	_update_duck(delta)
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var direction := player.global_basis * Vector3(input.x, 0.0, input.y)
 	direction.y = 0.0
 	if direction.length_squared() > 1.0:
 		direction = direction.normalized()
 	var speed := _movement_speed()
-	if _uses_calibrated_gait() and Input.is_action_pressed("walk"):
+	if ducked or duck_time > 0.0:
+		speed *= 0.34
+	elif _uses_calibrated_gait() and Input.is_action_pressed("walk"):
 		speed *= 0.52
 	var horizontal := Vector3(player.velocity.x, 0.0, player.velocity.z)
-	var grounded := player.is_on_floor()
-	if grounded and not Input.is_action_just_pressed("jump"):
+	var grounded := player.is_on_floor() and not Input.is_action_just_pressed("jump")
+	if grounded:
 		var magnitude := horizontal.length()
 		var friction := maxf(magnitude, 75.0 * GOLD_SRC_UNIT) * 4.0 * delta
 		horizontal = horizontal.normalized() * maxf(0.0, magnitude - friction)
+		if jump_recovery > 0.0:
+			horizontal *= 1.0 - 0.19 * jump_recovery
 	var wish_speed := direction.length() * speed
 	var wish_dir := direction.normalized()
 	var limit := wish_speed if grounded else minf(wish_speed, 30.0 * GOLD_SRC_UNIT)
@@ -473,7 +569,8 @@ func _update_movement(delta: float) -> void:
 	if not player.is_on_floor():
 		player.velocity.y -= _gravity() * delta
 	elif Input.is_action_just_pressed("jump"):
-		player.velocity.y = JUMP_SPEED
+		player.velocity.y = JUMP_SPEED * (1.0 - 0.19 * jump_recovery)
+		jump_recovery = 1.315789429
 	else:
 		player.velocity.y = 0.0
 	var motion := Vector3(player.velocity.x, 0.0, player.velocity.z) * delta
@@ -508,7 +605,7 @@ func _update_view_bob(delta: float) -> void:
 		gait_time = fmod(gait_time + delta, 0.8)
 		var speed := Vector2(player.velocity.x, player.velocity.z).length()
 		var bob := speed * 0.01 * (0.3 + 0.7 * sin(TAU * gait_time / 0.8))
-		camera.position.y = 53.0 * GOLD_SRC_UNIT + clampf(bob, -7.0 * GOLD_SRC_UNIT, 4.0 * GOLD_SRC_UNIT)
+		camera.position.y = _eye_height() + clampf(bob, -7.0 * GOLD_SRC_UNIT, 4.0 * GOLD_SRC_UNIT)
 		viewmodel_root.position = Vector3(0.0, bob - GOLD_SRC_UNIT, -0.4 * bob)
 
 
@@ -525,13 +622,17 @@ func _gait_sample(delta: float, speed: float, grounded: bool) -> float:
 	gait_time = fmod(gait_time + delta, 0.8)
 	var phase := TAU * gait_time / 0.8
 	var amplitude := clampf(speed * 0.0005, 0.0, 0.14 * GOLD_SRC_UNIT)
+	if weapon == "usp":
+		return amplitude * sin(phase)
 	return -amplitude * cos(phase)
 
 
 func _apply_gait(bob: float) -> void:
 	# Keep the eye at its original height and animate only the held viewmodel.
-	camera.position.y = 53.0 * GOLD_SRC_UNIT
+	camera.position.y = _eye_height()
 	viewmodel_root.position = Vector3(0.0, -GOLD_SRC_UNIT + bob, -0.4 * bob)
+	if weapon == "usp":
+		viewmodel_root.position.x = -1.46 * bob
 	var units := bob / GOLD_SRC_UNIT
 	var angles := Vector3(0.19, -0.26, -0.56) if weapon == "knife" else Vector3(0.34, -0.44, -0.54)
 	viewmodel_root.basis = Basis.from_euler(angles * deg_to_rad(units * 0.05)) * viewmodel_basis
@@ -744,6 +845,18 @@ func _load_role_character() -> void:
 	role_character.position.y = 36.0 * GOLD_SRC_UNIT
 	for node in role_character.find_children("*", "GeometryInstance3D", true, false):
 		(node as GeometryInstance3D).layers = 2
+	var phase15 := character_path in [preload("res://scripts/lciay_lod.gd").PHASE15_BASE, preload("res://scripts/lciay_lod.gd").PHASE15_UNIFORM]
+	var calibrated := phase15 or character_path in [preload("res://scripts/lciay_lod.gd").BASE, preload("res://scripts/lciay_lod.gd").NEAR]
+	_set_calibrated_display(calibrated and third_person_mode)
+	third_person_camera.set_cull_mask_value(4, calibrated)
+	if calibrated:
+		for item: MeshInstance3D in role_character.find_children("*","MeshInstance3D",true,false):
+			item.layers = 8
+		preload("res://scripts/lciay_reference_light.gd").install(role_character, phase15)
+		var lighting := get_node("WorldLighting") as WorldEnvironment
+		third_person_camera.environment = preload("res://scripts/lciay_reference_light.gd").environment(lighting.environment, phase15)
+	else:
+		third_person_camera.environment = null
 	role_animation = role_character.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if role_animation == null:
 		for child in role_character.find_children("*", "AnimationPlayer", true, false):
@@ -760,8 +873,16 @@ func _update_role_animation(is_moving: bool) -> void:
 		role_animation.play(next_animation)
 
 
+func _set_calibrated_display(enabled: bool) -> void:
+	display_gamma.visible = not enabled
+	var contact := get_node_or_null("ContactOcclusion") as MeshInstance3D
+	if contact:
+		contact.visible = not enabled
+
+
 func _set_camera_mode(use_third_person: bool) -> void:
 	third_person_mode = use_third_person
+	_set_calibrated_display(use_third_person and third_person_camera.get_cull_mask_value(4))
 	camera.current = not use_third_person
 	third_person_camera.current = use_third_person
 	weapon_overlay.visible = not use_third_person

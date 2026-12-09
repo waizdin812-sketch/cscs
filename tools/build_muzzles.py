@@ -41,16 +41,24 @@ def sprites():
     for index in range(1, 5):
         data = (GAME / f'cstrike/sprites/muzzleflash{index}.spr').read_bytes()
         palette = data[42:810]
-        group, _, _, width, height = struct.unpack_from('<5i', data, 810)
-        assert group == 0
-        rgba = []
-        for color in data[830:830+width*height]:
-            rgb = palette[color*3:color*3+3]
-            alpha = max(rgb)
-            rgba.append(tuple(round(c*255/alpha) if alpha else 0 for c in rgb)+(min(255,round(alpha*2.3)),))
-        image = Image.new('RGBA', (width, height))
-        image.putdata(rgba)
-        image.save(PROJECT / f'assets/effects/studio_flash{index}.png')
+        width, height, frames = struct.unpack_from('<3i', data, 20)
+        atlas = Image.new('RGBA', (width * frames, height))
+        offset = 810
+        for frame in range(frames):
+            group, _, _, w, h = struct.unpack_from('<5i', data, offset)
+            if group or (w, h) != (width, height):
+                raise ValueError(f'Unexpected muzzleflash{index} frame {frame}')
+            offset += 20
+            rgba = []
+            for color in data[offset:offset + w*h]:
+                rgb = palette[color*3:color*3+3]
+                alpha = max(rgb)
+                rgba.append(tuple(round(c*255/alpha) if alpha else 0 for c in rgb) + (alpha,))
+            image = Image.new('RGBA', (w, h))
+            image.putdata(rgba)
+            atlas.paste(image, (frame*w, 0))
+            offset += w*h
+        atlas.save(PROJECT / f'assets/effects/studio_flash{index}.png')
 
 
 if __name__ == '__main__':

@@ -1,0 +1,1579 @@
+[
+  {
+    "skill": 25,
+    "aggression": 0,
+    "reactiontime": 0.4,
+    "attackdelay": 1.0,
+    "teamwork": 100,
+    "difficulty": [
+      "EASY",
+      "NORMAL"
+    ],
+    "name": "Cooper",
+    "weapons": [
+      "mp5navy",
+      "tmp",
+      "fiveseven",
+      "deagle",
+      "p228"
+    ]
+  },
+  {
+    "skill": 25,
+    "aggression": 50,
+    "reactiontime": 0.4,
+    "attackdelay": 1.0,
+    "teamwork": 50,
+    "difficulty": [
+      "EASY",
+      "NORMAL"
+    ],
+    "name": "Floyd",
+    "weapons": [
+      "ump45",
+      "mp5navy",
+      "tmp",
+      "fiveseven",
+      "deagle",
+      "p228"
+    ]
+  },
+  {
+    "skill": 25,
+    "aggression": 75,
+    "reactiontime": 0.4,
+    "attackdelay": 1.0,
+    "teamwork": 75,
+    "difficulty": [
+      "EASY",
+      "NORMAL"
+    ],
+    "name": "Kenny",
+    "weapons": [
+      "m3",
+      "mp5navy",
+      "tmp",
+      "deagle",
+      "p228"
+    ]
+  },
+  {
+    "skill": 25,
+    "aggression": 50,
+    "reactiontime": 0.4,
+    "attackdelay": 1.0,
+    "teamwork": 50,
+    "difficulty": [
+      "EASY",
+      "NORMAL"
+    ],
+    "name": "Morris",
+    "weapons": [
+      "p90",
+      "ump45",
+      "mp5navy",
+      "deagle"
+    ]
+  },
+  {
+    "skill": 0,
+    "aggression": 100,
+    "reactiontime": 0.5,
+    "attackdelay": 1.5,
+    "teamwork": 0,
+    "difficulty": [
+      "EASY"
+    ],
+    "name": "Stanley",
+    "weapons": [
+      "p90",
+      "mp5navy",
+      "tmp",
+      "deagle"
+    ]
+  },
+  {
+    "skill": 0,
+    "aggression": 25,
+    "reactiontime": 0.5,
+    "attackdelay": 1.5,
+    "teamwork": 100,
+    "difficulty": [
+      "EASY"
+    ],
+    "name": "Vern",
+    "weapons": [
+      "mp5navy"
+    ]
+  },
+  {
+    "skill": 0,
+    "aggression": 50,
+    "reactiontime": 0.5,
+    "attackdelay": 1.5,
+    "teamwork": 75,
+    "difficulty": [
+      "EASY"
+    ],
+    "name": "Quincy",
+    "weapons": [
+      "ump45",
+      "mp5navy",
+      "tmp"
+    ]
+  },
+  {
+    "skill": 0,
+    "aggression": 100,
+    "reactiontime": 0.5,
+    "attackdelay": 1.5,
+    "teamwork": 50,
+    "difficulty": [
+      "EASY"
+    ],
+    "name": "Gus",
+    "weapons": [
+      "tmp",
+      "p228"
+    ]
+  },
+  {
+    "skill": 60,
+    "aggression": 75,
+    "reactiontime": 0.3,
+    "attackdelay": 0.35,
+    "teamwork": 50,
+    "difficulty": [
+      "NORMAL",
+      "HARD"
+    ],
+    "name": "Ben",
+    "weapons": [
+      "famas",
+      "p90",
+      "ump45",
+      "mp5navy",
+      "tmp",
+      "fiveseven",
+      "deagle",
+      "p228"
+    ]
+  },
+  {
+    "skill": 60,
+    "aggression": 0,
+    "reactiontime": 0.3,
+    "attackdelay": 0.35,
+    "teamwork": 0,
+    "difficulty": [
+      "NORMAL",
+      "HARD"
+    ],
+    "name": "Eddie",
+    "weapons": [
+      "scout",
+      "tmp",
+      "fiveseven"
+    ]
+  },
+  {
+    "skill": 60,
+    "aggression": 90,
+    "reactiontime": 0.3,
+    "attackdelay": 0.35,
+    "teamwork": 25,
+    "difficulty": [
+      "NORMAL",
+      "HARD"
+    ],
+    "name": "Kent",
+    "weapons": [
+      "famas",
+      "mp5navy",
+      "deagle"
+    ]
+  },
+  {
+    "skill": 60,
+    "aggression": 25,
+    "reactiontime": 0.3,
+    "attackdelay": 0.35,
+    "teamwork": 90,
+    "difficulty": [
+      "NORMAL",
+      "HARD"
+    ],
+    "name": "Oscar",
+    "weapons": [
+      "famas",
+      "p90",
+      "mp5navy"
+    ]
+  },
+  {
+    "skill": 60,
+    "aggression": 50,
+    "reactiontime": 0.3,
+    "attackdelay": 0.35,
+    "teamwork": 75,
+    "difficulty": [
+      "NORMAL",
+      "HARD"
+    ],
+    "name": "Phil",
+    "weapons": [
+      "mp5navy",
+      "tmp",
+      "deagle",
+      "p228"
+    ]
+  },
+  {
+    "skill": 50,
+    "aggression": 50,
+    "reactiontime": 0.4,
+    "attackdelay": 0.7,
+    "teamwork": 90,
+    "difficulty": [
+      "NORMAL"
+    ],
+    "name": "Leon",
+    "weapons": [
+      "tmp",
+      "fiveseven"
+    ]
+  },
+  {
+    "skill": 50,
+    "aggression": 75,
+    "reactiontime": 0.4,
+    "attackdelay": 0.7,
+    "teamwork": 75,
+    "difficulty": [
+      "NORMAL"
+    ],
+    "name": "Pete",
+    "weapons": [
+      "p90",
+      "ump45",
+      "mp5navy",
+      "tmp",
+      "deagle"
+    ]
+  },
+  {
+    "skill": 50,
+    "aggression": 90,
+    "reactiontime": 0.4,
+    "attackdelay": 0.7,
+    "teamwork": 50,
+    "difficulty": [
+      "NORMAL"
+    ],
+    "name": "Roger",
+    "weapons": [
+      "xm1014",
+      "m3",
+      "ump45",
+      "mp5navy",
+      "tmp"
+    ]
+  },
+  {
+    "skill": 75,
+    "aggression": 75,
+    "reactiontime": 0.25,
+    "attackdelay": 0.0,
+    "teamwork": 75,
+    "difficulty": [
+      "HARD"
+    ],
+    "weapons": [
+      "m249",
+      "xm1014",
+      "m4a1",
+      "famas",
+      "galil",
+      "mp5navy"
+    ],
+    "name": "Cole"
+  },
+  {
+    "skill": 75,
+    "aggression": 25,
+    "reactiontime": 0.25,
+    "attackdelay": 0.0,
+    "teamwork": 90,
+    "difficulty": [
+      "HARD"
+    ],
+    "weapons": [
+      "p90",
+      "tmp",
+      "mac10",
+      "mp5navy"
+    ],
+    "name": "Igor"
+  },
+  {
+    "skill": 75,
+    "aggression": 90,
+    "reactiontime": 0.25,
+    "attackdelay": 0.0,
+    "teamwork": 50,
+    "difficulty": [
+      "HARD"
+    ],
+    "weapons": [
+      "m4a1",
+      "ak47",
+      "famas",
+      "galil",
+      "mp5navy"
+    ],
+    "name": "Larry"
+  },
+  {
+    "skill": 75,
+    "aggression": 100,
+    "reactiontime": 0.25,
+    "attackdelay": 0.0,
+    "teamwork": 75,
+    "difficulty": [
+      "HARD"
+    ],
+    "weapons": [
+      "xm1014",
+      "m3",
+      "famas",
+      "galil",
+      "mp5navy"
+    ],
+    "name": "Ray"
+  },
+  {
+    "skill": 75,
+    "aggression": 50,
+    "reactiontime": 0.25,
+    "attackdelay": 0.0,
+    "teamwork": 90,
+    "difficulty": [
+      "HARD"
+    ],
+    "weapons": [
+      "m4a1",
+      "ak47",
+      "famas",
+      "galil",
+      "mp5navy"
+    ],
+    "name": "Sam"
+  },
+  {
+    "skill": 75,
+    "aggression": 75,
+    "reactiontime": 0.25,
+    "attackdelay": 0.0,
+    "teamwork": 75,
+    "difficulty": [
+      "HARD"
+    ],
+    "weapons": [
+      "shield",
+      "m4a1",
+      "ak47",
+      "famas",
+      "galil",
+      "mp5navy"
+    ],
+    "name": "Travis"
+  },
+  {
+    "skill": 50,
+    "aggression": 0,
+    "reactiontime": 0.4,
+    "attackdelay": 0.7,
+    "teamwork": 25,
+    "difficulty": [
+      "NORMAL"
+    ],
+    "weapons": [
+      "awp",
+      "m4a1",
+      "ak47",
+      "aug",
+      "famas",
+      "galil",
+      "mp5navy"
+    ],
+    "name": "Kirk"
+  },
+  {
+    "skill": 99,
+    "aggression": 100,
+    "reactiontime": 0.2,
+    "attackdelay": 0.0,
+    "teamwork": 100,
+    "difficulty": [
+      "EXPERT"
+    ],
+    "weapons": [
+      "m4a1",
+      "ak47",
+      "mp5navy",
+      "deagle"
+    ],
+    "name": "mugNmouse | DicKens<3 cF>_<"
+  },
+  {
+    "skill": 99,
+    "aggression": 50,
+    "reactiontime": 0.2,
+    "attackdelay": 0.0,
+    "teamwork": 80,
+    "difficulty": [
+      "EXPERT"
+    ],
+    "weapons": [
+      "awp",
+      "m4a1",
+      "ak47",
+      "deagle"
+    ],
+    "name": "Virtus.Pro > Konstantin P."
+  },
+  {
+    "skill": 99,
+    "aggression": 80,
+    "reactiontime": 0.2,
+    "attackdelay": 0.0,
+    "teamwork": 50,
+    "difficulty": [
+      "EXPERT"
+    ],
+    "weapons": [
+      "ak47",
+      "m4a1",
+      "galil",
+      "famas",
+      "usp"
+    ],
+    "name": "jay chou"
+  },
+  {
+    "skill": 99,
+    "aggression": 75,
+    "reactiontime": 0.2,
+    "attackdelay": 0.0,
+    "teamwork": 80,
+    "difficulty": [
+      "EXPERT"
+    ],
+    "weapons": [
+      "ak47",
+      "m4a1",
+      "galil",
+      "famas",
+      "usp"
+    ],
+    "name": "EG.Lari<3scottyb"
+  },
+  {
+    "skill": 99,
+    "aggression": 50,
+    "reactiontime": 0.2,
+    "attackdelay": 0.0,
+    "teamwork": 25,
+    "difficulty": [
+      "EXPERT"
+    ],
+    "weapons": [
+      "m4a1",
+      "ak47",
+      "famas",
+      "galil",
+      "mp5navy"
+    ],
+    "name": "CSOL >_< CF"
+  },
+  {
+    "skill": 99,
+    "aggression": 100,
+    "reactiontime": 0.2,
+    "attackdelay": 0.0,
+    "teamwork": 100,
+    "difficulty": [
+      "EXPERT"
+    ],
+    "weapons": [
+      "ak47",
+      "m4a1",
+      "galil",
+      "famas",
+      "usp"
+    ],
+    "name": "da ni you yan pi"
+  },
+  {
+    "skill": 99,
+    "aggression": 95,
+    "reactiontime": 0.1,
+    "attackdelay": 0.0,
+    "teamwork": 100,
+    "difficulty": [
+      "EXPERT"
+    ],
+    "weapons": [
+      "awp",
+      "m4a1",
+      "ak47",
+      "usp"
+    ],
+    "name": "chen shui bian"
+  },
+  {
+    "skill": 99,
+    "aggression": 90,
+    "reactiontime": 0.2,
+    "attackdelay": 0.0,
+    "teamwork": 25,
+    "difficulty": [
+      "EXPERT"
+    ],
+    "weapons": [
+      "awp",
+      "m4a1",
+      "ak47",
+      "aug",
+      "famas",
+      "galil",
+      "mp5navy"
+    ],
+    "name": "Virtus.Pro > Konstantin P."
+  },
+  {
+    "skill": 99,
+    "aggression": 90,
+    "reactiontime": 0.2,
+    "attackdelay": 0.0,
+    "teamwork": 25,
+    "difficulty": [
+      "EXPERT"
+    ],
+    "weapons": [
+      "m4a1",
+      "ak47",
+      "famas",
+      "galil",
+      "mp5navy"
+    ],
+    "name": "di yu de gu du"
+  },
+  {
+    "skill": 99,
+    "aggression": 90,
+    "reactiontime": 0.2,
+    "attackdelay": 0.0,
+    "teamwork": 25,
+    "difficulty": [
+      "EXPERT"
+    ],
+    "weapons": [
+      "m4a1",
+      "ak47",
+      "famas",
+      "galil",
+      "mp5navy"
+    ],
+    "name": "di yu de gu du"
+  },
+  {
+    "skill": 99,
+    "aggression": 100,
+    "reactiontime": 0.2,
+    "attackdelay": 0.0,
+    "teamwork": 100,
+    "difficulty": [
+      "EXPERT"
+    ],
+    "weapons": [
+      "m4a1",
+      "ak47",
+      "famas",
+      "galil",
+      "mp5navy"
+    ],
+    "name": "o(>﹏<)o"
+  },
+  {
+    "skill": 99,
+    "aggression": 100,
+    "reactiontime": 0.2,
+    "attackdelay": 0.0,
+    "teamwork": 100,
+    "difficulty": [
+      "EXPERT"
+    ],
+    "weapons": [
+      "m4a1",
+      "ak47",
+      "famas",
+      "galil",
+      "mp5navy"
+    ],
+    "name": "jiang shi ni bie pao"
+  },
+  {
+    "skill": 99,
+    "aggression": 100,
+    "reactiontime": 0.2,
+    "attackdelay": 0.0,
+    "teamwork": 100,
+    "difficulty": [
+      "EXPERT"
+    ],
+    "weapons": [
+      "m4a1",
+      "ak47",
+      "famas",
+      "galil",
+      "mp5navy"
+    ],
+    "name": "( ⊙ o ⊙ )"
+  },
+  {
+    "skill": 99,
+    "aggression": 100,
+    "reactiontime": 0.2,
+    "attackdelay": 0.0,
+    "teamwork": 100,
+    "difficulty": [
+      "EXPERT"
+    ],
+    "weapons": [
+      "m4a1",
+      "ak47",
+      "famas",
+      "galil",
+      "mp5navy"
+    ],
+    "name": "O(∩_∩)O"
+  },
+  {
+    "skill": 99,
+    "aggression": 100,
+    "reactiontime": 0.2,
+    "attackdelay": 0.0,
+    "teamwork": 100,
+    "difficulty": [
+      "EXPERT"
+    ],
+    "weapons": [
+      "m4a1",
+      "ak47",
+      "famas",
+      "galil",
+      "mp5navy"
+    ],
+    "name": "Virtus.Pro > Aleksey K."
+  },
+  {
+    "skill": 99,
+    "aggression": 100,
+    "reactiontime": 0.1,
+    "attackdelay": 0.0,
+    "teamwork": 100,
+    "difficulty": [
+      "EXPERT"
+    ],
+    "weapons": [
+      "awp",
+      "m4a1",
+      "ak47",
+      "deagle"
+    ],
+    "name": "T^T"
+  },
+  {
+    "skill": 99,
+    "aggression": 80,
+    "reactiontime": 0.2,
+    "attackdelay": 0.0,
+    "teamwork": 100,
+    "difficulty": [
+      "EXPERT"
+    ],
+    "weapons": [
+      "m4a1",
+      "ak47",
+      "famas",
+      "galil",
+      "mp5navy"
+    ],
+    "name": "CCAV"
+  },
+  {
+    "skill": 99,
+    "aggression": 50,
+    "reactiontime": 0.2,
+    "attackdelay": 0.0,
+    "teamwork": 25,
+    "difficulty": [
+      "EXPERT"
+    ],
+    "weapons": [
+      "awp",
+      "m4a1",
+      "ak47",
+      "aug",
+      "famas",
+      "galil",
+      "mp5navy"
+    ],
+    "name": "Liu de hua"
+  },
+  {
+    "skill": 99,
+    "aggression": 100,
+    "reactiontime": 0.2,
+    "attackdelay": 0.0,
+    "teamwork": 100,
+    "difficulty": [
+      "EXPERT"
+    ],
+    "weapons": [
+      "m4a1",
+      "ak47",
+      "famas",
+      "galil",
+      "mp5navy"
+    ],
+    "name": "jue zhan dou shi"
+  },
+  {
+    "skill": 99,
+    "aggression": 100,
+    "reactiontime": 0.2,
+    "attackdelay": 0.0,
+    "teamwork": 100,
+    "difficulty": [
+      "EXPERT"
+    ],
+    "weapons": [
+      "m4a1",
+      "ak47",
+      "usp"
+    ],
+    "name": "csol0000"
+  },
+  {
+    "skill": 99,
+    "aggression": 75,
+    "reactiontime": 0.1,
+    "attackdelay": 0.0,
+    "teamwork": 80,
+    "difficulty": [
+      "EXPERT"
+    ],
+    "weapons": [
+      "awp",
+      "m4a1",
+      "ak47",
+      "deagle"
+    ],
+    "name": "3D | GarozZo"
+  },
+  {
+    "skill": 99,
+    "aggression": 50,
+    "reactiontime": 0.2,
+    "attackdelay": 0.0,
+    "teamwork": 100,
+    "difficulty": [
+      "EXPERT"
+    ],
+    "weapons": [
+      "m4a1",
+      "ak47",
+      "famas",
+      "galil",
+      "mp5navy"
+    ],
+    "name": "nilaomi777"
+  },
+  {
+    "skill": 99,
+    "aggression": 100,
+    "reactiontime": 0.2,
+    "attackdelay": 0.0,
+    "teamwork": 100,
+    "difficulty": [
+      "EXPERT"
+    ],
+    "weapons": [
+      "m4a1",
+      "ak47",
+      "famas",
+      "galil",
+      "mp5navy"
+    ],
+    "name": "bie si wo tuo"
+  },
+  {
+    "skill": 99,
+    "aggression": 100,
+    "reactiontime": 0.2,
+    "attackdelay": 0.0,
+    "teamwork": 100,
+    "difficulty": [
+      "EXPERT"
+    ],
+    "weapons": [
+      "m4a1",
+      "ak47",
+      "famas",
+      "galil",
+      "mp5navy"
+    ],
+    "name": "CF*_* love "
+  },
+  {
+    "skill": 99,
+    "aggression": 100,
+    "reactiontime": 0.2,
+    "attackdelay": 0.0,
+    "teamwork": 100,
+    "difficulty": [
+      "EXPERT"
+    ],
+    "weapons": [
+      "ak47",
+      "m4a1",
+      "galil",
+      "famas",
+      "usp"
+    ],
+    "name": "nilaomi666"
+  },
+  {
+    "skill": 99,
+    "aggression": 100,
+    "reactiontime": 0.2,
+    "attackdelay": 0.0,
+    "teamwork": 100,
+    "difficulty": [
+      "EXPERT"
+    ],
+    "weapons": [
+      "aug",
+      "sg552",
+      "famas",
+      "galil",
+      "mp5navy"
+    ],
+    "name": "CF|mugNmouse | punkvillE<3 bianca"
+  },
+  {
+    "skill": 99,
+    "aggression": 100,
+    "reactiontime": 0.2,
+    "attackdelay": 0.0,
+    "teamwork": 100,
+    "difficulty": [
+      "EXPERT"
+    ],
+    "weapons": [
+      "ak47",
+      "m4a1",
+      "galil",
+      "famas",
+      "usp"
+    ],
+    "name": "mugNmouse | DicKens<3 cF"
+  },
+  {
+    "skill": 99,
+    "aggression": 100,
+    "reactiontime": 0.2,
+    "attackdelay": 0.0,
+    "teamwork": 100,
+    "difficulty": [
+      "EXPERT"
+    ],
+    "weapons": [
+      "m4a1",
+      "ak47",
+      "deagle"
+    ],
+    "name": "WWW.MODCHINA.COM"
+  },
+  {
+    "skill": 99,
+    "aggression": 100,
+    "reactiontime": 0.2,
+    "attackdelay": 0.0,
+    "teamwork": 100,
+    "difficulty": [
+      "EXPERT"
+    ],
+    "weapons": [
+      "ak47",
+      "m4a1",
+      "galil",
+      "famas",
+      "usp"
+    ],
+    "name": "Bu Fu Ni Guo Lai"
+  },
+  {
+    "skill": 99,
+    "aggression": 100,
+    "reactiontime": 0.2,
+    "attackdelay": 0.0,
+    "teamwork": 100,
+    "difficulty": [
+      "EXPERT"
+    ],
+    "weapons": [
+      "ak47",
+      "m4a1",
+      "galil",
+      "famas",
+      "usp"
+    ],
+    "name": "nu>|<oH c Ho>|<oM"
+  },
+  {
+    "skill": 99,
+    "aggression": 100,
+    "reactiontime": 0.2,
+    "attackdelay": 0.0,
+    "teamwork": 100,
+    "difficulty": [
+      "EXPERT"
+    ],
+    "weapons": [
+      "ak47",
+      "m4a1",
+      "galil",
+      "famas",
+      "usp"
+    ],
+    "name": "nyrJIuBbIu JIbI>|<HuK"
+  },
+  {
+    "skill": 99,
+    "aggression": 100,
+    "reactiontime": 0.2,
+    "attackdelay": 0.0,
+    "teamwork": 100,
+    "difficulty": [
+      "EXPERT"
+    ],
+    "weapons": [
+      "ak47",
+      "m4a1",
+      "galil",
+      "famas",
+      "usp"
+    ],
+    "name": ">|<eCTKuu_4e6yp"
+  },
+  {
+    "skill": 0,
+    "aggression": 0,
+    "reactiontime": 0.5,
+    "attackdelay": 1.5,
+    "teamwork": 75,
+    "difficulty": [
+      "EASY"
+    ],
+    "name": "Weasel",
+    "weapons": [
+      "scout"
+    ]
+  },
+  {
+    "skill": 0,
+    "aggression": 100,
+    "reactiontime": 0.5,
+    "attackdelay": 1.5,
+    "teamwork": 75,
+    "difficulty": [
+      "EASY"
+    ],
+    "name": "Lunatic",
+    "weapons": [
+      "m4a1",
+      "elites"
+    ]
+  },
+  {
+    "skill": 0,
+    "aggression": 50,
+    "reactiontime": 0.5,
+    "attackdelay": 1.5,
+    "teamwork": 75,
+    "difficulty": [
+      "EASY"
+    ],
+    "name": "Crackpot",
+    "weapons": [
+      "ump45"
+    ]
+  },
+  {
+    "skill": 0,
+    "aggression": 100,
+    "reactiontime": 0.5,
+    "attackdelay": 1.5,
+    "teamwork": 75,
+    "difficulty": [
+      "EASY"
+    ],
+    "name": "Outcast",
+    "weapons": [
+      "mac10"
+    ]
+  },
+  {
+    "skill": 25,
+    "aggression": 100,
+    "reactiontime": 0.4,
+    "attackdelay": 1.0,
+    "teamwork": 75,
+    "difficulty": [
+      "EASY",
+      "NORMAL"
+    ],
+    "name": "Madman",
+    "weapons": [
+      "mac10"
+    ]
+  },
+  {
+    "skill": 25,
+    "aggression": 0,
+    "reactiontime": 0.4,
+    "attackdelay": 1.0,
+    "teamwork": 75,
+    "difficulty": [
+      "EASY",
+      "NORMAL"
+    ],
+    "name": "Rat",
+    "weapons": [
+      "mp5navy"
+    ]
+  },
+  {
+    "skill": 25,
+    "aggression": 50,
+    "reactiontime": 0.4,
+    "attackdelay": 1.0,
+    "teamwork": 75,
+    "difficulty": [
+      "EASY",
+      "NORMAL"
+    ],
+    "name": "Screech",
+    "weapons": [
+      "p90"
+    ]
+  },
+  {
+    "skill": 25,
+    "aggression": 50,
+    "reactiontime": 0.4,
+    "attackdelay": 1.0,
+    "teamwork": 75,
+    "difficulty": [
+      "EASY",
+      "NORMAL"
+    ],
+    "name": "Worm",
+    "weapons": [
+      "mp5navy"
+    ]
+  },
+  {
+    "skill": 25,
+    "aggression": 25,
+    "reactiontime": 0.4,
+    "attackdelay": 1.0,
+    "teamwork": 75,
+    "difficulty": [
+      "EASY",
+      "NORMAL"
+    ],
+    "name": "Splinter",
+    "weapons": [
+      "scout"
+    ]
+  },
+  {
+    "skill": 50,
+    "aggression": 50,
+    "reactiontime": 0.4,
+    "attackdelay": 0.7,
+    "teamwork": 75,
+    "difficulty": [
+      "NORMAL"
+    ],
+    "weapons": [
+      "ak47",
+      "m4a1",
+      "galil",
+      "famas",
+      "usp"
+    ],
+    "name": "Freak"
+  },
+  {
+    "skill": 50,
+    "aggression": 100,
+    "reactiontime": 0.4,
+    "attackdelay": 0.7,
+    "teamwork": 75,
+    "difficulty": [
+      "NORMAL"
+    ],
+    "weapons": [
+      "p90",
+      "tmp",
+      "mac10",
+      "mp5navy"
+    ],
+    "name": "Maniac"
+  },
+  {
+    "skill": 50,
+    "aggression": 25,
+    "reactiontime": 0.4,
+    "attackdelay": 0.7,
+    "teamwork": 75,
+    "difficulty": [
+      "NORMAL"
+    ],
+    "weapons": [
+      "awp",
+      "m4a1",
+      "ak47",
+      "aug",
+      "famas",
+      "galil",
+      "mp5navy"
+    ],
+    "name": "Psycho"
+  },
+  {
+    "skill": 60,
+    "aggression": 50,
+    "reactiontime": 0.3,
+    "attackdelay": 0.35,
+    "teamwork": 75,
+    "difficulty": [
+      "NORMAL",
+      "HARD"
+    ],
+    "weapons": [
+      "ak47",
+      "m4a1",
+      "galil",
+      "famas",
+      "usp"
+    ],
+    "name": "Rebel"
+  },
+  {
+    "skill": 60,
+    "aggression": 100,
+    "reactiontime": 0.3,
+    "attackdelay": 0.35,
+    "teamwork": 75,
+    "difficulty": [
+      "NORMAL",
+      "HARD"
+    ],
+    "weapons": [
+      "m4a1",
+      "ak47",
+      "famas",
+      "galil",
+      "mp5navy"
+    ],
+    "name": "Fiend"
+  },
+  {
+    "skill": 60,
+    "aggression": 0,
+    "reactiontime": 0.3,
+    "attackdelay": 0.35,
+    "teamwork": 75,
+    "difficulty": [
+      "NORMAL",
+      "HARD"
+    ],
+    "weapons": [
+      "m4a1",
+      "ak47",
+      "famas",
+      "galil",
+      "mp5navy"
+    ],
+    "name": "Vandal"
+  },
+  {
+    "skill": 75,
+    "aggression": 25,
+    "reactiontime": 0.25,
+    "attackdelay": 0.0,
+    "teamwork": 75,
+    "difficulty": [
+      "HARD"
+    ],
+    "weapons": [
+      "awp",
+      "m4a1",
+      "ak47",
+      "aug",
+      "famas",
+      "galil",
+      "mp5navy"
+    ],
+    "name": "Razor"
+  },
+  {
+    "skill": 75,
+    "aggression": 0,
+    "reactiontime": 0.25,
+    "attackdelay": 0.0,
+    "teamwork": 75,
+    "difficulty": [
+      "HARD"
+    ],
+    "weapons": [
+      "p90",
+      "tmp",
+      "mac10",
+      "mp5navy"
+    ],
+    "name": "Bandit"
+  },
+  {
+    "skill": 75,
+    "aggression": 50,
+    "reactiontime": 0.25,
+    "attackdelay": 0.0,
+    "teamwork": 75,
+    "difficulty": [
+      "HARD"
+    ],
+    "weapons": [
+      "m4a1",
+      "ak47",
+      "famas",
+      "galil",
+      "mp5navy"
+    ],
+    "name": "Raider"
+  },
+  {
+    "skill": 75,
+    "aggression": 100,
+    "reactiontime": 0.25,
+    "attackdelay": 0.0,
+    "teamwork": 75,
+    "difficulty": [
+      "HARD"
+    ],
+    "weapons": [
+      "ak47",
+      "m4a1",
+      "galil",
+      "famas",
+      "usp"
+    ],
+    "name": "Blade"
+  },
+  {
+    "skill": 80,
+    "aggression": 25,
+    "reactiontime": 0.25,
+    "attackdelay": 0.0,
+    "teamwork": 75,
+    "difficulty": [
+      "HARD"
+    ],
+    "weapons": [
+      "awp",
+      "m4a1",
+      "ak47",
+      "aug",
+      "famas",
+      "galil",
+      "mp5navy"
+    ],
+    "name": "Nails"
+  },
+  {
+    "skill": 80,
+    "aggression": 50,
+    "reactiontime": 0.25,
+    "attackdelay": 0.0,
+    "teamwork": 75,
+    "difficulty": [
+      "HARD"
+    ],
+    "weapons": [
+      "m249",
+      "xm1014",
+      "m4a1",
+      "famas",
+      "galil",
+      "mp5navy"
+    ],
+    "name": "Hammer"
+  },
+  {
+    "skill": 80,
+    "aggression": 0,
+    "reactiontime": 0.25,
+    "attackdelay": 0.0,
+    "teamwork": 75,
+    "difficulty": [
+      "HARD"
+    ],
+    "weapons": [
+      "m249",
+      "xm1014",
+      "m4a1",
+      "famas",
+      "galil",
+      "mp5navy"
+    ],
+    "name": "Crank"
+  },
+  {
+    "skill": 80,
+    "aggression": 50,
+    "reactiontime": 0.25,
+    "attackdelay": 0.0,
+    "teamwork": 75,
+    "difficulty": [
+      "HARD"
+    ],
+    "weapons": [
+      "ak47",
+      "m4a1",
+      "galil",
+      "famas",
+      "usp"
+    ],
+    "name": "Cutter"
+  },
+  {
+    "skill": 80,
+    "aggression": 100,
+    "reactiontime": 0.25,
+    "attackdelay": 0.0,
+    "teamwork": 75,
+    "difficulty": [
+      "HARD"
+    ],
+    "weapons": [
+      "ak47",
+      "m4a1",
+      "galil",
+      "famas",
+      "usp"
+    ],
+    "name": "Fanatic"
+  },
+  {
+    "skill": 99,
+    "aggression": 50,
+    "reactiontime": 0.2,
+    "attackdelay": 0.0,
+    "teamwork": 75,
+    "difficulty": [
+      "EXPERT"
+    ],
+    "weapons": [
+      "m4a1",
+      "ak47",
+      "famas",
+      "galil",
+      "mp5navy"
+    ],
+    "name": "coL.exodus[st]"
+  },
+  {
+    "skill": 99,
+    "aggression": 100,
+    "reactiontime": 0.2,
+    "attackdelay": 0.0,
+    "teamwork": 75,
+    "difficulty": [
+      "EXPERT"
+    ],
+    "weapons": [
+      "m4a1",
+      "ak47",
+      "famas",
+      "galil",
+      "mp5navy"
+    ],
+    "name": "sewen422947390"
+  },
+  {
+    "skill": 99,
+    "aggression": 100,
+    "reactiontime": 0.2,
+    "attackdelay": 0.0,
+    "teamwork": 75,
+    "difficulty": [
+      "EXPERT"
+    ],
+    "weapons": [
+      "m4a1",
+      "ak47",
+      "famas",
+      "galil",
+      "mp5navy"
+    ],
+    "name": "Nilaomi555"
+  },
+  {
+    "skill": 99,
+    "aggression": 50,
+    "reactiontime": 0.2,
+    "attackdelay": 0.0,
+    "teamwork": 75,
+    "difficulty": [
+      "EXPERT"
+    ],
+    "weapons": [
+      "m4a1",
+      "ak47",
+      "famas",
+      "galil",
+      "mp5navy"
+    ],
+    "name": "mugNmouse | punkvillE<3 bianca"
+  },
+  {
+    "skill": 99,
+    "aggression": 100,
+    "reactiontime": 0.2,
+    "attackdelay": 0.0,
+    "teamwork": 95,
+    "difficulty": [
+      "EXPERT"
+    ],
+    "weapons": [
+      "m4a1",
+      "ak47",
+      "famas",
+      "galil",
+      "mp5navy"
+    ],
+    "name": "NoA.shaGuar*AMD"
+  },
+  {
+    "skill": 99,
+    "aggression": 50,
+    "reactiontime": 0.2,
+    "attackdelay": 0.0,
+    "teamwork": 50,
+    "difficulty": [
+      "EXPERT"
+    ],
+    "weapons": [
+      "awp",
+      "m4a1",
+      "ak47",
+      "aug",
+      "famas",
+      "galil",
+      "mp5navy"
+    ],
+    "name": "NoA.quick*QpAD"
+  },
+  {
+    "skill": 99,
+    "aggression": 80,
+    "reactiontime": 0.2,
+    "attackdelay": 0.0,
+    "teamwork": 80,
+    "difficulty": [
+      "EXPERT"
+    ],
+    "weapons": [
+      "awp",
+      "m4a1",
+      "ak47",
+      "aug",
+      "famas",
+      "galil",
+      "mp5navy"
+    ],
+    "name": "NoA.XeqtR*AMD<3 Malin!"
+  },
+  {
+    "skill": 99,
+    "aggression": 80,
+    "reactiontime": 0.2,
+    "attackdelay": 0.0,
+    "teamwork": 80,
+    "difficulty": [
+      "EXPERT"
+    ],
+    "weapons": [
+      "awp",
+      "m4a1",
+      "ak47",
+      "aug",
+      "famas",
+      "galil",
+      "mp5navy"
+    ],
+    "name": "NoA.so*AMD"
+  },
+  {
+    "skill": 99,
+    "aggression": 0,
+    "reactiontime": 0.2,
+    "attackdelay": 0.0,
+    "teamwork": 95,
+    "difficulty": [
+      "EXPERT"
+    ],
+    "weapons": [
+      "ak47",
+      "m4a1",
+      "galil",
+      "famas",
+      "usp"
+    ],
+    "name": "SK|Mohamod <Spawn>"
+  },
+  {
+    "skill": 99,
+    "aggression": 100,
+    "reactiontime": 0.2,
+    "attackdelay": 0.0,
+    "teamwork": 80,
+    "difficulty": [
+      "EXPERT"
+    ],
+    "weapons": [
+      "ak47",
+      "m4a1",
+      "galil",
+      "famas",
+      "usp"
+    ],
+    "name": "3D | shaGuar"
+  }
+]

@@ -4,26 +4,29 @@ render_mode cull_back;
 uniform sampler2D skin_color : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D skin_detail : hint_normal, filter_linear_mipmap_anisotropic;
 uniform sampler2D skin_properties : filter_linear_mipmap_anisotropic;
+uniform bool use_vertex_color = false;
+uniform bool portrait_uv = false;
 
 void fragment() {
-	ALBEDO = texture(skin_color, UV).rgb;
+	ALBEDO = texture(skin_color, portrait_uv ? UV2 : UV).rgb * (use_vertex_color ? COLOR.rgb : vec3(1.0));
 	NORMAL_MAP = texture(skin_detail, UV).rgb;
 	NORMAL_MAP_DEPTH = 0.84;
-	ROUGHNESS = texture(skin_properties, UV).g;
+	ROUGHNESS = clamp(texture(skin_properties, UV).g, .43, .86);
 	METALLIC = 0.0;
 }
 
 void light() {
 	float nl = dot(NORMAL, LIGHT);
 	float light_side = max(nl, 0.0);
+	// A short diffuse roll-off models the transition into the skin terminator.
+	// There is no camera-facing outline or emission in the diffuse term.
 	vec3 spread = vec3(.215, .175, .15);
 	vec3 wrapped = .5 * (sqrt(vec3(nl * nl) + spread * spread) + nl);
 	wrapped /= .5 * (sqrt(vec3(1.0) + spread * spread) + vec3(1.0));
 	DIFFUSE_LIGHT += wrapped * (LIGHT_COLOR * ATTENUATION / PI);
 
 	float nv = max(dot(NORMAL, VIEW), 0.002);
-	vec3 halfway = VIEW + LIGHT;
-	halfway /= max(length(halfway), 0.001);
+	vec3 halfway = normalize(VIEW + LIGHT);
 	float nh = max(dot(NORMAL, halfway), 0.0);
 	float vh = max(dot(VIEW, halfway), 0.0);
 	float a = max(ROUGHNESS * ROUGHNESS, .18);

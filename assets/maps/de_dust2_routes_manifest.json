@@ -5,7 +5,11 @@
     "cstrike/BotProfile.db": "390179a843d2ed1b82a0994c6720205c14bebb0553ae720f7116842573e27ed8"
   },
   "output": "assets/maps/de_dust2_routes.json",
-  "output_sha256": "a45f1309b83f5d00b6e8c45c2f955e94cf3fd9b6ef66186e80df5e2e03d0f0f8",
+  "output_sha256": "10f7e497a69fd8c8099bf0528924ff7195e69538e9970ab0ae82fabae7c7bb4b",
+  "excluded_standing_links": [],
+  "trailing_bytes": 0,
+  "nav_bsp_size": 2057288,
+  "actual_bsp_size": 2057288,
   "version": 5,
   "areas": 718,
   "links": 2745

@@ -6,6 +6,7 @@ const PATH := "res://assets/maps/cf_dust_routes.json"
 var graph := AStar3D.new()
 var bounds := {}
 var heights := {}
+var hiding_spots := {}
 
 
 func _init(path := PATH) -> void:
@@ -13,6 +14,8 @@ func _init(path := PATH) -> void:
 	graph.reserve_space(data.size())
 	for row: Array in data:
 		var id := int(row[0])
+		if row.size() > 11 and not row[11].is_empty():
+			hiding_spots[id] = row[11]
 		var low := Vector2(row[2], row[3])
 		var high := Vector2(row[4], row[5])
 		bounds[id] = Rect2(low, high - low)
@@ -49,7 +52,7 @@ func area_at(position: Vector3) -> int:
 	return best
 
 
-func path(start: Vector3, goal: Vector3) -> PackedVector3Array:
+func path(start: Vector3, goal: Vector3, crossing_fraction := 0.5) -> PackedVector3Array:
 	var start_id := area_at(start)
 	var goal_id := area_at(goal)
 	var ids := graph.get_id_path(start_id, goal_id)
@@ -61,7 +64,12 @@ func path(start: Vector3, goal: Vector3) -> PackedVector3Array:
 		var b: Rect2 = bounds[ids[i]]
 		# The same midpoint also works for adjacent rectangles separated by a
 		# gap: project it onto each side to get a departure and arrival point.
-		var middle := (a.position.max(b.position) + a.end.min(b.end)) * 0.5
+		var low := a.position.max(b.position)
+		var high := a.end.min(b.end)
+		var middle := (low + high) * 0.5
+		# Leave a standing hull of clearance at each end of a wide portal.
+		var room := (high - low - Vector2.ONE * (32.0 * 0.0254)).max(Vector2.ZERO)
+		middle += room * (crossing_fraction - 0.5)
 		var entry := surface(ids[i-1], middle)
 		var exit_point := surface(ids[i], middle)
 		points.append(entry)
@@ -69,3 +77,52 @@ func path(start: Vector3, goal: Vector3) -> PackedVector3Array:
 			points.append(exit_point)
 	points.append(surface(goal_id, Vector2(goal.x, goal.z)))
 	return points
+
+
+# Choose a reachable approach between the spawn and objective. A bot can
+# choose the same entrance as a teammate on a later round.
+func opening_approach(start: Vector3, goal: Vector3, rng: RandomNumberGenerator) -> Vector3:
+	var start_id := area_at(start)
+	var goal_id := area_at(goal)
+	var direct := graph.get_point_path(start_id, goal_id)
+	if direct.size() < 3:
+		return goal
+	var distance_budget := _route_length(direct) * 1.55
+	var ids := graph.get_point_ids()
+	for attempt in 48:
+		var candidate := ids[rng.randi_range(0, ids.size() - 1)]
+		var point := graph.get_point_position(candidate)
+		if point.distance_to(start) < 6.0 or point.distance_to(goal) < 5.0:
+			continue
+		if point.distance_to(start) + point.distance_to(goal) > distance_budget:
+			continue
+		var outward := graph.get_point_path(start_id, candidate)
+		var onward := graph.get_point_path(candidate, goal_id)
+		if outward.is_empty() or onward.is_empty():
+			continue
+		if _route_length(outward) + _route_length(onward) <= distance_budget:
+			return point
+	return direct[direct.size() / 2]
+
+
+func _route_length(points: PackedVector3Array) -> float:
+	var length := 0.0
+	for i in range(1, points.size()):
+		length += points[i - 1].distance_to(points[i])
+	return length
+
+
+# Original GuardLooseBomb calls the hiding-place search with a 750-unit radius.
+func guard_hiding_spot(start: Vector3, focus: Vector3, rng: RandomNumberGenerator) -> Vector3:
+	var choices := PackedVector3Array()
+	var start_id := area_at(start)
+	for area: int in hiding_spots:
+		for spot: Array in hiding_spots[area]:
+			var point := Vector3(spot[0], spot[1], spot[2])
+			if point.distance_squared_to(focus) > pow(750.0 * 0.0254, 2):
+				continue
+			if not graph.get_id_path(start_id, area).is_empty():
+				choices.append(point)
+	if choices.is_empty():
+		return Vector3.INF
+	return choices[rng.randi_range(0, choices.size() - 1)]

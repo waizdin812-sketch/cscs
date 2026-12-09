@@ -4743,9 +4743,10 @@
         "reload",
         "shoot",
         "shoot2",
+        "shoot3",
         "shoot_empty"
       ],
-      "sha256": "41777396342bd7b2cd6bb78a1864a7ead580ca02edad3e1f2135366fc1a56c4e"
+      "sha256": "cfe8b8cd866c734b06c3ae003e8992dd2aa6315eaa1af751b15b0fd2fcfc50e0"
     },
     "res://assets/catalog/view/glock18_1.glb": {
       "source": "cstrike/models/v_glock18.mdl",
@@ -4757,9 +4758,10 @@
         "reload",
         "shoot",
         "shoot2",
+        "shoot3",
         "shoot_empty"
       ],
-      "sha256": "bc79882c426eca53649b9e59e4df29224b6d6870ca494792bbe2e81e5cbc87a0"
+      "sha256": "4eaed8ae633e3d95a3cd8fca4d95ce656d7ba4e45497e0a5dbb8f61d3e152342"
     },
     "res://assets/catalog/sounds/weapons/slideback1.wav": {
       "source": "cstrike/sound/weapons/slideback1.wav",
@@ -13051,7 +13053,7 @@
     },
     "res://assets/catalog.json": {
       "generator": "tools/build_catalog.py",
-      "sha256": "da19d2b5228cfa4b7403da2aec8e7f4bf4fa8900677344a09e462469655ae95a"
+      "sha256": "882e5ea72ce6784a94d45786b1418bbf9089437feb865b424cd4eea312bae7d7"
     }
   }
 }

@@ -200,6 +200,9 @@ class Builder:
         model = Studio(path)
         sequences = sequence_info(model)
         actions = view_actions(sequences)
+        if entry.get('id') == 'glock18':
+            actions['burst_shoot'] = actions['shoot']
+            actions['shoot'] = 'shoot3'
         clips = set(actions.values())
         groups, start = model.read(204,'ii')
         hand_bodies = []

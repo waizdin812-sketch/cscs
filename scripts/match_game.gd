@@ -38,6 +38,7 @@ var device: Node3D
 var device_position := Vector3.ZERO
 var device_status := ""
 var device_time := 0.0
+var earliest_bomb_plant_time := 0.0
 var interacting: CharacterBody3D
 var progress := 0.0
 var prior_device_weapon := ""
@@ -59,7 +60,10 @@ var death_time := 0.0
 var watched_bot: CharacterBody3D
 var watched_weapon := ""
 var watched_animation := -1
+var view_flash_serial := 0
+var shot_rng := RandomNumberGenerator.new()
 var bot_assignments := {}
+var bot_cleared_areas := {"T": {}, "CT": {}}
 var bot_objective_worker: CharacterBody3D
 
 func _uses_calibrated_gait() -> bool:
@@ -277,6 +281,11 @@ func start_match(selected_mode: String, id: String) -> void:
 		for i in menu.infection_players - 1:
 			members.append(other if i % 2 == 0 else own)
 	var used := [id]
+	var profiles: Array = []
+	if mode == "objective" and stage.to_int() >= 12:
+		var database: Array = preload("res://assets/zbot_profiles.json").data
+		var difficulty := str(menu.BOT_DIFFICULTIES[menu.bot_difficulty]) if stage.to_int() >= 13 else "NORMAL"
+		profiles = database.filter(func(profile): return difficulty in profile.difficulty)
 	for side in members:
 		var options: Array = catalog.roles.keys().filter(func(key): return catalog.roles[key].team == side and not key in used)
 		var bot_role: String = options[rng.randi_range(0,options.size()-1)]
@@ -285,10 +294,15 @@ func start_match(selected_mode: String, id: String) -> void:
 		add_child(bot)
 		state_by_body[bot] = Fighter.new(catalog,bot_role)
 		bot.setup(routes, _role_mesh(state_by_body[bot]), "", rng.randi())
+		if not profiles.is_empty():
+			bot.profile = profiles.pop_at(rng.randi_range(0, profiles.size() - 1))
+			bot.reaction_time = float(bot.profile.reactiontime)
+			bot.safe_time = 15.0 + 0.05 * float(bot.profile.aggression)
 		bot.use_view_cone = stage.to_int() >= 10
 		bot.ladder_volumes = ladders
 	score = {"CT":0, "T":0, "human":0, "infected":0}
 	round_number = 0
+	bot_cleared_areas = {"T": {}, "CT": {}}
 	menu.close()
 	hud.show()
 	banner.show()
@@ -303,6 +317,7 @@ func start_round() -> void:
 	if bio.enabled() and not bio.custom_mode(): bio.announce(bio.data.preparation)
 	time_left = ROUND_SECONDS
 	elapsed = -FREEZE_SECONDS
+	earliest_bomb_plant_time = rng.randf_range(10.0, 30.0)
 	winner = ""
 	reason = ""
 	var used := {"CT":0,"T":0}
@@ -322,7 +337,7 @@ func start_round() -> void:
 		var spawn: Dictionary = spawns[spawn_team][(used[spawn_team]+(round_number-1)*3)%spawns[spawn_team].size()]
 		used[spawn_team] += 1
 		body.position = spawn.feet
-		body.set_meta("step_distance",0.0)
+		body.set_meta("step_cooldown",0.0)
 		body.set_meta("step_index",0)
 		body.rotation.y = spawn.yaw
 		body.velocity = Vector3.ZERO
@@ -330,9 +345,19 @@ func start_round() -> void:
 		if body != player:
 			body.stop()
 			body.set_meta("patrol_waypoint",0)
+			body.set_meta("bot_buy_done", false)
+			body.set_meta("bot_buy_at", elapsed + 2.0)
+			body.set_meta("bot_buy_kit", f.team == "CT" and mode == "objective" and body.rng.randf() < 0.5)
+			body.set_meta("bot_buy_grenade", body.rng.randf() < 0.333)
+			var default_pistol := "usp" if f.team == "CT" else "glock18"
+			var pistol_chance := 33.3 if f.cash >= 1000 else 75.0
+			body.set_meta("bot_buy_pistol", f.slots.get("secondary", "") == default_pistol and body.rng.randf_range(0.0, 100.0) < pistol_chance)
 			_bot_buy(body)
 			_bot_visual(body)
 		elif body == player:
+			_set_duck_shape(false)
+			duck_time = 0.0
+			jump_recovery = 0.0
 			role = local.role_id
 			camera.rotation.x = 0
 			recoil_angle = 0
@@ -343,24 +368,95 @@ func start_round() -> void:
 			_refresh_weapon()
 	if mode == "objective":
 		var ts: Array = state_by_body.keys().filter(func(body): return state_by_body[body].team == "T")
-		_give_device(ts[(round_number-1)%ts.size()])
+		var human_carriers: Array = ts.filter(func(body): return body == player)
+		if not human_carriers.is_empty():
+			_give_device(human_carriers[0])
+		else:
+			_give_device(ts[(round_number-1)%ts.size()])
 	if stage.to_int() >= 12:
 		_assign_bot_routes()
 	_update_hud()
 
 func _bot_buy(body: CharacterBody3D) -> void:
-	var f: Fighter = state_by_body[body]
-	if f.slots.has("primary"):
+	if body.get_meta("bot_buy_done", false) or elapsed < float(body.get_meta("bot_buy_at", elapsed + 2.0)):
 		return
-	for id in (["m4a1","mp5navy"] if f.team == "CT" else ["ak47","mp5navy"]):
-		if catalog.weapons.has(id) and f.purchase_error(id, true) == "":
-			f.cash -= int(catalog.weapons[id].price)
-			f.give(id)
-			var box := f.ammo_box()
-			var count := mini(3,floori(float(f.cash)/int(box[1])))
-			f.cash -= int(box[1])*count
-			f.reserve[f.ammo_type(id)] = mini(int(f.definition().reserve),f.spare()+int(box[0])*count)
-			return
+	var f: Fighter = state_by_body[body]
+	if not _can_buy(body):
+		body.set_meta("bot_buy_done", true)
+		return
+	if not f.slots.has("primary"):
+		var bought_primary := false
+		var preferences: Array = body.profile.get("weapons", [])
+		for id: String in preferences:
+			if catalog.weapons.has(id) and catalog.weapons[id].slot == "primary" and f.purchase_error(id, true) == "":
+				_buy_bot_weapon(body, id)
+				bought_primary = true
+				break
+		if not bought_primary:
+			var candidates: Array = ["m3", "xm1014", "mp5navy", "ump45", "p90", "famas", "m4a1", "aug", "awp", "m249"] if f.team == "CT" else ["m3", "xm1014", "mac10", "mp5navy", "ump45", "p90", "galil", "ak47", "sg552", "awp", "m249"]
+			var available: Array[String] = []
+			for id: String in candidates:
+				if catalog.weapons.has(id) and f.purchase_error(id, true) == "":
+					available.append(id)
+			if not available.is_empty():
+				var choice: String = available[body.rng.randi_range(0, available.size() - 1)]
+				_buy_bot_weapon(body, choice)
+	if f.slots.has("primary"):
+		var primary: String = f.slots.primary
+		f.equip(primary)
+		var primary_ammo := f.ammo_box()
+		var primary_reserve := int(catalog.weapons[primary].reserve)
+		var reserve_missing := maxi(0, primary_reserve - int(f.reserve.get(f.ammo_type(primary), 0)))
+		var boxes_needed := ceili(float(reserve_missing) / maxf(float(primary_ammo[0]), 1.0))
+		var ammo_count: int = mini(mini(3, boxes_needed), floori(float(f.cash) / float(primary_ammo[1])))
+		f.cash -= int(primary_ammo[1]) * ammo_count
+		f.reserve[f.ammo_type(primary)] = mini(primary_reserve, int(f.reserve.get(f.ammo_type(primary), 0)) + int(primary_ammo[0]) * ammo_count)
+	if f.armor < 100:
+		if f.cash >= 1000:
+			f.cash -= 1000
+			f.armor = 100
+			f.helmet = true
+		elif f.cash >= 650:
+			f.cash -= 650
+			f.armor = 100
+	if body.get_meta("bot_buy_pistol", false):
+		var pistol_preferences: Array[String] = []
+		for id: String in body.profile.get("weapons", []):
+			if catalog.weapons.has(id) and catalog.weapons[id].slot == "secondary" and f.purchase_error(id, true) == "":
+				pistol_preferences.append(id)
+		var pistols: Array = pistol_preferences if not pistol_preferences.is_empty() else (["p228", "deagle", "fiveseven"] if f.team == "CT" else ["p228", "deagle", "elite"])
+		var choice: String = pistols[body.rng.randi_range(0, pistols.size() - 1)]
+		if catalog.weapons.has(choice) and f.purchase_error(choice, true) == "":
+			_buy_bot_weapon(body, choice)
+	if body.get_meta("bot_buy_kit", false) and f.cash >= 200 and f.team == "CT" and mode == "objective":
+		f.cash -= 200
+		f.kit = true
+	if body.get_meta("bot_buy_grenade", false) and not f.slots.has("grenade"):
+		var toss: float = body.rng.randf_range(0.0, 100.0)
+		var grenade := "smokegrenade" if toss < 10.0 else ("flashbang" if toss < 35.0 and _team_is_all_bots(f.team) else "hegrenade")
+		if catalog.weapons.has(grenade) and f.purchase_error(grenade, true) == "":
+			_buy_bot_weapon(body, grenade)
+	var best: String = f.slots.get("primary", f.slots.get("secondary", "knife"))
+	f.equip(best)
+	_bot_visual(body)
+	body.set_meta("bot_buy_done", true)
+
+func _buy_bot_weapon(body: CharacterBody3D, id: String) -> void:
+	var fighter: Fighter = state_by_body[body]
+	fighter.cash -= int(catalog.weapons[id].price)
+	fighter.give(id)
+	var item: Dictionary = catalog.weapons[id]
+	if item.slot not in ["primary", "secondary"]:
+		return
+	var ammo: Array = fighter.ammo_box()
+	var reserve_missing := maxi(0, int(item.reserve) - int(fighter.reserve.get(fighter.ammo_type(id), 0)))
+	var boxes_needed := ceili(float(reserve_missing) / maxf(float(ammo[0]), 1.0))
+	var count: int = mini(mini(3, boxes_needed), floori(float(fighter.cash) / float(ammo[1])))
+	fighter.cash -= int(ammo[1]) * count
+	fighter.reserve[fighter.ammo_type(id)] = mini(int(item.reserve), fighter.spare() + int(ammo[0]) * count)
+
+func _team_is_all_bots(team: String) -> bool:
+	return not state_by_body.has(player) or state_by_body[player].team != team
 
 func _bot_visual(body: CharacterBody3D) -> void:
 	var f: Fighter = state_by_body[body]
@@ -379,7 +475,12 @@ func _appearance(f: Fighter) -> Dictionary:
 func _role_mesh(f: Fighter) -> String:
 	var original: String = _appearance(f).model
 	if menu.stage >= 11 and menu.detailed_hands and original == "res://assets/catalog/players/%s.glb" % f.role_id and f.role_id in ["lciay","jennifer","gsg9"]:
-		if f.role_id == "lciay": return preload("res://scripts/lciay_lod.gd").NEAR
+		if f.role_id == "lciay":
+			if menu.stage >= 15:
+				return preload("res://scripts/lciay_lod.gd").PHASE15_BASE if menu.lciay_base and f == local else preload("res://scripts/lciay_lod.gd").PHASE15_UNIFORM
+			if menu.stage >= 14 and menu.lciay_base and f == local:
+				return preload("res://scripts/lciay_lod.gd").BASE
+			return preload("res://scripts/lciay_lod.gd").NEAR
 		return "res://assets/hd/%s_hands.glb" % f.role_id
 	return original
 
@@ -452,7 +553,7 @@ func _refresh_weapon() -> void:
 	queued_empty_reload = ""
 	weapon = local.active
 	_equip_current_weapon(str(_clips().get("draw",_idle_clip())))
-	_attach_studio_events()
+	_attach_studio_events(local)
 	if is_instance_valid(held):
 		held.hide()
 		held.queue_free()
@@ -470,9 +571,9 @@ func _refresh_weapon() -> void:
 	body_action_time = 0.0
 	_sync_ammo()
 
-func _attach_studio_events() -> void:
-	if local.infected or viewmodel_animation == null: return
-	var clips: Dictionary = local.definition().events
+func _attach_studio_events(fighter: Fighter) -> void:
+	if fighter.infected or viewmodel_animation == null: return
+	var clips: Dictionary = fighter.definition().events
 	var root := viewmodel_animation.get_node(viewmodel_animation.root_node)
 	if root.get_node_or_null("StudioAudio") == null:
 		var audio := AudioStreamPlayer.new()
@@ -784,8 +885,8 @@ func _physics_process(delta: float) -> void:
 			var pressed := Input.is_action_just_pressed("fire")
 			if stage.to_int() >= 12:
 				_check_empty_reload(pressed)
-			if pressed and local.burst and not local.reloading:
-				local.burst_left = 3
+			if pressed and local.burst and not local.reloading and local.action_time <= 0.001 and local.burst_left == 0:
+				local.burst_left = mini(3, int(local.clips.get(local.active, 0)))
 			var trigger := Input.is_action_just_pressed("fire") if semi or local.burst else Input.is_action_pressed("fire")
 			if weapon == "m4a1":
 				trigger = local.m4_trigger(Input.is_action_pressed("fire"))
@@ -817,6 +918,7 @@ func _physics_process(delta: float) -> void:
 	elif phase == "freeze":
 		for body in state_by_body:
 			if body != player:
+				_bot_buy(body)
 				body.velocity = Vector3(0,body.velocity.y-GRAVITY*delta,0)
 				body.move_and_slide()
 		elapsed += delta
@@ -862,6 +964,8 @@ func _flash_sprite(parent: Node3D, point: Vector3, layer: int, style: int, scale
 	sprite.top_level = true
 	sprite.layers = layer
 	sprite.texture = load("res://assets/effects/studio_flash%d.png" % clampi(style,1,4))
+	sprite.hframes = 3 if style == 3 else 1
+	sprite.frame = randi_range(0, sprite.hframes - 1)
 	sprite.pixel_size = scale_per_pixel
 	sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	sprite.double_sided = true
@@ -869,11 +973,15 @@ func _flash_sprite(parent: Node3D, point: Vector3, layer: int, style: int, scale
 	parent.add_child(sprite)
 	sprite.global_position = point
 	var timer := sprite.create_tween()
-	timer.tween_interval(0.045)
+	timer.tween_interval(0.01)
 	timer.tween_callback(sprite.queue_free)
 	return sprite
 
-func _view_flash(animation_name: String) -> void:
+func _play_viewmodel_animation(animation_name: String) -> void:
+	view_flash_serial += 1
+	super._play_viewmodel_animation(animation_name)
+
+func _view_flash(animation_name: String, max_events := -1) -> void:
 	var data: Dictionary = muzzle_models.get(_studio_model_path(), {})
 	if data.is_empty(): return
 	var events: Array = data.events.get(animation_name, [])
@@ -881,7 +989,8 @@ func _view_flash(animation_name: String) -> void:
 	var skeletons := viewmodel.find_children("*","Skeleton3D",true,false)
 	if skeletons.is_empty(): return
 	var skeleton := skeletons[0] as Skeleton3D
-	for event: Array in events:
+	var animation_serial := view_flash_serial
+	for event: Array in (events.slice(0, max_events) if max_events >= 0 else events):
 		var point: Array = data.attachments[int(event[0])]
 		var bone := skeleton.find_bone(point[0])
 		if bone < 0: continue
@@ -893,13 +1002,69 @@ func _view_flash(animation_name: String) -> void:
 		var sequence := attachment.create_tween()
 		sequence.tween_interval(delay)
 		sequence.tween_callback(func():
-			var flash := _flash_sprite(attachment,Vector3.ZERO,4,1+option % 10,0.0033*maxf(1.0,floorf(option/10.0)))
+			if animation_serial != view_flash_serial or not skeleton.is_visible_in_tree():
+				return
+			var style := 1 + (option % 10) % 3
+			var scale_factor := floorf(option / 10.0) * 0.1
+			var flash := _flash_sprite(attachment,Vector3.ZERO,4,style,GOLD_SRC_UNIT * (0.5 if scale_factor == 0.0 else scale_factor))
 			flash.top_level=false
 			flash.position=Vector3(point[1],point[2],point[3])
-			flash.rotation_degrees.z=24 if option%10==2 else 0
+			flash.rotation_degrees.z = randi_range(0, 20 if style == 1 else 359)
 		)
 		sequence.tween_interval(0.065)
 		sequence.tween_callback(attachment.queue_free)
+
+func _firearm_spread(body: CharacterBody3D, fighter: Fighter, item: Dictionary, pellets: int, zoom: int) -> float:
+	var speed := Vector2(body.velocity.x, body.velocity.z).length()
+	var moving := clampf(speed / WALK_SPEED, 0.0, 1.0)
+	if pellets > 1:
+		return 0.042 + moving * 0.016
+	var standing := 0.008 if item.slot == "secondary" else 0.005
+	if item.special == "scope":
+		standing = 0.001 if zoom > 0 else 0.025
+	var spread := standing + moving * 0.021 + fighter.shot_pressure * 0.003
+	if body != player and not body.profile.is_empty():
+		spread *= lerpf(1.40, 0.75, clampf(float(body.profile.get("skill", 50)) / 100.0, 0.0, 1.0))
+	if not body.is_on_floor():
+		spread += 0.032
+	elif body == player and ducked:
+		spread *= 0.72
+	return spread
+
+func _spread_direction(forward: Vector3, spread: float) -> Vector3:
+	if is_zero_approx(spread):
+		return forward
+	var right := forward.cross(Vector3.UP).normalized()
+	if right.is_zero_approx():
+		right = Vector3.RIGHT
+	var up := right.cross(forward)
+	var disc := Vector2.from_angle(shot_rng.randf() * TAU) * sqrt(shot_rng.randf()) * spread
+	return (forward + right * disc.x + up * disc.y).normalized()
+
+func _bullet_hit_group(victim: CharacterBody3D, point: Vector3) -> String:
+	var height := 1.8
+	if victim == player:
+		height = (36.0 if ducked else 72.0) * GOLD_SRC_UNIT
+	var relative_height := (point.y - victim.global_position.y) / height
+	if relative_height >= 0.82: return "head"
+	if relative_height >= 0.58: return "chest"
+	if relative_height >= 0.43: return "stomach"
+	return "legs"
+
+func _firearm_clip(fighter: Fighter, clips: Dictionary, use_burst: bool) -> String:
+	var clip := str(clips.get("shoot", ""))
+	var empty: bool = fighter.clips[fighter.active] == 0
+	if use_burst:
+		return str(clips.get("burst_shoot", clip))
+	if fighter.suppressed:
+		if stage.to_int() >= 13 and fighter.active == "usp" and empty and clips.has("silenced_shoot"):
+			return "shootlast"
+		return str(clips.get("silenced_shoot", clip))
+	if empty and (fighter.active == "glock18" or (stage.to_int() >= 13 and fighter.active == "usp")):
+		return str(clips.get("shoot_empty", clip))
+	if (fighter.definition().base == "elite" or fighter.active == "dmp7a1") and int(fighter.clips[fighter.active]) % 2 == 1:
+		return str(clips.get("shoot_alt", clip))
+	return clip
 
 func _shoot(body: CharacterBody3D, direction: Vector3, secondary := false) -> bool:
 	var f: Fighter = state_by_body[body]
@@ -911,37 +1076,55 @@ func _shoot(body: CharacterBody3D, direction: Vector3, secondary := false) -> bo
 			f.action_time = float(f.definition().animation_times.get(spin,0.45))
 			if body == player: _play_viewmodel_animation(spin)
 		return false
+	var glock_burst := f.active == "glock18" and f.burst and f.burst_left > 0
+	var burst_start := glock_burst and not f.burst_followup
 	if not f.attack(secondary):
 		return false
 	var w := f.definition()
+	if glock_burst:
+		f.action_time = 0.01 if f.burst_left > 1 else float(w.interval)
+		f.burst_followup = f.burst_left > 1
 	if body != player: body.action("shoot")
 	var melee: bool = w.slot == "melee" or secondary or f.infected
+	var firearm: bool = not melee and w.slot in ["primary", "secondary"]
+	var scoped := f.zoom_level
 	var origin: Vector3 = camera.global_position if body == player else body.position+Vector3.UP*1.35
 	var launching: bool = w.special == "launcher" and (f.alternate or f.active == "m79")
 	if body == player:
 		_body_action("shoot")
 		var anim: String = _clips().get("secondary" if secondary else "shoot", "")
+		if firearm:
+			anim = _firearm_clip(f, _clips(), glock_burst)
 		if f.active == "knife" and not f.infected:
 			anim = "stab" if secondary else "midslash%d" % (slash_index+1)
 			slash_index = 1-slash_index
 		if launching: anim = str(_clips().get("launcher",anim))
-		elif not secondary and _clips().has("shoot_alt") and (w.base == "elite" or f.active == "dmp7a1") and int(f.clips[f.active]) % 2 == 1:
-			anim = str(_clips().shoot_alt)
-		if f.suppressed: anim = str(_clips().get("silenced_shoot",anim))
-		_play_viewmodel_animation(anim)
+		if not glock_burst or burst_start:
+			_play_viewmodel_animation(anim)
 		if not melee:
-			recoil_angle = minf(recoil_angle+0.65*float(w.get("nst",{}).get("recoil",1.0)),8)
-			if w.slot in ["primary","secondary"]:
-				_view_flash(anim)
+			var kick := 0.65
+			if stage.to_int() >= 13 and firearm:
+				kick += f.shot_pressure * 0.09
+			recoil_angle = minf(recoil_angle+kick*float(w.get("nst",{}).get("recoil",1.0)),8)
+			if w.slot in ["primary","secondary"] and (not glock_burst or burst_start):
+				_view_flash(anim, f.burst_left if glock_burst else -1)
 			if f.zoom_level and f.active in ["awp","scout","m24"]:
 				f.zoom_level = 0
 				camera.fov = 90
-	elif not melee and w.slot in ["primary","secondary"] and not f.suppressed:
+	if firearm and not f.suppressed and (body != player or third_person_mode):
 		var flash := _flash_sprite(body,origin + direction * 0.68,1,3,0.0038)
-		if is_instance_valid(body.held): body.held.attach_flash(flash,direction)
+		var grip = held if body == player else body.held
+		if is_instance_valid(grip): grip.attach_flash(flash,direction)
 	var snd: Variant = w.sounds.get("secondary" if secondary else ("silenced_shoot" if f.suppressed else "shoot"),w.sounds.get("shoot",""))
 	if f.infected:
 		snd = catalog.infected.get("sounds",{}).get("shoot",snd)
+	if w.slot in ["primary", "secondary", "melee"]:
+		var hearing_range := 2000.0
+		if w.base == "awp":
+			hearing_range = 99999.0
+		elif w.slot == "melee" or w.base == "tmp" or f.suppressed:
+			hearing_range = 1000.0
+		_emit_bot_noise(body, hearing_range, 2)
 	if launching:
 		_play_sound(body,w.sounds.launch)
 		_projectile(body,origin,direction,w)
@@ -951,11 +1134,15 @@ func _shoot(body: CharacterBody3D, direction: Vector3, secondary := false) -> bo
 		_throw_grenade(body,direction)
 		return true
 	var pellets := int(w.pellets)
+	var spread := 0.0
+	if stage.to_int() >= 13 and firearm:
+		# Scoped precision is sampled before the first-person auto-unscope.
+		spread = _firearm_spread(body, f, w, pellets, scoped)
+		f.shot_pressure = minf(5.0, f.shot_pressure + 1.0)
+	elif pellets > 1 or (body != player and not melee):
+		spread = 0.042 if pellets > 1 else 0.016
 	for i in pellets:
-		var aim := direction.normalized()
-		if pellets > 1 or (body != player and not melee):
-			var spread := 0.042 if pellets > 1 else 0.016
-			aim = (aim+Vector3(rng.randf_range(-spread,spread),rng.randf_range(-spread,spread),rng.randf_range(-spread,spread))).normalized()
+		var aim := _spread_direction(direction.normalized(), spread)
 		var reach := (float(w.nst.k_radius)*GOLD_SRC_UNIT if secondary and w.special == "bayonet" else 1.85) if melee else 160.0
 		var q := PhysicsRayQueryParameters3D.create(origin,origin+aim*reach)
 		q.exclude = [body.get_rid()]
@@ -972,12 +1159,16 @@ func _shoot(body: CharacterBody3D, direction: Vector3, secondary := false) -> bo
 						_infect(hit.collider,false,body)
 						if f.custom_id != "": f.hp += 300 if f.custom_id == "leech" else 100
 				else:
-					var headshot: bool = hit.position.y - hit.collider.position.y >= 1.46
-					var damage := (int(w.nst.k_damage) if secondary and w.special == "bayonet" else roundi(float(w.damage) * (1.8 if secondary and melee else 1.0))) * (3 if headshot and not melee else 1)
+					var hit_group := ""
+					if stage.to_int() >= 13 and firearm and mode != "infection":
+						hit_group = _bullet_hit_group(hit.collider, hit.position)
+					var headshot: bool = hit_group == "head" if hit_group != "" else hit.position.y - hit.collider.position.y >= 1.46
+					var multiplier: float = {"head":4.0,"chest":1.0,"stomach":1.25,"legs":0.75}.get(hit_group, 3.0 if headshot and not melee else 1.0)
+					var base_damage := float(w.nst.k_damage) if secondary and w.special == "bayonet" else float(w.damage) * (1.8 if secondary and melee else 1.0)
 					var blocked: bool = not melee and state_by_body[hit.collider].shield_up and direction.dot(-hit.collider.global_basis.z) < -0.35
 					if not blocked:
 						if bio.enabled() and victim.infected and not melee: bio.knockback(hit.collider,aim,w)
-						_damage(body,hit.collider,maxi(1,damage),headshot,hit.position,aim)
+						_damage(body,hit.collider,maxi(1,roundi(base_damage * multiplier)),headshot,hit.position,aim,hit_group)
 						if melee: _play_sound(body,w.sounds.get("stab" if secondary and w.slot == "melee" else "hit",""))
 				if body == player: _crosshair_feedback()
 		else:
@@ -1011,20 +1202,47 @@ func _projectile(body: CharacterBody3D, origin: Vector3, direction: Vector3, ite
 				_blast(body,state_by_body[body],end,float(item.launcher.radius)*GOLD_SRC_UNIT,float(item.launcher.nade_dmg))
 		model.queue_free())
 
+func _emit_bot_noise(source: CharacterBody3D, range_units: float, priority: int) -> void:
+	if mode != "objective" or bot_assignments.is_empty():
+		return
+	var source_team: String = state_by_body[source].team
+	var area := -1
+	for listener: CharacterBody3D in bot_assignments:
+		var fighter: Fighter = state_by_body[listener]
+		if fighter.hp <= 0 or fighter.team == source_team:
+			continue
+		if listener.position.distance_to(source.position) >= range_units * GOLD_SRC_UNIT:
+			continue
+		if area == -1:
+			area = routes.area_at(source.position)
+			if area == -1:
+				return
+		listener.hear(source.position, area, priority)
+
+
 func _tick_footsteps(delta: float) -> void:
 	for body: CharacterBody3D in state_by_body:
 		var f: Fighter = state_by_body[body]
-		if f.hp <= 0 or f.infected or not body.is_on_floor(): continue
-		var motion := body.get_real_velocity()
-		var speed := Vector2(motion.x,motion.z).length()
-		if speed < 1.0: continue
-		var distance := float(body.get_meta("step_distance",0.0)) + delta*speed
-		if distance >= 1.85:
-			var index := int(body.get_meta("step_index",0))
-			_world_sound(body.position+Vector3.UP*0.18,"res://assets/sounds/pl_step%d.wav" % (index+1),-12)
-			body.set_meta("step_index",(index+1)%4)
-			distance = fmod(distance,1.85)
-		body.set_meta("step_distance",distance)
+		if f.hp <= 0 or f.infected:
+			continue
+		var cooldown := maxf(0.0, float(body.get_meta("step_cooldown", 0.0)) - delta)
+		body.set_meta("step_cooldown", cooldown)
+		if cooldown > 0.00001:
+			continue
+		if body.get_real_velocity().length() <= 150.0 * GOLD_SRC_UNIT:
+			body.set_meta("step_cooldown", 0.4)
+			continue
+		if not body.is_on_floor():
+			continue
+		_emit_bot_noise(body, 1100.0, 0)
+		var index := int(body.get_meta("step_index", 0))
+		var group := _floor_group(body)
+		var variant := 1 + (index % 2) * 2 + randi_range(0, 1)
+		var directory := "res://assets/sounds/" if group == "step" else "res://assets/sounds/footsteps/"
+		var volume := 0.55 if group == "dirt" else (0.7 if group == "duct" else 0.5)
+		_world_sound(body.position + Vector3.UP * 0.18, directory + "pl_%s%d.wav" % [group, variant], linear_to_db(volume))
+		body.set_meta("step_index", index + 1)
+		body.set_meta("step_cooldown", 0.4 if body == player and ducked else 0.3)
 
 func _world_sound(point: Vector3, path: String, gain_db := 0.0) -> void:
 	if path == "": return
@@ -1181,12 +1399,13 @@ func _tick_effects(delta: float) -> void:
 			effects.remove_at(i)
 
 func _damage(attacker: CharacterBody3D, victim: CharacterBody3D, amount: int, headshot: bool,
-		point := Vector3.INF, direction := Vector3.ZERO) -> void:
+		point := Vector3.INF, direction := Vector3.ZERO, hit_group := "") -> void:
 	var f: Fighter = state_by_body[victim]
 	if f.hp <= 0:
 		return
 	var before := f.hp
-	var killed := f.receive_damage(amount, headshot and stage.to_int() >= 7 and not f.helmet and not f.infected)
+	var bypass_armor := hit_group == "legs" or (headshot and stage.to_int() >= 7 and not f.helmet and not f.infected)
+	var killed := f.receive_damage(amount, bypass_armor, hit_group != "")
 	if stage.to_int() >= 12 and before > f.hp:
 		_hit_feedback(attacker, victim, f, before - f.hp, killed, point, direction)
 	if not killed:
@@ -1240,6 +1459,8 @@ func _hit_feedback(attacker: CharacterBody3D, victim: CharacterBody3D, fighter: 
 	if point.is_finite():
 		var spray := Sprite3D.new()
 		spray.texture = preload("res://assets/effects/bloodspray.png")
+		# GoldSrc red blood uses palette entry 247 on the grayscale sprite.
+		spray.modulate = Color8(103, 0, 0)
 		spray.hframes = 10
 		spray.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		spray.pixel_size = 0.010
@@ -1305,6 +1526,8 @@ func _spectate(delta := 0.0) -> void:
 			_set_camera_mode(true)
 			_position_inspection_camera()
 			return
+		hud.damage_time = 0.0
+		hud.queue_redraw()
 		watched_bot = target
 		viewmodel_root.position = Vector3(0.0, -GOLD_SRC_UNIT, 0.0)
 		viewmodel_root.basis = viewmodel_basis
@@ -1319,11 +1542,16 @@ func _spectate(delta := 0.0) -> void:
 	if watched_weapon != visual:
 		watched_weapon = visual
 		_equip_current_weapon(_idle_clip(), viewed.active)
+		_attach_studio_events(viewed)
 		watched_animation = target.action_serial
 	elif target.action_serial != watched_animation:
 		watched_animation = target.action_serial
 		if target.last_action == "shoot":
-			_play_viewmodel_animation(_clips().get("silenced_shoot" if viewed.suppressed else "shoot", _idle_clip()))
+			var firearm: bool = not viewed.infected and viewed.definition().slot in ["primary", "secondary"]
+			var clip := _firearm_clip(viewed, _clips(), false) if firearm else str(_clips().get("shoot", _idle_clip()))
+			_play_viewmodel_animation(clip)
+			if firearm:
+				_view_flash(clip)
 		elif target.last_action == "reload":
 			_play_viewmodel_animation(_clips().get("reload", _idle_clip()))
 
@@ -1341,12 +1569,14 @@ func _assign_bot_routes() -> void:
 		order[fighter.team] += 1
 		var site := (round_number + index - 1) % maxi(sites.size(), 1)
 		var heading := plan_rng.randf_range(.1, 1.4) + index * .12
-		body.reaction_time = [0.25, 0.40, 0.30][index % 3]
+		if body.profile.is_empty():
+			body.reaction_time = [0.25, 0.40, 0.30][index % 3]
 		bot_assignments[body] = {"index":index, "site":site, "depart":heading,
 			"shift":plan_rng.randf_range(11.0, 23.0), "speed":plan_rng.randf_range(.83, 1.02),
+			"home":body.position,
 			"patrol":index, "hold_until":0.0, "at_post":false}
-		if mode == "objective" and sites.size() > 1 and body == carrier:
-			bot_assignments[body].site = (round_number - 1) % sites.size()
+		if mode == "objective":
+			body.crossing_fraction = plan_rng.randf_range(0.15, 0.85)
 
 func _select_objective_worker() -> void:
 	bot_objective_worker = null
@@ -1361,9 +1591,15 @@ func _select_objective_worker() -> void:
 		var fighter: Fighter = state_by_body[body]
 		if fighter.hp <= 0 or fighter.team != team:
 			continue
-		var score := body.position.distance_squared_to(device_position)
-		if device_status == "planted" and fighter.kit:
-			score *= 0.7
+		var path: PackedVector3Array = routes.path(body.position, device_position)
+		if path.is_empty():
+			continue
+		var travel_time: float = (body.position.distance_to(path[0]) + routes._route_length(path)) / maxf(body.movement_speed, 0.01)
+		var score: float = travel_time
+		if device_status == "planted":
+			score += 5.0 if fighter.kit else 10.0
+			if score >= device_time:
+				continue
 		if score < nearest:
 			nearest = score
 			bot_objective_worker = body
@@ -1375,13 +1611,123 @@ func _bot_cover_post(body: CharacterBody3D, focus: Vector3, angle: float, distan
 		return path[-1]
 	return focus
 
+# mp.dll 0x10019240, default bot_allow_rogues = 1.
+func _bot_is_rogue(body: CharacterBody3D, plan: Dictionary) -> bool:
+	if elapsed >= float(plan.get("rogue_review", -INF)):
+		plan.rogue_review = elapsed + body.rng.randf_range(10.0, 30.0)
+		var teamwork := float(body.profile.get("teamwork", 100.0))
+		plan.rogue = body.rng.randf_range(0.0, 100.0) < 100.0 - teamwork
+	return plan.rogue
+
+# Auto-Following in mp.dll, 0x10030d19 through 0x100310ab.
+func _bot_follows_player(body: CharacterBody3D, fighter: Fighter, plan: Dictionary) -> bool:
+	var teamwork := float(body.profile.get("teamwork", 0.0)) * 0.01
+	if plan.has("follow_since"):
+		var bored := teamwork < 0.85 and elapsed > float(plan.follow_since) + 15.0 + 40.0 * teamwork
+		if local.hp > 0 and device_status == "carried" and not bored:
+			return true
+		plan.erase("follow_since")
+		plan.follow_review = elapsed + 10.0
+	if fighter.team != local.team or local.hp <= 0 or body == carrier or device_status != "carried":
+		return false
+	if teamwork <= 0.4 or elapsed <= maxf(5.0, float(plan.get("follow_review", 0.0))):
+		return false
+	var reach := 300.0 * GOLD_SRC_UNIT
+	if body.position.distance_to(player.position) >= reach or fighter.blind > 0:
+		return false
+	if not body.has_sight(player) or _smoke_between(body.position + Vector3.UP, player.position + Vector3.UP):
+		return false
+	if body.rng.randf() >= teamwork:
+		plan.follow_review = elapsed + 15.0 + 30.0 * (1.0 - teamwork)
+		return false
+	var followers := 0
+	for other: CharacterBody3D in bot_assignments:
+		if state_by_body[other].hp > 0 and bot_assignments[other].has("follow_since"):
+			followers += 1
+	if followers >= 2:
+		return false
+	var path: PackedVector3Array = routes.path(body.position, player.position)
+	var from := body.position
+	var length := 0.0
+	for point in path:
+		length += from.distance_to(point)
+		from = point
+	if path.is_empty() or length >= reach:
+		return false
+	plan.follow_since = elapsed
+	return true
+
+# mp.dll HuntState chooses an old, cleared NAV area and chooses another on arrival.
+func _hunt_destination(body: CharacterBody3D, plan: Dictionary) -> Vector3:
+	var area := int(plan.get("hunt_area", -1))
+	var current := int(plan.get("last_area", -1))
+	if current < 0:
+		current = routes.area_at(body.position)
+	var cleared: Dictionary = bot_cleared_areas[state_by_body[body].team]
+	if area >= 0 and current != area:
+		return routes.graph.get_point_position(area)
+	var areas: PackedInt64Array = routes.graph.get_point_ids()
+	var reachable := {current: true}
+	var frontier: Array[int] = [current]
+	while not frontier.is_empty():
+		var source: int = frontier.pop_back()
+		for neighbor: int in routes.graph.get_point_connections(source):
+			if reachable.has(neighbor):
+				continue
+			reachable[neighbor] = true
+			frontier.append(neighbor)
+	var candidates: Array[int] = []
+	var oldest := INF
+	for id: int in areas:
+		var extent: Rect2 = routes.bounds[id]
+		if extent.size.x < 150.0 * GOLD_SRC_UNIT or extent.size.y < 150.0 * GOLD_SRC_UNIT:
+			continue
+		if not reachable.has(id):
+			continue
+		var visited := float(cleared.get(id, 0.0))
+		if visited < oldest:
+			oldest = visited
+			candidates.clear()
+			candidates.append(id)
+		elif is_equal_approx(visited, oldest):
+			candidates.append(id)
+	if candidates.is_empty():
+		return Vector3.INF
+	var choice: int = candidates[body.rng.randi_range(0, candidates.size() - 1)]
+	plan.hunt_area = choice
+	return routes.graph.get_point_position(choice)
+
+func _nearest_bombsite(body: CharacterBody3D) -> Vector3:
+	var nearest := INF
+	var destination := Vector3.INF
+	for index in sites.size():
+		var site := _site_center(index)
+		var path: PackedVector3Array = routes.path(body.position, site)
+		if path.is_empty():
+			continue
+		var distance: float = body.position.distance_to(path[0]) + routes._route_length(path)
+		if distance < nearest:
+			nearest = distance
+			destination = site
+	return destination
+
 func _bot_goal(body: CharacterBody3D, fighter: Fighter) -> Vector3:
 	var plan: Dictionary = bot_assignments[body]
 	if elapsed < float(plan.depart):
 		return Vector3.INF
 	if mode == "objective" and not sites.is_empty():
+		var follows_player := _bot_follows_player(body, fighter, plan)
 		if body == bot_objective_worker:
 			return device_position
+		if device_status == "dropped" and fighter.team == "CT":
+			if not plan.has("loose_bomb_post"):
+				var spot := device_position + Vector3.UP * 0.12
+				if not _bot_is_rogue(body, plan) and fighter.blind <= 0 and body.point_visible(spot) and not _smoke_between(body.position + Vector3.UP, spot):
+					var hiding_spot: Vector3 = routes.guard_hiding_spot(body.position, device_position, body.rng)
+					plan.loose_bomb_post = hiding_spot if hiding_spot.is_finite() else device_position
+			if plan.has("loose_bomb_post"):
+				var post: Vector3 = plan.loose_bomb_post
+				return Vector3.INF if body.position.distance_to(post) < 2.0 else post
 		if device_status == "planted":
 			if not plan.has("cover") or plan.cover_origin != device_position:
 				plan.cover_origin = device_position
@@ -1391,28 +1737,20 @@ func _bot_goal(body: CharacterBody3D, fighter: Fighter) -> Vector3:
 			if body.position.distance_to(cover) < 2.0 or body.position.distance_to(device_position) < 3.0:
 				return Vector3.INF
 			return cover
-		if body == carrier:
-			return _site_center(plan.site)
-		if fighter.team == "CT":
-			var site := (int(plan.site) + floori(elapsed / float(plan.shift))) % sites.size()
-			if plan.get("post_site", -1) != site:
-				plan.post_site = site
-				plan.post = _bot_cover_post(body, _site_center(site), float(plan.index) * 2.4, 4.0)
-			var post: Vector3 = plan.post
-			if body.position.distance_to(post) < 2.0:
+		if follows_player:
+			return Vector3.INF if body.position.distance_to(player.position) < 2.6 else player.position
+		if body == carrier and fighter.team == "T":
+			if _at_site(body):
 				return Vector3.INF
-			return post
-		# Scout the other entry or patrol around the objective independently.
-		if elapsed < float(plan.shift):
-			var site := int(plan.site)
-			if is_instance_valid(carrier) and bot_assignments.has(carrier):
-				site = (int(bot_assignments[carrier].site) + 1) % sites.size()
-			if plan.get("scout_site", -1) != site:
-				var route: PackedVector3Array = routes.path(body.position, _site_center(site))
-				var progress := 0.50 + 0.09 * float(int(plan.index) % 4)
-				plan.scout = route[floori(route.size() * progress)] if not route.is_empty() else _site_center(site)
-				plan.scout_site = site
-			return plan.scout
+			if elapsed >= earliest_bomb_plant_time:
+				return _nearest_bombsite(body)
+			return _hunt_destination(body, plan)
+		if device_status == "carried" and body != carrier:
+			if fighter.team == "T" or _bot_is_rogue(body, plan):
+				return _hunt_destination(body, plan)
+		if fighter.team == "CT":
+			var home: Vector3 = plan.home
+			return Vector3.INF if body.position.distance_to(home) < 0.25 else home
 	var opposing := "CT" if fighter.team == "T" else "T"
 	if bio.enabled() and bio_started and fighter.infected:
 		opposing = "T" if int(plan.index) % 2 else "CT"
@@ -1444,6 +1782,14 @@ func _tick_bots(delta: float) -> void:
 		if body == player: continue
 		var f: Fighter = state_by_body[body]
 		if f.hp <= 0 or f.frozen_time > 0: continue
+		if bot_assignments.has(body):
+			var plan: Dictionary = bot_assignments[body]
+			if body.position.distance_squared_to(plan.get("area_check_position", Vector3.INF)) >= 0.04:
+				var area: int = routes.area_at(body.position)
+				plan.area_check_position = body.position
+				if plan.get("last_area", -1) != area:
+					plan.last_area = area
+					bot_cleared_areas[f.team][area] = elapsed
 		var target: CharacterBody3D
 		var nearest := INF
 		for other in state_by_body:
@@ -1478,7 +1824,20 @@ func _tick_bots(delta: float) -> void:
 		var normal_speed: float = body.movement_speed
 		if bot_assignments.has(body): body.movement_speed *= float(bot_assignments[body].speed)
 		if f.burn_time > 0: body.movement_speed *= float(catalog.weapons.grenade_fire.slowdown)
-		var firing: bool = body.tick(delta,target,destination,melee)
+		if mode == "objective" and target != null and elapsed < body.safe_time:
+			body.safe_time = elapsed - 2.0
+		if mode == "objective" and bot_assignments.has(body) and body.heard_position.is_finite():
+			var friends := 0
+			for teammate in state_by_body:
+				if teammate != body and state_by_body[teammate].team == f.team and state_by_body[teammate].hp > 0:
+					friends += 1
+			var free_to_search: bool = elapsed > body.safe_time and target == null and body != carrier and body != bot_objective_worker and device_status == "carried" and not bot_assignments[body].has("follow_since")
+			body.update_noise(delta, free_to_search, friends)
+		var teammates: Array[CharacterBody3D] = []
+		for other: CharacterBody3D in state_by_body:
+			if other != body and state_by_body[other].hp > 0 and state_by_body[other].team == f.team:
+				teammates.append(other)
+		var firing: bool = body.tick(delta,target,destination,melee,teammates)
 		body.movement_speed = normal_speed
 		if firing and is_instance_valid(target):
 			var aim: Vector3 = (target.position+Vector3.UP-(body.position+Vector3.UP*1.35)).normalized()
@@ -1548,6 +1907,8 @@ func _put_away_device(body: CharacterBody3D, remove: bool) -> void:
 	prior_device_weapon = ""
 
 func _drop_device(body: CharacterBody3D) -> void:
+	for plan: Dictionary in bot_assignments.values():
+		plan.erase("loose_bomb_post")
 	_put_away_device(body,true)
 	carrier = null
 	interacting = null
