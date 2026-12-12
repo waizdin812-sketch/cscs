@@ -1,5 +1,6 @@
 extends Node
 
+const CHARACTERS := preload("res://assets/catalog/characters/character_models.gd")
 const BASE := "res://assets/hd/lciay_base.glb"
 const NEAR := "res://assets/hd/lciay_full_near.glb"
 const PHASE15_UNIFORM := "res://assets/hd/lciay15_uniform.glb"
@@ -55,6 +56,9 @@ static func set_service_cap(character: Node3D, worn: bool) -> void:
 			item.visible = not worn
 
 static func attach(character: Node3D, path: String) -> void:
+	if CHARACTERS.body_names.has(path):
+		CHARACTERS.attach(character, CHARACTERS.body_names[path])
+		return
 	if path in [PHASE15_UNIFORM, PHASE15_BASE]:
 		set_service_cap(character, path == PHASE15_UNIFORM)
 		for item: MeshInstance3D in character.find_children("*", "MeshInstance3D", true, false):

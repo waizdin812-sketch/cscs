@@ -1,5 +1,6 @@
 extends "res://scripts/main.gd"
 
+const CHARACTERS := preload("res://assets/catalog/characters/character_models.gd")
 const Fighter = preload("res://scripts/fighter.gd")
 const Menu = preload("res://scripts/local_menu.gd")
 const MODE_NAMES := {"duel": "歼灭", "objective": "爆破", "infection": "生化"}
@@ -69,6 +70,13 @@ var bot_objective_worker: CharacterBody3D
 func _uses_calibrated_gait() -> bool:
 	return stage.to_int() >= 12
 
+
+func _setup_environment() -> void:
+	super._setup_environment()
+	if menu.stage >= 19:
+		var contact := get_node("ContactOcclusion") as MeshInstance3D
+		var material := contact.material_override as ShaderMaterial
+		material.set_shader_parameter("occlusion_view_height_range", Vector2(.55, 1.75))
 
 func _is_practice() -> bool:
 	return false
@@ -169,6 +177,13 @@ func _switch_arena(id: String) -> void:
 
 func _apply_stage() -> void:
 	menu.stage = stage.to_int()
+	if menu.stage >= 20:
+		var nina: Dictionary = catalog.roles.lciay.duplicate(true)
+		nina.merge({"id": "nina", "name": "Nina", "config_name": "Nina", "model": CHARACTERS.NINA,
+			"preview": "res://assets/catalog/characters/nina/portrait.res", "original_menu": {}}, true)
+		nina.weapon_animations["m4a1"] = nina.weapon_animations["carbine"]
+		catalog.roles["nina"] = nina
+	CHARACTERS.register_roles(catalog.roles, menu.stage)
 	var original_roles := "gsg9 urban sas choijiyoon natasha lciay leet arctic yuri yuri2 jennifer ritsuka gign chngirl01 guerilla jpngirl01".split(" ")
 	var phase_three := ["gsg9","choijiyoon","leet","yuri2"]
 	var later := ["gign","chngirl01","guerilla","jpngirl01"]
@@ -476,6 +491,8 @@ func _role_mesh(f: Fighter) -> String:
 	var original: String = _appearance(f).model
 	if menu.stage >= 11 and menu.detailed_hands and original == "res://assets/catalog/players/%s.glb" % f.role_id and f.role_id in ["lciay","jennifer","gsg9"]:
 		if f.role_id == "lciay":
+			if menu.stage >= 19 and not (menu.lciay_base and f == local):
+				return CHARACTERS.LCIAY
 			if menu.stage >= 15:
 				return preload("res://scripts/lciay_lod.gd").PHASE15_BASE if menu.lciay_base and f == local else preload("res://scripts/lciay_lod.gd").PHASE15_UNIFORM
 			if menu.stage >= 14 and menu.lciay_base and f == local:
@@ -617,11 +634,19 @@ func _update_role_animation(moving: bool) -> void:
 	if not role_animation or body_action_time > 0: return
 	var anims := _body_animations(local)
 	var clip: String = anims.get("jump" if not player.is_on_floor() else ("run" if moving else "aim"),"idle1")
+	if CHARACTERS.body_names.has(_character_path()) and player.is_on_floor():
+		if ducked:
+			var armed := "duck_" + String(anims.get("aim", "idle1"))
+			clip = "crouchrun" if moving else (armed if role_animation.has_animation(armed) else "crouch_idle")
+		elif moving and not Input.is_action_pressed("walk"):
+			clip = "walk"
 	if role_animation.current_animation != clip and role_animation.has_animation(clip):
 		role_animation.play(clip)
 
 func _body_action(kind: String) -> void:
 	var clip: String = _body_animations(local).get(kind,"")
+	if ducked and role_animation and CHARACTERS.body_names.has(_character_path()) and role_animation.has_animation("duck_" + clip):
+		clip = "duck_" + clip
 	if role_animation and role_animation.has_animation(clip):
 		role_animation.stop()
 		role_animation.play(clip)
