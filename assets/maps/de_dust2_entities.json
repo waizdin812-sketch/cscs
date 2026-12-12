@@ -23,7 +23,17 @@
     "targetname": "tgt_b",
     "rendercolor": "0 0 0",
     "spawnflags": "1",
-    "classname": "func_breakable"
+    "classname": "func_breakable",
+    "bounds_min": [
+      -37.388799999999996,
+      0.0,
+      -67.4624
+    ],
+    "bounds_max": [
+      -34.1376,
+      1.6256,
+      -65.8368
+    ]
   },
   {
     "model": "*2",
@@ -34,7 +44,17 @@
     "targetname": "tgt_b",
     "rendercolor": "0 0 0",
     "spawnflags": "1",
-    "classname": "func_breakable"
+    "classname": "func_breakable",
+    "bounds_min": [
+      -35.7632,
+      0.0,
+      -69.088
+    ],
+    "bounds_max": [
+      -34.1376,
+      3.2512,
+      -67.4624
+    ]
   },
   {
     "model": "*3",
@@ -45,31 +65,81 @@
     "targetname": "tgt_b",
     "rendercolor": "0 0 0",
     "spawnflags": "1",
-    "classname": "func_breakable"
+    "classname": "func_breakable",
+    "bounds_min": [
+      -43.8912,
+      0.0,
+      -73.32979999999999
+    ],
+    "bounds_max": [
+      -41.656,
+      1.6256,
+      -71.0946
+    ]
   },
   {
     "model": "*4",
     "skin": "-1",
     "rendercolor": "0 0 0",
-    "classname": "func_illusionary"
+    "classname": "func_illusionary",
+    "bounds_min": [
+      -50.4952,
+      4.2164,
+      -29.464
+    ],
+    "bounds_max": [
+      -50.291999999999994,
+      4.318,
+      -29.2608
+    ]
   },
   {
     "model": "*5",
     "rendercolor": "0 0 0",
     "skin": "-1",
-    "classname": "func_illusionary"
+    "classname": "func_illusionary",
+    "bounds_min": [
+      -50.419,
+      4.318,
+      -29.286199999999997
+    ],
+    "bounds_max": [
+      -50.3936,
+      4.876799999999999,
+      -29.2608
+    ]
   },
   {
     "model": "*6",
     "rendercolor": "0 0 0",
     "skin": "-1",
-    "classname": "func_illusionary"
+    "classname": "func_illusionary",
+    "bounds_min": [
+      -50.444399999999995,
+      3.048,
+      -29.4132
+    ],
+    "bounds_max": [
+      -50.3428,
+      4.2164,
+      -29.3116
+    ]
   },
   {
     "model": "*7",
     "skin": "-1",
     "rendercolor": "0 0 0",
-    "classname": "func_illusionary"
+    "classname": "func_illusionary",
+    "bounds_min": [
+      -50.4952,
+      2.9972,
+      -29.464
+    ],
+    "bounds_max": [
+      -50.291999999999994,
+      3.0987999999999998,
+      -29.2608
+    ]
   },
   {
     "origin": "-1984 1156 144",
@@ -80,25 +150,65 @@
     "model": "*8",
     "skin": "-1",
     "rendercolor": "0 0 0",
-    "classname": "func_illusionary"
+    "classname": "func_illusionary",
+    "bounds_min": [
+      -27.432,
+      4.2164,
+      -27.432
+    ],
+    "bounds_max": [
+      -27.177999999999997,
+      4.318,
+      -27.177999999999997
+    ]
   },
   {
     "model": "*9",
     "rendercolor": "0 0 0",
     "skin": "-1",
-    "classname": "func_illusionary"
+    "classname": "func_illusionary",
+    "bounds_min": [
+      -27.305,
+      4.318,
+      -27.2796
+    ],
+    "bounds_max": [
+      -27.254199999999997,
+      4.876799999999999,
+      -27.2288
+    ]
   },
   {
     "model": "*10",
     "rendercolor": "0 0 0",
     "skin": "-1",
-    "classname": "func_illusionary"
+    "classname": "func_illusionary",
+    "bounds_min": [
+      -27.406599999999997,
+      3.048,
+      -27.406599999999997
+    ],
+    "bounds_max": [
+      -27.254199999999997,
+      4.2164,
+      -27.254199999999997
+    ]
   },
   {
     "model": "*11",
     "skin": "-1",
     "rendercolor": "0 0 0",
-    "classname": "func_illusionary"
+    "classname": "func_illusionary",
+    "bounds_min": [
+      -27.432,
+      2.9972,
+      -27.432
+    ],
+    "bounds_max": [
+      -27.177999999999997,
+      3.0987999999999998,
+      -27.177999999999997
+    ]
   },
   {
     "origin": "-1076 1076 144",
@@ -109,25 +219,65 @@
     "model": "*12",
     "skin": "-1",
     "rendercolor": "0 0 0",
-    "classname": "func_illusionary"
+    "classname": "func_illusionary",
+    "bounds_min": [
+      -23.875999999999998,
+      0.15239999999999998,
+      -39.014399999999995
+    ],
+    "bounds_max": [
+      -23.6728,
+      0.254,
+      -38.8112
+    ]
   },
   {
     "model": "*13",
     "rendercolor": "0 0 0",
     "skin": "-1",
-    "classname": "func_illusionary"
+    "classname": "func_illusionary",
+    "bounds_min": [
+      -23.7744,
+      0.254,
+      -39.014399999999995
+    ],
+    "bounds_max": [
+      -23.749,
+      0.8128,
+      -38.989
+    ]
   },
   {
     "model": "*14",
     "rendercolor": "0 0 0",
     "skin": "-1",
-    "classname": "func_illusionary"
+    "classname": "func_illusionary",
+    "bounds_min": [
+      -23.8252,
+      -1.016,
+      -38.9636
+    ],
+    "bounds_max": [
+      -23.723599999999998,
+      0.15239999999999998,
+      -38.862
+    ]
   },
   {
     "model": "*15",
     "skin": "-1",
     "rendercolor": "0 0 0",
-    "classname": "func_illusionary"
+    "classname": "func_illusionary",
+    "bounds_min": [
+      -23.875999999999998,
+      -1.0668,
+      -39.014399999999995
+    ],
+    "bounds_max": [
+      -23.6728,
+      -0.9652,
+      -38.8112
+    ]
   },
   {
     "origin": "-936 1532 -16",
@@ -153,25 +303,65 @@
     "model": "*17",
     "skin": "-1",
     "rendercolor": "0 0 0",
-    "classname": "func_illusionary"
+    "classname": "func_illusionary",
+    "bounds_min": [
+      8.128,
+      -0.508,
+      -64.21119999999999
+    ],
+    "bounds_max": [
+      8.331199999999999,
+      -0.4064,
+      -64.008
+    ]
   },
   {
     "model": "*18",
     "rendercolor": "0 0 0",
     "skin": "-1",
-    "classname": "func_illusionary"
+    "classname": "func_illusionary",
+    "bounds_min": [
+      8.2296,
+      -0.4064,
+      -64.21119999999999
+    ],
+    "bounds_max": [
+      8.254999999999999,
+      1.6256,
+      -64.1858
+    ]
   },
   {
     "model": "*19",
     "rendercolor": "0 0 0",
     "skin": "-1",
-    "classname": "func_illusionary"
+    "classname": "func_illusionary",
+    "bounds_min": [
+      8.178799999999999,
+      -1.6764,
+      -64.1604
+    ],
+    "bounds_max": [
+      8.2804,
+      -0.508,
+      -64.05879999999999
+    ]
   },
   {
     "model": "*20",
     "skin": "-1",
     "rendercolor": "0 0 0",
-    "classname": "func_illusionary"
+    "classname": "func_illusionary",
+    "bounds_min": [
+      8.128,
+      -1.7271999999999998,
+      -64.21119999999999
+    ],
+    "bounds_max": [
+      8.331199999999999,
+      -1.6256,
+      -64.008
+    ]
   },
   {
     "origin": "324 2524 -42",
@@ -182,25 +372,65 @@
     "model": "*21",
     "skin": "-1",
     "rendercolor": "0 0 0",
-    "classname": "func_illusionary"
+    "classname": "func_illusionary",
+    "bounds_min": [
+      13.0048,
+      2.7432,
+      -13.106399999999999
+    ],
+    "bounds_max": [
+      13.208,
+      2.8447999999999998,
+      -12.9032
+    ]
   },
   {
     "model": "*22",
     "rendercolor": "0 0 0",
     "skin": "-1",
-    "classname": "func_illusionary"
+    "classname": "func_illusionary",
+    "bounds_min": [
+      13.0048,
+      2.8447999999999998,
+      -13.030199999999999
+    ],
+    "bounds_max": [
+      13.030199999999999,
+      4.876799999999999,
+      -13.0048
+    ]
   },
   {
     "model": "*23",
     "rendercolor": "0 0 0",
     "skin": "-1",
-    "classname": "func_illusionary"
+    "classname": "func_illusionary",
+    "bounds_min": [
+      13.0556,
+      1.5748,
+      -13.0556
+    ],
+    "bounds_max": [
+      13.1572,
+      2.7432,
+      -12.953999999999999
+    ]
   },
   {
     "model": "*24",
     "skin": "-1",
     "rendercolor": "0 0 0",
-    "classname": "func_illusionary"
+    "classname": "func_illusionary",
+    "bounds_min": [
+      13.0048,
+      1.524,
+      -13.106399999999999
+    ],
+    "bounds_max": [
+      13.208,
+      1.6256,
+      -12.9032
+    ]
   },
   {
     "origin": "516 512 86",
@@ -211,25 +441,65 @@
     "model": "*25",
     "skin": "-1",
     "rendercolor": "0 0 0",
-    "classname": "func_illusionary"
+    "classname": "func_illusionary",
+    "bounds_min": [
+      32.512,
+      -1.3208,
+      -3.7592
+    ],
+    "bounds_max": [
+      32.715199999999996,
+      -1.2191999999999998,
+      -3.556
+    ]
   },
   {
     "model": "*26",
     "rendercolor": "0 0 0",
     "skin": "-1",
-    "classname": "func_illusionary"
+    "classname": "func_illusionary",
+    "bounds_min": [
+      32.512,
+      -1.2191999999999998,
+      -3.683
+    ],
+    "bounds_max": [
+      32.5374,
+      0.8128,
+      -3.6576
+    ]
   },
   {
     "model": "*27",
     "rendercolor": "0 0 0",
     "skin": "-1",
-    "classname": "func_illusionary"
+    "classname": "func_illusionary",
+    "bounds_min": [
+      32.562799999999996,
+      -2.4892,
+      -3.7083999999999997
+    ],
+    "bounds_max": [
+      32.6644,
+      -1.3208,
+      -3.6068
+    ]
   },
   {
     "model": "*28",
     "skin": "-1",
     "rendercolor": "0 0 0",
-    "classname": "func_illusionary"
+    "classname": "func_illusionary",
+    "bounds_min": [
+      32.512,
+      -2.54,
+      -3.7592
+    ],
+    "bounds_max": [
+      32.715199999999996,
+      -2.4383999999999997,
+      -3.556
+    ]
   },
   {
     "origin": "1284 144 -74",
@@ -275,35 +545,85 @@
     "targetname": "tgt_b",
     "rendercolor": "0 0 0",
     "spawnflags": "1",
-    "classname": "func_breakable"
+    "classname": "func_breakable",
+    "bounds_min": [
+      -42.2656,
+      0.0,
+      -65.43039999999999
+    ],
+    "bounds_max": [
+      -40.64,
+      3.2512,
+      -63.8048
+    ]
   },
   {
     "model": "*32",
     "skin": "-1",
     "zhlt_lightflags": "3",
     "rendercolor": "0 0 0",
-    "classname": "func_illusionary"
+    "classname": "func_illusionary",
+    "bounds_min": [
+      -33.9344,
+      4.064,
+      -67.47255751953125
+    ],
+    "bounds_max": [
+      -32.715199999999996,
+      6.111494015502929,
+      -65.48374248046875
+    ]
   },
   {
     "model": "*33",
     "skin": "-1",
     "zhlt_lightflags": "3",
     "rendercolor": "0 0 0",
-    "classname": "func_illusionary"
+    "classname": "func_illusionary",
+    "bounds_min": [
+      -34.036,
+      3.556,
+      -69.4944
+    ],
+    "bounds_max": [
+      -32.6136,
+      5.7912,
+      -67.6656
+    ]
   },
   {
     "model": "*34",
     "skin": "-1",
     "zhlt_lightflags": "3",
     "rendercolor": "0 0 0",
-    "classname": "func_illusionary"
+    "classname": "func_illusionary",
+    "bounds_min": [
+      -31.1912,
+      2.8407359069824216,
+      -67.4527509765625
+    ],
+    "bounds_max": [
+      -30.15030849609375,
+      3.7683440155029295,
+      -66.3956
+    ]
   },
   {
     "model": "*35",
     "skin": "-1",
     "zhlt_lightflags": "3",
     "rendercolor": "0 0 0",
-    "classname": "func_illusionary"
+    "classname": "func_illusionary",
+    "bounds_min": [
+      -32.512,
+      2.9390339767456055,
+      -67.2338
+    ],
+    "bounds_max": [
+      -31.5976,
+      3.7592,
+      -66.4464
+    ]
   },
   {
     "origin": "353 2014 0",
@@ -334,7 +654,17 @@
     "targetname": "tgt_b",
     "rendercolor": "0 0 0",
     "spawnflags": "1",
-    "classname": "func_breakable"
+    "classname": "func_breakable",
+    "bounds_min": [
+      -35.3568,
+      1.6256,
+      -67.4624
+    ],
+    "bounds_max": [
+      -34.1376,
+      2.8447999999999998,
+      -66.2432
+    ]
   },
   {
     "origin": "-448 3456 64",
@@ -350,7 +680,17 @@
     "targetname": "tgt_a",
     "rendercolor": "0 0 0",
     "spawnflags": "1",
-    "classname": "func_breakable"
+    "classname": "func_breakable",
+    "bounds_min": [
+      26.416,
+      4.064,
+      -60.96
+    ],
+    "bounds_max": [
+      28.0416,
+      5.6895999999999995,
+      -59.334399999999995
+    ]
   },
   {
     "model": "*38",
@@ -361,7 +701,17 @@
     "targetname": "tgt_a",
     "rendercolor": "0 0 0",
     "spawnflags": "1",
-    "classname": "func_breakable"
+    "classname": "func_breakable",
+    "bounds_min": [
+      26.441399999999998,
+      2.4383999999999997,
+      -62.560199999999995
+    ],
+    "bounds_max": [
+      28.4226,
+      4.064,
+      -60.579
+    ]
   },
   {
     "model": "*39",
@@ -372,7 +722,17 @@
     "targetname": "tgt_a",
     "rendercolor": "0 0 0",
     "spawnflags": "1",
-    "classname": "func_breakable"
+    "classname": "func_breakable",
+    "bounds_min": [
+      26.416,
+      2.4383999999999997,
+      -60.553599999999996
+    ],
+    "bounds_max": [
+      28.0416,
+      4.064,
+      -58.928
+    ]
   },
   {
     "model": "*40",
@@ -383,7 +743,17 @@
     "targetname": "tgt_a",
     "rendercolor": "0 0 0",
     "spawnflags": "1",
-    "classname": "func_breakable"
+    "classname": "func_breakable",
+    "bounds_min": [
+      32.512,
+      0.4064,
+      -61.7728
+    ],
+    "bounds_max": [
+      34.1376,
+      2.3876,
+      -59.791599999999995
+    ]
   },
   {
     "model": "*41",
@@ -394,7 +764,17 @@
     "targetname": "tgt_a",
     "rendercolor": "0 0 0",
     "spawnflags": "1",
-    "classname": "func_breakable"
+    "classname": "func_breakable",
+    "bounds_min": [
+      30.48,
+      2.4383999999999997,
+      -64.6176
+    ],
+    "bounds_max": [
+      32.105599999999995,
+      4.064,
+      -62.992
+    ]
   },
   {
     "model": "*42",

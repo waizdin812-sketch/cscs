@@ -168,7 +168,27 @@ func _body_plane() -> Plane:
 	var normal := actor.get_floor_normal()
 	return Plane(normal if normal.y>.50 else Vector3.UP,actor.global_position)
 
+# Pull the intermediate sleeve frames toward the two rigid arm segments.
+# The wrist and attachment bones retain the authored pose.
+func _elbows(sk: Skeleton3D) -> void:
+	for side in ["L","R"]:
+		var prefix: String = side + "_Elbow_Bend_"
+		var start := sk.find_bone(prefix+"0")
+		var end := sk.find_bone(prefix+"100")
+		if start < 0 or end < 0: continue
+		var a := sk.get_bone_global_pose(start)
+		var b := sk.get_bone_global_pose(end)
+		for step in [25,50,75]:
+			var index := sk.find_bone(prefix+str(step))
+			if index < 0: continue
+			var pose := sk.get_bone_global_pose(index)
+			pose.origin = pose.origin.lerp(a.origin,0.8)
+			if step != 50: pose.basis = pose.basis.slerp(a.basis if step == 25 else b.basis,0.6)
+			sk.set_bone_global_pose(index,pose)
+
 func _process_modification() -> void:
+	if animation and animation.current_animation.contains("ref_"):
+		_elbows(get_skeleton())
 	corrections=Vector2.ZERO
 	var sk := get_skeleton()
 	var stationary := not studio_floor and _eligible() and sampled_clip == animation.current_animation and (

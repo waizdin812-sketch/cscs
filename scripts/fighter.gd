@@ -29,6 +29,7 @@ var bio_max_hp := 1000
 var bio_deaths := 0
 var skill_wait := 0.0
 var skill_time := 0.0
+var stagger := 0.0
 var trapped := 0.0
 var evolution_damage := 0
 var damage_window := 0.0
@@ -80,6 +81,7 @@ func spawn(keep_gear: bool) -> void:
 	bio_deaths = 0
 	skill_time = 0
 	skill_wait = 0
+	stagger = 0
 	trapped = 0
 	evolution_damage = 0
 	damage_window = 0
@@ -181,6 +183,7 @@ func start_reload() -> bool:
 	return true
 
 func tick(delta: float) -> void:
+	stagger = maxf(0, stagger - delta)
 	shot_pressure = maxf(0.0, shot_pressure - delta * 3.0)
 	frozen_time = maxf(0,frozen_time-delta)
 	blind = maxf(0,blind-delta)

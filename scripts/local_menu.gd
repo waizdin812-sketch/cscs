@@ -20,7 +20,14 @@ var lciay_base := false
 var base_choice: CheckButton
 var arena := "cf_dust"
 var round_limit := 5
-var objective_players := 10
+var friendly_fire := false
+var ct_players := 5
+var t_players := 5
+var objective_players: int:
+	get: return ct_players + t_players
+	set(value):
+		ct_players = value >> 1
+		t_players = value - ct_players
 var team_size: int:
 	get: return objective_players >> 1
 	set(value): objective_players = value * 2
@@ -29,7 +36,7 @@ var bot_difficulty := "普通"
 var infection_players := 8
 var custom_identity := ""
 var match_options := HBoxContainer.new()
-var modes := ["duel","objective","infection"]
+var modes := ["objective","infection"]
 var mode := "objective"
 var team := "CT"
 var catalog: Dictionary
@@ -160,7 +167,7 @@ func lobby() -> void:
 	reset()
 	title.text = "本地游戏   /   " + arena
 	description.text = "选择比赛和角色"
-	var captions := {"duel":"歼灭 · 1 对 1", "objective":"爆破 · 2 对 2", "infection":"生化 · 4 人"}
+	var captions := {"objective":"爆破", "infection":"生化 · 4 人"}
 	if stage >= 7: captions.objective = "爆破"
 	if stage >= 8: captions.infection = "生化Ⅲ"
 	for key in modes:
@@ -184,7 +191,8 @@ func lobby() -> void:
 		match_options.show()
 		_option("局数", [3,5,10,20], round_limit, func(v): round_limit = v)
 		if mode == "objective":
-			_population(objective_players, func(v): objective_players = v)
+			_population(ct_players, func(v): ct_players = v, "CT人数")
+			_population(t_players, func(v): t_players = v, "T人数")
 			if stage >= 13:
 				_option("Bot 难度", BOT_DIFFICULTIES.keys(), bot_difficulty, func(v): bot_difficulty = v)
 		if mode == "infection" and stage >= 8:
@@ -220,16 +228,21 @@ func lobby() -> void:
 		top.add_child(base_choice)
 		base_choice.toggled.connect(func(enabled: bool): lciay_base = enabled)
 	select_role(selected_role)
+	var friendly := CheckButton.new()
+	friendly.text = "友军伤害"
+	friendly.button_pressed = friendly_fire
+	friendly.toggled.connect(func(enabled): friendly_fire = enabled)
+	top.add_child(friendly)
 	button(footer, "开始比赛", func(): start_requested.emit(mode, selected_role))
 	button(footer, "退出游戏", func(): get_tree().quit())
 	volume_control()
 
-func _population(current: int, select: Callable) -> void:
+func _population(current: int, select: Callable, label := "总人数") -> void:
 	var caption := Label.new()
-	caption.text = "总人数"
+	caption.text = label
 	match_options.add_child(caption)
 	var count := SpinBox.new()
-	count.min_value = 2
+	count.min_value = 2 if label == "总人数" else 1
 	count.max_value = 32
 	count.value = current
 	count.get_line_edit().select_all_on_focus = true
@@ -242,7 +255,7 @@ func _option(label: String, values: Array, current: Variant, select: Callable) -
 	match_options.add_child(caption)
 	var options := OptionButton.new()
 	match_options.add_child(options)
-	for value in values: options.add_item(str(value))
+	for value in values: options.add_item("荷兰郊区 · 冬" if str(value) == "winter" else str(value))
 	options.select(values.find(current))
 	options.item_selected.connect(func(index): select.call(values[index]))
 

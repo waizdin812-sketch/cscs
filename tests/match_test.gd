@@ -142,7 +142,7 @@ func lobby() -> void:
 
 func choose(mode: String, id: String) -> void:
 	await lobby()
-	var captions := {"duel":"歼灭 · 1 对 1","objective":"爆破 · 2 对 2","infection":"生化 · 4 人"}
+	var captions := {"objective":"爆破 · 2 对 2","infection":"生化 · 4 人"}
 	if game.menu.stage >= 7: captions.objective = "爆破"
 	if game.menu.stage >= 8: captions.infection = "生化Ⅲ"
 	press(game.menu.top,captions[mode])
@@ -192,7 +192,7 @@ func roster() -> void:
 func shop_and_guns() -> void:
 	var passed := {}
 	for side in ["CT","T"]:
-		await choose("duel","lciay" if side == "CT" else "leet")
+		await choose("objective","lciay" if side == "CT" else "leet")
 		tap_key(KEY_B)
 		check(game.menu.screen == "shop" and game.menu.allowed, str(side)+" spawn shop")
 		var forbidden: String = "ak47" if side=="CT" else "m4a1"
@@ -388,7 +388,7 @@ func verify_gun(id: String) -> void:
 
 
 func gear_cases() -> void:
-	await choose("duel","gign")
+	await choose("objective","gign")
 	await active()
 	var foe: CharacterBody3D = alive("T")[0]
 	var center: Vector3 = game.routes.graph.get_point_position(game.routes.area_at(game.player.position))
@@ -543,7 +543,7 @@ func player_wins(other_team: String) -> void:
 
 
 func rule_cases() -> void:
-	await choose("duel","gsg9")
+	await choose("objective","gsg9")
 	await active()
 	for i in 5500:
 		if game.phase == "finished": break
@@ -552,7 +552,7 @@ func rule_cases() -> void:
 	await next_round()
 	await player_wins("T")
 	expect_finish("CT","匪徒全灭")
-	await choose("duel","leet")
+	await choose("objective","leet")
 	await active()
 	var policeman: CharacterBody3D = alive("CT")[0]
 	var health_before: int = game.state_by_body[policeman].hp

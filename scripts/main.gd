@@ -266,6 +266,16 @@ func _load_map() -> void:
 				var key := words[1].to_lower().left(12)
 				if not floor_materials.has(key):
 					floor_materials[key] = STEP_GROUPS.get(words[0], "step")
+	if map_id == "winter":
+		map_brushes.clear()
+		ladders.clear()
+		var winter := load(map_asset("/winter.gd")).new() as Node3D
+		winter.name = "OriginalMap"
+		add_child(winter)
+		var terrain := StaticBody3D.new()
+		terrain.name = "MapCollision"
+		add_child(terrain)
+		return
 	if map_id == "foundry":
 		_load_foundry()
 		return
@@ -313,7 +323,7 @@ func _load_map() -> void:
 			collider.shape = mesh.mesh.create_trimesh_shape()
 			collider.set_meta("step_group", _step_group(mesh.mesh.surface_get_material(0)))
 			bodies[key].add_child(collider)
-		elif entity.classname in ["func_ladder","func_illusionary","func_water"] or str(entity.classname).begins_with("trigger_"):
+		elif entity.classname in ["func_ladder","func_illusionary","func_water","func_buyzone","func_bomb_target","func_hostage_rescue"] or str(entity.classname).begins_with("trigger_"):
 			mesh.set_meta("non_solid",true)
 			if entity.classname == "func_ladder" or str(entity.classname).begins_with("trigger_"): mesh.hide()
 	var collision_faces := PackedVector3Array()
@@ -396,7 +406,7 @@ var jump_recovery := 0.0
 func _set_duck_shape(active: bool) -> void:
 	ducked = active
 	var height := (36.0 if active else 72.0) * GOLD_SRC_UNIT
-	(player_collision.shape as BoxShape3D).size.y = height
+	(player_collision.shape as CylinderShape3D).height = height
 	player_collision.position.y = height * 0.5
 
 
@@ -411,8 +421,9 @@ func _update_duck(delta: float) -> void:
 	if ducked:
 		var air_offset := 0.0 if player.is_on_floor() else -18.0 * GOLD_SRC_UNIT
 		var query := PhysicsShapeQueryParameters3D.new()
-		var shape := BoxShape3D.new()
-		shape.size = Vector3(32, 72, 32) * GOLD_SRC_UNIT - Vector3.UP * 0.002
+		var shape := CylinderShape3D.new()
+		shape.radius = 0.32
+		shape.height = 72 * GOLD_SRC_UNIT - 0.002
 		query.shape = shape
 		query.transform.origin = player.global_position + Vector3.UP * (36.0 * GOLD_SRC_UNIT + air_offset)
 		query.exclude = [player.get_rid()]
@@ -432,11 +443,12 @@ func _eye_height() -> float:
 func _setup_player() -> void:
 	player = CharacterBody3D.new()
 	player.name = "Player"
-	var hull := BoxShape3D.new()
-	hull.size = Vector3(32, 72, 32) * GOLD_SRC_UNIT
+	var hull := CylinderShape3D.new()
+	hull.radius = 0.32
+	hull.height = 72 * GOLD_SRC_UNIT
 	var body_collision := CollisionShape3D.new()
 	body_collision.shape = hull
-	body_collision.position.y = hull.size.y * 0.5
+	body_collision.position.y = hull.height * 0.5
 	player_collision = body_collision
 	player.add_child(body_collision)
 	camera = Camera3D.new()

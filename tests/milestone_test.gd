@@ -19,7 +19,7 @@ func run() -> void:
 			var mode: String = game.menu.mode
 			game.start_match(mode,"gsg9")
 			await physics_frame
-			ok = game.phase == "freeze" and game.state_by_body.size() == (2 if mode == "duel" else 10 if game.stage.to_int() >= 7 else 4)
+			ok = game.phase == "freeze" and game.state_by_body.size() == (10 if game.stage.to_int() >= 7 else 4)
 	print("Milestone entry ",key," ", "PASS" if ok else "FAIL")
 	entry.queue_free()
 	await process_frame

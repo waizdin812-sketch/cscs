@@ -1,9 +1,12 @@
 extends "res://scripts/main.gd"
 
 const CHARACTERS := preload("res://assets/catalog/characters/character_models.gd")
+const Poses = preload("res://scripts/studio_pose.gd")
+const CUES = {"CT":preload("res://assets/sounds/ctwin.res"),"T":preload("res://assets/sounds/terwin.res")}
+const DETONATION = preload("res://assets/catalog/sounds/weapons/c4_explode1.wav")
 const Fighter = preload("res://scripts/fighter.gd")
 const Menu = preload("res://scripts/local_menu.gd")
-const MODE_NAMES := {"duel": "歼灭", "objective": "爆破", "infection": "生化"}
+const MODE_NAMES := {"objective": "爆破", "infection": "生化"}
 const FREEZE_SECONDS := 6.0
 const ROUND_SECONDS := 300.0
 const BUY_SECONDS := 90.0
@@ -13,6 +16,7 @@ var menu := Menu.new()
 var night_filter := ColorRect.new()
 var night_enabled := false
 var shield_visual: Node3D
+var damage_overlay := ColorRect.new()
 var banner := Label.new()
 var sight := TextureRect.new()
 var sight_top := ColorRect.new()
@@ -68,6 +72,8 @@ var shot_rng := RandomNumberGenerator.new()
 var bot_assignments := {}
 var bot_cleared_areas := {"T": {}, "CT": {}}
 var bot_objective_worker: CharacterBody3D
+var friendly_fire := false
+var ai_paused := false
 
 func _uses_calibrated_gait() -> bool:
 	return stage.to_int() >= 12
@@ -122,6 +128,21 @@ func _ready() -> void:
 	flash_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	flash_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	flash_overlay.color = Color(1,1,1,0)
+	overlay.add_child(damage_overlay)
+	damage_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	damage_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var blood := ShaderMaterial.new()
+	blood.shader = Shader.new()
+	blood.shader.code = """shader_type canvas_item;
+	uniform vec2 direction;
+	void fragment(){
+		vec2 p = UV * 2.0 - 1.0;
+		float rim = smoothstep(0.42,1.04,max(abs(p.x),abs(p.y)));
+		float side = clamp(dot(p,direction),0.,1.);
+		COLOR = vec4(0.58,0.005,0.01,COLOR.a*rim*(0.28+0.72*side));
+	}"""
+	damage_overlay.material = blood
+	damage_overlay.hide()
 	overlay.add_child(banner)
 	banner.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -133,7 +154,7 @@ func _ready() -> void:
 	add_child(menu)
 	if stage.to_int() >= 6:
 		menu.enable_music()
-	menu.start_requested.connect(start_match)
+	menu.start_requested.connect(_load_match)
 	menu.buy_requested.connect(_menu_buy)
 	menu.resume_requested.connect(menu.close)
 	menu.lobby_requested.connect(return_lobby)
@@ -199,10 +220,11 @@ func _apply_stage() -> void:
 		for id in catalog.weapons.keys():
 			if id not in ["usp","glock18","m4a1","ak47","knife"]: catalog.weapons.erase(id)
 	if stage in ["3","4"]:
-		menu.modes = ["duel"]
-		menu.mode = "duel"
+		menu.modes = ["objective"]
+		menu.mode = "objective"
 	elif stage in ["5a","5b"]:
-		menu.modes = ["duel","objective"]
+		menu.modes = ["objective"]
+		menu.mode = "objective"
 
 func return_lobby() -> void:
 	if is_instance_valid(foundry_weather): foundry_weather.stop()
@@ -236,6 +258,7 @@ func clear_round_objects() -> void:
 	bot_objective_worker = null
 	_clear_death_view()
 	hud.damage_time = 0.0
+	damage_overlay.hide()
 	queued_empty_reload = ""
 	bio.reset()
 	weapon_audio.stop()
@@ -270,6 +293,47 @@ func clear_round_objects() -> void:
 	notice = ""
 	notice_time = 0
 
+func _load_match(selected_mode: String, id: String) -> void:
+	if phase != "lobby": return
+	phase = "loading"
+	menu.screen = "loading"
+	menu.reset()
+	menu.title.text = "载入地图 · " + menu.arena
+	menu.description.text = "准备场景资源"
+	var bar := ProgressBar.new()
+	bar.custom_minimum_size = Vector2(610,30)
+	menu.footer.add_child(bar)
+	bar.value = 5
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var path := "res://assets/maps/" + menu.arena + ".glb"
+	if menu.arena == "winter": path = "res://assets/maps/winter/winter.gd"
+	if menu.arena == "foundry": path = "res://assets/maps/foundry/district.gltf"
+	var resource: Resource
+	if menu.arena != map_id:
+		if ResourceLoader.load_threaded_request(path) == OK:
+			var status := []
+			while ResourceLoader.load_threaded_get_status(path,status) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+				bar.value = 5 + 60 * float(status[0])
+				await get_tree().process_frame
+			resource = ResourceLoader.load_threaded_get(path)
+		if resource == null:
+			phase = "lobby"
+			menu.lobby()
+			menu.description.text = "无法载入 " + menu.arena
+			return
+	bar.value = 70
+	menu.description.text = "生成碰撞与路线"
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_switch_arena(menu.arena)
+	bar.value = 90
+	menu.description.text = "准备角色"
+	await get_tree().process_frame
+	await get_tree().process_frame
+	phase = "lobby"
+	start_match(selected_mode,id)
+
 func start_match(selected_mode: String, id: String) -> void:
 	if phase != "lobby" or not selected_mode in menu.modes or not catalog.roles.has(id):
 		return
@@ -282,16 +346,18 @@ func start_match(selected_mode: String, id: String) -> void:
 		preload("res://scripts/dust2_detail.gd").apply(get_node("OriginalMap"), menu.detailed_hands)
 	for sound in get_tree().get_nodes_in_group("arena_ambience"): sound.play()
 	mode = selected_mode
+	friendly_fire = menu.friendly_fire
+	ai_paused = false
 	if menu.music: menu.music.stop()
 	local = Fighter.new(catalog,id)
 	state_by_body[player] = local
 	var own := local.team
 	var other := "T" if own == "CT" else "CT"
-	var members := [other] if mode == "duel" else [own, other, other]
+	var members := [own, other, other]
 	if mode == "objective" and stage.to_int() >= 7:
 		members.clear()
-		for i in menu.objective_players - 1:
-			members.append(other if i % 2 == 0 else own)
+		for i in menu.t_players - (1 if own == "T" else 0): members.append("T")
+		for i in menu.ct_players - (1 if own == "CT" else 0): members.append("CT")
 	if mode == "infection" and stage.to_int() >= 8:
 		members.clear()
 		for i in menu.infection_players - 1:
@@ -400,39 +466,29 @@ func start_round() -> void:
 	_update_hud()
 
 func _bot_buy(body: CharacterBody3D) -> void:
+	if ai_paused: return
 	if body.get_meta("bot_buy_done", false) or elapsed < float(body.get_meta("bot_buy_at", elapsed + 2.0)):
 		return
 	var f: Fighter = state_by_body[body]
 	if not _can_buy(body):
 		body.set_meta("bot_buy_done", true)
 		return
-	if not f.slots.has("primary"):
-		var bought_primary := false
-		var preferences: Array = body.profile.get("weapons", [])
-		for id: String in preferences:
-			if catalog.weapons.has(id) and catalog.weapons[id].slot == "primary" and f.purchase_error(id, true) == "":
-				_buy_bot_weapon(body, id)
-				bought_primary = true
-				break
-		if not bought_primary:
-			var candidates: Array = ["m3", "xm1014", "mp5navy", "ump45", "p90", "famas", "m4a1", "aug", "awp", "m249"] if f.team == "CT" else ["m3", "xm1014", "mac10", "mp5navy", "ump45", "p90", "galil", "ak47", "sg552", "awp", "m249"]
-			var available: Array[String] = []
-			for id: String in candidates:
-				if catalog.weapons.has(id) and f.purchase_error(id, true) == "":
-					available.append(id)
-			if not available.is_empty():
-				var choice: String = available[body.rng.randi_range(0, available.size() - 1)]
-				_buy_bot_weapon(body, choice)
-	if f.slots.has("primary"):
-		var primary: String = f.slots.primary
-		f.equip(primary)
-		var primary_ammo := f.ammo_box()
-		var primary_reserve := int(catalog.weapons[primary].reserve)
-		var reserve_missing := maxi(0, primary_reserve - int(f.reserve.get(f.ammo_type(primary), 0)))
-		var boxes_needed := ceili(float(reserve_missing) / maxf(float(primary_ammo[0]), 1.0))
-		var ammo_count: int = mini(mini(3, boxes_needed), floori(float(f.cash) / float(primary_ammo[1])))
-		f.cash -= int(primary_ammo[1]) * ammo_count
-		f.reserve[f.ammo_type(primary)] = mini(primary_reserve, int(f.reserve.get(f.ammo_type(primary), 0)) + int(primary_ammo[0]) * ammo_count)
+	var current: String = f.slots.get("primary","")
+	var floor_price := int(catalog.weapons[current].price) if current != "" else 0
+	var options: Array[String] = []
+	var preferred: Array[String] = []
+	for id: String in catalog.weapons:
+		var item: Dictionary = catalog.weapons[id]
+		if item.slot != "primary" or int(item.price) <= floor_price or f.purchase_error(id,true) != "": continue
+		if int(item.clip) <= 0 or int(item.reserve) <= 0 or int(item.price) > f.cash - 100: continue
+		options.append(id)
+		if id in body.profile.get("weapons",[]): preferred.append(id)
+	if not preferred.is_empty() and body.rng.randf() < 0.3: options = preferred
+	if not options.is_empty():
+		_buy_bot_weapon(body,options[body.rng.randi_range(0,options.size()-1)])
+	elif current != "":
+		f.equip(current)
+		_stock_bot(f)
 	if f.armor < 100:
 		if f.cash >= 1000:
 			f.cash -= 1000
@@ -442,14 +498,12 @@ func _bot_buy(body: CharacterBody3D) -> void:
 			f.cash -= 650
 			f.armor = 100
 	if body.get_meta("bot_buy_pistol", false):
-		var pistol_preferences: Array[String] = []
-		for id: String in body.profile.get("weapons", []):
-			if catalog.weapons.has(id) and catalog.weapons[id].slot == "secondary" and f.purchase_error(id, true) == "":
-				pistol_preferences.append(id)
-		var pistols: Array = pistol_preferences if not pistol_preferences.is_empty() else (["p228", "deagle", "fiveseven"] if f.team == "CT" else ["p228", "deagle", "elite"])
-		var choice: String = pistols[body.rng.randi_range(0, pistols.size() - 1)]
-		if catalog.weapons.has(choice) and f.purchase_error(choice, true) == "":
-			_buy_bot_weapon(body, choice)
+		var pistols: Array = catalog.weapons.keys().filter(func(id): return catalog.weapons[id].slot == "secondary" and f.purchase_error(id,true) == "")
+		if not pistols.is_empty():
+			_buy_bot_weapon(body,pistols[body.rng.randi_range(0,pistols.size()-1)])
+	if f.slots.has("secondary"):
+		f.equip(f.slots.secondary)
+		_stock_bot(f)
 	if body.get_meta("bot_buy_kit", false) and f.cash >= 200 and f.team == "CT" and mode == "objective":
 		f.cash -= 200
 		f.kit = true
@@ -467,13 +521,17 @@ func _buy_bot_weapon(body: CharacterBody3D, id: String) -> void:
 	var fighter: Fighter = state_by_body[body]
 	fighter.cash -= int(catalog.weapons[id].price)
 	fighter.give(id)
+	_stock_bot(fighter)
+
+func _stock_bot(fighter: Fighter) -> void:
+	var id := fighter.active
 	var item: Dictionary = catalog.weapons[id]
 	if item.slot not in ["primary", "secondary"]:
 		return
 	var ammo: Array = fighter.ammo_box()
 	var reserve_missing := maxi(0, int(item.reserve) - int(fighter.reserve.get(fighter.ammo_type(id), 0)))
 	var boxes_needed := ceili(float(reserve_missing) / maxf(float(ammo[0]), 1.0))
-	var count: int = mini(mini(3, boxes_needed), floori(float(fighter.cash) / float(ammo[1])))
+	var count: int = mini(boxes_needed, floori(float(fighter.cash) / float(ammo[1])))
 	fighter.cash -= int(ammo[1]) * count
 	fighter.reserve[fighter.ammo_type(id)] = mini(int(item.reserve), fighter.spare() + int(ammo[0]) * count)
 
@@ -627,7 +685,7 @@ func _gravity() -> float:
 func _movement_speed() -> float:
 	if local == null:
 		return super._movement_speed()
-	if local.frozen_time > 0: return 0
+	if local.stagger > 0 or local.frozen_time > 0: return 0
 	if bio.enabled() and local.custom_id != "": return bio.speed(local)*GOLD_SRC_UNIT
 	if bio.enabled() and local.trapped > 0: return 0
 	var slowdown := float(catalog.weapons.grenade_fire.slowdown) if local.burn_time > 0 else 1.0
@@ -647,11 +705,13 @@ func _update_role_animation(moving: bool) -> void:
 			clip = "crouchrun" if moving else (armed if role_animation.has_animation(armed) else "crouch_idle")
 		elif moving and not Input.is_action_pressed("walk"):
 			clip = "walk"
+	if clip in ["run","walk"]:
+		clip = Poses.stride(role_animation, clip, anims.get("aim",""))
 	if role_animation.current_animation != clip and role_animation.has_animation(clip):
 		role_animation.play(clip)
 
-func _body_action(kind: String) -> void:
-	var clip: String = _body_animations(local).get(kind,"")
+func _body_action(kind: String, override_clip := "") -> void:
+	var clip: String = override_clip if override_clip != "" else _body_animations(local).get(kind,"")
 	if ducked and role_animation and CHARACTERS.body_names.has(_character_path()) and role_animation.has_animation("duck_" + clip):
 		clip = "duck_" + clip
 	if role_animation and role_animation.has_animation(clip):
@@ -800,9 +860,13 @@ func _pickup(body: CharacterBody3D, automatic := false) -> bool:
 	return false
 
 func _unhandled_input(event: InputEvent) -> void:
-	if phase in ["lobby","results"]:
+	if phase in ["lobby","results","loading"]:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_P and local != null and phase in ["active", "freeze"]:
+			ai_paused = not ai_paused
+			say("AI 已暂停" if ai_paused else "AI 已恢复")
+			return
 		if event.keycode == KEY_ESCAPE:
 			if menu.visible: menu.close()
 			else: menu.pause_menu()
@@ -925,7 +989,7 @@ func _secondary() -> void:
 		_shoot(player, -camera.global_basis.z, true)
 
 func _physics_process(delta: float) -> void:
-	if phase in ["lobby","results"] or local == null:
+	if phase in ["lobby","results","loading"] or local == null:
 		return
 	if menu.visible and menu.screen == "pause":
 		return
@@ -933,7 +997,7 @@ func _physics_process(delta: float) -> void:
 	var alternate_before := local.alternate
 	var shell_count: int = local.clips[local.active]
 	for f: Fighter in state_by_body.values():
-		f.tick(delta)
+		if f == local or not ai_paused: f.tick(delta)
 	if phase == "active":
 		for body in state_by_body:
 			var fighter: Fighter = state_by_body[body]
@@ -948,6 +1012,10 @@ func _physics_process(delta: float) -> void:
 		_play_viewmodel_animation(_clips().get("reload" if local.reloading else "reload_end","reload"))
 	_tick_effects(delta)
 	hud.tick_damage(delta)
+	damage_overlay.visible = hud.damage_time > 0 and not third_person_mode
+	if damage_overlay.visible:
+		damage_overlay.color.a = minf(0.87,hud.damage_time*2.1)
+		damage_overlay.material.set_shader_parameter("direction",hud.damage_direction)
 	if local.hp > 0:
 		if is_instance_valid(watched_bot) or death_time > 0:
 			_clear_death_view()
@@ -955,9 +1023,10 @@ func _physics_process(delta: float) -> void:
 			_refresh_weapon()
 		if phase in ["active","freeze"] and not menu.visible and not third_person_mode and not drops.is_empty():
 			_pickup(player,true)
-		if phase == "active" and not menu.visible and not third_person_mode:
+		if phase in ["active","finished"] and not menu.visible and not third_person_mode:
 			_update_movement(delta)
 			_update_view_bob(delta)
+		if phase == "active" and not menu.visible and not third_person_mode:
 			var semi: bool = not bool(local.definition().automatic) and local.definition().slot != "melee"
 			var pressed := Input.is_action_just_pressed("fire")
 			if stage.to_int() >= 12:
@@ -971,7 +1040,7 @@ func _physics_process(delta: float) -> void:
 				if _shoot(player,-camera.global_basis.z): local.burst_left = maxi(0,local.burst_left-1)
 			if Input.is_action_pressed("reload"):
 				_reload_active_weapon()
-		else:
+		elif phase != "finished":
 			player.velocity = Vector3(0,player.velocity.y-GRAVITY*delta,0)
 			player.move_and_slide()
 			_update_role_animation(false)
@@ -984,6 +1053,8 @@ func _physics_process(delta: float) -> void:
 	notice_time = maxf(0,notice_time-delta)
 	if phase == "finished":
 		elapsed += delta
+		_tick_bots(delta)
+		if stage.to_int() >= 6: _tick_footsteps(delta)
 		if elapsed >= 4:
 			if stage.to_int() >= 7 and round_number >= menu.round_limit:
 				phase = "results"
@@ -994,7 +1065,7 @@ func _physics_process(delta: float) -> void:
 				start_round()
 	elif phase == "freeze":
 		for body in state_by_body:
-			if body != player:
+			if body != player and not ai_paused:
 				_bot_buy(body)
 				body.velocity = Vector3(0,body.velocity.y-GRAVITY*delta,0)
 				body.move_and_slide()
@@ -1247,12 +1318,16 @@ func _shoot(body: CharacterBody3D, direction: Vector3, secondary := false) -> bo
 		var q := PhysicsRayQueryParameters3D.create(origin,origin+aim*reach)
 		q.exclude = [body.get_rid()]
 		var hit := get_world_3d().direct_space_state.intersect_ray(q)
+		if firearm:
+			_trace_corpses(origin,hit.get("position",q.to),aim)
 		if hit.is_empty():
 			continue
 		if state_by_body.has(hit.collider):
 			var victim: Fighter = state_by_body[hit.collider]
-			if f.faction != victim.faction and victim.hp > 0:
-				if f.infected:
+			if (f.faction != victim.faction or friendly_fire) and victim.hp > 0:
+				if f.infected and victim.infected:
+					_damage(body,hit.collider,int(w.damage),false,hit.position,aim)
+				elif f.infected:
 					if bio.enabled() and (f.custom_id == "nemesis" or victim.custom_id == "survivor"):
 						_damage(body,hit.collider,250 if f.custom_id == "nemesis" else int(w.damage),false,hit.position,aim)
 					else:
@@ -1323,7 +1398,7 @@ func _emit_bot_noise(source: CharacterBody3D, range_units: float, priority: int)
 func _tick_footsteps(delta: float) -> void:
 	for body: CharacterBody3D in state_by_body:
 		var f: Fighter = state_by_body[body]
-		if f.hp <= 0 or f.infected:
+		if f.hp <= 0 or f.infected or (ai_paused and body != player):
 			continue
 		var cooldown := maxf(0.0, float(body.get_meta("step_cooldown", 0.0)) - delta)
 		body.set_meta("step_cooldown", cooldown)
@@ -1410,7 +1485,7 @@ func _throw_grenade(body: CharacterBody3D, direction: Vector3) -> void:
 				_effect_light(end,Color.ORANGE_RED,6,1)
 				for target in state_by_body:
 					var victim: Fighter = state_by_body[target]
-					if victim.faction == f.faction or victim.hp <= 0 or target.position.distance_to(end) > 6: continue
+					if target == body or (not friendly_fire and victim.faction == f.faction) or victim.hp <= 0 or target.position.distance_to(end) > 6: continue
 					var sight := PhysicsRayQueryParameters3D.create(end,target.position+Vector3.UP)
 					if get_world_3d().direct_space_state.intersect_ray(sight).get("collider") == target:
 						victim.burn_source = body
@@ -1442,7 +1517,7 @@ func _effect_light(point: Vector3, color: Color, radius: float, duration: float)
 
 func _blast(body: CharacterBody3D, f: Fighter, end: Vector3, radius := 6.0, damage := 75.0) -> void:
 	for target in state_by_body:
-		if target == body or state_by_body[target].faction == f.faction: continue
+		if target == body or (not friendly_fire and state_by_body[target].faction == f.faction): continue
 		var distance: float = target.position.distance_to(end)
 		if distance < radius:
 			var sight := PhysicsRayQueryParameters3D.create(end,target.position+Vector3.UP)
@@ -1503,6 +1578,7 @@ func _damage(attacker: CharacterBody3D, victim: CharacterBody3D, amount: int, he
 	var f: Fighter = state_by_body[victim]
 	if f.hp <= 0:
 		return
+	if not friendly_fire and attacker != victim and state_by_body[attacker].faction == f.faction: return
 	var before := f.hp
 	var bypass_armor := hit_group == "legs" or (headshot and stage.to_int() >= 7 and not f.helmet and not f.infected)
 	var killed := f.receive_damage(amount, bypass_armor, hit_group != "")
@@ -1538,26 +1614,53 @@ func _damage(attacker: CharacterBody3D, victim: CharacterBody3D, amount: int, he
 			third_person_camera.current = true
 	if stage.to_int() >= 6 and (not f.infected or stage.to_int() >= 12):
 		victim.show()
+		var animator: AnimationPlayer = role_animation if victim == player else victim.animation
+		var fall: String = _body_animations(f).get("death","death1")
+		if not f.infected and animator and animator.has_animation("death1"):
+			var choice: String = Poses.NORMAL[rng.randi_range(0,Poses.NORMAL.size()-1)]
+			if headshot: choice = "head"
+			elif victim == player and ducked: choice = "crouch_die"
+			fall = Poses.fall(animator,choice)
 		if victim == player:
-			_body_action("death")
+			_body_action("death",fall)
 			if stage.to_int() >= 12:
-				if role_animation and role_animation.is_playing() and role_animation.current_animation == _body_animations(local).get("death", ""):
+				if role_animation and role_animation.is_playing() and role_animation.current_animation == fall:
 					death_time = maxf(death_time, role_animation.current_animation_length)
 				_position_inspection_camera()
 			if is_instance_valid(held): held.hide()
 		else:
+			victim.animations.death = fall
 			victim.action("death")
 			if is_instance_valid(victim.held): victim.held.equip(victim.model, "")
 	if mode == "infection" and f.infected and not headshot and not bio.custom_mode():
 		revive_queue[victim] = 5.0
 	var killer: Fighter = state_by_body[attacker]
-	killer.cash = mini(16000,killer.cash+300)
+	if killer.faction != f.faction: killer.cash = mini(16000,killer.cash+300)
 	say("%s 击败 %s" % [catalog.roles[killer.role_id].name,catalog.roles[f.role_id].name])
 
-func _hit_feedback(attacker: CharacterBody3D, victim: CharacterBody3D, fighter: Fighter,
-		lost: int, killed: bool, point: Vector3, direction: Vector3) -> void:
-	if victim == player or victim == watched_bot:
-		hud.show_damage(camera.to_local(attacker.global_position), lost)
+func _trace_corpses(origin: Vector3, end: Vector3, direction: Vector3) -> void:
+	for body: CharacterBody3D in state_by_body:
+		if state_by_body[body].hp > 0 or not body.visible: continue
+		var nearest := Geometry3D.get_closest_point_to_segment(body.position,origin,end)
+		if nearest.distance_squared_to(body.position) > 9: continue
+		var model: Node3D = role_character if body == player else body.model
+		if not is_instance_valid(model): continue
+		var skeleton := model.find_child("Skeleton3D",true,false) as Skeleton3D
+		if not skeleton: continue
+		var best := INF
+		var contact := Vector3.INF
+		for bone in ["Pelvis","Spine","Spine1","Head","L Thigh","R Thigh","L Calf","R Calf","L Foot","R Foot","L Forearm","R Forearm"]:
+			var index := skeleton.find_bone("Bip01 "+bone)
+			if index < 0: continue
+			var center := skeleton.global_transform * skeleton.get_bone_global_pose(index).origin
+			var point := Geometry3D.get_closest_point_to_segment(center,origin,end)
+			var radius := 0.14 if bone.contains(" ") else 0.23
+			if point.distance_to(center) <= radius and origin.distance_to(point) < best:
+				best = origin.distance_to(point)
+				contact = point
+		_spray(contact,direction)
+
+func _spray(point: Vector3, direction: Vector3) -> void:
 	if point.is_finite():
 		var spray := Sprite3D.new()
 		spray.texture = preload("res://assets/effects/bloodspray.png")
@@ -1575,6 +1678,12 @@ func _hit_feedback(attacker: CharacterBody3D, victim: CharacterBody3D, fighter: 
 		motion.tween_property(spray, "frame", 9, 0.34)
 		motion.tween_property(spray, "global_position", spray.global_position +
 			(Vector3.UP - direction) * 0.18, 0.34)
+
+func _hit_feedback(attacker: CharacterBody3D, victim: CharacterBody3D, fighter: Fighter,
+		lost: int, killed: bool, point: Vector3, direction: Vector3) -> void:
+	if victim == player or victim == watched_bot:
+		hud.show_damage(camera.to_local(attacker.global_position), lost)
+	_spray(point,direction)
 	if fighter.infected and bio.enabled():
 		return
 	var now := Time.get_ticks_msec()
@@ -1812,12 +1921,16 @@ func _bot_goal(body: CharacterBody3D, fighter: Fighter) -> Vector3:
 				var post: Vector3 = plan.loose_bomb_post
 				return Vector3.INF if body.position.distance_to(post) < 2.0 else post
 		if device_status == "planted":
-			if not plan.has("cover") or plan.cover_origin != device_position:
+			if fighter.team == "T" and interacting != null:
+				return device_position
+			if not plan.has("cover") or plan.cover_origin != device_position or elapsed >= plan.rotate_at:
+				plan.rotate_at = elapsed + body.rng.randf_range(4.0,7.0)
+				plan.rotation = float(plan.get("rotation",0)) + 1.25
 				plan.cover_origin = device_position
-				var angle := float(plan.index) * 2.4 + (0.8 if fighter.team == "T" else 0.0)
-				plan.cover = _bot_cover_post(body, device_position, angle, 4.0 + float(plan.index) * 1.1)
+				var angle: float = float(plan.index) * 2.4 + plan.rotation + (0.8 if fighter.team == "T" else 0.0)
+				plan.cover = _bot_cover_post(body, device_position, angle, 4.0 + float(int(plan.index)%5) * 1.1)
 			var cover: Vector3 = plan.cover
-			if body.position.distance_to(cover) < 2.0 or body.position.distance_to(device_position) < 3.0:
+			if body.position.distance_to(cover) < 1.1:
 				return Vector3.INF
 			return cover
 		if body == carrier and fighter.team == "T":
@@ -1851,9 +1964,10 @@ func _bot_goal(body: CharacterBody3D, fighter: Fighter) -> Vector3:
 	return goal
 
 func _tick_bots(delta: float) -> void:
+	for brush in map_brushes: brush.tick_door(delta,state_by_body)
+	if ai_paused: return
 	if stage.to_int() >= 12:
 		_select_objective_worker()
-	for brush in map_brushes: brush.tick_door(delta,state_by_body)
 	for body in state_by_body:
 		if body == player: continue
 		var f: Fighter = state_by_body[body]
@@ -1877,7 +1991,8 @@ func _tick_bots(delta: float) -> void:
 				target = other
 				nearest = distance
 		if bio.enabled():
-			if f.infected and target: bio.use_skill(body,target)
+			body.staggered = f.stagger > 0
+			if f.infected and target and not body.staggered: bio.use_skill(body,target)
 			if not f.infected and f.definition().slot in ["primary","secondary"]:
 				f.reserve[f.ammo_type(f.active)] = int(f.definition().reserve)
 		if body == interacting or f.trapped > 0:
@@ -1915,6 +2030,8 @@ func _tick_bots(delta: float) -> void:
 				teammates.append(other)
 		var firing: bool = body.tick(delta,target,destination,melee,teammates)
 		body.movement_speed = normal_speed
+		if target == null and device_status == "planted" and f.team == "T" and (not destination.is_finite() or interacting != null):
+			body._face(device_position - body.position,delta)
 		if firing and is_instance_valid(target):
 			var aim: Vector3 = (target.position+Vector3.UP-(body.position+Vector3.UP*1.35)).normalized()
 			if not melee:
@@ -2003,7 +2120,7 @@ func _tick_objective(delta: float) -> void:
 	var candidate: CharacterBody3D
 	for body in state_by_body:
 		var f: Fighter = state_by_body[body]
-		if f.hp <= 0: continue
+		if f.hp <= 0 or (ai_paused and body != player): continue
 		if device_status == "dropped" and f.team == "T" and body.position.distance_to(device_position) < 1.55:
 			_give_device(body)
 			device.queue_free()
@@ -2039,7 +2156,7 @@ func _tick_objective(delta: float) -> void:
 			_world_sound(device_position,catalog.weapons.c4.sounds.beep)
 			beep_at = clampf(device_time/DEVICE_SECONDS,0.15,1.0)
 		if device_time <= 0.0001:
-			_world_sound(device_position,catalog.weapons.c4.sounds.explode)
+			_detonate()
 			finish_round("T","目标倒计时结束")
 			return
 	if not interacting: return
@@ -2057,6 +2174,46 @@ func _tick_objective(delta: float) -> void:
 	elif device_status == "planted" and progress >= _defuse_time():
 		_world_sound(device_position,catalog.weapons.c4.sounds.disarmed)
 		finish_round("CT","目标已解除")
+
+func _broadcast(stream: AudioStream, delay := 0.0) -> void:
+	var audio := AudioStreamPlayer.new()
+	add_child(audio)
+	audio.add_to_group("match_one_shots")
+	audio.stream = stream
+	audio.finished.connect(audio.queue_free)
+	if delay > 0: audio.create_tween().tween_callback(audio.play).set_delay(delay)
+	else: audio.play()
+
+func _detonate() -> void:
+	if is_instance_valid(device): device.hide()
+	device_status = "exploded"
+	_broadcast(DETONATION)
+	_effect_light(device_position,Color.ORANGE,16,0.45)
+	_smoke(device_position)
+	var strength := clampf(1.0 - camera.global_position.distance_to(device_position) / 60.0, 0.1, 1.0) * 0.06
+	var shake := create_tween()
+	for i in 10:
+		shake.tween_property(camera,"h_offset",randf_range(-1,1)*strength*(1.0-i/10.0),0.05)
+		shake.parallel().tween_property(camera,"v_offset",randf_range(-1,1)*strength*(1.0-i/10.0),0.05)
+	shake.tween_property(camera,"h_offset",0.0,0.05)
+	shake.parallel().tween_property(camera,"v_offset",0.0,0.05)
+	for brush in map_brushes:
+		if brush.definition.classname == "func_breakable" and brush.bounds.grow(7).has_point(device_position):
+			brush.damage(brush.health)
+	for i in 4:
+		var ball := Sprite3D.new()
+		ball.texture = preload("res://assets/effects/fireball.res")
+		ball.hframes = 7
+		ball.vframes = 3
+		ball.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		ball.pixel_size = 0.06
+		add_child(ball)
+		ball.position = device_position + Vector3(cos(i*2.1),1.2,sin(i*2.1))*float(i)
+		var animation := ball.create_tween()
+		animation.tween_interval(i*0.09)
+		animation.tween_property(ball,"frame",20,1.1)
+		animation.parallel().tween_property(ball,"position:y",ball.position.y+3,1.1)
+		effects.append({"kind":"blast","node":ball,"time":1.1+i*0.09})
 
 func _defuse_time() -> float:
 	return 5.0 if interacting and state_by_body[interacting].kit else 10.0
@@ -2091,7 +2248,7 @@ func _infect(body: CharacterBody3D, first: bool, attacker: CharacterBody3D = nul
 func _tick_rules(delta: float) -> void:
 	if mode == "infection":
 		if not bio_started and bio.enabled() and not bio.custom_mode(): bio.countdown(20-elapsed)
-		if not bio_started and elapsed >= 20:
+		if not bio_started and elapsed >= 20 and not ai_paused:
 			bio_started = true
 			if bio.enabled(): bio.start()
 			else: _infect(state_by_body.keys()[rng.randi_range(0,state_by_body.size()-1)],true)
@@ -2103,6 +2260,7 @@ func _tick_rules(delta: float) -> void:
 			if phase != "active": return
 			if bio.enabled(): bio.tick(delta)
 			for body in revive_queue.keys():
+				if ai_paused and body != player: continue
 				revive_queue[body] -= delta
 				if revive_queue[body] <= 0:
 					body.position = spawns[state_by_body[body].team][rng.randi_range(0,spawns[state_by_body[body].team].size()-1)].feet
@@ -2138,6 +2296,8 @@ func finish_round(side: String, why: String) -> void:
 		var win_cue: String = catalog.infected.sounds["human_win" if side == "human" else "infected_win"]
 		if bio.enabled(): bio.announce(win_cue)
 		else: _play_sound(player,win_cue)
+	elif CUES.has(side):
+		_broadcast(CUES[side],0.85 if device_status == "exploded" else 0.0)
 	if menu.screen in ["shop","infection_class"]: menu.close()
 
 func say(text: String) -> void:
@@ -2213,5 +2373,6 @@ func _update_hud() -> void:
 		hint += "　%s %.0fm" % ["←" if angle > 20 else ("→" if angle < -20 else "↑"),offset.length()]
 	var round_label := "%d / %d" % [round_number,menu.round_limit] if stage.to_int() >= 7 else str(round_number)
 	var text := "%s   /   第 %s 回合   /   %s\n%s" % [MODE_NAMES[mode],round_label,scoreline,hint]
+	if ai_paused: text += "　[P] AI 已暂停"
 	if notice_time > 0: text += "\n"+notice
 	banner.text = text

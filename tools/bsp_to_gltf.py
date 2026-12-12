@@ -75,7 +75,7 @@ def main():
         entity = dict(re.findall(r'"([^"]*)"\s*"([^"]*)"', block))
         if entity:
             entities.append(entity)
-    interactive = bsp_path.stem in ("de_inferno", "de_nuke", "zm_abyss")
+    interactive = bsp_path.stem in ("cf_dust", "de_dust2", "de_inferno", "de_nuke", "zm_abyss")
     brush_faces = {}
     for entity in entities:
         if entity.get('model', '').startswith('*') and (interactive or entity.get('classname') in ('func_buyzone', 'func_bomb_target')):

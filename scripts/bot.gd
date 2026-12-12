@@ -24,6 +24,7 @@ var animation: AnimationPlayer
 var animations := {}
 var movement_speed := 0.0
 var gravity_factor := 1.0
+var staggered := false
 var impact_velocity := Vector3.ZERO
 var held: HeldModel
 var route := PackedVector3Array()
@@ -298,6 +299,9 @@ func tick(delta: float, target: CharacterBody3D, destination: Vector3, melee: bo
 	if not sees_target:
 		view_pitch = move_toward(view_pitch, 0.0, delta * 4.0)
 	var speed := movement_speed if movement_speed > 0.0 else (5.84 if melee else 4.7)
+	if staggered:
+		direction = Vector3.ZERO
+		wants_attack = false
 	velocity.x = direction.x * speed + impact_velocity.x
 	velocity.z = direction.z * speed + impact_velocity.z
 	impact_velocity = impact_velocity.move_toward(Vector3.ZERO,10.0*delta)
@@ -312,7 +316,7 @@ func tick(delta: float, target: CharacterBody3D, destination: Vector3, melee: bo
 	if _action_time <= 0.0:
 		if direction.length_squared() > 0.1:
 			_play("run", "run")
-		elif sees_target:
+		elif sees_target or (held and held.instance):
 			_play("aim", "ref_aim_rifle")
 		else:
 			_play("idle", "idle1")
@@ -332,6 +336,8 @@ func _play(key: String, fallback: String, restart := false) -> bool:
 	if animation == null:
 		return false
 	var sequence := str(animations.get(key, fallback))
+	if key == "run" and held and held.instance:
+		sequence = preload("res://scripts/studio_pose.gd").stride(animation,sequence,animations.get("aim",""))
 	if not animation.has_animation(sequence):
 		if not animation.has_animation("idle1"):
 			return false

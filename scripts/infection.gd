@@ -269,7 +269,7 @@ func tick(delta: float) -> void:
 		supply_clock = float(data.supply.interval)
 		spawn_supply(coords)
 	for body in game.state_by_body:
-		pickup(body)
+		if body == game.player or not game.ai_paused: pickup(body)
 
 func spawn_supply(coords: Array) -> void:
 	var supply: Dictionary = data.supply
@@ -497,8 +497,9 @@ func knockback(body, direction: Vector3, weapon: Dictionary) -> void:
 	var f = game.state_by_body[body]
 	var multiplier: float = data.custom[f.custom_id].knockback if f.custom_id != "" else data.classes[f.zombie_class].knockback
 	var force: float = data.knockback.get(weapon.base,1.0)
-	if force < 0: return
-	var push: Vector3 = direction*force*multiplier*game.GOLD_SRC_UNIT
-	push.y = 0
-	if body == game.player: body.velocity += push
-	else: body.impact_velocity += push
+	if force <= 0 or multiplier <= 0: return
+	var push := Vector3(direction.x,0,direction.z).normalized() * clampf(sqrt(force*multiplier),1.2,5.5)
+	f.stagger = clampf(0.06 + push.length()*0.025,0.08,0.19)
+	if body == game.player:
+		body.velocity = push + Vector3.UP * body.velocity.y
+	else: body.impact_velocity = (body.impact_velocity + push).limit_length(6.0)

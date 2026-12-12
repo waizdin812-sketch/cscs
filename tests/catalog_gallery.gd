@@ -64,7 +64,7 @@ func role_photos() -> void:
 				break
 		if game.menu.selected_role!=id or game.menu.preview.texture.resource_path!=r.preview: failures.append(id+" portrait")
 		await photo("roles/"+id+"/menu")
-		game.start_match("duel",id)
+		game.start_match("objective",id)
 		await physics_frame
 		if game.role_character.scene_file_path!=r.model: failures.append(id+" body")
 		await body_photo("roles/"+id+"/body")
@@ -157,7 +157,7 @@ func run() -> void:
 	game=entry.get_child(0)
 	game.rng.seed=20861
 	game.menu.team_size=2
-	game.menu.select_mode("duel")
+	game.menu.select_mode("objective")
 	await role_photos()
 	await weapon_photos()
 	await special_photos()
