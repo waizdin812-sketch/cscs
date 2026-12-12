@@ -75,7 +75,11 @@ func path(start: Vector3, goal: Vector3, crossing_fraction := 0.5) -> PackedVect
 		points.append(entry)
 		if entry.distance_to(exit_point) > 0.35:
 			points.append(exit_point)
-	points.append(surface(goal_id, Vector2(goal.x, goal.z)))
+	var arrival := surface(goal_id, Vector2(goal.x, goal.z))
+	points.append(arrival)
+	# 目标在导航覆盖之外时，最后一段直接走向真实目标点。
+	if arrival.distance_to(goal) > 1.0:
+		points.append(goal)
 	return points
 
 

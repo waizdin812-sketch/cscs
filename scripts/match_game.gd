@@ -74,6 +74,12 @@ var bot_cleared_areas := {"T": {}, "CT": {}}
 var bot_objective_worker: CharacterBody3D
 var friendly_fire := false
 var ai_paused := false
+var scoreboard := PanelContainer.new()
+var scoreboard_title := Label.new()
+var scoreboard_grid := GridContainer.new()
+var map_camera: Camera3D
+var map_open := false
+var map_hint := Label.new()
 
 func _uses_calibrated_gait() -> bool:
 	return stage.to_int() >= 12
@@ -150,6 +156,32 @@ func _ready() -> void:
 	banner.position.y = 13
 	banner.add_theme_constant_override("outline_size", 4)
 	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	scoreboard.add_child(scoreboard_title)
+	scoreboard.add_child(scoreboard_grid)
+	scoreboard_grid.columns = 5
+	overlay.add_child(scoreboard)
+	scoreboard.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	scoreboard.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	scoreboard.grow_vertical = Control.GROW_DIRECTION_BOTH
+	scoreboard.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	scoreboard.hide()
+	overlay.add_child(map_hint)
+	map_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	map_hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	map_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	map_hint.position.y = 13
+	map_hint.add_theme_constant_override("outline_size", 4)
+	map_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	map_hint.text = "地图平面图　滚轮缩放　[M] 关闭"
+	map_hint.hide()
+	map_camera = Camera3D.new()
+	map_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	map_camera.size = 120.0
+	map_camera.near = 0.5
+	map_camera.far = 900.0
+	map_camera.cull_mask = 3
+	map_camera.rotation.x = -PI * 0.5
+	add_child(map_camera)
 	menu.catalog = catalog
 	add_child(menu)
 	if stage.to_int() >= 6:
@@ -227,6 +259,8 @@ func _apply_stage() -> void:
 		menu.mode = "objective"
 
 func return_lobby() -> void:
+	if map_open: _set_map_view(false)
+	scoreboard.hide()
 	if is_instance_valid(foundry_weather): foundry_weather.stop()
 	if is_instance_valid(foundry_architecture): foundry_architecture.urban.traffic.set_running(false)
 	for sound in get_tree().get_nodes_in_group("arena_ambience"): sound.stop()
@@ -314,6 +348,7 @@ func _load_match(selected_mode: String, id: String) -> void:
 		if ResourceLoader.load_threaded_request(path) == OK:
 			var status := []
 			while ResourceLoader.load_threaded_get_status(path,status) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+				if not is_instance_valid(bar): return
 				bar.value = 5 + 60 * float(status[0])
 				await get_tree().process_frame
 			resource = ResourceLoader.load_threaded_get(path)
@@ -322,10 +357,12 @@ func _load_match(selected_mode: String, id: String) -> void:
 			menu.lobby()
 			menu.description.text = "无法载入 " + menu.arena
 			return
+	if not is_instance_valid(bar) or phase != "loading": return
 	bar.value = 70
 	menu.description.text = "生成碰撞与路线"
 	await get_tree().process_frame
 	await get_tree().process_frame
+	if not is_instance_valid(bar) or phase != "loading": return
 	_switch_arena(menu.arena)
 	bar.value = 90
 	menu.description.text = "准备角色"
@@ -350,6 +387,7 @@ func start_match(selected_mode: String, id: String) -> void:
 	ai_paused = false
 	if menu.music: menu.music.stop()
 	local = Fighter.new(catalog,id)
+	local.cash = menu.start_cash
 	state_by_body[player] = local
 	var own := local.team
 	var other := "T" if own == "CT" else "CT"
@@ -378,6 +416,7 @@ func start_match(selected_mode: String, id: String) -> void:
 		var bot = load("res://scripts/bot.gd").new()
 		add_child(bot)
 		state_by_body[bot] = Fighter.new(catalog,bot_role)
+		state_by_body[bot].cash = menu.start_cash
 		bot.setup(routes, _role_mesh(state_by_body[bot]), "", rng.randi())
 		if profiles.is_empty(): profiles = pool.duplicate()
 		if not profiles.is_empty():
@@ -437,6 +476,7 @@ func start_round() -> void:
 			body.set_meta("bot_buy_at", elapsed + 2.0)
 			body.set_meta("bot_buy_kit", f.team == "CT" and mode == "objective" and body.rng.randf() < 0.5)
 			body.set_meta("bot_buy_grenade", body.rng.randf() < 0.333)
+			body.set_meta("bot_nade_at", elapsed + body.rng.randf_range(6.0, 16.0))
 			var default_pistol := "usp" if f.team == "CT" else "glock18"
 			var pistol_chance := 33.3 if f.cash >= 1000 else 75.0
 			body.set_meta("bot_buy_pistol", f.slots.get("secondary", "") == default_pistol and body.rng.randf_range(0.0, 100.0) < pistol_chance)
@@ -859,8 +899,68 @@ func _pickup(body: CharacterBody3D, automatic := false) -> bool:
 		return true
 	return false
 
+func _overlay_input(event: InputEvent) -> bool:
+	if local == null or menu.visible:
+		return false
+	if event is InputEventKey and event.keycode == KEY_ESCAPE:
+		return false
+	if event is InputEventKey and not event.echo and event.keycode == KEY_TAB:
+		scoreboard.visible = event.pressed
+		if event.pressed: _fill_scoreboard()
+		return true
+	if event is InputEventKey and not event.echo and event.pressed and event.keycode == KEY_M and phase in ["active","freeze","finished"]:
+		_set_map_view(not map_open)
+		return true
+	if map_open and event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			map_camera.size = maxf(20.0, map_camera.size * 0.85)
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			map_camera.size = minf(1200.0, map_camera.size / 0.85)
+		else:
+			return false
+		return true
+	return map_open
+
+func _set_map_view(open: bool) -> void:
+	map_open = open
+	map_hint.visible = open
+	if open:
+		map_camera.size = 120.0
+		map_camera.global_position = player.global_position + Vector3.UP * 260.0
+		map_camera.current = true
+	else:
+		_set_camera_mode(third_person_mode)
+
+func _fill_scoreboard() -> void:
+	var alive := tally()
+	if mode == "infection":
+		scoreboard_title.text = "战绩　人类 %d　感染者 %d　·　第 %d 回合" % [int(alive.get("human",0)), int(alive.get("infected",0)), round_number]
+	else:
+		scoreboard_title.text = "战绩　CT 存活 %d　T 存活 %d　·　第 %d 回合" % [int(alive.get("CT",0)), int(alive.get("T",0)), round_number]
+	for child in scoreboard_grid.get_children():
+		scoreboard_grid.remove_child(child)
+		child.queue_free()
+	for caption in ["阵营","角色","击杀","阵亡","状态"]:
+		var head := Label.new()
+		head.text = caption
+		scoreboard_grid.add_child(head)
+	var rows: Array = state_by_body.keys()
+	rows.sort_custom(func(a, b):
+		var left: Fighter = state_by_body[a]
+		var right: Fighter = state_by_body[b]
+		return left.team < right.team if left.team != right.team else left.kills > right.kills)
+	for body in rows:
+		var f: Fighter = state_by_body[body]
+		var side: String = ("感染者" if f.infected else "人类") if mode == "infection" else f.team
+		for value in [side, str(catalog.roles[f.role_id].name), str(f.kills), str(f.deaths), "存活" if f.hp > 0 else "阵亡"]:
+			var cell := Label.new()
+			cell.text = value
+			scoreboard_grid.add_child(cell)
+
 func _unhandled_input(event: InputEvent) -> void:
 	if phase in ["lobby","results","loading"]:
+		return
+	if _overlay_input(event):
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_P and local != null and phase in ["active", "freeze"]:
@@ -1026,7 +1126,7 @@ func _physics_process(delta: float) -> void:
 		if phase in ["active","finished"] and not menu.visible and not third_person_mode:
 			_update_movement(delta)
 			_update_view_bob(delta)
-		if phase == "active" and not menu.visible and not third_person_mode:
+		if phase == "active" and not menu.visible and not third_person_mode and not map_open:
 			var semi: bool = not bool(local.definition().automatic) and local.definition().slot != "melee"
 			var pressed := Input.is_action_just_pressed("fire")
 			if stage.to_int() >= 12:
@@ -1212,12 +1312,41 @@ func _spread_direction(forward: Vector3, spread: float) -> Vector3:
 	var disc := Vector2.from_angle(shot_rng.randf() * TAU) * sqrt(shot_rng.randf()) * spread
 	return (forward + right * disc.x + up * disc.y).normalized()
 
-func _bullet_hit_group(victim: CharacterBody3D, point: Vector3) -> String:
+# 原版按模型骨骼命中盒判定部位，爆头必须真正穿过头部。
+const HIT_BONES := {
+	"head": [["Bip01 Head", 0.12]],
+	"chest": [["Bip01 Spine1", 0.24], ["Bip01 L Forearm", 0.16], ["Bip01 R Forearm", 0.16]],
+	"stomach": [["Bip01 Spine", 0.24], ["Bip01 Pelvis", 0.24]],
+	"legs": [["Bip01 L Thigh", 0.17], ["Bip01 R Thigh", 0.17], ["Bip01 L Calf", 0.15], ["Bip01 R Calf", 0.15], ["Bip01 L Foot", 0.14], ["Bip01 R Foot", 0.14]],
+}
+
+func _bone_hit_group(victim: CharacterBody3D, from: Vector3, to: Vector3) -> String:
+	var model: Node3D = role_character if victim == player else (victim.get("model") as Node3D)
+	if not is_instance_valid(model):
+		return ""
+	var skeleton := model.find_child("Skeleton3D", true, false) as Skeleton3D
+	if skeleton == null:
+		return ""
+	var best := INF
+	var group := ""
+	for key: String in HIT_BONES:
+		for entry: Array in HIT_BONES[key]:
+			var index := skeleton.find_bone(str(entry[0]))
+			if index < 0:
+				continue
+			var center := skeleton.global_transform * skeleton.get_bone_global_pose(index).origin
+			var contact := Geometry3D.get_closest_point_to_segment(center, from, to)
+			var miss := contact.distance_to(center)
+			if miss <= float(entry[1]) and miss < best:
+				best = miss
+				group = key
+	return group
+
+func _height_hit_group(victim: CharacterBody3D, point: Vector3) -> String:
 	var height := 1.8
 	if victim == player:
 		height = (36.0 if ducked else 72.0) * GOLD_SRC_UNIT
 	var relative_height := (point.y - victim.global_position.y) / height
-	if relative_height >= 0.82: return "head"
 	if relative_height >= 0.58: return "chest"
 	if relative_height >= 0.43: return "stomach"
 	return "legs"
@@ -1334,10 +1463,11 @@ func _shoot(body: CharacterBody3D, direction: Vector3, secondary := false) -> bo
 						_infect(hit.collider,false,body)
 						if f.custom_id != "": f.hp += 300 if f.custom_id == "leech" else 100
 				else:
+					var bone_group := _bone_hit_group(hit.collider, origin, hit.position + aim * 0.35) if firearm else ""
 					var hit_group := ""
 					if stage.to_int() >= 13 and firearm and mode != "infection":
-						hit_group = _bullet_hit_group(hit.collider, hit.position)
-					var headshot: bool = hit_group == "head" if hit_group != "" else hit.position.y - hit.collider.position.y >= 1.46
+						hit_group = bone_group if bone_group != "" else _height_hit_group(hit.collider, hit.position)
+					var headshot: bool = hit_group == "head" if hit_group != "" else (bone_group == "head" if firearm else hit.position.y - hit.collider.position.y >= 1.46)
 					var multiplier: float = {"head":4.0,"chest":1.0,"stomach":1.25,"legs":0.75}.get(hit_group, 3.0 if headshot and not melee else 1.0)
 					var base_damage := float(w.nst.k_damage) if secondary and w.special == "bayonet" else float(w.damage) * (1.8 if secondary and melee else 1.0)
 					var blocked: bool = not melee and state_by_body[hit.collider].shield_up and direction.dot(-hit.collider.global_basis.z) < -0.35
@@ -1635,6 +1765,8 @@ func _damage(attacker: CharacterBody3D, victim: CharacterBody3D, amount: int, he
 	if mode == "infection" and f.infected and not headshot and not bio.custom_mode():
 		revive_queue[victim] = 5.0
 	var killer: Fighter = state_by_body[attacker]
+	f.deaths += 1
+	if attacker != victim: killer.kills += 1
 	if killer.faction != f.faction: killer.cash = mini(16000,killer.cash+300)
 	say("%s 击败 %s" % [catalog.roles[killer.role_id].name,catalog.roles[f.role_id].name])
 
@@ -1999,7 +2131,13 @@ func _tick_bots(delta: float) -> void:
 			body.velocity = Vector3(0,body.velocity.y-GRAVITY*delta,0)
 			body.move_and_slide()
 			continue
+		if _bot_throw_grenade(body, f, target):
+			continue
 		var destination: Vector3 = _destination(body)
+		if target == null and not body.investigating_noise and _free_to_pursue(body, f):
+			var hunt := _pursuit_goal(body, f)
+			if hunt.is_finite():
+				destination = hunt
 		# The four-role build repeats the same input route for damage/round regressions.
 		if stage == "3":
 			var points: Array = spawns[local.team]
@@ -2037,6 +2175,58 @@ func _tick_bots(delta: float) -> void:
 			if not melee:
 				aim = (aim + body.global_basis.x * body.aim_error.x + Vector3.UP * body.aim_error.y).normalized()
 			_shoot(body,aim)
+
+func _free_to_pursue(body: CharacterBody3D, f: Fighter) -> bool:
+	if mode == "infection":
+		return true
+	return body != carrier and body != bot_objective_worker and device_status != "planted"
+
+# 大地图里 AI 找不到人时，主动向最近的敌人靠拢。
+func _pursuit_goal(body: CharacterBody3D, f: Fighter) -> Vector3:
+	if elapsed < float(body.get_meta("bot_pursue_at", 0.0)):
+		var cached: Vector3 = body.get_meta("bot_pursue_goal", Vector3.INF)
+		return cached
+	body.set_meta("bot_pursue_at", elapsed + body.rng.randf_range(3.0, 6.0))
+	var nearest := INF
+	var goal := Vector3.INF
+	for other in state_by_body:
+		var rival: Fighter = state_by_body[other]
+		if rival.hp <= 0 or rival.faction == f.faction:
+			continue
+		var distance := body.position.distance_to(other.position)
+		if distance < nearest:
+			nearest = distance
+			goal = other.position
+	body.set_meta("bot_pursue_goal", goal)
+	return goal
+
+func _bot_throw_grenade(body: CharacterBody3D, f: Fighter, target: CharacterBody3D) -> bool:
+	var grenade: String = f.slots.get("grenade", "")
+	if grenade == "" or f.infected or phase != "active" or f.reloading or f.action_time > 0.001:
+		return false
+	if elapsed < float(body.get_meta("bot_nade_at", 0.0)):
+		return false
+	var focus := Vector3.INF
+	if is_instance_valid(target):
+		focus = target.position
+	elif body.last_seen.is_finite():
+		focus = body.last_seen
+	elif body.heard_position.is_finite():
+		focus = body.heard_position
+	if not focus.is_finite():
+		return false
+	var distance := body.position.distance_to(focus)
+	if distance < 6.0 or distance > 11.0:
+		return false
+	for mate: CharacterBody3D in state_by_body:
+		if mate != body and state_by_body[mate].hp > 0 and state_by_body[mate].team == f.team and mate.position.distance_to(focus) < 6.0:
+			return false
+	body.set_meta("bot_nade_at", elapsed + body.rng.randf_range(9.0, 18.0))
+	f.equip(grenade)
+	_bot_visual(body)
+	var origin := body.position + Vector3.UP * 1.2
+	_shoot(body, (focus + Vector3.UP * 0.3 - origin).normalized())
+	return true
 
 func _destination(body: CharacterBody3D) -> Vector3:
 	var f: Fighter = state_by_body[body]
@@ -2325,7 +2515,8 @@ func _update_hud() -> void:
 	sight_right.visible = scoped
 	sight_top.visible = scoped
 	sight_bottom.visible = scoped
-	weapon_overlay.visible = viewed.hp > 0 and not scoped and not third_person_mode
+	weapon_overlay.visible = viewed.hp > 0 and not scoped and not third_person_mode and not map_open
+	hud.visible = not map_open
 	weapon_icon.visible = local.hp > 0 and not menu.visible and not local.infected
 	if scoped:
 		var size := get_viewport().get_visible_rect().size
@@ -2339,7 +2530,13 @@ func _update_hud() -> void:
 		sight_top.position = Vector2(sight.position.x,0)
 		sight_bottom.size = sight_top.size
 		sight_bottom.position = Vector2(sight.position.x,size.y-sight.position.y)
-	crosshair.visible = viewed.hp > 0 and not scoped and not third_person_mode and not menu.visible
+	crosshair.visible = viewed.hp > 0 and not scoped and not third_person_mode and not menu.visible and not map_open
+	if map_open and local.hp <= 0:
+		_set_map_view(false)
+	if map_open:
+		map_camera.global_position = player.global_position + Vector3.UP * 260.0
+	if scoreboard.visible:
+		_fill_scoreboard()
 	var scoreline := "CT %d  :  %d T" % [score.CT,score.T]
 	if mode == "infection": scoreline = "人类 %d  :  %d 感染者" % [score.human,score.infected]
 	var hint := str(local.definition().name)

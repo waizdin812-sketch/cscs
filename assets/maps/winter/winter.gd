@@ -1,5 +1,22 @@
 extends Node3D
 var shaders := {}
+const WATER_SHADER := """
+shader_type spatial;
+render_mode blend_mix, cull_disabled, specular_schlick_ggx;
+uniform vec3 deep : source_color = vec3(0.05, 0.16, 0.25);
+uniform vec3 bright : source_color = vec3(0.32, 0.52, 0.64);
+void fragment() {
+	vec3 world = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec2 p = world.xz * 0.45;
+	float a = sin(p.x * 1.7 + TIME * 1.3) * 0.5 + sin(p.y * 2.3 - TIME * 1.1) * 0.5;
+	float b = sin((p.x + p.y) * 3.1 + TIME * 2.0);
+	float wave = clamp(0.5 + 0.32 * a + 0.14 * b, 0.0, 1.0);
+	ALBEDO = mix(deep, bright, wave);
+	ROUGHNESS = 0.12;
+	SPECULAR = 0.7;
+	ALPHA = 0.84;
+}
+"""
 const MATERIALS = {
 	"Rock":["scans/plastered_wall_03_Diffuse","877e73",1.1,4,.94], "Ground":["scans/snow_03_Diffuse","eeeefa",2.3,1,.95], "Ice":["ice","b8c9d4",4.0,2,.25],
 	"Brick":["scans/brown_brick_02_Diffuse","fff3e9",1.86,4,.88], "Ochre":["scans/brown_brick_02_Diffuse","deba90",1.86,4,.92],
@@ -34,6 +51,13 @@ func _ready() -> void:
 		if replacement != "":
 			mesh_node.mesh = load("res://assets/maps/winter/architecture/%s.res"%replacement)
 		var mesh := mesh_node.mesh
+		if plot == "SolidIce":
+			var water := ShaderMaterial.new()
+			water.shader = Shader.new()
+			water.shader.code = WATER_SHADER
+			for i in mesh.get_surface_count():
+				mesh_node.set_surface_override_material(i, water)
+			continue
 		for i in mesh.get_surface_count():
 			var key := mesh.surface_get_material(i).resource_name
 			if not shaders.has(key):
@@ -64,3 +88,12 @@ func _ready() -> void:
 			collider.shape = shapes[mesh]
 			mesh_node.add_child(body)
 			body.add_child(collider)
+	# 河面改成可以涉水通过的浅水：水面网格不再挡人，河床抬到水面下约 0.4 米。
+	var river_bed := StaticBody3D.new()
+	var bed_shape := BoxShape3D.new()
+	bed_shape.size = Vector3(1300.0, 1.0, 1300.0)
+	var bed_collider := CollisionShape3D.new()
+	bed_collider.shape = bed_shape
+	river_bed.add_child(bed_collider)
+	river_bed.position = Vector3(0.0, -1.05, 0.0)
+	add_child(river_bed)

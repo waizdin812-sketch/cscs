@@ -182,8 +182,8 @@ func _elbows(sk: Skeleton3D) -> void:
 			var index := sk.find_bone(prefix+str(step))
 			if index < 0: continue
 			var pose := sk.get_bone_global_pose(index)
-			pose.origin = pose.origin.lerp(a.origin,0.8)
-			if step != 50: pose.basis = pose.basis.slerp(a.basis if step == 25 else b.basis,0.6)
+			pose.origin = a.origin
+			pose.basis = a.basis if step == 25 else b.basis
 			sk.set_bone_global_pose(index,pose)
 
 func _process_modification() -> void:

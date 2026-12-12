@@ -151,8 +151,12 @@ func choose(mode: String, id: String) -> void:
 	for choice in game.menu.grid.get_children():
 		if choice.get_meta("role_id","") == id: choice.pressed.emit(); break
 	check(game.menu.selected_role == id and game.menu.preview.texture != null, id + " preview")
+	game.menu.ct_players = 2
+	game.menu.t_players = 2
 	press(game.menu.footer,"开始比赛")
-	await frames(2)
+	for i in 900:
+		await frames(1)
+		if game.phase != "loading" and game.phase != "lobby": break
 	check(game.local and game.local.role_id == id and game.mode == mode,id + " start")
 	for body in game.state_by_body:
 		if body == game.player: continue

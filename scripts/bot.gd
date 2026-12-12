@@ -368,6 +368,12 @@ func _walk_direction(goal: Vector3, delta: float) -> Vector3:
 			break
 		waypoint += 1
 	if waypoint >= route.size():
+		if route.is_empty():
+			# 导航图覆盖不到时直线逼近目标。
+			var direct := goal - global_position
+			direct.y = 0
+			if direct.length_squared() > 0.25:
+				return direct.normalized()
 		return Vector3.ZERO
 	var direction := route[waypoint] - global_position
 	direction.y = 0

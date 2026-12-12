@@ -20,6 +20,7 @@ var lciay_base := false
 var base_choice: CheckButton
 var arena := "cf_dust"
 var round_limit := 5
+var start_cash := 800
 var friendly_fire := false
 var ct_players := 5
 var t_players := 5
@@ -45,6 +46,12 @@ var category := ""
 var screen := ""
 var scroll := ScrollContainer.new()
 var preview := TextureRect.new()
+var model_frame := PanelContainer.new()
+var model_view := SubViewportContainer.new()
+var model_viewport := SubViewport.new()
+var model_pivot := Node3D.new()
+var model_path := ""
+var model_dragging := false
 var fighter
 var allowed := false
 const MenuMusic = preload("res://scripts/menu_music.gd")
@@ -121,6 +128,34 @@ func _ready() -> void:
 	preview.custom_minimum_size = Vector2(210, 218)
 	preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	row.add_child(model_frame)
+	model_frame.add_child(model_view)
+	model_view.custom_minimum_size = Vector2(210, 218)
+	model_view.stretch = true
+	model_view.gui_input.connect(_on_model_input)
+	model_viewport.own_world_3d = true
+	model_viewport.transparent_bg = true
+	model_viewport.msaa_3d = Viewport.MSAA_4X
+	model_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	model_view.add_child(model_viewport)
+	var model_environment := WorldEnvironment.new()
+	var environment_data := Environment.new()
+	environment_data.background_mode = Environment.BG_CLEAR_COLOR
+	environment_data.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment_data.ambient_light_color = Color("#d8dde2")
+	environment_data.ambient_light_energy = 0.75
+	model_environment.environment = environment_data
+	model_viewport.add_child(model_environment)
+	var model_light := DirectionalLight3D.new()
+	model_light.rotation_degrees = Vector3(-35, 35, 0)
+	model_light.light_energy = 1.1
+	model_viewport.add_child(model_light)
+	var model_camera := Camera3D.new()
+	model_camera.position = Vector3(0.0, 1.0, 3.4)
+	model_camera.fov = 32.0
+	model_viewport.add_child(model_camera)
+	model_viewport.add_child(model_pivot)
+	panel.custom_minimum_size = Vector2(900, 420)
 	box.add_child(info)
 	box.add_child(footer)
 
@@ -149,6 +184,8 @@ func reset() -> void:
 	for row in [top, grid, footer, match_options]:
 		clear(row)
 	preview_frame.add_theme_stylebox_override("panel", _list_style("info_wpnmenu" if screen == "shop" else "info_classmenu"))
+	model_frame.add_theme_stylebox_override("panel", _list_style("info_classmenu"))
+	model_frame.visible = screen == "lobby"
 	scroll.scroll_vertical = 0
 	preview.texture = null
 	info.text = ""
@@ -190,6 +227,7 @@ func lobby() -> void:
 	if stage >= 7:
 		match_options.show()
 		_option("局数", [3,5,10,20], round_limit, func(v): round_limit = v)
+		_option("初始资金", [800,3000,5000,8000,16000], start_cash, func(v): start_cash = v)
 		if mode == "objective":
 			_population(ct_players, func(v): ct_players = v, "CT人数")
 			_population(t_players, func(v): t_players = v, "T人数")
@@ -291,6 +329,38 @@ func select_role(id: String) -> void:
 	info.text = "%s   ·   %s   ·   %s" % [entry.team, entry.name, id]
 	var path := str(entry.get("preview", ""))
 	preview.texture = load(path) if path != "" else null
+	load_role_model(entry)
+
+func load_role_model(entry: Dictionary) -> void:
+	var path := str(entry.get("model", ""))
+	if path == model_path:
+		return
+	model_path = path
+	for child in model_pivot.get_children():
+		model_pivot.remove_child(child)
+		child.queue_free()
+	if path == "" or not ResourceLoader.exists(path):
+		return
+	var scene := load(path) as PackedScene
+	if scene == null:
+		return
+	var model := scene.instantiate() as Node3D
+	model.rotation.y = -PI * 0.5
+	model.position.y = 36.0 * 0.0254
+	model_pivot.add_child(model)
+	var players := model.find_children("*", "AnimationPlayer", true, false)
+	if not players.is_empty():
+		var animation := players[0] as AnimationPlayer
+		var idle := str(entry.get("animations", {}).get("idle", "idle1"))
+		if animation.has_animation(idle):
+			animation.play(idle)
+	model_pivot.rotation.y = 0.0
+
+func _on_model_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		model_dragging = event.pressed
+	elif event is InputEventMouseMotion and model_dragging:
+		model_pivot.rotation.y += event.relative.x * 0.01
 
 func shop(state, can_buy: bool, message := "") -> void:
 	screen = "shop"
