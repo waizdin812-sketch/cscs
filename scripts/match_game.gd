@@ -61,6 +61,8 @@ var death_time := 0.0
 var watched_bot: CharacterBody3D
 var watched_weapon := ""
 var watched_animation := -1
+var spectator_mode := 0
+var orbit := Vector3.ZERO
 var view_flash_attachments: Array[BoneAttachment3D] = []
 var shot_rng := RandomNumberGenerator.new()
 var bot_assignments := {}
@@ -288,9 +290,8 @@ func start_match(selected_mode: String, id: String) -> void:
 	var members := [other] if mode == "duel" else [own, other, other]
 	if mode == "objective" and stage.to_int() >= 7:
 		members.clear()
-		for i in menu.team_size:
-			if i > 0: members.append(own)
-			members.append(other)
+		for i in menu.objective_players - 1:
+			members.append(other if i % 2 == 0 else own)
 	if mode == "infection" and stage.to_int() >= 8:
 		members.clear()
 		for i in menu.infection_players - 1:
@@ -301,17 +302,22 @@ func start_match(selected_mode: String, id: String) -> void:
 		var database: Array = preload("res://assets/zbot_profiles.json").data
 		var difficulty := str(menu.BOT_DIFFICULTIES[menu.bot_difficulty]) if stage.to_int() >= 13 else "NORMAL"
 		profiles = database.filter(func(profile): return difficulty in profile.difficulty)
+	var pool := profiles.duplicate()
 	for side in members:
 		var options: Array = catalog.roles.keys().filter(func(key): return catalog.roles[key].team == side and not key in used)
+		if options.is_empty():
+			options = catalog.roles.keys().filter(func(key): return catalog.roles[key].team == side)
 		var bot_role: String = options[rng.randi_range(0,options.size()-1)]
 		used.append(bot_role)
 		var bot = load("res://scripts/bot.gd").new()
 		add_child(bot)
 		state_by_body[bot] = Fighter.new(catalog,bot_role)
 		bot.setup(routes, _role_mesh(state_by_body[bot]), "", rng.randi())
+		if profiles.is_empty(): profiles = pool.duplicate()
 		if not profiles.is_empty():
 			bot.profile = profiles.pop_at(rng.randi_range(0, profiles.size() - 1))
-			bot.reaction_time = float(bot.profile.reactiontime)
+			bot.reaction_time = float(bot.profile.reactiontime) + float(bot.profile.get("attackdelay", 0))
+			bot.easy = menu.bot_difficulty == "简单"
 			bot.safe_time = 15.0 + 0.05 * float(bot.profile.aggression)
 		bot.use_view_cone = stage.to_int() >= 10
 		bot.ladder_volumes = ladders
@@ -324,6 +330,7 @@ func start_match(selected_mode: String, id: String) -> void:
 	start_round()
 
 func start_round() -> void:
+	spectator_mode = 0
 	if is_instance_valid(foundry_architecture): foundry_architecture.reset_doors()
 	for brush in map_brushes: brush.reset_brush()
 	clear_round_objects()
@@ -744,7 +751,7 @@ func _drop_item(body: CharacterBody3D, id: String) -> void:
 	var p := body.position - body.global_basis.z * 0.55 + Vector3.UP*0.1
 	if item.droppable:
 		var node := _world_item(item.world,p)
-		drops.append({"node":node,"id":id,"clip":int(f.clips[id]),"gas":f.launcher_rounds.get(id+".gas",0),"launcher_rounds":f.launcher_rounds.get(id,0)})
+		drops.append({"node":node,"id":id,"blocked":body == player,"clip":int(f.clips[id]),"gas":f.launcher_rounds.get(id+".gas",0),"launcher_rounds":f.launcher_rounds.get(id,0)})
 	f.slots.erase(item.slot)
 	f.clips.erase(id)
 	f.launcher_rounds.erase(id)
@@ -761,16 +768,26 @@ func _world_item(path: String, p: Vector3) -> Node3D:
 		obj.add_child(load(path).instantiate())
 	return obj
 
-func _pickup(body: CharacterBody3D) -> bool:
+func _pickup(body: CharacterBody3D, automatic := false) -> bool:
 	var f: Fighter = state_by_body[body]
 	if f.hp <= 0 or f.infected:
 		return false
+	var nearest := 1.2 if automatic else 1.7
+	var selected := -1
 	for i in drops.size():
 		var drop := drops[i]
-		if body.position.distance_to(drop.node.position) > 1.7:
+		var distance := body.global_position.distance_to(drop.node.global_position)
+		if distance > 1.2: drop.blocked = false
+		if distance > nearest:
 			continue
+		if automatic and (drop.get("blocked", false) or f.slots.has(catalog.weapons[drop.id].slot)):
+			continue
+		selected = i
+		nearest = distance
+	if selected >= 0:
+		var drop := drops[selected]
 		var slot: String = catalog.weapons[drop.id].slot
-		drops.remove_at(i)
+		drops.remove_at(selected)
 		if f.slots.has(slot):
 			_drop_item(body,f.slots[slot])
 		f.give(drop.id,drop.clip)
@@ -790,11 +807,37 @@ func _unhandled_input(event: InputEvent) -> void:
 			if menu.visible: menu.close()
 			else: menu.pause_menu()
 			return
-		if event.keycode == KEY_B and local.hp > 0 and phase in ["active","freeze"]:
+		if event.keycode == KEY_B and local.hp > 0 and not third_person_mode and phase in ["active","freeze"]:
 			if menu.visible and menu.screen == "shop": menu.close()
 			elif not menu.visible: menu.shop(local,_can_buy(player))
 			return
-	if menu.visible or local.hp <= 0:
+	if menu.visible:
+		return
+	if local.hp <= 0:
+		if not is_instance_valid(watched_bot): return
+		if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_SPACE:
+			spectator_mode = (spectator_mode + 1) % 3
+			orbit = third_person_camera.global_rotation
+			_spectate()
+		elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			var eligible := state_by_body.keys().filter(func(b): return b != player and state_by_body[b].hp > 0 and state_by_body[b].faction == local.faction)
+			if eligible.size() > 1:
+				var next = eligible[(eligible.find(watched_bot) + 1) % eligible.size()]
+				_clear_death_view()
+				watched_bot = next
+				_spectate()
+		elif event is InputEventMouseMotion and spectator_mode == 2:
+			orbit = _look_angles(orbit, event.relative)
+		return
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_V:
+		_set_camera_mode(not third_person_mode)
+		if third_person_mode:
+			_position_inspection_camera()
+			local.burst_left = 0
+		return
+	if third_person_mode:
+		if event is InputEventMouseMotion:
+			third_person_camera.global_rotation = _look_angles(third_person_camera.global_rotation, event.relative)
 		return
 	if event is InputEventMouseMotion:
 		super._unhandled_input(event)
@@ -816,14 +859,21 @@ func _unhandled_input(event: InputEvent) -> void:
 				_pickup(player)
 		elif event.keycode == KEY_N and local.night_vision and not local.infected:
 			night_enabled = not night_enabled
-		elif event.keycode == KEY_V:
-			_set_camera_mode(not third_person_mode)
 	if event is InputEventMouseButton and event.pressed and phase == "active":
 		if event.button_index == MOUSE_BUTTON_RIGHT:
 			_secondary()
 		elif event.button_index == MOUSE_BUTTON_MIDDLE and local.definition().special in ["launcher","dual_mode"] and not local.reloading and not local.switching:
 			if local.active=="m4a1_m203" and local.alternate: local.gas_selected = not local.gas_selected
 			else: _cycle_optic()
+
+func _look_angles(angles: Vector3, motion: Vector2) -> Vector3:
+	return Vector3(clampf(angles.x - motion.y * .0025, -1.55, 1.55), angles.y - motion.x * .0025, 0)
+
+func _fly(delta: float) -> void:
+	var move := Input.get_vector("move_left","move_right","move_forward","move_back")
+	var direction := third_person_camera.global_basis * Vector3(move.x,0,move.y)
+	direction.y += Input.get_axis("duck","jump")
+	third_person_camera.global_position += direction.limit_length() * delta * (1.4 if Input.is_action_pressed("walk") else 6.0)
 
 func _optic_levels() -> Array:
 	var item := local.definition()
@@ -903,7 +953,9 @@ func _physics_process(delta: float) -> void:
 			_clear_death_view()
 			_set_camera_mode(false)
 			_refresh_weapon()
-		if phase == "active" and not menu.visible:
+		if phase in ["active","freeze"] and not menu.visible and not third_person_mode and not drops.is_empty():
+			_pickup(player,true)
+		if phase == "active" and not menu.visible and not third_person_mode:
 			_update_movement(delta)
 			_update_view_bob(delta)
 			var semi: bool = not bool(local.definition().automatic) and local.definition().slot != "melee"
@@ -924,7 +976,7 @@ func _physics_process(delta: float) -> void:
 			player.move_and_slide()
 			_update_role_animation(false)
 		weapon_camera.global_transform = camera.global_transform
-		if third_person_mode: _position_inspection_camera()
+		if third_person_mode and not menu.visible: _fly(delta)
 	else:
 		_spectate(delta)
 	flash_time = maxf(0, flash_time-delta)
@@ -1469,8 +1521,10 @@ func _damage(attacker: CharacterBody3D, victim: CharacterBody3D, amount: int, he
 	if interacting == victim:
 		interacting = null
 		progress = 0
-	if not f.infected and f.active != "knife":
-		_drop_item(victim,f.active)
+	if not f.infected:
+		for id: String in f.slots.values():
+			if id == f.active or catalog.weapons[id].slot in ["primary","secondary"]:
+				_drop_item(victim,id)
 	_set_alive_collision(victim,false)
 	if victim != player: victim.stop()
 	else:
@@ -1581,6 +1635,16 @@ func _spectate(delta := 0.0) -> void:
 		viewmodel_root.position = Vector3(0.0, -GOLD_SRC_UNIT, 0.0)
 		viewmodel_root.basis = viewmodel_basis
 	var viewed: Fighter = state_by_body[target]
+	if spectator_mode != 0:
+		if is_instance_valid(target.model): target.model.show()
+		_set_camera_mode(true)
+		var focus := target.global_position + Vector3.UP * 1.35
+		var angles := orbit if spectator_mode == 2 else Vector3(target.view_pitch - .15, target.rotation.y, 0)
+		var back := Basis.from_euler(angles).z
+		var query := PhysicsRayQueryParameters3D.create(focus, focus + back * 3.0, 1)
+		var hit := get_world_3d().direct_space_state.intersect_ray(query)
+		third_person_camera.global_transform = Transform3D(Basis.from_euler(angles), focus + back * maxf(.05,focus.distance_to(hit.get("position",query.to)) - .1))
+		return
 	_set_camera_mode(false)
 	camera.global_transform = target.global_transform.translated(Vector3.UP * 53.0 * GOLD_SRC_UNIT)
 	camera.rotate_object_local(Vector3.RIGHT, target.view_pitch)
@@ -1603,6 +1667,9 @@ func _spectate(delta := 0.0) -> void:
 				_view_flash(clip)
 		elif target.last_action == "reload":
 			_play_viewmodel_animation(_clips().get("reload", _idle_clip()))
+	var motion := target.get_real_velocity()
+	gait_bob = _gait_sample(delta, Vector2(motion.x,motion.z).length(), target.is_on_floor(), viewed.active)
+	_apply_gait(gait_bob, viewed.active)
 
 func _assign_bot_routes() -> void:
 	bot_assignments.clear()
@@ -1669,42 +1736,6 @@ func _bot_is_rogue(body: CharacterBody3D, plan: Dictionary) -> bool:
 	return plan.rogue
 
 # Auto-Following in mp.dll, 0x10030d19 through 0x100310ab.
-func _bot_follows_player(body: CharacterBody3D, fighter: Fighter, plan: Dictionary) -> bool:
-	var teamwork := float(body.profile.get("teamwork", 0.0)) * 0.01
-	if plan.has("follow_since"):
-		var bored := teamwork < 0.85 and elapsed > float(plan.follow_since) + 15.0 + 40.0 * teamwork
-		if local.hp > 0 and device_status == "carried" and not bored:
-			return true
-		plan.erase("follow_since")
-		plan.follow_review = elapsed + 10.0
-	if fighter.team != local.team or local.hp <= 0 or body == carrier or device_status != "carried":
-		return false
-	if teamwork <= 0.4 or elapsed <= maxf(5.0, float(plan.get("follow_review", 0.0))):
-		return false
-	var reach := 300.0 * GOLD_SRC_UNIT
-	if body.position.distance_to(player.position) >= reach or fighter.blind > 0:
-		return false
-	if not body.has_sight(player) or _smoke_between(body.position + Vector3.UP, player.position + Vector3.UP):
-		return false
-	if body.rng.randf() >= teamwork:
-		plan.follow_review = elapsed + 15.0 + 30.0 * (1.0 - teamwork)
-		return false
-	var followers := 0
-	for other: CharacterBody3D in bot_assignments:
-		if state_by_body[other].hp > 0 and bot_assignments[other].has("follow_since"):
-			followers += 1
-	if followers >= 2:
-		return false
-	var path: PackedVector3Array = routes.path(body.position, player.position)
-	var from := body.position
-	var length := 0.0
-	for point in path:
-		length += from.distance_to(point)
-		from = point
-	if path.is_empty() or length >= reach:
-		return false
-	plan.follow_since = elapsed
-	return true
 
 # mp.dll HuntState chooses an old, cleared NAV area and chooses another on arrival.
 func _hunt_destination(body: CharacterBody3D, plan: Dictionary) -> Vector3:
@@ -1713,7 +1744,7 @@ func _hunt_destination(body: CharacterBody3D, plan: Dictionary) -> Vector3:
 	if current < 0:
 		current = routes.area_at(body.position)
 	var cleared: Dictionary = bot_cleared_areas[state_by_body[body].team]
-	if area >= 0 and current != area:
+	if area >= 0 and current != area and elapsed < float(plan.get("hunt_until",0)):
 		return routes.graph.get_point_position(area)
 	var areas: PackedInt64Array = routes.graph.get_point_ids()
 	var reachable := {current: true}
@@ -1728,6 +1759,7 @@ func _hunt_destination(body: CharacterBody3D, plan: Dictionary) -> Vector3:
 	var candidates: Array[int] = []
 	var oldest := INF
 	for id: int in areas:
+		if id == current or id == area: continue
 		var extent: Rect2 = routes.bounds[id]
 		if extent.size.x < 150.0 * GOLD_SRC_UNIT or extent.size.y < 150.0 * GOLD_SRC_UNIT:
 			continue
@@ -1741,9 +1773,12 @@ func _hunt_destination(body: CharacterBody3D, plan: Dictionary) -> Vector3:
 		elif is_equal_approx(visited, oldest):
 			candidates.append(id)
 	if candidates.is_empty():
-		return Vector3.INF
+		for id: int in reachable:
+			if id != current: candidates.append(id)
+		if candidates.is_empty(): return Vector3.INF
 	var choice: int = candidates[body.rng.randi_range(0, candidates.size() - 1)]
 	plan.hunt_area = choice
+	plan.hunt_until = elapsed + body.rng.randf_range(9,16)
 	return routes.graph.get_point_position(choice)
 
 func _nearest_bombsite(body: CharacterBody3D) -> Vector3:
@@ -1765,7 +1800,6 @@ func _bot_goal(body: CharacterBody3D, fighter: Fighter) -> Vector3:
 	if elapsed < float(plan.depart):
 		return Vector3.INF
 	if mode == "objective" and not sites.is_empty():
-		var follows_player := _bot_follows_player(body, fighter, plan)
 		if body == bot_objective_worker:
 			return device_position
 		if device_status == "dropped" and fighter.team == "CT":
@@ -1786,20 +1820,13 @@ func _bot_goal(body: CharacterBody3D, fighter: Fighter) -> Vector3:
 			if body.position.distance_to(cover) < 2.0 or body.position.distance_to(device_position) < 3.0:
 				return Vector3.INF
 			return cover
-		if follows_player:
-			return Vector3.INF if body.position.distance_to(player.position) < 2.6 else player.position
 		if body == carrier and fighter.team == "T":
 			if _at_site(body):
 				return Vector3.INF
 			if elapsed >= earliest_bomb_plant_time:
 				return _nearest_bombsite(body)
 			return _hunt_destination(body, plan)
-		if device_status == "carried" and body != carrier:
-			if fighter.team == "T" or _bot_is_rogue(body, plan):
-				return _hunt_destination(body, plan)
-		if fighter.team == "CT":
-			var home: Vector3 = plan.home
-			return Vector3.INF if body.position.distance_to(home) < 0.25 else home
+		return _hunt_destination(body, plan)
 	var opposing := "CT" if fighter.team == "T" else "T"
 	if bio.enabled() and bio_started and fighter.infected:
 		opposing = "T" if int(plan.index) % 2 else "CT"
@@ -1880,7 +1907,7 @@ func _tick_bots(delta: float) -> void:
 			for teammate in state_by_body:
 				if teammate != body and state_by_body[teammate].team == f.team and state_by_body[teammate].hp > 0:
 					friends += 1
-			var free_to_search: bool = elapsed > body.safe_time and target == null and body != carrier and body != bot_objective_worker and device_status == "carried" and not bot_assignments[body].has("follow_since")
+			var free_to_search: bool = elapsed > body.safe_time and target == null and body != carrier and body != bot_objective_worker and device_status == "carried"
 			body.update_noise(delta, free_to_search, friends)
 		var teammates: Array[CharacterBody3D] = []
 		for other: CharacterBody3D in state_by_body:
@@ -1890,6 +1917,8 @@ func _tick_bots(delta: float) -> void:
 		body.movement_speed = normal_speed
 		if firing and is_instance_valid(target):
 			var aim: Vector3 = (target.position+Vector3.UP-(body.position+Vector3.UP*1.35)).normalized()
+			if not melee:
+				aim = (aim + body.global_basis.x * body.aim_error.x + Vector3.UP * body.aim_error.y).normalized()
 			_shoot(body,aim)
 
 func _destination(body: CharacterBody3D) -> Vector3:
@@ -1980,7 +2009,7 @@ func _tick_objective(delta: float) -> void:
 			device.queue_free()
 			device = null
 			break
-		var pressing: bool = body != player or (not menu.visible and (Input.is_physical_key_pressed(KEY_E) or (f.active == "c4" and Input.is_action_pressed("fire"))))
+		var pressing: bool = body != player or (not third_person_mode and not menu.visible and (Input.is_physical_key_pressed(KEY_E) or (f.active == "c4" and Input.is_action_pressed("fire"))))
 		if not pressing: continue
 		if (device_status == "carried" and carrier == body and _at_site(body)) or (device_status == "planted" and f.team == "CT" and body.position.distance_to(device_position) < 1.8):
 			if not candidate or body == interacting: candidate = body

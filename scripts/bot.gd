@@ -47,6 +47,9 @@ var _friend_wait := 0.0
 var _waiting_for_friend := false
 var profile: Dictionary = {}
 var reaction_time := REACTION
+var easy := false
+var aim_error := Vector2.ZERO
+var aim_timer := 0.0
 var view_pitch := 0.0
 var action_serial := 0
 var last_action := ""
@@ -115,6 +118,9 @@ func stop() -> void:
 	_dodge_time = 0
 	_action_time = 0
 	_retry = 0
+	_friend_check = 0
+	_waiting_for_friend = false
+	_stuck_count = 0
 	route.clear()
 	waypoint = 0
 	velocity = Vector3.ZERO
@@ -198,11 +204,10 @@ func wait_for_friend(delta: float, goal: Vector3, teammates: Array[CharacterBody
 			var aggression := float(profile.get("aggression", 0.5))
 			if aggression > 1.0:
 				aggression *= 0.01
-			_friend_wait = 5.0 - 3.0 * clampf(aggression, 0.0, 1.0)
+			_friend_wait = 0.45 - 0.3 * clampf(aggression, 0.0, 1.0)
 		elif _friend_wait <= 0.0:
 			_waiting_for_friend = false
-			_goal = Vector3.INF
-			_retry = 0.0
+			_friend_check = 1.5
 			return false
 		return _friend_wait > 0.0
 	_waiting_for_friend = false
@@ -247,12 +252,19 @@ func tick(delta: float, target: CharacterBody3D, destination: Vector3, melee: bo
 	if sees_target:
 		if target.get_instance_id() != _contact_id:
 			_seen_time = 0.0
+			aim_timer = 0.0
 		_contact_id = target.get_instance_id()
 		last_seen = target.global_position
 		_memory_time = MEMORY
 		_seen_time += delta
 		var distance := global_position.distance_to(last_seen)
-		var in_range := distance <= (MELEE_RANGE if melee else SIGHT_RANGE)
+		var in_range := distance <= (MELEE_RANGE if melee else (18.0 if easy else SIGHT_RANGE))
+		aim_timer -= delta
+		if not melee and aim_timer <= 0:
+			var skill := clampf(float(profile.get("skill", 60)) * .01,0,1)
+			var radius := (.115 if easy else .038) * (1.0 - skill)
+			aim_error = Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * radius
+			aim_timer = rng.randf_range(.28,.6)
 		wants_attack = in_range and _seen_time >= reaction_time
 		state = "engage" if in_range else "pursue"
 		if in_range:

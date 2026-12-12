@@ -17,6 +17,9 @@ var legs: Array[Dictionary] = []
 var anchor_frames := {}
 var sample_wait := 0.0
 var sampled_clip := ""
+var planted := {}
+var planted_clip := ""
+var planted_transform := Transform3D.IDENTITY
 var corrections := Vector2.ZERO
 var contour_meshes: Array[MeshInstance3D] = []
 
@@ -167,10 +170,25 @@ func _body_plane() -> Plane:
 
 func _process_modification() -> void:
 	corrections=Vector2.ZERO
-	apply_floor()
+	var sk := get_skeleton()
+	var stationary := not studio_floor and _eligible() and sampled_clip == animation.current_animation and (
+		sampled_clip in ["idle1","crouch_idle"] or sampled_clip.begins_with("ref_aim_") or sampled_clip.begins_with("duck_ref_aim_"))
+	if not stationary or planted_clip != sampled_clip or planted_transform.origin.distance_to(actor.global_position) > .005 or not planted_transform.basis.is_equal_approx(actor.global_basis):
+		planted.clear()
+	if planted.is_empty():
+		apply_floor()
+		if stationary:
+			planted_transform = actor.global_transform
+			planted_clip = sampled_clip
+			for leg in legs:
+				for bone: int in [leg.hip,leg.knee,leg.ankle,leg.toe]:
+					if bone >= 0: planted[bone] = sk.get_bone_global_pose(bone)
+	else:
+		# Reuse the solved stance in skeleton space while the upper body animates.
+		for bone: int in planted:
+			sk.set_bone_global_pose(bone, planted[bone])
 	# Foot planting and animation mixing can rotate the source frame after
 	# playback. Make each anchor share that frame's final orientation.
-	var sk := get_skeleton()
 	for leg in legs:
 		if not leg.bend_frames.is_empty():
 			_update_knee_frames(sk, leg)

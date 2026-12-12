@@ -45,6 +45,11 @@ static func attach(character: Node3D, body_name: String) -> void:
 	var modifier = FLOOR.attach(character)
 	if modifier == null:
 		return
+	# A one-shot stance leaves one frame without floor IK each time it ends.
+	var player: AnimationPlayer = modifier.animation
+	for clip in player.get_animation_list():
+		if clip in ["idle1","crouch_idle"] or clip.begins_with("ref_aim_") or clip.begins_with("duck_ref_aim_"):
+			player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
 	var skeleton: Skeleton3D = modifier.get_skeleton()
 	if not supports_by_body.has(body_name):
 		var measured := {}

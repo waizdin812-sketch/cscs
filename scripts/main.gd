@@ -71,7 +71,8 @@ func _ready() -> void:
 	_load_map()
 	_setup_player()
 	_setup_hud()
-	_equip_current_weapon("draw_unsil")
+	if _is_practice():
+		_equip_current_weapon("draw_unsil")
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	var capture_path := ""
 	for argument in OS.get_cmdline_user_args():
@@ -613,7 +614,7 @@ func _uses_calibrated_gait() -> bool:
 	return true
 
 
-func _gait_sample(delta: float, speed: float, grounded: bool) -> float:
+func _gait_sample(delta: float, speed: float, grounded: bool, equipped := "") -> float:
 	if not grounded:
 		return gait_bob
 	if speed < 0.01:
@@ -622,19 +623,21 @@ func _gait_sample(delta: float, speed: float, grounded: bool) -> float:
 	gait_time = fmod(gait_time + delta, 0.8)
 	var phase := TAU * gait_time / 0.8
 	var amplitude := clampf(speed * 0.0005, 0.0, 0.14 * GOLD_SRC_UNIT)
-	if weapon == "usp":
+	if (weapon if equipped == "" else equipped) == "usp":
 		return amplitude * sin(phase)
 	return -amplitude * cos(phase)
 
 
-func _apply_gait(bob: float) -> void:
+func _apply_gait(bob: float, equipped := "") -> void:
 	# Keep the eye at its original height and animate only the held viewmodel.
-	camera.position.y = _eye_height()
+	if equipped == "":
+		camera.position.y = _eye_height()
+		equipped = weapon
 	viewmodel_root.position = Vector3(0.0, -GOLD_SRC_UNIT + bob, -0.4 * bob)
-	if weapon == "usp":
+	if equipped == "usp":
 		viewmodel_root.position.x = -1.46 * bob
 	var units := bob / GOLD_SRC_UNIT
-	var angles := Vector3(0.19, -0.26, -0.56) if weapon == "knife" else Vector3(0.34, -0.44, -0.54)
+	var angles := Vector3(0.19, -0.26, -0.56) if equipped == "knife" else Vector3(0.34, -0.44, -0.54)
 	viewmodel_root.basis = Basis.from_euler(angles * deg_to_rad(units * 0.05)) * viewmodel_basis
 
 

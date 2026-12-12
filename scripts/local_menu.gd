@@ -20,7 +20,10 @@ var lciay_base := false
 var base_choice: CheckButton
 var arena := "cf_dust"
 var round_limit := 5
-var team_size := 5
+var objective_players := 10
+var team_size: int:
+	get: return objective_players >> 1
+	set(value): objective_players = value * 2
 const BOT_DIFFICULTIES := {"简单":"EASY", "普通":"NORMAL", "困难":"HARD", "专家":"EXPERT"}
 var bot_difficulty := "普通"
 var infection_players := 8
@@ -181,11 +184,11 @@ func lobby() -> void:
 		match_options.show()
 		_option("局数", [3,5,10,20], round_limit, func(v): round_limit = v)
 		if mode == "objective":
-			_option("每队人数", [2,5], team_size, func(v): team_size = v)
+			_population(objective_players, func(v): objective_players = v)
 			if stage >= 13:
 				_option("Bot 难度", BOT_DIFFICULTIES.keys(), bot_difficulty, func(v): bot_difficulty = v)
 		if mode == "infection" and stage >= 8:
-			_option("总人数", [4,8,16], infection_players, func(v): infection_players = v)
+			_population(infection_players, func(v): infection_players = v)
 		if stage >= 8:
 			_option("地图", arenas, arena, func(v): arena = v; title.text = "本地游戏   /   " + arena)
 	if stage >= 9 and mode == "infection" and catalog.get("bio",{}).has("custom"):
@@ -220,6 +223,18 @@ func lobby() -> void:
 	button(footer, "开始比赛", func(): start_requested.emit(mode, selected_role))
 	button(footer, "退出游戏", func(): get_tree().quit())
 	volume_control()
+
+func _population(current: int, select: Callable) -> void:
+	var caption := Label.new()
+	caption.text = "总人数"
+	match_options.add_child(caption)
+	var count := SpinBox.new()
+	count.min_value = 2
+	count.max_value = 32
+	count.value = current
+	count.get_line_edit().select_all_on_focus = true
+	count.value_changed.connect(func(value): select.call(int(value)))
+	match_options.add_child(count)
 
 func _option(label: String, values: Array, current: Variant, select: Callable) -> void:
 	var caption := Label.new()
