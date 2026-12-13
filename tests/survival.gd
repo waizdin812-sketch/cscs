@@ -252,9 +252,9 @@ func run():
 		assert(game.local.cash==10000-game.catalog.weapons.m4a1.price)
 		while game.survival_bag.size()<20: assert(game._accept_primary(game.local,"m4a1",2))
 		assert(not game._accept_primary(game.local,"m4a1",2))
-		game.local.hp=980
+		game.local.hp=1980
 		game.survival.consume(game.local,"medkit")
-		assert(game.local.hp==1000)
+		assert(game.local.hp==2000)
 		game._damage(bot,game.player,5000,false)
 		assert(game.phase=="results" and game.menu.info.text.contains("第 6 名"))
 		print("SURVIVAL PASS ",arena)

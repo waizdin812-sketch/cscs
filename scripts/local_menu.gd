@@ -25,6 +25,8 @@ var friendly_fire := false
 var ct_players := 5
 var t_players := 5
 var survival_players := 30
+var survival_hp := 100
+var spawn_region := "所有出生点"
 var objective_players: int:
 	get: return ct_players + t_players
 	set(value):
@@ -245,6 +247,15 @@ func lobby() -> void:
 		if mode in ["objective","survival"]:
 			if mode == "survival":
 				_population(survival_players, func(v): survival_players = v, "生存人数")
+				var hp := SpinBox.new()
+				hp.prefix="初始血量"
+				hp.min_value=1
+				hp.max_value=2000
+				hp.value=survival_hp
+				hp.get_line_edit().select_all_on_focus=true
+				hp.value_changed.connect(func(value): survival_hp=int(value))
+				match_options.add_child(hp)
+				_option("出生区域",["所有出生点","荒野出生点","大厦出生点"],spawn_region,func(value): spawn_region=value)
 			else:
 				_population(ct_players, func(v): ct_players = v, "CT人数")
 				_population(t_players, func(v): t_players = v, "T人数")

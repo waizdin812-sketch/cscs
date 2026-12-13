@@ -27,7 +27,7 @@ var sky_energy := 0.0
 var world: Environment
 var drop_points: Array[Vector3] = []
 var respawn_rng := RandomNumberGenerator.new()
-var last_fight_scan := {}
+var claims := {}
 
 func begin(game) -> void:
 	district = game.get_node("OriginalMap").district if game.map_id == "winter" else null
@@ -79,6 +79,7 @@ func reset(game) -> void:
 	scans.clear()
 	ready_at.clear()
 	bot_scan.clear()
+	claims.clear()
 	spawn_pool.clear()
 	spots.clear()
 	var graph: AStar3D = game.routes.graph
@@ -107,11 +108,31 @@ func reset(game) -> void:
 		b.set_meta("next_resident_check",-1.0)
 	_daylight(game,0.0)
 
+func player_spawn(region: String) -> Vector3:
+	if region=="大厦出生点":
+		if is_instance_valid(district):
+			return district.landmarks["世贸大厦"]+Vector3(0, .08+3.6*randi_range(0,9),0)
+		if is_instance_valid(architecture) and not architecture.floors.is_empty():
+			return architecture.floors.pick_random()+Vector3.UP*.08
+	if region=="荒野出生点":
+		for point in spawn_pool:
+			if is_instance_valid(district):
+				if maxf(absf(point.x),absf(point.z))<430: continue
+				var clear := true
+				for box in district.roofs:
+					if box.grow(30).has_point(point):
+						clear=false
+						break
+				if not clear: continue
+			elif point.length()<140: continue
+			return point
+	return spawn_pool.pop_back()
+
 func spawn_point(occupied: Array[Vector3]) -> Vector3:
 	if occupied.is_empty(): return spawn_pool.pop_back()
 	var best := -1.0
 	var pick := 0
-	for i in mini(512,spawn_pool.size()):
+	for i in spawn_pool.size():
 		var point := spawn_pool[i]
 		var separation := INF
 		for other in occupied:
@@ -185,7 +206,7 @@ func _daylight(game, t: float) -> void:
 		sun_height = 0.0
 	elif clock >= 396.0:
 		sun_height = (clock-396.0)/24.0
-	var factor := lerpf(.035,1.0,sun_height)
+	var factor := lerpf(.004,1.0,sun_height)
 	world.ambient_light_energy = ambient*factor
 	world.background_energy_multiplier = sky_energy*factor
 	game.get_node("Daylight").light_energy = sun_energy*factor
@@ -263,14 +284,14 @@ func missing_ammo(f) -> Dictionary:
 
 func useful(f, kind: String) -> bool:
 	match kind:
-		"medkit": return f.hp < 1000
+		"medkit": return f.hp < 2000
 		"armor": return f.armor < 100
 		"ammo": return not missing_ammo(f).is_empty()
 	return false
 
 func consume(f, kind: String) -> void:
 	match kind:
-		"medkit": f.hp = mini(1000,f.hp+100)
+		"medkit": f.hp = mini(2000,f.hp+100)
 		"armor": f.armor = 100
 		"ammo": f.reserve.merge(missing_ammo(f),true)
 
@@ -286,7 +307,10 @@ func destination(game, body: CharacterBody3D, f) -> Vector3:
 		scan(game,body)
 		bot_scan[body] = game.elapsed+60
 	var target := tracked(game,body)
-	if target and (body==game.player or scans[body].hunt):
+	var unarmed := str(f.definition().slot)=="melee"
+	if unarmed and body.get_meta("avoid_until",-1.0)>game.elapsed:
+		return body.get_meta("avoid_point")
+	if target and not unarmed and (body==game.player or scans[body].hunt):
 		if game.elapsed>=scans[body].get("refresh",-1.0):
 			scans[body].goal = target.position
 			scans[body].refresh = game.elapsed+.7
@@ -307,8 +331,17 @@ func destination(game, body: CharacterBody3D, f) -> Vector3:
 			game._bot_visual(body)
 	var nearest := INF
 	var goal := Vector3.INF
+	var choice: Node3D
+	var old = claims.get(body)
+	if is_instance_valid(old) and old.has_meta("claimant") and old.get_meta("claimant")==body: old.remove_meta("claimant")
+	claims.erase(body)
 	for item in game.drops:
 		var distance := body.position.distance_squared_to(item.node.position)
+		if unarmed:
+			if item.get("kind","") not in ["primary","secondary"] and not (game.catalog.weapons.has(item.id) and game.catalog.weapons[item.id].slot in ["primary","secondary"]): continue
+			var owner = item.node.get_meta("claimant") if item.node.has_meta("claimant") else null
+			if is_instance_valid(owner) and game.state_by_body.has(owner) and game.state_by_body[owner].hp>0 and game.elapsed<item.node.get_meta("claim_end",0.0): continue
+			if target and target.position.distance_squared_to(item.node.position)<225: continue
 		if distance >= nearest: continue
 		var kind: String = item.get("kind","")
 		if LABEL.has(kind):
@@ -318,6 +351,11 @@ func destination(game, body: CharacterBody3D, f) -> Vector3:
 		if distance < nearest:
 			nearest = distance
 			goal = item.node.position
+			choice = item.node
+	if choice and unarmed:
+		claims[body]=choice
+		choice.set_meta("claimant",body)
+		choice.set_meta("claim_end",game.elapsed+1.0)
 	if goal.is_finite():
 		body.set_meta("loot_point",goal)
 		return goal
@@ -334,6 +372,8 @@ func landmarks() -> Array[Dictionary]:
 	if is_instance_valid(district):
 		for title: String in district.landmarks:
 			result.append({"name":title,"position":district.landmarks[title]})
+		for ramp in district.ramps:
+			result.append({"name":"立交入口","position":ramp})
 		for area in [{"name":"荒原","position":Vector3(-480,0,-480)},{"name":"公路","position":Vector3(-180,0,-80)},{"name":"居民区","position":Vector3(-340,0,210)},{"name":"草地","position":Vector3(0,0,330)},{"name":"工厂","position":Vector3(360,0,-160)},{"name":"河岸","position":Vector3(-20,0,450)}]:
 			result.append(area)
 	return result

@@ -82,8 +82,15 @@ static func detach(model: Node3D, host: Node3D, direction: Vector3, part_name :=
 	part.add_child(collider)
 	host.add_child(part)
 	part.global_transform = sk.global_transform * sk.get_bone_global_pose(target_bone)
-	part.linear_velocity = Vector3.UP*2.3 + direction.normalized()*2.0
-	part.angular_velocity = Vector3(3,1,-4)
+	part.continuous_cd = true
+	part.angular_damp = 2.5
+	if part_name=="head":
+		part.linear_velocity = direction.normalized()*.7
+		part.angular_velocity = Vector3(1,0,-1)
+	else:
+		part.lock_rotation = true
+		part.axis_lock_linear_x = true
+		part.axis_lock_linear_z = true
 	return part
 
 static func restore(model: Node3D) -> void:

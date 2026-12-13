@@ -68,23 +68,25 @@ func add_contact(relative: Vector3, objective: bool) -> void:
 
 func _draw() -> void:
 	if winter_map:
-		var rect := Rect2(12,12,264,176)
+		var rect := Rect2(12,12,528,352)
 		var center := rect.get_center()
 		draw_texture_rect(map_texture,rect,false)
-		draw_rect(rect,Color("#c5d2c9"),false,2.0)
+		draw_rect(rect,Color.BLACK,false,2.0)
 		for side in ["N","E","S","W"]:
 			var dir := Vector2.UP.rotated(PI*.5*["N","E","S","W"].find(side))
-			var pos := center+dir*(rect.size*.5-Vector2(12,13))
-			draw_circle(pos,10,Color("#142638cc"))
-			draw_string(ThemeDB.fallback_font,pos+Vector2(-5,5),side,HORIZONTAL_ALIGNMENT_LEFT,-1,13,Color.WHITE)
+			var pos := center+dir*(rect.size*.5-Vector2(20,20))
+			draw_circle(pos,16,Color.WHITE)
+			draw_string(ThemeDB.fallback_font,pos+Vector2(-8,8),side,HORIZONTAL_ALIGNMENT_LEFT,-1,21,Color.BLACK)
+		draw_circle(center,16,Color.WHITE)
 		var facing := Vector2(-sin(map_yaw),-cos(map_yaw))
-		draw_colored_polygon(PackedVector2Array([center+facing*11,center+facing.rotated(2.45)*9,center+facing.rotated(-2.45)*9]),Color("#ffe06e"))
+		draw_colored_polygon(PackedVector2Array([center+facing*11,center+facing.rotated(2.45)*9,center+facing.rotated(-2.45)*9]),Color.BLACK)
 		if map_destination.is_finite():
 			var offset := Vector2(map_destination.x-map_player.x,map_destination.z-map_player.z)
 			if offset.length()>1:
 				var direction := offset.normalized()
-				var edge := center+direction*minf(110/maxf(absf(direction.x),.001),66/maxf(absf(direction.y),.001))
-				draw_colored_polygon(PackedVector2Array([edge+direction*8,edge+direction.rotated(2.45)*8,edge+direction.rotated(-2.45)*8]),Color("#ff755d"))
+				var edge := center+direction*minf(232/maxf(absf(direction.x),.001),144/maxf(absf(direction.y),.001))
+				draw_circle(edge,15,Color.WHITE)
+				draw_colored_polygon(PackedVector2Array([edge+direction*12,edge+direction.rotated(2.45)*8,edge+direction.rotated(-2.45)*8]),Color.BLACK)
 	if damage_time > 0:
 		var center := size * 0.5
 		var radius := minf(size.x, size.y) * 0.19

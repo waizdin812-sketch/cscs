@@ -7,6 +7,7 @@ var doors := []
 var floors := []
 var walkers := []
 var landmarks := {}
+var ramps: Array[Vector3] = [Vector3(194,2.65,13)]
 var city := preload("res://assets/maps/winter/city.gd").new()
 var running := false
 var groups := {}
@@ -160,6 +161,7 @@ func _box(p: Vector3, size: Vector3, id: int, solid := true, basis3 := Basis.IDE
 	chunks[sector].add_child(collider)
 
 func _span(a: Vector3,b: Vector3) -> void:
+	if absf(a.y-b.y)>2: ramps.append(a if a.y<b.y else b)
 	var n := ceili(a.distance_to(b)/4)
 	var axes := Basis.looking_at(b-a)
 	for i in n:

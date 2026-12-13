@@ -209,7 +209,7 @@ func _setup_environment() -> void:
 	var quad := QuadMesh.new()
 	quad.size = Vector2(2.0, 2.0)
 	contact_pass.mesh = quad
-	contact_pass.layers = 1
+	contact_pass.layers = 0 if RenderingServer.get_current_rendering_method()=="gl_compatibility" else 16
 	contact_pass.custom_aabb = AABB(Vector3(-1024, -1024, -1024), Vector3(2048, 2048, 2048))
 	contact_pass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var pass_material := ShaderMaterial.new()
@@ -457,13 +457,13 @@ func _setup_player() -> void:
 	camera.keep_aspect = Camera3D.KEEP_WIDTH
 	camera.fov = 90.0
 	camera.near = 0.01
-	camera.cull_mask = 1
+	camera.cull_mask = 1 | 16
 	player.add_child(camera)
 	third_person_camera = Camera3D.new()
 	third_person_camera.name = "ThirdPersonCamera"
 	third_person_camera.position = Vector3(0.0, 1.75, 4.0)
 	third_person_camera.rotation.x = deg_to_rad(-8.0)
-	third_person_camera.cull_mask = 3
+	third_person_camera.cull_mask = 3 | 16
 	third_person_camera.current = false
 	player.add_child(third_person_camera)
 	viewmodel_root = Node3D.new()

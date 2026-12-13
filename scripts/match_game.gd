@@ -237,7 +237,7 @@ func _ready() -> void:
 	map_camera.cull_mask = 3
 	map_camera.rotation.x = -PI * 0.5
 	add_child(map_camera)
-	mini_view.size=Vector2i(264,176)
+	mini_view.size=Vector2i(528,352)
 	mini_view.render_target_update_mode=SubViewport.UPDATE_DISABLED
 	add_child(mini_view)
 	mini_camera.projection=Camera3D.PROJECTION_ORTHOGONAL
@@ -543,6 +543,7 @@ func start_round() -> void:
 		f.spawn(keep)
 		if mode == "survival":
 			f.faction = "FFA_%d" % body.get_instance_id()
+			if body==player: f.hp=menu.survival_hp
 			f.slots.clear()
 			f.clips.clear()
 			f.reserve.clear()
@@ -560,7 +561,7 @@ func start_round() -> void:
 		var spawn: Dictionary = spawns[spawn_team][(used[spawn_team]+(round_number-1)*3)%spawns[spawn_team].size()]
 		used[spawn_team] += 1
 		if mode == "survival":
-			spawn = {"feet":survival.spawn_point(occupied),"yaw":rng.randf_range(-PI,PI)}
+			spawn = {"feet":survival.player_spawn(menu.spawn_region) if body==player else survival.spawn_point(occupied),"yaw":rng.randf_range(-PI,PI)}
 		elif stage.to_int() >= 7:
 			spawn = {"feet":_clear_spawn(spawn.feet,occupied),"yaw":spawn.yaw}
 		body.position = spawn.feet
@@ -1245,11 +1246,31 @@ func _map_markers() -> void:
 			for angle in [0,2.42,-2.42]: points.append(pos+front.rotated(angle)*size*scale_factor)
 			marks.draw_colored_polygon(points,Color.BLACK if scale_factor > 1.0 else color)
 	if mode=="survival":
+		var bounds := Rect2(Vector2.ZERO,marks.size)
+		for item in drops:
+			var p: Vector3=item.node.global_position
+			if p.distance_squared_to(player.global_position)>40000: continue
+			var spot := map_camera.unproject_position(p)
+			if bounds.has_point(spot):
+				marks.draw_circle(spot,5,Color.BLACK)
+				marks.draw_circle(spot,3,Color("#ffbe18"))
+		var labels: Array[Rect2]=[]
+		var font := preload("res://assets/ui/InterfaceFont.tres")
 		for place in survival.landmarks():
-			var point: Vector3 = place.position
-			var pos := map_camera.unproject_position(point)
-			if marks.get_rect().has_point(pos):
-				marks.draw_string(ThemeDB.fallback_font,pos+Vector2(5,-4),str(place.name),HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color.WHITE)
+			var pin := map_camera.unproject_position(place.position)
+			if not bounds.has_point(pin): continue
+			var caption: String=place.name
+			var extent := Vector2(font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+12,26)
+			var box := Rect2((pin+Vector2(10,-13)).clamp(Vector2.ZERO,marks.size-extent),extent)
+			for shift in [0,28,-28,56,-56,84,-84]:
+				box.position.y=clampf(pin.y-13+shift,0,marks.size.y-26)
+				if not labels.any(func(other): return other.intersects(box)): break
+			labels.append(box)
+			marks.draw_line(pin,box.get_center(),Color.BLACK,2)
+			marks.draw_circle(pin,4,Color.BLACK)
+			marks.draw_rect(box,Color("#ffdf91") if caption=="立交入口" else Color.WHITE)
+			marks.draw_rect(box,Color.BLACK,false,1)
+			marks.draw_string(font,box.position+Vector2(6,19),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,17,Color.BLACK)
 
 func _fill_scoreboard() -> void:
 	board_refresh = Time.get_ticks_msec()+350
@@ -2094,7 +2115,7 @@ func _tick_effects(delta: float) -> void:
 	flash_overlay.color.a = clampf(local.blind,0,1)
 	for i in range(effects.size()-1,-1,-1):
 		var fx := effects[i]
-		if fx.kind=="part" and mode=="survival" and float(fx.time)<0: continue
+		if fx.kind=="part": continue
 		if fx.has("gas_owner") and phase=="active" and state_by_body.has(fx.gas_owner):
 			fx.pulse -= delta
 			if fx.pulse <= 0:
@@ -2128,7 +2149,7 @@ func _damage(attacker: CharacterBody3D, victim: CharacterBody3D, amount: int, he
 	if bio.enabled() and f.infected and f.custom_id == "": _play_sound(victim,bio.data.classes[f.zombie_class].sounds.death)
 	if headshot and mode!="survival" and not f.infected:
 		var part: RigidBody3D = Parts.detach(role_character if victim == player else victim.model,self,direction)
-		if part: effects.append({"node":part,"kind":"part","time":8.0})
+		if part: effects.append({"node":part,"kind":"part","time":-1.0})
 	if carrier == victim: _drop_device(victim)
 	if interacting == victim:
 		interacting = null
@@ -2184,8 +2205,7 @@ func _damage(attacker: CharacterBody3D, victim: CharacterBody3D, amount: int, he
 
 func _survival_dismember(victim: CharacterBody3D, fighter: Fighter, group: String, point: Vector3, direction: Vector3) -> void:
 	if fighter.infected or group not in ["head","chest","stomach","legs"]: return
-	var chance := .1 if group=="stomach" else .5
-	if rng.randf()>=chance: return
+	if group=="head" and rng.randf()>=.5: return
 	var candidate := "head" if group=="head" else ("waist" if group=="stomach" else "")
 	if group in ["chest","legs"]:
 		var bone: String=victim.get_meta("hit_bone","")
@@ -2699,6 +2719,15 @@ func _tick_bots(delta: float) -> void:
 			body.velocity = Vector3(0,body.velocity.y-GRAVITY*delta,0)
 			body.move_and_slide()
 			continue
+		if mode=="survival" and f.definition().slot=="melee":
+			var threat: CharacterBody3D=target if target else survival.tracked(self,body)
+			if threat and body.position.distance_squared_to(threat.position)<24*24:
+				var away: Vector3=body.position-threat.position
+				away.y=0
+				body.set_meta("avoid_point",body.position+away.normalized()*28)
+				body.set_meta("avoid_until",elapsed+1.5)
+			body.contact_lost()
+			target=null
 		if _bot_throw_grenade(body, f, target):
 			continue
 		if target:
@@ -2738,7 +2767,7 @@ func _tick_bots(delta: float) -> void:
 		if mode!="survival":
 			for other: CharacterBody3D in state_by_body:
 				if other != body and state_by_body[other].hp > 0 and state_by_body[other].team == f.team: teammates.append(other)
-		if not target and is_instance_valid(survival.district) and f.blind<=0:
+		if not melee and not target and is_instance_valid(survival.district) and f.blind<=0:
 			survival.district.city.consider(self,body,melee)
 		var firing: bool = body.tick(delta,target,destination,melee,teammates)
 		body.movement_speed = normal_speed
@@ -3123,7 +3152,7 @@ func _update_hud() -> void:
 		map_hint.text = "左键拖动　滚轮缩放　[M] 关闭"
 		if mode=="survival" and phase=="active":
 			var wait := ceili(survival.blink_at-elapsed)
-			var action := "瞬移冷却 %ds"%wait if wait>0 else "左键标记／选瞬移点　[X] 瞬移"
+			var action := "瞬移冷却 %ds"%wait if wait>0 else "黄点为 200 米内物资　左键标记／选瞬移点　[X] 瞬移"
 			map_hint.text += "\n"+survival.scan_label(self)+"　"+action+"　"+survival.blink_note
 	if scoreboard.visible and Time.get_ticks_msec() >= board_refresh:
 		_fill_scoreboard()
