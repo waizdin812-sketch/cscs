@@ -29,6 +29,8 @@ var winter_map := false
 var map_player := Vector3.ZERO
 var map_yaw := 0.0
 var map_destination := Vector3.INF
+var zone_offset := Vector2.ZERO
+var zone_radius := 0.0
 
 func show_damage(relative: Vector3, amount: int) -> void:
 	var direction := Vector2(relative.x, relative.z)
@@ -87,6 +89,9 @@ func _draw_radar() -> void:
 		if map_texture:
 			radar.draw_texture_rect(map_texture,rect,false)
 		radar.draw_rect(rect,Color.BLACK,false,2.0)
+		# 雷达纵向 352 像素对应 176 米，即每米 2 像素。
+		if zone_radius > 0.0:
+			radar.draw_arc(center + zone_offset * 2.0, zone_radius * 2.0, 0, TAU, 96, Color("#ff674d"), 2.0, true)
 		var font: Font = map_font if map_font != null else ThemeDB.fallback_font
 		for side in COMPASS_ORDER:
 			var dir := Vector2.UP.rotated(PI*.5*COMPASS_ORDER.find(side))

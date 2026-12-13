@@ -20,6 +20,16 @@ const LIGHT_MODES := [
 	{"range": 640.0, "angle": 18.0, "energy": 16.0, "attenuation": 0.6},
 ]
 var light_mode := 0
+# 缩圈规则：整局 15 分钟；前 5 分钟自由搜索，之后必须进圈，圈逐渐缩小，14 分钟时缩到 100 米以内。
+const MATCH_SECONDS := 900.0
+const ZONE_SAFE_SECONDS := 300.0
+const ZONE_FINAL_SECONDS := 840.0
+const ZONE_START_RADIUS := 520.0
+const ZONE_FINAL_RADIUS := 50.0
+const ZONE_DAMAGE := 30.0
+var zone_center := Vector3.ZERO
+var zone_radius := ZONE_START_RADIUS
+var zone_active := false
 # 夜间亮度调节：只改这三个常量（都是相对白天的比例）。
 const BRIGHTNESS_DAY := 1.0     # 白天，也是最大值
 const BRIGHTNESS_DUSK := 0.12   # 傍晚/黎明结束时的亮度
@@ -53,7 +63,8 @@ func begin(game) -> void:
 	ambient = world.ambient_light_energy
 	sky_energy = world.background_energy_multiplier
 	light = SpotLight3D.new()
-	light.shadow_enabled = true
+	# 手电筒不投影：照射距离很长时阴影贴图精度不够，地面会整片自遮挡变黑，墙面出现条纹。
+	light.shadow_enabled = false
 	game.camera.add_child(light)
 	light_mode = 0
 	apply_light()
@@ -111,6 +122,10 @@ func reset(game) -> void:
 		if not game.routes.transit_only.has(id) and graph.get_point_connections(id).size() >= 2:
 			spots.append(graph.get_point_position(id)+Vector3.UP*.08)
 	spots.shuffle()
+	# 安全圈圆心随机取一个可行走点。
+	zone_center = spots.pick_random() if not spots.is_empty() else Vector3.ZERO
+	zone_radius = ZONE_START_RADIUS
+	zone_active = false
 	respawn_rng.seed = game.rng.randi()
 	# One random candidate per cell prevents high-density road samples dominating the draw.
 	var cells := {}
@@ -244,8 +259,32 @@ func _daylight(game, t: float) -> void:
 	game.get_node("Daylight").light_energy = sun_energy*level
 	game.get_node("Daylight").light_color=Color("#f39a69") if dusk else Color.WHITE
 
+func _update_zone(game) -> void:
+	var t: float = game.elapsed
+	zone_active = t >= ZONE_SAFE_SECONDS
+	if not zone_active:
+		zone_radius = ZONE_START_RADIUS
+	elif t >= ZONE_FINAL_SECONDS:
+		zone_radius = ZONE_FINAL_RADIUS
+	else:
+		zone_radius = lerpf(ZONE_START_RADIUS, ZONE_FINAL_RADIUS, (t - ZONE_SAFE_SECONDS) / (ZONE_FINAL_SECONDS - ZONE_SAFE_SECONDS))
+	if not zone_active: return
+	var delta: float = game.get_physics_process_delta_time()
+	for body in game.state_by_body:
+		var f = game.state_by_body[body]
+		if f.hp <= 0: continue
+		var offset := Vector2(body.position.x - zone_center.x, body.position.z - zone_center.z)
+		if offset.length() <= zone_radius: continue
+		f.hp = maxi(0, f.hp - ZONE_DAMAGE * delta)
+		if body == game.player and game.notice_time <= 0.0:
+			game.say("你在安全圈外，持续掉血")
+		if f.hp <= 0:
+			game._damage(body, body, 9999, false)
+			game.say("%s 被安全圈淘汰" % game.catalog.roles[f.role_id].name)
+
 func tick(game) -> void:
 	_daylight(game,game.elapsed)
+	_update_zone(game)
 	if game.local.hp <= 0 and light_mode != 0:
 		light_mode = 0
 		apply_light()

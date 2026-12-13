@@ -91,6 +91,7 @@ var mini_terrain := Node3D.new()
 var mini_terrain_ready := false
 var map_terrain := Node3D.new()
 var map_terrain_ready := false
+var killer_view: CharacterBody3D
 var map_material: StandardMaterial3D
 var mini_view := SubViewport.new()
 var mini_camera := Camera3D.new()
@@ -286,7 +287,7 @@ func _ready() -> void:
 	map_camera.size = 120.0
 	map_camera.near = 0.5
 	map_camera.far = 900.0
-	map_camera.cull_mask = 16
+	map_camera.cull_mask = 1 | 2 | 16
 	map_camera.rotation.x = -PI * 0.5
 	add_child(map_camera)
 	# 抽象地图几何必须留在世界空间：挂在俯视相机下会继承旋转，水平面会变成竖直的墙。
@@ -449,6 +450,7 @@ func return_lobby() -> void:
 
 func clear_round_objects() -> void:
 	live_watch = false
+	killer_view = null
 	bot_assignments.clear()
 	bot_objective_worker = null
 	_clear_death_view()
@@ -615,7 +617,7 @@ func start_round() -> void:
 	round_number += 1
 	phase = "active" if mode=="survival" else "freeze"
 	if bio.enabled() and not bio.custom_mode(): bio.announce(bio.data.preparation)
-	time_left = 1800.0 if mode == "survival" else ROUND_SECONDS
+	time_left = survival.MATCH_SECONDS if mode == "survival" else ROUND_SECONDS
 	elapsed = 0.0 if mode=="survival" else -FREEZE_SECONDS
 	earliest_bomb_plant_time = rng.randf_range(10.0, 30.0)
 	winner = ""
@@ -1370,14 +1372,11 @@ func _set_map_view(open: bool) -> void:
 	map_hint.visible = open
 	if open:
 		map_camera.size = 1200.0
-		map_surface.visible = true
+		# M 地图直接渲染真实地图几何；抽象平面只在左上角雷达里用。
+		map_surface.visible = false
+		map_terrain.visible = false
 		map_overlay.visible = true
-		map_terrain.visible = true
-		# 相机必须高于抽象地形平面，否则平面会被近裁剪面裁掉，只剩天空。
 		map_camera.global_position = Vector3(player.position.x, 620.0, player.position.z)
-		if mode=="survival" and map_id=="winter" and not map_terrain_ready and is_instance_valid(survival.district):
-			_build_abstract_terrain(map_terrain)
-			map_terrain_ready = true
 		_draw_abstract_map()
 		map_camera.current = true
 	else:
@@ -1388,6 +1387,9 @@ func _set_map_view(open: bool) -> void:
 
 func _map_markers() -> void:
 	if not map_open or not local: return
+	if mode=="survival" and survival.zone_radius > 0.0:
+		var pixels_per_meter := marks.size.y / map_camera.size
+		marks.draw_arc(map_camera.unproject_position(survival.zone_center), survival.zone_radius * pixels_per_meter, 0, TAU, 96, Color("#ff674d"), 3.0, true)
 	if survival.landing.is_finite():
 		var center := map_camera.unproject_position(survival.landing)
 		marks.draw_arc(center,13,0,TAU,32,Color.AQUAMARINE,3,true)
@@ -2429,6 +2431,13 @@ func _damage(attacker: CharacterBody3D, victim: CharacterBody3D, amount: int, he
 	if f.hp <= 0:
 		return
 	if not friendly_fire and attacker != victim and state_by_body.has(attacker) and state_by_body[attacker].faction == f.faction: return
+	# AI 记住攻击者，挨打时会放弃搜补给回头反击。
+	if victim != player and attacker != victim and is_instance_valid(attacker) and state_by_body.has(attacker):
+		victim.set_meta("last_attacker", attacker)
+		victim.set_meta("under_attack_until", elapsed + 5.0)
+	if victim == player and attacker != victim and is_instance_valid(attacker) and state_by_body.has(attacker):
+		killer_view = attacker
+		say("你被 %s 击败，距离 %.0f 米" % [catalog.roles[state_by_body[attacker].role_id].name, attacker.position.distance_to(victim.position)])
 	var before := f.hp
 	var bypass_armor := hit_group == "legs" or (headshot and stage.to_int() >= 7 and not f.helmet and not f.infected)
 	var killed := f.receive_damage(amount, bypass_armor, hit_group != "")
@@ -2687,6 +2696,13 @@ func _clear_death_view() -> void:
 	death_time = 0.0
 
 func _spectate(delta := 0.0) -> void:
+	# 阵亡后给一个敌方镜头：站在击败者身后看向他。
+	if is_instance_valid(killer_view) and state_by_body.has(killer_view):
+		_set_camera_mode(true)
+		var focus := killer_view.global_position + Vector3.UP * 1.35
+		var from := focus + killer_view.global_basis.z * 3.6 + Vector3.UP * 0.7
+		third_person_camera.global_transform = Transform3D(Basis.looking_at((focus - from).normalized(), Vector3.UP), from)
+		return
 	if stage.to_int() < 12:
 		for body in state_by_body:
 			var fighter: Fighter = state_by_body[body]
@@ -3066,6 +3082,11 @@ func _tick_bots(delta: float) -> void:
 				var points: Array = spawns[local.team]
 				goal = points[0].feet
 				if f.hp < 50: goal = points[1].feet
+			# 挨打且手里有枪时，放弃搜补给，回头找攻击者。
+			if mode=="survival" and f.definition().slot != "melee" and elapsed < float(body.get_meta("under_attack_until",-1.0)):
+				var attacker_body: CharacterBody3D = body.get_meta("last_attacker") if body.has_meta("last_attacker") else null
+				if is_instance_valid(attacker_body) and state_by_body.has(attacker_body) and state_by_body[attacker_body].hp > 0:
+					goal = attacker_body.position
 			body.set_meta("bot_destination", goal)
 			if mode == "objective" and bot_assignments.has(body) and body.heard_position.is_finite():
 				var friends := 0
@@ -3376,6 +3397,7 @@ func _tick_rules(delta: float) -> void:
 	if mode == "survival":
 		survival.tick(self)
 		if local.hp <= 0 or tally().size() <= 1: finish_round("ffa","生存结束")
+		elif elapsed >= survival.MATCH_SECONDS: finish_round("ffa","时间到")
 		return
 	if mode == "infection":
 		if not bio_started and bio.enabled() and not bio.custom_mode(): bio.countdown(20-elapsed)
@@ -3500,6 +3522,8 @@ func _update_hud() -> void:
 	hud.map_player=player.global_position
 	hud.map_yaw=player.rotation.y
 	hud.map_destination=survival_destination
+	hud.zone_offset=Vector2(survival.zone_center.x-player.global_position.x, survival.zone_center.z-player.global_position.z)
+	hud.zone_radius=survival.zone_radius if mode=="survival" else 0.0
 	var scoped := not live_watch and not map_open and local.hp > 0 and local.zoom_level > 0 and sight.texture != null and not third_person_mode
 	sight.visible = scoped
 	sight_back.visible = scoped
