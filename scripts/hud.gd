@@ -4,6 +4,7 @@ const SHEET := preload("res://assets/hud/640hud7.png")
 const RADAR := preload("res://assets/hud/radar640.png")
 const DIGIT_X := [0, 23, 47, 70, 95, 119, 144, 169, 192, 216]
 const GOLD := Color(1.0, 0.72, 0.22, 0.9)
+var map_texture: Texture2D
 
 var ammo := 30
 var reserve := 90
@@ -18,6 +19,10 @@ var armor := 0
 var cash := 800
 var damage_time := 0.0
 var damage_direction := Vector2.UP
+var winter_map := false
+var map_player := Vector3.ZERO
+var map_yaw := 0.0
+var map_destination := Vector3.INF
 
 func show_damage(relative: Vector3, amount: int) -> void:
 	var direction := Vector2(relative.x, relative.z)
@@ -62,6 +67,24 @@ func add_contact(relative: Vector3, objective: bool) -> void:
 	contacts.append({"pos":Vector2(RADAR.get_size())*0.5+offset, "height":relative.y,"objective":objective})
 
 func _draw() -> void:
+	if winter_map:
+		var rect := Rect2(12,12,264,176)
+		var center := rect.get_center()
+		draw_texture_rect(map_texture,rect,false)
+		draw_rect(rect,Color("#c5d2c9"),false,2.0)
+		for side in ["N","E","S","W"]:
+			var dir := Vector2.UP.rotated(PI*.5*["N","E","S","W"].find(side))
+			var pos := center+dir*(rect.size*.5-Vector2(12,13))
+			draw_circle(pos,10,Color("#142638cc"))
+			draw_string(ThemeDB.fallback_font,pos+Vector2(-5,5),side,HORIZONTAL_ALIGNMENT_LEFT,-1,13,Color.WHITE)
+		var facing := Vector2(-sin(map_yaw),-cos(map_yaw))
+		draw_colored_polygon(PackedVector2Array([center+facing*11,center+facing.rotated(2.45)*9,center+facing.rotated(-2.45)*9]),Color("#ffe06e"))
+		if map_destination.is_finite():
+			var offset := Vector2(map_destination.x-map_player.x,map_destination.z-map_player.z)
+			if offset.length()>1:
+				var direction := offset.normalized()
+				var edge := center+direction*minf(110/maxf(absf(direction.x),.001),66/maxf(absf(direction.y),.001))
+				draw_colored_polygon(PackedVector2Array([edge+direction*8,edge+direction.rotated(2.45)*8,edge+direction.rotated(-2.45)*8]),Color("#ff755d"))
 	if damage_time > 0:
 		var center := size * 0.5
 		var radius := minf(size.x, size.y) * 0.19
@@ -69,7 +92,7 @@ func _draw() -> void:
 		var alpha := minf(0.85, damage_time * 2.4)
 		draw_arc(center, radius, angle - 0.36, angle + 0.36, 24, Color(0.94, 0.05, 0.025, alpha), 5, true)
 		draw_arc(center, radius + 6, angle - 0.42, angle + 0.42, 24, Color(0.65, 0.02, 0.01, alpha * 0.34), 3, true)
-	draw_texture(RADAR, Vector2.ZERO, Color(1, 1, 1, 0.28))
+	if not winter_map: draw_texture(RADAR, Vector2.ZERO, Color(1, 1, 1, 0.28))
 	for contact in contacts:
 		var pos: Vector2 = contact.pos
 		var color := Color.ORANGE if contact.objective else Color.SKY_BLUE

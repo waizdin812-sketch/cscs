@@ -84,12 +84,21 @@ var scoreboard := PanelContainer.new()
 var scoreboard_title := Label.new()
 var scoreboard_grid := GridContainer.new()
 var map_camera: Camera3D
+var mini_view := SubViewport.new()
+var mini_camera := Camera3D.new()
+var mini_refresh := 0
 var map_open := false
 var map_press := Vector2.INF
 var map_hint := Label.new()
 var marks := Control.new()
 var board_refresh := 0
 var site_targets := []
+var survival_destination := Vector3.INF
+var survival_bag: Array[Dictionary] = []
+var ffa_ranking: Array = []
+
+var bag_panel := PanelContainer.new()
+var bag_list := VBoxContainer.new()
 
 func _uses_calibrated_gait() -> bool:
 	return stage.to_int() >= 12
@@ -200,6 +209,26 @@ func _ready() -> void:
 	map_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	map_hint.text = "左键拖动　滚轮缩放　[M] 关闭"
 	map_hint.hide()
+	bag_panel.visible = false
+	bag_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	bag_panel.custom_minimum_size = Vector2(520,440)
+	bag_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	overlay.add_child(bag_panel)
+	var bag_box := VBoxContainer.new()
+	bag_box.name = "VBoxContainer"
+	bag_panel.add_child(bag_box)
+	var bag_title := Label.new()
+	bag_title.text = "背包　0 / 20"
+	bag_title.name = "BagTitle"
+	bag_box.add_child(bag_title)
+	var bag_scroll := ScrollContainer.new()
+	bag_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	bag_box.add_child(bag_scroll)
+	bag_scroll.add_child(bag_list)
+	var bag_close := Button.new()
+	bag_close.text = "关闭"
+	bag_close.pressed.connect(func(): bag_panel.hide(); Input.mouse_mode=Input.MOUSE_MODE_CAPTURED)
+	bag_box.add_child(bag_close)
 	map_camera = Camera3D.new()
 	map_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	map_camera.size = 120.0
@@ -208,6 +237,16 @@ func _ready() -> void:
 	map_camera.cull_mask = 3
 	map_camera.rotation.x = -PI * 0.5
 	add_child(map_camera)
+	mini_view.size=Vector2i(264,176)
+	mini_view.render_target_update_mode=SubViewport.UPDATE_DISABLED
+	add_child(mini_view)
+	mini_camera.projection=Camera3D.PROJECTION_ORTHOGONAL
+	mini_camera.rotation.x=-PI*.5
+	mini_camera.size=176
+	mini_camera.far=900
+	mini_camera.cull_mask=3
+	mini_view.add_child(mini_camera)
+	hud.map_texture=mini_view.get_texture()
 	menu.catalog = catalog
 	add_child(menu)
 	if stage.to_int() >= 6:
@@ -260,7 +299,7 @@ func _switch_arena(id: String) -> void:
 
 func _apply_stage() -> void:
 	menu.stage = stage.to_int()
-	if menu.stage >= 11: menu.modes = ["objective","infection","survival"]
+	menu.modes = ["objective","infection","survival"]
 	if menu.stage >= 20:
 		var nina: Dictionary = catalog.roles.lciay.duplicate(true)
 		nina.merge({"id": "nina", "name": "Nina", "config_name": "Nina", "model": CHARACTERS.NINA,
@@ -407,7 +446,7 @@ func _load_match(selected_mode: String, id: String) -> void:
 func start_match(selected_mode: String, id: String) -> void:
 	if phase != "lobby" or not selected_mode in menu.modes or not catalog.roles.has(id) or selected_mode not in menu.Arenas.MAPS[menu.arena].modes:
 		return
-	_switch_arena(menu.arena if stage.to_int() >= 8 else "cf_dust")
+	_switch_arena(menu.arena)
 	if is_instance_valid(foundry_weather): foundry_weather.start_random()
 	if is_instance_valid(foundry_architecture): foundry_architecture.urban.traffic.set_running(true)
 	if map_id == "cf_dust" and menu.stage >= 11:
@@ -417,16 +456,24 @@ func start_match(selected_mode: String, id: String) -> void:
 	for sound in get_tree().get_nodes_in_group("arena_ambience"): sound.play()
 	mode = selected_mode
 	if mode == "survival": survival.begin(self)
+	if mode == "survival":
+		survival_bag.clear()
+		bag_panel.hide()
+		survival_destination = Vector3.INF
 	friendly_fire = menu.friendly_fire
 	ai_paused = false
 	if menu.music: menu.music.stop()
 	local = Fighter.new(catalog,id)
-	local.cash = menu.start_cash
+	local.cash = 0 if mode == "survival" else menu.start_cash
+
 	state_by_body[player] = local
 	var own := local.team
 	var other := "T" if own == "CT" else "CT"
 	var members := [own, other, other]
-	if mode in ["objective","survival"] and stage.to_int() >= 7:
+	if mode == "survival":
+		members.clear()
+		for i in maxi(0,menu.survival_players-1): members.append("FFA")
+	if mode == "objective" and stage.to_int() >= 7:
 		members.clear()
 		for i in menu.t_players - (1 if own == "T" else 0): members.append("T")
 		for i in menu.ct_players - (1 if own == "CT" else 0): members.append("CT")
@@ -442,14 +489,15 @@ func start_match(selected_mode: String, id: String) -> void:
 		profiles = database.filter(func(profile): return difficulty in profile.difficulty)
 	var pool := profiles.duplicate()
 	for side in members:
-		var options: Array = catalog.roles.keys().filter(func(key): return catalog.roles[key].team == side and not key in used)
+		var options: Array = catalog.roles.keys().filter(func(key): return (side == "FFA" or catalog.roles[key].team == side) and not key in used)
 		if options.is_empty():
-			options = catalog.roles.keys().filter(func(key): return catalog.roles[key].team == side)
+			options = catalog.roles.keys().filter(func(key): return side == "FFA" or catalog.roles[key].team == side)
 		var bot_role: String = options[rng.randi_range(0,options.size()-1)]
 		used.append(bot_role)
 		var bot = load("res://scripts/bot.gd").new()
 		add_child(bot)
 		state_by_body[bot] = Fighter.new(catalog,bot_role)
+
 		state_by_body[bot].cash = menu.start_cash
 		bot.setup(routes, _role_mesh(state_by_body[bot]), "", rng.randi())
 		if profiles.is_empty(): profiles = pool.duplicate()
@@ -476,26 +524,30 @@ func start_round() -> void:
 	for brush in map_brushes: brush.reset_brush()
 	clear_round_objects()
 	round_number += 1
-	phase = "freeze"
+	phase = "active" if mode=="survival" else "freeze"
 	if bio.enabled() and not bio.custom_mode(): bio.announce(bio.data.preparation)
-	time_left = ROUND_SECONDS
-	elapsed = -FREEZE_SECONDS
+	time_left = 1800.0 if mode == "survival" else ROUND_SECONDS
+	elapsed = 0.0 if mode=="survival" else -FREEZE_SECONDS
 	earliest_bomb_plant_time = rng.randf_range(10.0, 30.0)
 	winner = ""
 	reason = ""
 	var used := {"CT":0,"T":0}
 	var occupied: Array[Vector3] = []
-	if mode == "survival": survival.reset(self)
+	if mode == "survival":
+		survival_bag.clear()
+		survival.reset(self)
 	if map_open: _set_map_view(false)
 	for body in state_by_body:
 		var f: Fighter = state_by_body[body]
 		var keep := round_number > 1 and f.hp > 0 and mode == "objective"
 		f.spawn(keep)
 		if mode == "survival":
+			f.faction = "FFA_%d" % body.get_instance_id()
 			f.slots.clear()
 			f.clips.clear()
 			f.reserve.clear()
 			f.give("knife")
+			f.cash = 0
 		if mode == "infection":
 			f.faction = "human"
 			f.hp = 1000
@@ -554,8 +606,9 @@ func start_round() -> void:
 			_give_device(ts[(round_number-1)%ts.size()])
 	if mode=="survival":
 		for actor in state_by_body:
-			if actor!=player: actor.hide()
-	if stage.to_int() >= 12:
+			if actor!=player: actor.show()
+			if state_by_body[actor].hp>0: actor.set_meta("last_safe_position",actor.position)
+	if mode!="survival" and stage.to_int() >= 12:
 		_assign_bot_routes()
 	_update_hud()
 
@@ -848,7 +901,7 @@ func _in_buy_zone(body: CharacterBody3D) -> bool:
 	return false
 
 func _can_buy(body: CharacterBody3D) -> bool:
-	return mode != "survival" and phase in ["freeze","active"] and elapsed <= BUY_SECONDS and _in_buy_zone(body) and (mode != "infection" or not bio_started or (bio.enabled() and state_by_body[body].infected))
+	return (mode=="survival" and phase=="active" and state_by_body[body].hp>0) or (mode != "survival" and phase in ["freeze","active"] and elapsed <= BUY_SECONDS and _in_buy_zone(body) and (mode != "infection" or not bio_started or (bio.enabled() and state_by_body[body].infected)))
 
 func _menu_buy(id: String) -> void:
 	var text := purchase(id)
@@ -857,6 +910,23 @@ func _menu_buy(id: String) -> void:
 
 func purchase(id: String) -> String:
 	var allowed := _can_buy(player)
+	if mode=="survival":
+		if not allowed or not catalog.weapons.has(id): return "无法购买"
+		var survival_item: Dictionary = catalog.weapons[id]
+		if not survival_item.buyable or survival_item.slot not in ["primary","secondary","grenade"]: return "无法购买"
+		if local.cash<int(survival_item.price): return "资金不足"
+		local.cash-=int(survival_item.price)
+		if survival_item.slot=="primary":
+			if not _accept_primary(local,id,int(survival_item.clip)):
+				local.cash+=int(survival_item.price)
+				return "背包已满"
+			local.reserve[local.ammo_type(id)] = int(survival_item.reserve)
+			_refresh_weapon()
+			return "已购买 "+str(survival_item.name)
+		if local.slots.has(survival_item.slot): _drop_item(player,local.slots[survival_item.slot])
+		local.give(id)
+		_refresh_weapon()
+		return "已购买 "+str(survival_item.name)
 	if id in ["@helmet","@night","@shield"] and stage.to_int() >= 7:
 		if not allowed or local.hp <= 0 or local.infected: return "当前无法购买"
 		var cost := int({"@helmet":1000, "@night":1250, "@shield":2200}[id])
@@ -920,25 +990,105 @@ func purchase(id: String) -> String:
 		_refresh_weapon()
 	return "已购买 " + str(item.name)
 
+func _toggle_bag() -> void:
+	bag_panel.visible = not bag_panel.visible
+	if bag_panel.visible:
+		menu.close()
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		_refresh_bag()
+	else:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+func _refresh_bag() -> void:
+	for child in bag_list.get_children(): child.queue_free()
+	bag_panel.get_node("VBoxContainer/BagTitle").text = "背包　%d / 20　现金 $%d" % [survival_bag.size(),local.cash]
+	for index in survival_bag.size():
+		var entry: Dictionary = survival_bag[index]
+		var row := HBoxContainer.new()
+		bag_list.add_child(row)
+		var title := Label.new()
+		title.text = "%s　弹匣 %d　价值 $%d" % [catalog.weapons[entry.id].name,entry.clip,entry.value]
+		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(title)
+		for slot in 2:
+			var equip := Button.new()
+			equip.text = "装备到 %d" % (slot+1)
+			equip.pressed.connect(_equip_bag_item.bind(slot,index))
+			row.add_child(equip)
+		var sell := Button.new()
+		sell.text = "出售 $%d" % floori(float(entry.value)*.1)
+		sell.pressed.connect(_sell_bag_item.bind(index))
+		row.add_child(sell)
+
+func _accept_primary(f: Fighter,id: String,clip: int) -> bool:
+	# Fighter indexes magazines by weapon id, so duplicate models stay in storage.
+	if id not in f.slots.values():
+		for slot in ["primary","primary2"]:
+			if f.slots.has(slot): continue
+			f.slots[slot]=id
+			f.clips[id]=clip
+			var ammo := f.ammo_type(id)
+			if not f.reserve.has(ammo): f.reserve[ammo]=0
+			f.equip(id)
+			return true
+	if f!=local or survival_bag.size()>=20: return false
+	survival_bag.append({"id":id,"clip":clip,"value":int(catalog.weapons[id].price)})
+	return true
+
+func _equip_bag_item(slot_index: int, index: int) -> void:
+	if index<0 or index>=survival_bag.size(): return
+	var slot := "primary" if slot_index==0 else "primary2"
+	var incoming: Dictionary = survival_bag[index]
+	if incoming.id in local.slots.values() and local.slots.get(slot,"")!=incoming.id:
+		say("另一栏已装备同款")
+		return
+	survival_bag.remove_at(index)
+	var outgoing: String = local.slots.get(slot,"")
+	if outgoing!="":
+		survival_bag.append({"id":outgoing,"clip":local.clips[outgoing],"value":int(catalog.weapons[outgoing].price)})
+		local.clips.erase(outgoing)
+	local.slots[slot]=incoming.id
+	local.clips[incoming.id]=incoming.clip
+	var ammo := local.ammo_type(incoming.id)
+	if not local.reserve.has(ammo): local.reserve[ammo]=0
+	local.equip(incoming.id)
+	_refresh_weapon()
+	_refresh_bag()
+
+func _sell_bag_item(index: int) -> void:
+	if index<0 or index>=survival_bag.size(): return
+	local.cash += floori(float(survival_bag[index].value)*.1)
+	survival_bag.remove_at(index)
+	_refresh_bag()
+
 func _drop_item(body: CharacterBody3D, id: String) -> void:
 	if id == "knife":
 		return
 	var f: Fighter = state_by_body[body]
 	var item: Dictionary = catalog.weapons[id]
-	var p := body.position - body.global_basis.z * 0.55 + Vector3.UP*0.1
+	var p := body.position - body.global_basis.z * 0.55
 	var space := get_world_3d().direct_space_state
-	if not space.intersect_ray(PhysicsRayQueryParameters3D.create(body.position+Vector3.UP,p,1)).is_empty():
-		p = body.position + Vector3.UP*.12
+	var floor_ray := PhysicsRayQueryParameters3D.create(p+Vector3.UP*1.2,p-Vector3.UP*160.0,1)
+	floor_ray.exclude=[body.get_rid()]
+	var floor_hit := space.intersect_ray(floor_ray)
+	if not floor_hit.is_empty() and floor_hit.normal.y>.45: p=floor_hit.position+Vector3.UP*.12
+	else: p=body.position+Vector3.UP*.12
 	if item.droppable:
 		var node := _world_item(item.world,p)
 		drops.append({"node":node,"id":id,"blocked":body == player,"clip":int(f.clips[id]),"gas":f.launcher_rounds.get(id+".gas",0),"launcher_rounds":f.launcher_rounds.get(id,0)})
-	f.slots.erase(item.slot)
+	var slot_key: String = item.slot
+	if mode=="survival" and item.slot=="primary":
+		for candidate in ["primary","primary2"]:
+			if f.slots.get(candidate,"")==id:
+				slot_key=candidate
+				break
+	f.slots.erase(slot_key)
 	f.clips.erase(id)
 	f.launcher_rounds.erase(id)
 	f.launcher_rounds.erase(id+".gas")
 	if item.slot == "melee": f.give("knife")
 	if f.active == id:
-		f.equip(f.slots.get("primary", f.slots.get("secondary", "knife")))
+		f.equip(f.slots.get("primary", f.slots.get("primary2",f.slots.get("secondary", "knife"))))
 
 func _world_item(path: String, p: Vector3) -> Node3D:
 	var obj := Node3D.new()
@@ -964,8 +1114,11 @@ func _pickup(body: CharacterBody3D, automatic := false, own := false) -> bool:
 		var kind: String = drop.get("kind","")
 		if survival.LABEL.has(kind):
 			if not survival.useful(f,kind): continue
-		elif automatic and (drop.get("blocked", false) or f.slots.has(catalog.weapons[drop.id].slot)):
-			continue
+		elif automatic and drop.get("blocked", false): continue
+		elif mode=="survival" and catalog.weapons[drop.id].slot=="primary":
+			if drop.id in f.slots.values() or (f.slots.has("primary") and f.slots.has("primary2")):
+				if f!=local or survival_bag.size()>=20: continue
+		elif automatic and f.slots.has(catalog.weapons[drop.id].slot): continue
 		var ray := PhysicsRayQueryParameters3D.create(body.global_position+Vector3.UP,drop.node.global_position+Vector3.UP*0.08)
 		ray.exclude = [body.get_rid()]
 		if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty(): continue
@@ -981,6 +1134,12 @@ func _pickup(body: CharacterBody3D, automatic := false, own := false) -> bool:
 			if body == player: say(survival.LABEL[kind])
 			return true
 		var slot: String = catalog.weapons[drop.id].slot
+		if mode=="survival" and slot=="primary":
+			_accept_primary(f,drop.id,drop.clip)
+			if body==player: _refresh_weapon()
+			else: _bot_visual(body)
+			drop.node.queue_free()
+			return true
 		if f.slots.has(slot):
 			_drop_item(body,f.slots[slot])
 		f.give(drop.id,drop.clip)
@@ -1015,6 +1174,11 @@ func _overlay_input(event: InputEvent) -> bool:
 			if event.pressed: map_press = event.position
 			elif map_press.distance_to(event.position)<5:
 				survival.select_point(self,event.position)
+				var ray_origin: Vector3 = map_camera.project_ray_origin(event.position)
+				var ray_direction: Vector3 = map_camera.project_ray_normal(event.position)
+				if absf(ray_direction.y)>.001:
+					var distance := (player.global_position.y-ray_origin.y)/ray_direction.y
+					survival_destination=ray_origin+ray_direction*distance
 			return true
 	if map_open and event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
 		map_camera.position -= Vector3(event.relative.x,0,event.relative.y) * map_camera.size / marks.size.y
@@ -1035,15 +1199,18 @@ func _set_map_view(open: bool) -> void:
 	survival.landing = Vector3.INF
 	survival.blink_note = ""
 	if mode=="survival":
+		hud.winter_map=not open and map_id=="winter" and phase in ["active","finished"]
+		bag_panel.hide()
 		for actor in state_by_body:
 			if actor!=player and state_by_body[actor].hp>0:
 				actor.visible = not open and (elapsed>4 or actor.position.distance_squared_to(player.position)<144)
 	marks.visible = open
+	hud.queue_redraw()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if open else Input.MOUSE_MODE_CAPTURED
 	map_hint.visible = open
 	if open:
-		map_camera.size = 120.0
-		map_camera.global_position = player.global_position + Vector3.UP * 260.0
+		map_camera.size = 1200.0
+		map_camera.global_position = Vector3(0,620,0) if map_id=="winter" else player.global_position + Vector3.UP * 620.0
 		map_camera.current = true
 	else:
 		_set_camera_mode(third_person_mode)
@@ -1059,7 +1226,7 @@ func _map_markers() -> void:
 		var f: Fighter = state_by_body[actor]
 		if f.hp<=0: continue
 		if mode=="survival" and actor!=player and actor!=tracked: continue
-		if actor!=tracked and f.faction != local.faction: continue
+		if mode!="survival" and actor!=tracked and f.faction != local.faction: continue
 		var pos := map_camera.unproject_position(actor.global_position)
 		var facing: Vector3 = -actor.global_basis.z
 		var front := Vector2(facing.x,facing.z).normalized()
@@ -1077,9 +1244,30 @@ func _map_markers() -> void:
 			var points := PackedVector2Array()
 			for angle in [0,2.42,-2.42]: points.append(pos+front.rotated(angle)*size*scale_factor)
 			marks.draw_colored_polygon(points,Color.BLACK if scale_factor > 1.0 else color)
+	if mode=="survival":
+		for place in survival.landmarks():
+			var point: Vector3 = place.position
+			var pos := map_camera.unproject_position(point)
+			if marks.get_rect().has_point(pos):
+				marks.draw_string(ThemeDB.fallback_font,pos+Vector2(5,-4),str(place.name),HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color.WHITE)
 
 func _fill_scoreboard() -> void:
 	board_refresh = Time.get_ticks_msec()+350
+	if mode=="survival":
+		var ranked: Array=state_by_body.keys()
+		ranked.sort_custom(func(a,b): return state_by_body[a].kills>state_by_body[b].kills)
+		scoreboard_title.text="生存歼灭　击杀排名　存活 %d" % ranked.filter(func(body): return state_by_body[body].hp>0).size()
+		for child in scoreboard_grid.get_children(): child.queue_free()
+		scoreboard_grid.columns=1
+		for i in mini(30,ranked.size()):
+			var actor: CharacterBody3D=ranked[i]
+			var f: Fighter=state_by_body[actor]
+			var row:=Label.new()
+			row.text="%02d　%s　击杀 %d　%s" % [i+1,catalog.roles[f.role_id].name,f.kills,"存活" if f.hp>0 else "阵亡"]
+			row.modulate=Color("#ffe693") if actor==player else Color.WHITE
+			scoreboard_grid.add_child(row)
+		return
+	scoreboard_grid.columns=2
 	var alive := tally()
 	if mode == "infection":
 		scoreboard_title.text = "战绩　人类 %d　感染者 %d　·　第 %d 回合" % [int(alive.get("human",0)), int(alive.get("infected",0)), round_number]
@@ -1138,10 +1326,19 @@ func _unhandled_input(event: InputEvent) -> void:
 			map_camera.position = (player.position+target.position)*.5+Vector3.UP*300
 		else: say(survival.scan_label(self))
 		return
+	if bag_panel.visible:
+		if event is InputEventKey and event.pressed and event.keycode in [KEY_ESCAPE,KEY_H,KEY_B]:
+			_toggle_bag()
+			if event.keycode==KEY_B: menu.shop(local,_can_buy(player),"")
+		return
 	if _overlay_input(event):
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_H and mode == "survival" and local.hp > 0:
+			_toggle_bag()
+			return
 		if event.keycode == KEY_F and mode == "survival" and local.hp > 0 and not menu.visible:
+			if is_instance_valid(survival.district) and survival.district.use_door(camera): return
 			if is_instance_valid(foundry_architecture) and foundry_architecture.use_door(camera): return
 			if map_id == "winter" and get_node("OriginalMap").district.use_door(camera): return
 			survival.light.visible = not survival.light.visible
@@ -1156,9 +1353,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			if menu.visible: menu.close()
 			else: menu.pause_menu()
 			return
-		if event.keycode == KEY_B and mode != "survival" and local.hp > 0 and not third_person_mode and phase in ["active","freeze"]:
+		if event.keycode == KEY_B and local.hp > 0 and (mode=="survival" or not third_person_mode) and phase in ["active","freeze"]:
 			if menu.visible and menu.screen == "shop": menu.close()
-			elif not menu.visible: menu.shop(local,_can_buy(player))
+			elif not menu.visible: menu.shop(local,_can_buy(player),"")
 			return
 	if menu.visible:
 		return
@@ -1179,6 +1376,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		super._unhandled_input(_optic_motion(event))
 	if event is InputEventKey and event.pressed and not event.echo:
 		var slots := {KEY_1:"primary", KEY_2:"secondary", KEY_3:"melee", KEY_4:"grenade", KEY_5:"objective"}
+		if mode=="survival": slots={KEY_1:"primary",KEY_2:"primary2",KEY_3:"secondary",KEY_4:"melee",KEY_5:"grenade"}
 		if slots.has(event.keycode) and local.slots.get(slots[event.keycode],"") not in ["",local.active]:
 			local.equip(local.slots[slots[event.keycode]])
 			_refresh_weapon()
@@ -1194,8 +1392,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.keycode in [KEY_F,KEY_G] and bio.enabled() and local.infected:
 			bio.use_skill(player)
 		elif event.keycode == KEY_E:
-			if not is_instance_valid(foundry_architecture) or not foundry_architecture.use_door(camera):
-				_pickup(player)
+			if not is_instance_valid(foundry_architecture) or not foundry_architecture.use_door(camera): _pickup(player)
 		elif event.keycode == KEY_J and local.night_vision and not local.infected:
 			night_enabled = not night_enabled
 	if event is InputEventMouseButton and event.pressed and phase == "active":
@@ -1314,10 +1511,10 @@ func _physics_process(delta: float) -> void:
 			_refresh_weapon()
 		if phase in ["active","freeze"] and not menu.visible and not third_person_mode and not drops.is_empty():
 			_pickup(player,true)
-		if phase in ["active","finished"] and not menu.visible and not third_person_mode and not map_open and not in_lift:
+		if phase in ["active","finished"] and not menu.visible and not third_person_mode and not map_open and not bag_panel.visible and not in_lift:
 			_update_movement(delta)
 			_update_view_bob(delta)
-		if phase == "active" and not menu.visible and not third_person_mode and not map_open and not in_lift:
+		if phase == "active" and not menu.visible and not third_person_mode and not map_open and not bag_panel.visible and not in_lift:
 			var semi: bool = not bool(local.definition().automatic) and local.definition().slot != "melee"
 			var pressed := Input.is_action_just_pressed("fire")
 			if stage.to_int() >= 12:
@@ -1347,7 +1544,10 @@ func _physics_process(delta: float) -> void:
 		_tick_bots(delta)
 		if stage.to_int() >= 6: _tick_footsteps(delta)
 		if elapsed >= 4:
-			if stage.to_int() >= 7 and round_number >= menu.round_limit:
+			if mode == "survival":
+				phase = "results"
+				_show_survival_results()
+			elif stage.to_int() >= 7 and round_number >= menu.round_limit:
 				phase = "results"
 				var sides := ["human","infected"] if mode == "infection" else ["CT","T"]
 				var names := ["人类","感染者"] if mode == "infection" else ["CT","T"]
@@ -1511,7 +1711,7 @@ func _spread_direction(forward: Vector3, spread: float) -> Vector3:
 # 原版按模型骨骼命中盒判定部位，爆头必须真正穿过头部。
 const HIT_BONES := {
 	"head": [["Bip01 Head", 0.12]],
-	"chest": [["Bip01 Spine1", 0.24], ["Bip01 L Forearm", 0.16], ["Bip01 R Forearm", 0.16]],
+	"chest": [["Bip01 Spine1", 0.24], ["Bip01 L UpperArm",.16], ["Bip01 R UpperArm",.16], ["Bip01 L Forearm", 0.16], ["Bip01 R Forearm", 0.16]],
 	"stomach": [["Bip01 Spine", 0.24], ["Bip01 Pelvis", 0.24]],
 	"legs": [["Bip01 L Thigh", 0.17], ["Bip01 R Thigh", 0.17], ["Bip01 L Calf", 0.15], ["Bip01 R Calf", 0.15], ["Bip01 L Foot", 0.14], ["Bip01 R Foot", 0.14]],
 }
@@ -1536,6 +1736,7 @@ func _bone_hit_group(victim: CharacterBody3D, from: Vector3, to: Vector3) -> Str
 			if miss <= float(entry[1]) and miss < best:
 				best = miss
 				group = key
+				victim.set_meta("hit_bone",entry[0])
 	return group
 
 func _height_hit_group(victim: CharacterBody3D, point: Vector3) -> String:
@@ -1639,7 +1840,7 @@ func _shoot(body: CharacterBody3D, direction: Vector3, secondary := false) -> bo
 		spread = 0.042 if pellets > 1 else 0.016
 	for i in pellets:
 		var aim := _spread_direction(direction.normalized(), spread)
-		var reach := (float(w.nst.k_radius)*GOLD_SRC_UNIT if secondary and w.special == "bayonet" else 1.85) if melee else 160.0
+		var reach := (float(w.nst.k_radius)*GOLD_SRC_UNIT if secondary and w.special == "bayonet" else 1.85) if melee else maxf(camera.far,2400.0)
 		var q := PhysicsRayQueryParameters3D.create(origin,origin+aim*reach)
 		q.exclude = [body.get_rid()]
 		var hit := get_world_3d().direct_space_state.intersect_ray(q)
@@ -1672,6 +1873,7 @@ func _shoot(body: CharacterBody3D, direction: Vector3, secondary := false) -> bo
 					var blocked: bool = not melee and state_by_body[hit.collider].shield_up and direction.dot(-hit.collider.global_basis.z) < -0.35
 					if not blocked:
 						if bio.enabled() and victim.infected and not melee: bio.knockback(hit.collider,aim,w)
+						if firearm and mode=="survival": _survival_dismember(hit.collider,victim,hit_group if hit_group!="" else bone_group,hit.position,aim)
 						_damage(body,hit.collider,maxi(1,roundi(base_damage * multiplier)),headshot,hit.position,aim,hit_group)
 						if melee: _play_sound(body,w.sounds.get("stab" if secondary and w.slot == "melee" else "hit",""))
 				if body == player: _crosshair_feedback()
@@ -1892,6 +2094,7 @@ func _tick_effects(delta: float) -> void:
 	flash_overlay.color.a = clampf(local.blind,0,1)
 	for i in range(effects.size()-1,-1,-1):
 		var fx := effects[i]
+		if fx.kind=="part" and mode=="survival" and float(fx.time)<0: continue
 		if fx.has("gas_owner") and phase=="active" and state_by_body.has(fx.gas_owner):
 			fx.pulse -= delta
 			if fx.pulse <= 0:
@@ -1923,8 +2126,8 @@ func _damage(attacker: CharacterBody3D, victim: CharacterBody3D, amount: int, he
 			else: victim.action("hurt")
 		return
 	if bio.enabled() and f.infected and f.custom_id == "": _play_sound(victim,bio.data.classes[f.zombie_class].sounds.death)
-	if headshot and not f.infected:
-		var part := Parts.detach(role_character if victim == player else victim.model,self,direction)
+	if headshot and mode!="survival" and not f.infected:
+		var part: RigidBody3D = Parts.detach(role_character if victim == player else victim.model,self,direction)
 		if part: effects.append({"node":part,"kind":"part","time":8.0})
 	if carrier == victim: _drop_device(victim)
 	if interacting == victim:
@@ -1969,12 +2172,36 @@ func _damage(attacker: CharacterBody3D, victim: CharacterBody3D, amount: int, he
 		revive_queue[victim] = 5.0
 	f.deaths += 1
 	if attacker.has_meta("patrol"):
+		if victim==player and mode=="survival": finish_round("ffa","你已阵亡")
 		say("巡警击败 %s" % catalog.roles[f.role_id].name)
 		return
 	var killer: Fighter = state_by_body[attacker]
 	if attacker != victim: killer.kills += 1
-	if killer.faction != f.faction: killer.cash = mini(16000,killer.cash+300)
+	if killer.faction != f.faction: killer.cash = killer.cash+300 if mode=="survival" else mini(16000,killer.cash+300)
 	say("%s 击败 %s" % [catalog.roles[killer.role_id].name,catalog.roles[f.role_id].name])
+	if mode == "survival" and victim == player:
+		finish_round("ffa","你已阵亡")
+
+func _survival_dismember(victim: CharacterBody3D, fighter: Fighter, group: String, point: Vector3, direction: Vector3) -> void:
+	if fighter.infected or group not in ["head","chest","stomach","legs"]: return
+	var chance := .1 if group=="stomach" else .5
+	if rng.randf()>=chance: return
+	var candidate := "head" if group=="head" else ("waist" if group=="stomach" else "")
+	if group in ["chest","legs"]:
+		var bone: String=victim.get_meta("hit_bone","")
+		if group=="chest" and not bone.to_lower().contains("arm"): return
+		var side := "left" if bone.contains(" L ") else "right"
+		candidate=side+("_arm" if group=="chest" else "_leg")
+	if candidate=="": return
+	var model: Node3D=role_character if victim==player else victim.model
+	var piece: RigidBody3D = Parts.detach(model,self,direction,candidate)
+	if piece: effects.append({"node":piece,"kind":"part","time":-1.0})
+
+func _show_survival_results() -> void:
+	var place := tally().size() + int(local.hp <= 0)
+	menu.results(["",""],0,0)
+	menu.description.text = "生存歼灭　共 %d 人" % state_by_body.size()
+	menu.info.text = "第 %d 名　击杀 %d" % [place,local.kills]
 
 func _trace_corpses(origin: Vector3, end: Vector3, direction: Vector3) -> void:
 	for body: CharacterBody3D in state_by_body:
@@ -2025,6 +2252,27 @@ func _spray(point: Vector3, direction: Vector3) -> void:
 		spray.pixel_size = 0.010
 		spray.layers = 1
 		spray.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var blood_material := ShaderMaterial.new()
+		blood_material.shader=Shader.new()
+		blood_material.shader.code="""shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;
+uniform sampler2D texture_albedo : source_color, filter_linear_mipmap, repeat_disable;
+void vertex(){ MODELVIEW_MATRIX=VIEW_MATRIX*mat4(INV_VIEW_MATRIX[0],INV_VIEW_MATRIX[1],INV_VIEW_MATRIX[2],MODEL_MATRIX[3]); }
+void fragment(){
+ vec4 tex=texture(texture_albedo,UV);
+ float shade=dot(tex.rgb,vec3(.299,.587,.114));
+ float matte=(1.0-smoothstep(.04,.16,tex.b-max(tex.r,tex.g)))*smoothstep(.002,.045,max(shade,tex.r));
+ ALBEDO=vec3(.62,.012,.008)*mix(.45,1.0,shade);
+ ALPHA=tex.a*matte;
+}
+"""
+		blood_material.set_shader_parameter("texture_albedo",spray.texture)
+		spray.material_override=blood_material
+		for i in range(effects.size()-3,effects.size()):
+			var droplet: Sprite3D=effects[i].node
+			var material := blood_material.duplicate() as ShaderMaterial
+			material.set_shader_parameter("texture_albedo",droplet.texture)
+			droplet.material_override=material
 		add_child(spray)
 		spray.global_position = point - direction * 0.08
 		effects.append({"node":spray, "kind":"blood", "time":0.37})
@@ -2377,10 +2625,46 @@ func _tick_bots(delta: float) -> void:
 	if ai_paused: return
 	if stage.to_int() >= 12:
 		_select_objective_worker()
+	var survival_cells := {}
+	if mode=="survival":
+		for actor: CharacterBody3D in state_by_body:
+			if state_by_body[actor].hp<=0: continue
+			var cell := Vector2i(floori(actor.position.x/36.0),floori(actor.position.z/36.0))
+			if not survival_cells.has(cell): survival_cells[cell]=[]
+			survival_cells[cell].append(actor)
 	for body in state_by_body:
 		if body == player: continue
 		var f: Fighter = state_by_body[body]
 		if f.hp <= 0 or f.frozen_time > 0: continue
+		if mode=="survival":
+			if elapsed>=float(body.get_meta("progress_at",0.0)):
+				var previous: Vector3=body.get_meta("progress_origin",Vector3.INF)
+				if previous.distance_squared_to(body.position)<2.25 and not f.trigger_held:
+					var nearest := INF
+					var recovery := Vector3.INF
+					for spot in survival.spots:
+						var d := spot.distance_squared_to(body.position)
+						if d>16 and d<nearest:
+							nearest=d
+							recovery=spot
+					if recovery.is_finite():
+						body.position=recovery
+						body.velocity=Vector3.ZERO
+						body.stop()
+						body.set_meta("loot_check",-1.0)
+				body.set_meta("progress_origin",body.position)
+				body.set_meta("progress_at",elapsed+9.0)
+			if elapsed>=survival.bot_scan.get(body,INF):
+				survival.scan(self,body)
+				survival.bot_scan[body]=elapsed+60
+			if body.position.y < -3.0:
+				var fallback: Vector3=body.get_meta("last_safe_position",survival.spots.pick_random() if not survival.spots.is_empty() else Vector3.ZERO)
+				body.position=fallback
+				body.velocity=Vector3.ZERO
+				body.stop()
+			elif body.is_on_floor() and elapsed>=float(body.get_meta("safe_point_at",0.0)):
+				body.set_meta("last_safe_position",body.position)
+				body.set_meta("safe_point_at",elapsed+1.0)
 		if mode != "survival" and bot_assignments.has(body):
 			var plan: Dictionary = bot_assignments[body]
 			if body.position.distance_squared_to(plan.get("area_check_position", Vector3.INF)) >= 0.04:
@@ -2391,7 +2675,13 @@ func _tick_bots(delta: float) -> void:
 					bot_cleared_areas[f.team][area] = elapsed
 		var target: CharacterBody3D
 		var nearest := INF
-		for other in state_by_body:
+		var candidates: Array = state_by_body.keys()
+		if mode=="survival":
+			candidates=[]
+			var center := Vector2i(floori(body.position.x/36.0),floori(body.position.z/36.0))
+			for x in range(center.x-2,center.x+3):
+				for z in range(center.y-2,center.y+3): candidates.append_array(survival_cells.get(Vector2i(x,z),[]))
+		for other: CharacterBody3D in candidates:
 			var opponent: Fighter = state_by_body[other]
 			if opponent.hp <= 0 or opponent.faction == f.faction: continue
 			var distance: float = body.position.distance_squared_to(other.position)
@@ -2416,7 +2706,7 @@ func _tick_bots(delta: float) -> void:
 			body.set_meta("seen_until",elapsed+3.0)
 		var destination: Vector3 = _destination(body)
 		# 只有导航覆盖不到的远处目标才主动追击，避免打乱常规地图的原有战术。
-		if target == null and not body.investigating_noise and _free_to_pursue(body, f):
+		if mode!="survival" and target == null and not body.investigating_noise and _free_to_pursue(body, f):
 			var hunt := _pursuit_goal(body, f)
 			if hunt.is_finite() and not routes.covers(hunt):
 				destination = hunt
@@ -2445,9 +2735,9 @@ func _tick_bots(delta: float) -> void:
 			var free_to_search: bool = elapsed > body.safe_time and target == null and body != carrier and body != bot_objective_worker and device_status == "carried"
 			body.update_noise(delta, free_to_search, friends)
 		var teammates: Array[CharacterBody3D] = []
-		for other: CharacterBody3D in state_by_body:
-			if other != body and state_by_body[other].hp > 0 and state_by_body[other].team == f.team:
-				teammates.append(other)
+		if mode!="survival":
+			for other: CharacterBody3D in state_by_body:
+				if other != body and state_by_body[other].hp > 0 and state_by_body[other].team == f.team: teammates.append(other)
 		if not target and is_instance_valid(survival.district) and f.blind<=0:
 			survival.district.city.consider(self,body,melee)
 		var firing: bool = body.tick(delta,target,destination,melee,teammates)
@@ -2713,11 +3003,8 @@ func _infect(body: CharacterBody3D, first: bool, attacker: CharacterBody3D = nul
 func _tick_rules(delta: float) -> void:
 	if mode == "survival":
 		survival.tick(self)
-		if time_left <= 0:
-			var counts := tally()
-			var diff := int(counts.get("CT",0)) - int(counts.get("T",0))
-			finish_round("平局" if diff == 0 else ("CT" if diff > 0 else "T"),"时限结束，按存活人数结算")
-			return
+		if local.hp <= 0 or tally().size() <= 1: finish_round("ffa","生存结束")
+		return
 	if mode == "infection":
 		if not bio_started and bio.enabled() and not bio.custom_mode(): bio.countdown(20-elapsed)
 		if not bio_started and elapsed >= 20 and not ai_paused:
@@ -2758,6 +3045,13 @@ func finish_round(side: String, why: String) -> void:
 	phase = "finished"
 	winner = side
 	reason = why
+	if mode=="survival":
+		bag_panel.hide()
+		if map_open: _set_map_view(false)
+		survival.stop(self)
+		phase = "results"
+		_show_survival_results()
+		return
 	if score.has(side): score[side] += 1
 	elapsed = 0
 	for f: Fighter in state_by_body.values():
@@ -2781,7 +3075,7 @@ func _update_hud() -> void:
 	if local == null: return
 	var viewed := _viewed_fighter()
 	var viewer := watched_bot if is_instance_valid(watched_bot) else player
-	var seconds := device_time if device_status == "planted" else time_left
+	var seconds := elapsed if mode=="survival" else (device_time if device_status == "planted" else time_left)
 	if stage.to_int() >= 10:
 		hud.contacts.clear()
 		for other in state_by_body:
@@ -2792,6 +3086,14 @@ func _update_hud() -> void:
 	hud.queue_redraw()
 	hud.set_weapon_state(viewed.clips[viewed.active],viewed.spare(),viewed.definition().slot not in ["melee","grenade"],
 		local.hp > 0 and _can_buy(player),ceili(seconds),viewed.hp,viewed.armor,viewed.cash)
+	hud.winter_map=mode=="survival" and not map_open and phase=="active" and local.hp>0
+	if hud.winter_map and Time.get_ticks_msec()>=mini_refresh:
+		mini_refresh=Time.get_ticks_msec()+200
+		mini_camera.position=player.position+Vector3.UP*620
+		mini_view.render_target_update_mode=SubViewport.UPDATE_ONCE
+	hud.map_player=player.global_position
+	hud.map_yaw=player.rotation.y
+	hud.map_destination=survival_destination
 	var scoped := not live_watch and not map_open and local.hp > 0 and local.zoom_level > 0 and sight.texture != null and not third_person_mode
 	sight.visible = scoped
 	sight_back.visible = scoped
@@ -2821,7 +3123,7 @@ func _update_hud() -> void:
 		map_hint.text = "左键拖动　滚轮缩放　[M] 关闭"
 		if mode=="survival" and phase=="active":
 			var wait := ceili(survival.blink_at-elapsed)
-			var action := "瞬移冷却 %ds"%wait if wait>0 else "左键选点　[X] 瞬移"
+			var action := "瞬移冷却 %ds"%wait if wait>0 else "左键标记／选瞬移点　[X] 瞬移"
 			map_hint.text += "\n"+survival.scan_label(self)+"　"+action+"　"+survival.blink_note
 	if scoreboard.visible and Time.get_ticks_msec() >= board_refresh:
 		_fill_scoreboard()
@@ -2851,6 +3153,10 @@ func _update_hud() -> void:
 	elif device_status == "planted": hint += "　目标已激活　CT 靠近后按住 E 解除"
 	elif carrier == player: hint += "　携带任务道具　[5] 取出　到目标区按住 E"
 	elif device_status == "dropped": hint += "　任务道具已掉落"
+	if mode=="survival" and survival_destination.is_finite() and local.hp>0:
+		var offset := survival_destination-player.global_position
+		var angle := wrapf(rad_to_deg(atan2(-offset.x,-offset.z)-player.rotation.y),-180,180)
+		hint += "　导航 %s %.0fm" % ["←" if angle>20 else ("→" if angle< -20 else "↑"),offset.length()]
 	if interacting == player:
 		hint += "　%d%%" % clampi(roundi(100*progress/(_defuse_time() if device_status == "planted" else 3)),0,100)
 	if mode == "objective" and phase == "active" and local.hp > 0:
@@ -2861,7 +3167,7 @@ func _update_hud() -> void:
 		hint += "　%s %.0fm" % ["←" if angle > 20 else ("→" if angle < -20 else "↑"),offset.length()]
 	if live_watch:
 		hint = "队友视角　%s　本人 HP %d　[左键] 换人　[空格] 视角　[N] 返回" % [catalog.roles[viewed.role_id].name,local.hp]
-	var round_label := "%d / %d" % [round_number,menu.round_limit] if stage.to_int() >= 7 else str(round_number)
+	var round_label := "无时限" if mode=="survival" else ("%d / %d" % [round_number,menu.round_limit] if stage.to_int() >= 7 else str(round_number))
 	var text := "%s   /   第 %s 回合   /   %s\n%s" % [MODE_NAMES[mode],round_label,scoreline,hint]
 	if ai_paused: text += "　[P] AI 已暂停"
 	if notice_time > 0: text += "\n"+notice

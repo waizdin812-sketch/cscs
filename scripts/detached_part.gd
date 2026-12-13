@@ -1,13 +1,17 @@
 extends RefCounted
 
 # Split indexed triangles in bind space. The body keeps its original skin.
-static func detach(model: Node3D, host: Node3D, direction: Vector3) -> RigidBody3D:
+static func detach(model: Node3D, host: Node3D, direction: Vector3, part_name := "head") -> RigidBody3D:
 	if not is_instance_valid(model): return null
 	var skeletons := model.find_children("*","Skeleton3D",true,false)
 	if skeletons.is_empty(): return null
 	var sk := skeletons[0] as Skeleton3D
-	var head := sk.find_bone("Bip01 Head")
-	if head < 0: return null
+	var bone_names := {"head":["Bip01 Head"],"left_arm":["Bip01 L UpperArm"],"right_arm":["Bip01 R UpperArm"],"left_leg":["Bip01 L Thigh"],"right_leg":["Bip01 R Thigh"],"waist":["Bip01 Spine"]}
+	var target_bone := -1
+	for bone_name in bone_names.get(part_name,[]):
+		target_bone=sk.find_bone(bone_name)
+		if target_bone>=0: break
+	if target_bone < 0: return null
 	var part := RigidBody3D.new()
 	part.collision_layer = 0
 	part.collision_mask = 1
@@ -18,9 +22,9 @@ static func detach(model: Node3D, host: Node3D, direction: Vector3) -> RigidBody
 		for i in node.skin.get_bind_count():
 			var b := node.skin.get_bind_bone(i)
 			if b < 0: b = sk.find_bone(node.skin.get_bind_name(i))
-			if b == head: binding = i
-			while b >= 0 and b != head: b = sk.get_bone_parent(b)
-			if b == head: bones[i] = true
+			if b == target_bone: binding = i
+			while b >= 0 and b != target_bone: b = sk.get_bone_parent(b)
+			if b == target_bone: bones[i] = true
 		if binding < 0: continue
 		var rest := ArrayMesh.new()
 		var detached := ArrayMesh.new()
@@ -66,7 +70,7 @@ static func detach(model: Node3D, host: Node3D, direction: Vector3) -> RigidBody
 		piece.mesh = detached
 		piece.transform = node.skin.get_bind_pose(binding)
 		part.add_child(piece)
-		node.set_meta("whole_mesh",node.mesh)
+		if not node.has_meta("whole_mesh"): node.set_meta("whole_mesh",node.mesh)
 		node.mesh = rest
 	if not part.get_child_count():
 		part.free()
@@ -77,7 +81,7 @@ static func detach(model: Node3D, host: Node3D, direction: Vector3) -> RigidBody
 	collider.shape = ball
 	part.add_child(collider)
 	host.add_child(part)
-	part.global_transform = sk.global_transform * sk.get_bone_global_pose(head)
+	part.global_transform = sk.global_transform * sk.get_bone_global_pose(target_bone)
 	part.linear_velocity = Vector3.UP*2.3 + direction.normalized()*2.0
 	part.angular_velocity = Vector3(3,1,-4)
 	return part

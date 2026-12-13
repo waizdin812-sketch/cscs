@@ -13,7 +13,7 @@ func run():
 	game.stage = "36"
 	root.add_child(game)
 	game.menu.select_mode("survival")
-	game.menu.ct_players = 3
+	game.menu.survival_players = 6
 	game.menu.t_players = 3
 	await process_frame
 	print("UI ",game.menu.panel.size," ",game.menu.model_frame.size)
@@ -24,7 +24,7 @@ func run():
 		await physics_frame
 		var actors = game.state_by_body.keys()
 		var bot = actors[1]
-		assert(game.drops.is_empty() and not game._can_buy(game.player))
+		assert(game.drops.is_empty() and game._can_buy(game.player))
 		for b in actors:
 			assert(game.state_by_body[b].slots.values() == ["knife"])
 			assert(game.routes.graph.get_point_connections(game.routes.area_at(b.position)).size()>=2)
@@ -46,18 +46,9 @@ func run():
 		game._fill_scoreboard()
 		var start_pos = game.player.position
 		key(game,KEY_N)
-		var first = game.watched_bot
-		assert(game.live_watch and game.state_by_body[first].faction==game.local.faction)
-		key(game,KEY_SPACE)
-		assert(game.spectator_mode==1)
-		var click = InputEventMouseButton.new()
-		click.button_index = MOUSE_BUTTON_LEFT
-		click.pressed = true
-		game._unhandled_input(click)
-		assert(first!=game.watched_bot)
-		key(game,KEY_N)
-		assert(not game.live_watch and not game.watched_bot and game.player.position==start_pos)
-		print("WATCH PASS ",arena)
+		assert(not game.live_watch and game.player.position==start_pos)
+		assert(actors.size()==6 and game.tally().size()==6 and game.local.cash==0)
+		print("FFA PASS ",arena)
 		game.elapsed = 0
 		game._tick_rules(.016)
 		key(game,KEY_C)
@@ -122,7 +113,7 @@ func run():
 						assert(hit.collider.name=="CoastBoundary" and abs(max(abs(hit.position.x),abs(hit.position.z))-618)<.05)
 			print("BOUNDARY PASS")
 			assert(game.drops.size()==30)
-			print("floors ",d.floors.size())
+			print("floors ",d.floors.size()," landmarks ",d.landmarks," doors ",d.doors.size())
 			assert(d.walkers.size()>=24 and d.landmarks.size()==3)
 			var residents := {}
 			for walker in d.walkers:
@@ -237,6 +228,35 @@ func run():
 		check_supplies(game,bot)
 		game.start_round()
 		assert(game.local.active=="knife" and game.drops.is_empty())
+		game.elapsed=1801
+		game.time_left=0
+		game._tick_rules(.016)
+		assert(game.phase=="active")
+		for id in ["ak47","m4a1","awp"]: assert(game._accept_primary(game.local,id,3))
+		key(game,KEY_1)
+		assert(game.local.active=="ak47")
+		key(game,KEY_2)
+		assert(game.local.active=="m4a1")
+		key(game,KEY_H)
+		assert(game.bag_panel.visible)
+		game._equip_bag_item(1,0)
+		assert(game.local.slots.primary2=="awp")
+		game._sell_bag_item(0)
+		assert(game.local.cash==floori(game.catalog.weapons.m4a1.price*.1))
+		key(game,KEY_H)
+		game.local.cash=10000
+		key(game,KEY_B)
+		assert(game.menu.screen=="shop" and game.menu.allowed)
+		game.menu.close()
+		assert(game.purchase("m4a1").contains("已购买"))
+		assert(game.local.cash==10000-game.catalog.weapons.m4a1.price)
+		while game.survival_bag.size()<20: assert(game._accept_primary(game.local,"m4a1",2))
+		assert(not game._accept_primary(game.local,"m4a1",2))
+		game.local.hp=980
+		game.survival.consume(game.local,"medkit")
+		assert(game.local.hp==1000)
+		game._damage(bot,game.player,5000,false)
+		assert(game.phase=="results" and game.menu.info.text.contains("第 6 名"))
 		print("SURVIVAL PASS ",arena)
 		game.return_lobby()
 		await process_frame
@@ -279,7 +299,7 @@ func check_supplies(game,bot):
 	var med = game.drops.filter(func(d): return d.get("kind")=="medkit")[0]
 	med.node.position = game.player.position+Vector3.UP*.3
 	f.hp = 30
-	assert(game._pickup(game.player) and f.hp==80)
+	assert(game._pickup(game.player) and f.hp==130)
 	var armor = game.drops.filter(func(d): return d.get("kind")=="armor")[0]
 	armor.node.position = bot.position+Vector3.UP*.3
 	assert(game._pickup(bot,true) and game.state_by_body[bot].armor==100)

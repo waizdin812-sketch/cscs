@@ -49,7 +49,14 @@ func _plant(p: Vector3) -> void:
 	_box(p+Vector3(0,-.65,11.65),Vector3(6.6,.32,2.3),3)
 
 
+var homes := []
+
+func add_house(p: Vector3, town: bool) -> void:
+	homes.append([p,1 if town else 0])
+
 func _ready() -> void:
+	for home in homes:
+		_build(home[0],home[1])
 	for entry in PLAN.data.roads:
 		_road(entry[1],entry[0]>0)
 	# Valley crossings and ramps to the two elevated north/south trunks.
@@ -384,7 +391,7 @@ func _door(p: Vector3) -> void:
 func use_door(camera: Camera3D) -> bool:
 	for door in doors:
 		var offset: Vector3 = door.position+Vector3(1,1.25,0)-camera.global_position
-		if offset.length()<3.2 and offset.normalized().dot(-camera.global_basis.z)>.58:
+		if offset.length()<3.2 and (offset.length()<1.6 or offset.normalized().dot(-camera.global_basis.z)>.1):
 			door.toggle()
 			return true
 	return false

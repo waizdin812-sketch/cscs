@@ -85,7 +85,6 @@ const MATERIALS = {
 func _ready() -> void:
 	var base_world := preload("res://assets/maps/winter/polder.glb").instantiate()
 	add_child(base_world)
-	add_child(district)
 	var shapes := {}
 	for mesh_node: MeshInstance3D in base_world.find_children("*","MeshInstance3D",true,false):
 		var plot := str(mesh_node.name)
@@ -104,6 +103,13 @@ func _ready() -> void:
 			replacement = "gate"
 		if replacement != "":
 			mesh_node.mesh = load("res://assets/maps/winter/architecture/%s.res"%replacement)
+			if replacement!="gate":
+				# Replace sealed decorative shells with usable buildings and real doorways.
+				var center := mesh_node.global_transform * mesh_node.mesh.get_aabb().get_center()
+				var foot := mesh_node.global_transform * Vector3(0,mesh_node.mesh.get_aabb().position.y,0)
+				district.add_house(Vector3(center.x,foot.y,center.z),replacement.begins_with("town"))
+				mesh_node.queue_free()
+				continue
 		if plot == "SolidIce":
 			mesh_node.queue_free()
 			continue
@@ -144,3 +150,5 @@ func _ready() -> void:
 			collider.shape = shapes[mesh]
 			mesh_node.add_child(body)
 			body.add_child(collider)
+
+	add_child(district)

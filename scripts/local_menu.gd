@@ -24,6 +24,7 @@ var start_cash := 800
 var friendly_fire := false
 var ct_players := 5
 var t_players := 5
+var survival_players := 30
 var objective_players: int:
 	get: return ct_players + t_players
 	set(value):
@@ -211,7 +212,7 @@ func lobby() -> void:
 		music_started = true
 	var arenas := []
 	for id in Arenas.MAPS:
-		if stage >= int(Arenas.MAPS[id].get("min_stage", 0)) and mode in Arenas.MAPS[id].modes and (stage >= 10 or id in ["cf_dust","de_dust2"]): arenas.append(id)
+		if stage >= int(Arenas.MAPS[id].get("min_stage", 0)) and mode in Arenas.MAPS[id].modes: arenas.append(id)
 	if not arena in arenas: arena = arenas[0]
 	screen = "lobby"
 	reset()
@@ -222,7 +223,7 @@ func lobby() -> void:
 	if stage >= 8: captions.infection = "生化Ⅲ"
 	for key in modes:
 		button(top, captions[key], select_mode.bind(key)).disabled = mode == key
-	for side in ["CT","T"]:
+	for side in ([] if mode=="survival" else ["CT","T"]):
 		button(top, side, select_team.bind(side)).disabled = team == side
 	var role_ids: Array = original_role_order.get(team, []).duplicate()
 	for id in catalog.roles:
@@ -232,18 +233,21 @@ func lobby() -> void:
 		if not catalog.roles.has(id):
 			continue
 		var entry: Dictionary = catalog.roles[id]
-		if entry.team == team:
+		if mode=="survival" or entry.team == team:
 			var choice := button(grid, entry.name, select_role.bind(id))
 			choice.set_meta("role_id", id)
 			choice.tooltip_text = id
 			choice.custom_minimum_size.x = 196
 	if stage >= 7:
 		match_options.show()
-		_option("局数", [3,5,10,20], round_limit, func(v): round_limit = v)
+		if mode!="survival": _option("局数", [3,5,10,20], round_limit, func(v): round_limit = v)
 		if mode != "survival": _option("初始资金", [800,3000,5000,8000,16000], start_cash, func(v): start_cash = v)
 		if mode in ["objective","survival"]:
-			_population(ct_players, func(v): ct_players = v, "CT人数")
-			_population(t_players, func(v): t_players = v, "T人数")
+			if mode == "survival":
+				_population(survival_players, func(v): survival_players = v, "生存人数")
+			else:
+				_population(ct_players, func(v): ct_players = v, "CT人数")
+				_population(t_players, func(v): t_players = v, "T人数")
 			if stage >= 13:
 				_option("Bot 难度", BOT_DIFFICULTIES.keys(), bot_difficulty, func(v): bot_difficulty = v)
 		if mode == "infection" and stage >= 8:
@@ -283,7 +287,8 @@ func lobby() -> void:
 	friendly.text = "友军伤害"
 	friendly.button_pressed = friendly_fire
 	friendly.toggled.connect(func(enabled): friendly_fire = enabled)
-	top.add_child(friendly)
+	if mode!="survival": top.add_child(friendly)
+	else: friendly.free()
 	button(footer, "开始比赛", func(): start_requested.emit(mode, selected_role))
 	button(footer, "退出游戏", func(): get_tree().quit())
 	volume_control()
@@ -293,8 +298,8 @@ func _population(current: int, select: Callable, label := "总人数") -> void:
 	caption.text = label
 	match_options.add_child(caption)
 	var count := SpinBox.new()
-	count.min_value = 2 if label == "总人数" else 1
-	count.max_value = 32
+	count.min_value = 2 if label in ["总人数","生存人数"] else 1
+	count.max_value = 150 if label == "生存人数" else 32
 	count.value = current
 	count.get_line_edit().select_all_on_focus = true
 	count.value_changed.connect(func(value): select.call(int(value)))
@@ -339,7 +344,7 @@ func select_role(id: String) -> void:
 			item.add_theme_color_override("font_color", Color("#ebcd84") if item.get_meta("role_id") == id else Color.WHITE)
 	if stage>=11 and detailed_hands and id=="lciay": preload("res://scripts/lciay_lod.gd").prepare()
 	var entry: Dictionary = catalog.roles[id]
-	info.text = "%s   ·   %s   ·   %s" % [entry.team, entry.name, id]
+	info.text = entry.name if mode=="survival" else "%s   ·   %s   ·   %s" % [entry.team, entry.name, id]
 	var path := str(entry.get("preview", ""))
 	preview.texture = load(path) if path != "" else null
 	load_role_model(entry)
@@ -396,7 +401,7 @@ func shop(state, can_buy: bool, message := "") -> void:
 	choices.item_selected.connect(func(i): category = categories[i]; shop(fighter, allowed))
 	for id in catalog.weapons:
 		var w: Dictionary = catalog.weapons[id]
-		if w.slot == "objective" or (id == "knife" and stage < 7) or w.team not in ["both", fighter.team] or (category != "" and category != w.category):
+		if w.slot == "objective" or (id == "knife" and stage < 7) or (mode!="survival" and w.team not in ["both", fighter.team]) or (mode=="survival" and (not w.buyable or w.slot not in ["primary","secondary","grenade"])) or (category != "" and category != w.category):
 			continue
 		var b := button(grid, "%s  $%d" % [w.name, w.price], func(): buy_requested.emit(id))
 		b.custom_minimum_size.x = 194
@@ -404,9 +409,12 @@ func shop(state, can_buy: bool, message := "") -> void:
 			preview.texture = load(w.preview) if w.get("preview","") != "" else null
 		b.mouse_entered.connect(show_preview)
 		b.focus_entered.connect(show_preview)
-		b.tooltip_text = fighter.purchase_error(id, allowed)
+		b.tooltip_text = ("" if allowed and fighter.cash>=w.price else "资金不足") if mode=="survival" else fighter.purchase_error(id, allowed)
 		b.disabled = b.tooltip_text != ""
 	info.text = message
+	if mode=="survival":
+		description.text="生存歼灭　随时购买"
+		return
 	if stage >= 7:
 		match_options.show()
 		button(match_options, "防弹衣与头盔  $1000", func(): buy_requested.emit("@helmet"))

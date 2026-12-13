@@ -25,6 +25,9 @@ var sun_energy := 0.0
 var ambient := 0.0
 var sky_energy := 0.0
 var world: Environment
+var drop_points: Array[Vector3] = []
+var respawn_rng := RandomNumberGenerator.new()
+var last_fight_scan := {}
 
 func begin(game) -> void:
 	district = game.get_node("OriginalMap").district if game.map_id == "winter" else null
@@ -83,6 +86,7 @@ func reset(game) -> void:
 		if not game.routes.transit_only.has(id) and graph.get_point_connections(id).size() >= 2:
 			spots.append(graph.get_point_position(id)+Vector3.UP*.08)
 	spots.shuffle()
+	respawn_rng.seed = game.rng.randi()
 	# One random candidate per cell prevents high-density road samples dominating the draw.
 	var cells := {}
 	for point in spots:
@@ -90,8 +94,14 @@ func reset(game) -> void:
 		if not cells.has(cell): cells[cell] = point
 	spawn_pool.assign(cells.values())
 	spawn_pool.shuffle()
+	drop_points.clear()
+	var drop_cells := {}
+	for point in spots:
+		var cell := Vector2i(floori(point.x/8),floori(point.z/8))
+		if not drop_cells.has(cell): drop_cells[cell]=point
+	drop_points.assign(drop_cells.values())
 	for b in game.state_by_body:
-		bot_scan[b] = game.rng.randf_range(10,24)
+		bot_scan[b] = 0.0
 		b.set_meta("wander_until",-1.0)
 		b.set_meta("loot_check",-1.0)
 		b.set_meta("next_resident_check",-1.0)
@@ -167,7 +177,15 @@ func _daylight(game, t: float) -> void:
 		var profile: Array = weather.PROFILES[weather.current]
 		ambient = profile[8]
 		sun_energy = profile[6]
-	var factor := lerpf(.12,1.0,.5+.5*cos(TAU*t/180.0))
+	var clock := fposmod(t,420.0)
+	var sun_height := 1.0
+	if clock >= 216.0 and clock < 240.0:
+		sun_height = 1.0-(clock-216.0)/24.0
+	elif clock >= 240.0 and clock < 396.0:
+		sun_height = 0.0
+	elif clock >= 396.0:
+		sun_height = (clock-396.0)/24.0
+	var factor := lerpf(.035,1.0,sun_height)
 	world.ambient_light_energy = ambient*factor
 	world.background_energy_multiplier = sky_energy*factor
 	game.get_node("Daylight").light_energy = sun_energy*factor
@@ -202,13 +220,18 @@ func _wave(game, expiry: float) -> void:
 			if _place(game,point+Vector3.UP*.15,kinds.back(),expiry,true):
 				kinds.pop_back()
 				indoor += 1
-	spots.shuffle()
-	for point in spots:
+	var round_points := drop_points.duplicate()
+	round_points.shuffle()
+	for point in round_points:
 		if kinds.is_empty(): break
 		if _place(game,point+Vector3.UP*.08,kinds.back(),expiry,false):
 			kinds.pop_back()
 
 func _place(game, point: Vector3, kind: String, expiry: float, indoor: bool) -> bool:
+	var ray := PhysicsRayQueryParameters3D.create(point+Vector3.UP*.55,point-Vector3.UP*1.2,1)
+	var hit: Dictionary = game.get_world_3d().direct_space_state.intersect_ray(ray)
+	if hit.is_empty() or hit.normal.y<.65 or not hit.collider is StaticBody3D: return false
+	point=hit.position+Vector3.UP*.1
 	for d in game.drops:
 		if d.node.position.distance_squared_to(point)<2.0: return false
 	for b in game.state_by_body:
@@ -229,7 +252,7 @@ func _place(game, point: Vector3, kind: String, expiry: float, indoor: bool) -> 
 
 func missing_ammo(f) -> Dictionary:
 	var amounts := {}
-	for slot in ["primary","secondary"]:
+	for slot in ["primary","primary2","secondary"]:
 		if not f.slots.has(slot): continue
 		var id: String = f.slots[slot]
 		var key: String = f.ammo_type(id)
@@ -240,14 +263,14 @@ func missing_ammo(f) -> Dictionary:
 
 func useful(f, kind: String) -> bool:
 	match kind:
-		"medkit": return f.hp < 100
+		"medkit": return f.hp < 1000
 		"armor": return f.armor < 100
 		"ammo": return not missing_ammo(f).is_empty()
 	return false
 
 func consume(f, kind: String) -> void:
 	match kind:
-		"medkit": f.hp = mini(100,f.hp+50)
+		"medkit": f.hp = mini(1000,f.hp+100)
 		"armor": f.armor = 100
 		"ammo": f.reserve.merge(missing_ammo(f),true)
 
@@ -263,7 +286,7 @@ func destination(game, body: CharacterBody3D, f) -> Vector3:
 		scan(game,body)
 		bot_scan[body] = game.elapsed+60
 	var target := tracked(game,body)
-	if target and scans[body].hunt:
+	if target and (body==game.player or scans[body].hunt):
 		if game.elapsed>=scans[body].get("refresh",-1.0):
 			scans[body].goal = target.position
 			scans[body].refresh = game.elapsed+.7
@@ -274,7 +297,7 @@ func destination(game, body: CharacterBody3D, f) -> Vector3:
 	body.set_meta("loot_check",game.elapsed+.35)
 	if game.phase == "active" and game._pickup(body,true):
 		var best := "knife"
-		for slot in ["primary","secondary"]:
+		for slot in ["primary","primary2","secondary"]:
 			var weapon: String = f.slots.get(slot,"")
 			if weapon != "" and (f.clips[weapon] > 0 or f.reserve.get(f.ammo_type(weapon),0)>0):
 				best = weapon
@@ -282,7 +305,7 @@ func destination(game, body: CharacterBody3D, f) -> Vector3:
 		if f.active != best:
 			f.equip(best)
 			game._bot_visual(body)
-	var nearest := 65.0*65.0
+	var nearest := INF
 	var goal := Vector3.INF
 	for item in game.drops:
 		var distance := body.position.distance_squared_to(item.node.position)
@@ -290,7 +313,8 @@ func destination(game, body: CharacterBody3D, f) -> Vector3:
 		var kind: String = item.get("kind","")
 		if LABEL.has(kind):
 			if not useful(f,kind): continue
-		elif f.slots.has(game.catalog.weapons[item.id].slot): continue
+		elif f.slots.has(game.catalog.weapons[item.id].slot):
+			if game.catalog.weapons[item.id].slot!="primary" or f.slots.has("primary2") or item.id in f.slots.values(): continue
 		if distance < nearest:
 			nearest = distance
 			goal = item.node.position
@@ -304,6 +328,15 @@ func destination(game, body: CharacterBody3D, f) -> Vector3:
 		body.set_meta("wander_until",game.elapsed+24)
 	body.set_meta("loot_point",goal)
 	return goal
+
+func landmarks() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	if is_instance_valid(district):
+		for title: String in district.landmarks:
+			result.append({"name":title,"position":district.landmarks[title]})
+		for area in [{"name":"荒原","position":Vector3(-480,0,-480)},{"name":"公路","position":Vector3(-180,0,-80)},{"name":"居民区","position":Vector3(-340,0,210)},{"name":"草地","position":Vector3(0,0,330)},{"name":"工厂","position":Vector3(360,0,-160)},{"name":"河岸","position":Vector3(-20,0,450)}]:
+			result.append(area)
+	return result
 
 func select_point(game, pixel: Vector2) -> void:
 	landing = Vector3.INF
