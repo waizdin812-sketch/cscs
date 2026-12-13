@@ -68,6 +68,7 @@ func build(parent: Node) -> void:
 		streets.append(curve)
 		for i in range(line.size()-1,-1,-1):
 			lanes.append(curve.get_point_position(i)*2-lanes[i])
+		# 车辆总数有上限，超出预算的路不再登记车队。
 		var count := mini(clampi(roundi(curve.get_baked_length()/58),2,22), MAX_VEHICLES - spawned)
 		if count > 0:
 			traffic.add_route(lanes,count,9+streets.size()%5,streets.size())
