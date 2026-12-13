@@ -42,9 +42,10 @@ func begin(game) -> void:
 	ambient = world.ambient_light_energy
 	sky_energy = world.background_energy_multiplier
 	light = SpotLight3D.new()
-	light.spot_range = 32
+	light.spot_range = 128
 	light.spot_angle = 24
-	light.light_energy = 8
+	light.light_energy = 10
+	light.spot_attenuation=1.15
 	light.shadow_enabled = true
 	game.camera.add_child(light)
 	for pool in equipment.values(): pool.clear()
@@ -200,16 +201,27 @@ func _daylight(game, t: float) -> void:
 		sun_energy = profile[6]
 	var clock := fposmod(t,420.0)
 	var sun_height := 1.0
-	if clock >= 216.0 and clock < 240.0:
-		sun_height = 1.0-(clock-216.0)/24.0
-	elif clock >= 240.0 and clock < 396.0:
-		sun_height = 0.0
-	elif clock >= 396.0:
-		sun_height = (clock-396.0)/24.0
-	var factor := lerpf(.004,1.0,sun_height)
+	var phase := fposmod(t,420.0)
+	# 傍晚时长取黑夜的 1/4：黑夜 150 秒，傍晚 37.5 秒。
+	if phase>=202.5 and phase<240.0:
+		sun_height=lerpf(1.0,.12,(phase-202.5)/37.5)
+	elif phase>=240.0 and phase<390.0:
+		var dark:=phase-240.0
+		if dark<37.5: sun_height=lerpf(.12,.06,dark/37.5)
+		elif dark<112.5: sun_height=.06
+		else: sun_height=lerpf(.06,.12,(dark-112.5)/37.5)
+	elif phase>=390.0:
+		sun_height=lerpf(.12,1.0,(phase-390.0)/30.0)
+	var dusk:=phase>=202.5 and phase<240.0 or phase>=390.0
+	# 打开地图平面图时始终按白天亮度渲染，昼夜和傍晚都不影响地图。
+	if game.map_open:
+		sun_height = 1.0
+		dusk = false
+	var factor := lerpf(.045,1.0,sun_height)
 	world.ambient_light_energy = ambient*factor
 	world.background_energy_multiplier = sky_energy*factor
 	game.get_node("Daylight").light_energy = sun_energy*factor
+	game.get_node("Daylight").light_color=Color("#f39a69") if dusk else Color.WHITE
 
 func tick(game) -> void:
 	_daylight(game,game.elapsed)

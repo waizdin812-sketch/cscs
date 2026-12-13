@@ -27,7 +27,7 @@ func _prop(id: String, origin: Vector3, scale3 := Vector3.ONE, yaw := 0.0, part 
 		for child in model.get_children():
 			parts[id].append([child.name,child.mesh,child.transform])
 		model.free()
-	var placement := Transform3D(Basis(Vector3.UP,yaw).scaled_local(scale3),origin)
+	var placement := Transform3D(Basis(Vector3.UP,yaw) * Basis.from_scale(scale3),origin)
 	for data in parts[id]:
 		if part!="" and data[0]!=part: continue
 		var tr: Transform3D = data[2]
@@ -146,7 +146,7 @@ func _material(id: int) -> StandardMaterial3D:
 func _box(p: Vector3, size: Vector3, id: int, solid := true, basis3 := Basis.IDENTITY, draw := true) -> void:
 	var key := Vector3i(floori(p.x/90),floori(p.z/90),id)
 	if draw and not groups.has(key): groups[key] = []
-	if draw: groups[key].append(Transform3D(basis3.scaled_local(size),p))
+	if draw: groups[key].append(Transform3D(basis3 * Basis.from_scale(size),p))
 	if not solid: return
 	var sector := Vector2i(key.x,key.y)
 	if not chunks.has(sector):

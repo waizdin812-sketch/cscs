@@ -9,8 +9,11 @@ func run():
 		var mesh = model.find_children("*","MeshInstance3D",true,false)[0]
 		var original = mesh.mesh
 		var parts = preload("res://scripts/detached_part.gd")
-		var part = parts.detach(model,model,Vector3.RIGHT)
-		assert(part and mesh.mesh != original)
+		for limb in ["head","left_arm","right_arm","left_leg","right_leg","waist"]:
+			var part = parts.detach(model,model,Vector3.RIGHT,limb)
+			print(path," ",limb," ",part!=null)
+			assert(part!=null)
+		assert(mesh.mesh != original)
 		parts.restore(model)
 		assert(mesh.mesh == original)
 		print("PART PASS ",path)

@@ -5,6 +5,12 @@ const RADAR := preload("res://assets/hud/radar640.png")
 const DIGIT_X := [0, 23, 47, 70, 95, 119, 144, 169, 192, 216]
 const GOLD := Color(1.0, 0.72, 0.22, 0.9)
 var map_texture: Texture2D
+var map_destination_direction := Vector2.ZERO
+var map_contacts: Array[Vector2]=[]
+var radar := Control.new()
+var map_font: Font
+const COMPASS_ORDER := ["N","E","S","W"]
+const COMPASS := {"N":"北","E":"东","S":"南","W":"西"}
 
 var ammo := 30
 var reserve := 90
@@ -40,6 +46,13 @@ func _ready() -> void:
 	var additive := CanvasItemMaterial.new()
 	additive.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	material = additive
+	# 雷达单独用普通混合，才能保持纯色底板，不被加色混合冲淡。
+	radar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	radar.draw.connect(_draw_radar)
+	add_child(radar)
+	radar.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if ResourceLoader.exists("res://assets/ui/InterfaceFont.tres"):
+		map_font = load("res://assets/ui/InterfaceFont.tres")
 
 
 func set_weapon_state(rounds: int, spare: int, rifle: bool, inside_zone: bool, remaining := -1, life := 100, protection := 0, funds := 800) -> void:
@@ -66,27 +79,45 @@ func add_contact(relative: Vector3, objective: bool) -> void:
 	var offset := Vector2(relative.x,relative.z).limit_length(42)
 	contacts.append({"pos":Vector2(RADAR.get_size())*0.5+offset, "height":relative.y,"objective":objective})
 
-func _draw() -> void:
+func _draw_radar() -> void:
 	if winter_map:
 		var rect := Rect2(12,12,528,352)
 		var center := rect.get_center()
-		draw_texture_rect(map_texture,rect,false)
-		draw_rect(rect,Color.BLACK,false,2.0)
-		for side in ["N","E","S","W"]:
-			var dir := Vector2.UP.rotated(PI*.5*["N","E","S","W"].find(side))
+		radar.draw_rect(rect,Color("#203a2c"))
+		if map_texture:
+			radar.draw_texture_rect(map_texture,rect,false)
+		radar.draw_rect(rect,Color.BLACK,false,2.0)
+		var font: Font = map_font if map_font != null else ThemeDB.fallback_font
+		for side in COMPASS_ORDER:
+			var dir := Vector2.UP.rotated(PI*.5*COMPASS_ORDER.find(side))
 			var pos := center+dir*(rect.size*.5-Vector2(20,20))
-			draw_circle(pos,16,Color.WHITE)
-			draw_string(ThemeDB.fallback_font,pos+Vector2(-8,8),side,HORIZONTAL_ALIGNMENT_LEFT,-1,21,Color.BLACK)
-		draw_circle(center,16,Color.WHITE)
+			radar.draw_string(font,pos+Vector2(-10,8),COMPASS[side],HORIZONTAL_ALIGNMENT_LEFT,-1,21,Color.WHITE)
 		var facing := Vector2(-sin(map_yaw),-cos(map_yaw))
-		draw_colored_polygon(PackedVector2Array([center+facing*11,center+facing.rotated(2.45)*9,center+facing.rotated(-2.45)*9]),Color.BLACK)
+		radar.draw_colored_polygon(PackedVector2Array([center+facing*18,center+facing.rotated(2.45)*14,center+facing.rotated(-2.45)*14]),Color.WHITE)
+		for contact in map_contacts: radar.draw_circle(center+contact,5,Color("#de544b"))
+		if map_destination_direction.length_squared()>.1:
+			var direction:=map_destination_direction.normalized()
+			var edge:=center+direction*minf(230/maxf(absf(direction.x),.001),142/maxf(absf(direction.y),.001))
+			radar.draw_colored_polygon(PackedVector2Array([edge+direction*16,edge+direction.rotated(2.45)*12,edge+direction.rotated(-2.45)*12]),Color.WHITE)
 		if map_destination.is_finite():
 			var offset := Vector2(map_destination.x-map_player.x,map_destination.z-map_player.z)
 			if offset.length()>1:
 				var direction := offset.normalized()
 				var edge := center+direction*minf(232/maxf(absf(direction.x),.001),144/maxf(absf(direction.y),.001))
-				draw_circle(edge,15,Color.WHITE)
-				draw_colored_polygon(PackedVector2Array([edge+direction*12,edge+direction.rotated(2.45)*8,edge+direction.rotated(-2.45)*8]),Color.BLACK)
+				radar.draw_colored_polygon(PackedVector2Array([edge+direction*16,edge+direction.rotated(2.45)*12,edge+direction.rotated(-2.45)*12]),Color.WHITE)
+		return
+	radar.draw_texture(RADAR, Vector2.ZERO, Color(1, 1, 1, 0.28))
+	for contact in contacts:
+		var pos: Vector2 = contact.pos
+		var color := Color.ORANGE if contact.objective else Color.SKY_BLUE
+		radar.draw_circle(pos,2.5,color)
+		if absf(contact.height)>2.5:
+			var sign_y := -signf(contact.height)
+			radar.draw_line(pos+Vector2(-3,0),pos+Vector2(0,sign_y*5),color,1.5)
+			radar.draw_line(pos+Vector2(3,0),pos+Vector2(0,sign_y*5),color,1.5)
+
+func _draw() -> void:
+	radar.queue_redraw()
 	if damage_time > 0:
 		var center := size * 0.5
 		var radius := minf(size.x, size.y) * 0.19
@@ -94,15 +125,6 @@ func _draw() -> void:
 		var alpha := minf(0.85, damage_time * 2.4)
 		draw_arc(center, radius, angle - 0.36, angle + 0.36, 24, Color(0.94, 0.05, 0.025, alpha), 5, true)
 		draw_arc(center, radius + 6, angle - 0.42, angle + 0.42, 24, Color(0.65, 0.02, 0.01, alpha * 0.34), 3, true)
-	if not winter_map: draw_texture(RADAR, Vector2.ZERO, Color(1, 1, 1, 0.28))
-	for contact in contacts:
-		var pos: Vector2 = contact.pos
-		var color := Color.ORANGE if contact.objective else Color.SKY_BLUE
-		draw_circle(pos,2.5,color)
-		if absf(contact.height)>2.5:
-			var sign_y := -signf(contact.height)
-			draw_line(pos+Vector2(-3,0),pos+Vector2(0,sign_y*5),color,1.5)
-			draw_line(pos+Vector2(3,0),pos+Vector2(0,sign_y*5),color,1.5)
 	var baseline := size.y - 34
 	draw_texture_rect_region(SHEET, Rect2(10, baseline, 24, 24), Rect2(48, 25, 24, 24), GOLD)
 	_number(health, Vector2(41, baseline))

@@ -84,9 +84,16 @@ var scoreboard := PanelContainer.new()
 var scoreboard_title := Label.new()
 var scoreboard_grid := GridContainer.new()
 var map_camera: Camera3D
+var map_surface: MeshInstance3D
+var map_overlay: Node3D
+var mini_overlay: Node3D
+var mini_terrain := Node3D.new()
+var mini_terrain_ready := false
+var map_material: StandardMaterial3D
 var mini_view := SubViewport.new()
 var mini_camera := Camera3D.new()
 var mini_refresh := 0
+var map_refresh := 0
 var map_open := false
 var map_press := Vector2.INF
 var map_hint := Label.new()
@@ -234,18 +241,44 @@ func _ready() -> void:
 	map_camera.size = 120.0
 	map_camera.near = 0.5
 	map_camera.far = 900.0
-	map_camera.cull_mask = 3
+	map_camera.cull_mask = 16
 	map_camera.rotation.x = -PI * 0.5
 	add_child(map_camera)
+	map_surface=MeshInstance3D.new()
+	map_surface.mesh=PlaneMesh.new()
+	map_surface.position=Vector3(0,-.2,0)
+	map_surface.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	map_material=StandardMaterial3D.new()
+	map_material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	map_material.albedo_color=Color("#243e31")
+	map_surface.material_override=map_material
+	map_surface.layers=16
+	map_camera.add_child(map_surface)
+	map_overlay=Node3D.new()
+	map_overlay.position=Vector3(0,0,0)
+	map_camera.add_child(map_overlay)
 	mini_view.size=Vector2i(528,352)
+	mini_view.transparent_bg=true
 	mini_view.render_target_update_mode=SubViewport.UPDATE_DISABLED
 	add_child(mini_view)
 	mini_camera.projection=Camera3D.PROJECTION_ORTHOGONAL
 	mini_camera.rotation.x=-PI*.5
 	mini_camera.size=176
 	mini_camera.far=900
-	mini_camera.cull_mask=3
+	mini_camera.cull_mask=16
 	mini_view.add_child(mini_camera)
+	var mini_surface:=MeshInstance3D.new()
+	mini_surface.mesh=PlaneMesh.new()
+	mini_surface.layers=16
+	var mini_material:=StandardMaterial3D.new()
+	mini_material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	mini_material.albedo_color=Color("#243e31")
+	mini_surface.material_override=mini_material
+	mini_surface.visible=false
+	mini_camera.add_child(mini_surface)
+	mini_overlay=Node3D.new()
+	mini_camera.add_child(mini_overlay)
+	mini_camera.add_child(mini_terrain)
 	hud.map_texture=mini_view.get_texture()
 	menu.catalog = catalog
 	add_child(menu)
@@ -261,6 +294,8 @@ func _read_arena() -> void:
 	spawns = {"T": [], "CT": []}
 	sites.clear()
 	site_targets.clear()
+	mini_terrain_ready = false
+	for child in mini_terrain.get_children(): child.queue_free()
 	routes = load("res://scripts/map_routes.gd").new(map_asset("_outdoor.json" if map_id == "foundry" else "_routes.json"))
 	for e in JSON.parse_string(FileAccess.get_file_as_string(map_asset("_entities.json"))):
 		if e.classname == "ambient_generic" and e.get("message","") == "ambience/cricket.wav":
@@ -1183,12 +1218,18 @@ func _overlay_input(event: InputEvent) -> bool:
 			return true
 	if map_open and event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
 		map_camera.position -= Vector3(event.relative.x,0,event.relative.y) * map_camera.size / marks.size.y
+		if map_open and map_id=="winter":
+			map_surface.global_position=Vector3(map_camera.position.x,-14,map_camera.position.z)
+			map_overlay.position=Vector3(map_camera.position.x,-13,map_camera.position.z)
+			_draw_abstract_map()
 		return true
 	if map_open and event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			map_camera.size = maxf(20.0, map_camera.size * 0.85)
+			if map_open and map_id=="winter": _draw_abstract_map()
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			map_camera.size = minf(1200.0, map_camera.size / 0.85)
+			if map_open and map_id=="winter": _draw_abstract_map()
 		else:
 			return false
 		return true
@@ -1205,14 +1246,25 @@ func _set_map_view(open: bool) -> void:
 		for actor in state_by_body:
 			if actor!=player and state_by_body[actor].hp>0:
 				actor.visible = not open and (elapsed>4 or actor.position.distance_squared_to(player.position)<144)
-	marks.visible = open
+	marks.visible = open and not (mode=="survival" and map_id=="winter")
 	hud.queue_redraw()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if open else Input.MOUSE_MODE_CAPTURED
 	map_hint.visible = open
 	if open:
 		map_camera.size = 1200.0
-		map_camera.global_position = Vector3(0,620,0) if map_id=="winter" else player.global_position + Vector3.UP * 620.0
+		if map_surface:
+			map_surface.visible=open
+		if map_overlay:
+			map_overlay.visible=open
+		map_camera.global_position = Vector3(player.position.x,620,player.position.z) if mode=="survival" else player.global_position + Vector3.UP * 620.0
+		if map_id=="winter":
+			map_camera.position.y=0
+			map_camera.size=1200
+		if mode=="survival" and map_id=="winter":
+			map_surface.global_position=Vector3(map_camera.position.x,-14,map_camera.position.z)
+			_draw_abstract_map()
 		map_camera.current = true
+		if mode=="survival" and map_id=="winter": _draw_abstract_map()
 	else:
 		_set_camera_mode(third_person_mode)
 
@@ -1271,6 +1323,114 @@ func _map_markers() -> void:
 			marks.draw_rect(box,Color("#ffdf91") if caption=="立交入口" else Color.WHITE)
 			marks.draw_rect(box,Color.BLACK,false,1)
 			marks.draw_string(font,box.position+Vector2(6,19),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,17,Color.BLACK)
+
+func _draw_abstract_map() -> void:
+	if not is_instance_valid(map_overlay): return
+	for child in map_overlay.get_children(): child.queue_free()
+	_build_abstract_terrain(map_overlay)
+	var tracked:=survival.tracked(self,player)
+	for actor in state_by_body:
+		var f: Fighter=state_by_body[actor]
+		if f.hp<=0 or (actor!=player and actor!=tracked): continue
+		var marker:=MeshInstance3D.new()
+		var shape:=CylinderMesh.new()
+		shape.top_radius=0
+		shape.bottom_radius=8 if actor==player else 5
+		shape.height=.8
+		marker.mesh=shape
+		marker.position=Vector3(actor.position.x,1,actor.position.z)
+		marker.rotation.x=PI*.5
+		var mat:=StandardMaterial3D.new()
+		mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color=Color.WHITE if actor==player else Color("#d8493e")
+		marker.material_override=mat
+		marker.layers=16
+		map_overlay.add_child(marker)
+		if actor==player:
+			var arrow:=MeshInstance3D.new()
+			var wedge:=PrismMesh.new()
+			wedge.size=Vector3(7,.4,15)
+			arrow.mesh=wedge
+			arrow.position=Vector3(actor.position.x,2,actor.position.z)
+			arrow.rotation.y=actor.rotation.y
+			var white:=StandardMaterial3D.new()
+			white.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+			white.albedo_color=Color.WHITE
+			arrow.material_override=white
+			arrow.layers=16
+			map_overlay.add_child(arrow)
+	for item in drops:
+		if item.node.global_position.distance_squared_to(player.global_position)>40000: continue
+		var dot:=MeshInstance3D.new()
+		var shape:=SphereMesh.new()
+		shape.radius=3
+		shape.height=.7
+		dot.mesh=shape
+		dot.position=Vector3(item.node.position.x,2,item.node.position.z)
+		var mat:=StandardMaterial3D.new()
+		mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color=Color("#e9dda0")
+		dot.material_override=mat
+		dot.layers=16
+		map_overlay.add_child(dot)
+
+# 抽象地形（道路、水面、陆地、建筑）全部用不受光照影响的材质，昼夜亮度一致。
+func _build_abstract_terrain(parent: Node3D) -> void:
+	var district = survival.district
+	var roads: Array = district.PLAN.data.roads if is_instance_valid(district) else []
+	for row in roads:
+		var line: Array=row[1]
+		var curve:=Curve3D.new()
+		for p in line:
+			curve.add_point(Vector3(p[0],0,p[2]))
+		var strip:=Path3D.new()
+		strip.curve=curve
+		var mesh:=MeshInstance3D.new()
+		var ribbon:=RibbonTrailMesh.new()
+		ribbon.size=2.2 if int(row[0])==0 else 4.0
+		ribbon.sections=2
+		ribbon.section_length=12
+		ribbon.material=StandardMaterial3D.new()
+		ribbon.material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+		ribbon.material.albedo_color=Color("#556d58") if int(row[0])==0 else Color("#80906e")
+		mesh.mesh=ribbon
+		mesh.layers=16
+		strip.add_child(mesh)
+		parent.add_child(strip)
+	var water:=MeshInstance3D.new()
+	var plane:=PlaneMesh.new()
+	plane.size=Vector2(1100,1100)
+	water.mesh=plane
+	var water_mat:=StandardMaterial3D.new()
+	water_mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	water_mat.albedo_color=Color("#304a42")
+	water.material_override=water_mat
+	water.layers=16
+	parent.add_child(water)
+	var terrain:=MeshInstance3D.new()
+	var land:=PlaneMesh.new()
+	land.size=Vector2(1060,1060)
+	terrain.mesh=land
+	terrain.position.y=-.1
+	var land_mat:=StandardMaterial3D.new()
+	land_mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	land_mat.albedo_color=Color("#304d38")
+	terrain.material_override=land_mat
+	terrain.layers=16
+	parent.add_child(terrain)
+	if not is_instance_valid(district): return
+	for p in district.landmarks.values():
+		var building:=MeshInstance3D.new()
+		var box:=BoxMesh.new()
+		box.size=Vector3(22,.45,22)
+		building.mesh=box
+		building.position=Vector3(p.x,.15,p.z)
+		building.layers=16
+		var bm:=StandardMaterial3D.new()
+		bm.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+		bm.albedo_color=Color("#77816a")
+		building.material_override=bm
+		parent.add_child(building)
 
 func _fill_scoreboard() -> void:
 	board_refresh = Time.get_ticks_msec()+350
@@ -1738,6 +1898,7 @@ const HIT_BONES := {
 }
 
 func _bone_hit_group(victim: CharacterBody3D, from: Vector3, to: Vector3) -> String:
+	victim.set_meta("hit_bone","")
 	var model: Node3D = role_character if victim == player else (victim.get("model") as Node3D)
 	if not is_instance_valid(model):
 		return ""
@@ -1746,6 +1907,26 @@ func _bone_hit_group(victim: CharacterBody3D, from: Vector3, to: Vector3) -> Str
 		return ""
 	var best := INF
 	var group := ""
+	# Follow the animated limb segments between joints, including hands and feet.
+	if mode in ["objective","survival"]:
+		var first := INF
+		for side in ["L","R"]:
+			for chain in [["UpperArm","Forearm","Hand"],["Thigh","Calf","Foot"]]:
+				for i in 2:
+					var name_a := "Bip01 %s %s" % [side,chain[i]]
+					var a := skeleton.find_bone(name_a)
+					var b := skeleton.find_bone("Bip01 %s %s" % [side,chain[i+1]])
+					if a<0 or b<0: continue
+					var start := skeleton.global_transform*skeleton.get_bone_global_pose(a).origin
+					var end := skeleton.global_transform*skeleton.get_bone_global_pose(b).origin
+					var pair := Geometry3D.get_closest_points_between_segments(from,to,start,end)
+					var radius := .085 if chain[0]=="UpperArm" else .11
+					var depth := pair[0].distance_squared_to(from)
+					if pair[0].distance_squared_to(pair[1])<=radius*radius and depth<first:
+						first=depth
+						group="chest" if chain[0]=="UpperArm" else "legs"
+						victim.set_meta("hit_bone",name_a)
+		if group!="": return group
 	for key: String in HIT_BONES:
 		for entry: Array in HIT_BONES[key]:
 			var index := skeleton.find_bone(str(entry[0]))
@@ -1894,7 +2075,7 @@ func _shoot(body: CharacterBody3D, direction: Vector3, secondary := false) -> bo
 					var blocked: bool = not melee and state_by_body[hit.collider].shield_up and direction.dot(-hit.collider.global_basis.z) < -0.35
 					if not blocked:
 						if bio.enabled() and victim.infected and not melee: bio.knockback(hit.collider,aim,w)
-						if firearm and mode=="survival": _survival_dismember(hit.collider,victim,hit_group if hit_group!="" else bone_group,hit.position,aim)
+						if firearm and mode in ["survival","objective"]: _dismember(hit.collider,victim,hit_group if hit_group!="" else bone_group,hit.position,aim)
 						_damage(body,hit.collider,maxi(1,roundi(base_damage * multiplier)),headshot,hit.position,aim,hit_group)
 						if melee: _play_sound(body,w.sounds.get("stab" if secondary and w.slot == "melee" else "hit",""))
 				if body == player: _crosshair_feedback()
@@ -2203,14 +2384,17 @@ func _damage(attacker: CharacterBody3D, victim: CharacterBody3D, amount: int, he
 	if mode == "survival" and victim == player:
 		finish_round("ffa","你已阵亡")
 
-func _survival_dismember(victim: CharacterBody3D, fighter: Fighter, group: String, point: Vector3, direction: Vector3) -> void:
+func _dismember(victim: CharacterBody3D, fighter: Fighter, group: String, point: Vector3, direction: Vector3) -> void:
 	if fighter.infected or group not in ["head","chest","stomach","legs"]: return
-	if group=="head" and rng.randf()>=.5: return
+	if group=="head" and (mode=="objective" or rng.randf()>=.5): return
 	var candidate := "head" if group=="head" else ("waist" if group=="stomach" else "")
 	if group in ["chest","legs"]:
 		var bone: String=victim.get_meta("hit_bone","")
 		if group=="chest" and not bone.to_lower().contains("arm"): return
-		var side := "left" if bone.contains(" L ") else "right"
+		var left := bone.contains(" L ")
+		if bone=="":
+			left=victim.to_local(point).x>0
+		var side := "left" if left else "right"
 		candidate=side+("_arm" if group=="chest" else "_leg")
 	if candidate=="": return
 	var model: Node3D=role_character if victim==player else victim.model
@@ -2234,7 +2418,8 @@ func _trace_corpses(origin: Vector3, end: Vector3, direction: Vector3) -> void:
 		if not skeleton: continue
 		var best := INF
 		var contact := Vector3.INF
-		for bone in ["Pelvis","Spine","Spine1","Head","L Thigh","R Thigh","L Calf","R Calf","L Foot","R Foot","L Forearm","R Forearm"]:
+		var struck := ""
+		for bone in ["Pelvis","Spine","Spine1","Head","L UpperArm","R UpperArm","L Thigh","R Thigh","L Calf","R Calf","L Foot","R Foot","L Forearm","R Forearm"]:
 			var index := skeleton.find_bone("Bip01 "+bone)
 			if index < 0: continue
 			var center := skeleton.global_transform * skeleton.get_bone_global_pose(index).origin
@@ -2243,6 +2428,10 @@ func _trace_corpses(origin: Vector3, end: Vector3, direction: Vector3) -> void:
 			if point.distance_to(center) <= radius and origin.distance_to(point) < best:
 				best = origin.distance_to(point)
 				contact = point
+				struck = bone
+		if mode in ["objective","survival"] and struck.contains(" "):
+			body.set_meta("hit_bone","Bip01 "+struck)
+			_dismember(body,state_by_body[body],"chest" if struck.to_lower().contains("arm") else "legs",contact,direction)
 		_spray(contact,direction)
 
 func _spray(point: Vector3, direction: Vector3) -> void:
@@ -2655,6 +2844,10 @@ func _tick_bots(delta: float) -> void:
 	for body in state_by_body:
 		if body == player: continue
 		var f: Fighter = state_by_body[body]
+		if mode=="survival" and body.has_method("set"):
+			var night := fposmod(elapsed,420.0)>=240.0 and fposmod(elapsed,420.0)<390.0
+			body.night_sight_range=20.0 if night else 72.0
+			body.combat_range=14.0 if night else 72.0
 		if f.hp <= 0 or f.frozen_time > 0: continue
 		if mode=="survival":
 			if elapsed>=float(body.get_meta("progress_at",0.0)):
@@ -3116,9 +3309,43 @@ func _update_hud() -> void:
 	hud.set_weapon_state(viewed.clips[viewed.active],viewed.spare(),viewed.definition().slot not in ["melee","grenade"],
 		local.hp > 0 and _can_buy(player),ceili(seconds),viewed.hp,viewed.armor,viewed.cash)
 	hud.winter_map=mode=="survival" and not map_open and phase=="active" and local.hp>0
+	if hud.winter_map and not mini_terrain_ready and is_instance_valid(survival.district):
+		_build_abstract_terrain(mini_terrain)
+		mini_terrain_ready = true
 	if hud.winter_map and Time.get_ticks_msec()>=mini_refresh:
 		mini_refresh=Time.get_ticks_msec()+200
 		mini_camera.position=player.position+Vector3.UP*620
+		if map_id=="winter":
+			for child in mini_overlay.get_children(): child.queue_free()
+			for item in drops:
+				if item.node.global_position.distance_squared_to(player.global_position)>40000: continue
+				var dot:=MeshInstance3D.new()
+				var mesh:=SphereMesh.new()
+				mesh.radius=2.0
+				mesh.height=.4
+				dot.mesh=mesh
+				dot.position=Vector3(item.node.position.x,0,item.node.position.z)
+				dot.layers=16
+				var material:=StandardMaterial3D.new()
+				material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+				material.albedo_color=Color.WHITE
+				dot.material_override=material
+				mini_overlay.add_child(dot)
+			for actor in state_by_body:
+				if actor==player or not survival.tracked(self,player)==actor: continue
+				if state_by_body[actor].hp<=0: continue
+				var dot:=MeshInstance3D.new()
+				var mesh:=SphereMesh.new()
+				mesh.radius=4
+				mesh.height=.7
+				dot.mesh=mesh
+				dot.position=Vector3(actor.position.x,0,actor.position.z)
+				dot.layers=16
+				var material:=StandardMaterial3D.new()
+				material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+				material.albedo_color=Color("#c63c36")
+				dot.material_override=material
+				mini_overlay.add_child(dot)
 		mini_view.render_target_update_mode=SubViewport.UPDATE_ONCE
 	hud.map_player=player.global_position
 	hud.map_yaw=player.rotation.y
@@ -3149,6 +3376,9 @@ func _update_hud() -> void:
 		_set_map_view(false)
 	if map_open:
 		marks.queue_redraw()
+		if mode=="survival" and map_id=="winter" and Time.get_ticks_msec()>=map_refresh:
+			map_refresh=Time.get_ticks_msec()+500
+			_draw_abstract_map()
 		map_hint.text = "左键拖动　滚轮缩放　[M] 关闭"
 		if mode=="survival" and phase=="active":
 			var wait := ceili(survival.blink_at-elapsed)

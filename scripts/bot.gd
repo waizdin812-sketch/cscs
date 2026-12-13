@@ -5,6 +5,8 @@ const HeldModel = preload("res://scripts/held_model.gd")
 const EYE := 1.35
 const MELEE_RANGE := 1.45
 const SIGHT_RANGE := 72.0
+var night_sight_range := SIGHT_RANGE
+var combat_range := SIGHT_RANGE
 const REACTION := 0.4 # BotProfile.db, Template Normal.
 const MEMORY := 3.0
 
@@ -160,7 +162,7 @@ func has_sight(target: CharacterBody3D) -> bool:
 func point_visible(point: Vector3, target: CharacterBody3D = null) -> bool:
 	var eye := global_position + Vector3.UP * EYE
 	var offset := point - eye
-	if offset.length_squared() > SIGHT_RANGE * SIGHT_RANGE:
+	if offset.length_squared() > night_sight_range * night_sight_range:
 		return false
 	var horizontal := Vector3(offset.x, 0, offset.z)
 	if horizontal.length_squared() > 0.0001 and (-global_basis.z).dot(horizontal.normalized()) < cos(PI/4):
@@ -276,7 +278,7 @@ func tick(delta: float, target: CharacterBody3D, destination: Vector3, melee: bo
 		_memory_time = MEMORY
 		_seen_time += delta
 		var distance := global_position.distance_to(last_seen)
-		var in_range := distance <= (MELEE_RANGE if melee else (18.0 if easy else SIGHT_RANGE))
+		var in_range := distance <= (MELEE_RANGE if melee else (18.0 if easy else combat_range))
 		aim_timer -= delta
 		if not melee and aim_timer <= 0:
 			var skill := clampf(float(profile.get("skill", 60)) * .01,0,1)

@@ -30,6 +30,14 @@ if not exist "%TEMPLATE_DIR%\windows_release_x86_64.exe" (
 )
 
 if not exist "build\windows-x64" mkdir "build\windows-x64"
+echo 正在导入资源并检查雪原城区...
+"%GODOT_CMD%" --headless --path "%CD%" --import
+if errorlevel 1 goto :fail
+"%GODOT_CMD%" --headless --path "%CD%" --script res://tests/winter_build.gd
+if errorlevel 1 (
+    echo [错误] 雪原城区生成失败，已停止导出。请检查上方脚本及资源错误。
+    goto :fail
+)
 echo 正在导出 Windows x64 版本，请稍候...
 "%GODOT_CMD%" --headless --path "%CD%" --export-release "Windows Desktop" "build/windows-x64/CSCS.exe"
 if errorlevel 1 (
