@@ -715,7 +715,7 @@ func auxiliary() -> void:
 	check(game.local.helmet and game.local.armor==100 and game.local.shield and game.local.night_vision and game.local.cash==11550,"aux equipment debited")
 	tap_key(KEY_B)
 	await active()
-	tap_key(KEY_N)
+	tap_key(KEY_J)
 	await frames(1)
 	check(game.night_filter.visible,"night filter")
 	click_right()

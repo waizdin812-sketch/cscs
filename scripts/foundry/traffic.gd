@@ -12,6 +12,7 @@ func set_running(value: bool) -> void:
 
 func add_route(points: PackedVector3Array, count: int, speed: float, seed_offset: int) -> void:
 	var path := Curve3D.new()
+	path.up_vector_enabled = false
 	path.bake_interval = .65
 	for index in points.size():
 		var prev := points[posmod(index-1,points.size())]

@@ -20,6 +20,7 @@ const OPEN_POSITIONS := [
 var doors: Array[Door] = []
 var roof_areas: Array[AABB] = []
 var weather_meshes: Array[MeshInstance3D] = []
+var floors: Array[Vector3] = []
 var buildings: Array[Node3D] = []
 var _materials := {}
 var _groups := {}
@@ -247,6 +248,10 @@ func _build_apartment(origin: Vector3, style: int) -> void:
 	house.position = origin
 	add_child(house)
 	buildings.append(house)
+	house.set_meta("storeys",levels)
+	house.set_meta("stair_x",(-width-3.45)*.5)
+	for level in levels:
+		floors.append(origin+Vector3(0,level*STOREY+(.09 if level==0 else 0),0))
 	roof_areas.append(AABB(origin - Vector3(width+.3,0,depth+.3), Vector3(2*width+.6, levels*STOREY, 2*depth+.6)))
 	_begin(house)
 	_box(floor_mat, Vector3(0,.045,0), Vector3(width*2,.09,depth*2), true)

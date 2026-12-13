@@ -9,7 +9,7 @@ var panel := PanelContainer.new()
 var title := Label.new()
 var description := Label.new()
 var footer := HBoxContainer.new()
-var top := HBoxContainer.new()
+var top := HFlowContainer.new()
 var grid := GridContainer.new()
 var info := Label.new()
 var stage := 5
@@ -36,7 +36,7 @@ const BOT_DIFFICULTIES := {"简单":"EASY", "普通":"NORMAL", "困难":"HARD", 
 var bot_difficulty := "普通"
 var infection_players := 8
 var custom_identity := ""
-var match_options := HBoxContainer.new()
+var match_options := HFlowContainer.new()
 var modes := ["objective","infection"]
 var mode := "objective"
 var team := "CT"
@@ -107,7 +107,14 @@ func _ready() -> void:
 	for side in ["left", "right", "top", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, 20)
 	var box := VBoxContainer.new()
-	margin.add_child(box)
+	var layout := HBoxContainer.new()
+	margin.add_child(layout)
+	layout.add_child(box)
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.size_flags_stretch_ratio = 2.0
+	model_frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row_layout_resize()
+	get_viewport().size_changed.connect(row_layout_resize)
 	box.add_theme_constant_override("separation", 9)
 	title.add_theme_font_size_override("font_size", 26)
 	title.modulate = Color("#ebcd84")
@@ -128,7 +135,10 @@ func _ready() -> void:
 	preview.custom_minimum_size = Vector2(210, 218)
 	preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	row.add_child(model_frame)
+	layout.add_child(model_frame)
+	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	model_frame.add_child(model_view)
 	model_view.custom_minimum_size = Vector2(210, 218)
 	model_view.stretch = true
@@ -151,13 +161,16 @@ func _ready() -> void:
 	model_light.light_energy = 1.1
 	model_viewport.add_child(model_light)
 	var model_camera := Camera3D.new()
-	model_camera.position = Vector3(0.0, 1.0, 3.4)
+	model_camera.position = Vector3(0.0, 0.84, 3.6)
 	model_camera.fov = 32.0
 	model_viewport.add_child(model_camera)
 	model_viewport.add_child(model_pivot)
-	panel.custom_minimum_size = Vector2(900, 420)
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(info)
 	box.add_child(footer)
+
+func row_layout_resize() -> void:
+	panel.custom_minimum_size = (get_viewport().get_visible_rect().size - Vector2(24,24)).min(Vector2(1800,840))
 
 func button(parent: Container, caption: String, callback: Callable) -> Button:
 	var b := Button.new()
@@ -204,7 +217,7 @@ func lobby() -> void:
 	reset()
 	title.text = "本地游戏   /   " + arena
 	description.text = "选择比赛和角色"
-	var captions := {"objective":"爆破", "infection":"生化 · 4 人"}
+	var captions := {"survival":"生存歼灭", "objective":"爆破", "infection":"生化 · 4 人"}
 	if stage >= 7: captions.objective = "爆破"
 	if stage >= 8: captions.infection = "生化Ⅲ"
 	for key in modes:
@@ -227,8 +240,8 @@ func lobby() -> void:
 	if stage >= 7:
 		match_options.show()
 		_option("局数", [3,5,10,20], round_limit, func(v): round_limit = v)
-		_option("初始资金", [800,3000,5000,8000,16000], start_cash, func(v): start_cash = v)
-		if mode == "objective":
+		if mode != "survival": _option("初始资金", [800,3000,5000,8000,16000], start_cash, func(v): start_cash = v)
+		if mode in ["objective","survival"]:
 			_population(ct_players, func(v): ct_players = v, "CT人数")
 			_population(t_players, func(v): t_players = v, "T人数")
 			if stage >= 13:
@@ -293,7 +306,7 @@ func _option(label: String, values: Array, current: Variant, select: Callable) -
 	match_options.add_child(caption)
 	var options := OptionButton.new()
 	match_options.add_child(options)
-	for value in values: options.add_item("荷兰郊区 · 冬" if str(value) == "winter" else str(value))
+	for value in values: options.add_item("北欧雪原 · 冬" if str(value) == "winter" else ("铸造街区" if str(value) == "foundry" else str(value)))
 	options.select(values.find(current))
 	options.item_selected.connect(func(index): select.call(values[index]))
 
@@ -348,6 +361,7 @@ func load_role_model(entry: Dictionary) -> void:
 	model.rotation.y = -PI * 0.5
 	model.position.y = 36.0 * 0.0254
 	model_pivot.add_child(model)
+	preload("res://scripts/studio_pose.gd").male_pose(model,path.get_file().get_basename())
 	var players := model.find_children("*", "AnimationPlayer", true, false)
 	if not players.is_empty():
 		var animation := players[0] as AnimationPlayer
@@ -413,7 +427,7 @@ func pause_menu() -> void:
 	title.text = "比赛暂停"
 	description.text = "WASD 移动　1 至 5 切换装备　B 购买　R 换弹"
 	info.text = "G 丢弃武器　E 拾取或执行任务　右键使用武器副功能"
-	if stage >= 7: info.text += "　N 夜视"
+	if stage >= 7: info.text += "　J 夜视　N 队友视角"
 	if mode == "infection" and stage >= 8: info.text += "　F 感染技能"
 	button(footer, "继续比赛", func(): resume_requested.emit())
 	button(footer, "返回本地游戏", func(): lobby_requested.emit())

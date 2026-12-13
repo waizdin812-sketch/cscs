@@ -2,11 +2,12 @@ extends "res://scripts/main.gd"
 
 const CHARACTERS := preload("res://assets/catalog/characters/character_models.gd")
 const Poses = preload("res://scripts/studio_pose.gd")
+const Parts = preload("res://scripts/detached_part.gd")
 const CUES = {"CT":preload("res://assets/sounds/ctwin.res"),"T":preload("res://assets/sounds/terwin.res")}
 const DETONATION = preload("res://assets/catalog/sounds/weapons/c4_explode1.wav")
 const Fighter = preload("res://scripts/fighter.gd")
 const Menu = preload("res://scripts/local_menu.gd")
-const MODE_NAMES := {"objective": "爆破", "infection": "生化"}
+const MODE_NAMES := {"survival":"生存歼灭", "objective": "爆破", "infection": "生化"}
 const FREEZE_SECONDS := 6.0
 const ROUND_SECONDS := 300.0
 const BUY_SECONDS := 90.0
@@ -52,6 +53,7 @@ var bio := preload("res://scripts/infection.gd").new()
 var bio_started := false
 var revive_queue := {}
 var winner := ""
+var last_drop: Node3D
 var reason := ""
 var notice := ""
 var notice_time := 0.0
@@ -62,6 +64,10 @@ var flash_overlay := ColorRect.new()
 var rng := RandomNumberGenerator.new()
 var queued_empty_reload := ""
 var death_time := 0.0
+var live_watch := false
+var saved_camera := Transform3D.IDENTITY
+var saved_zoom := 90.0
+var saved_light := false
 var watched_bot: CharacterBody3D
 var watched_weapon := ""
 var watched_animation := -1
@@ -79,7 +85,11 @@ var scoreboard_title := Label.new()
 var scoreboard_grid := GridContainer.new()
 var map_camera: Camera3D
 var map_open := false
+var map_press := Vector2.INF
 var map_hint := Label.new()
+var marks := Control.new()
+var board_refresh := 0
+var site_targets := []
 
 func _uses_calibrated_gait() -> bool:
 	return stage.to_int() >= 12
@@ -156,15 +166,31 @@ func _ready() -> void:
 	banner.position.y = 13
 	banner.add_theme_constant_override("outline_size", 4)
 	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	scoreboard.add_child(scoreboard_title)
-	scoreboard.add_child(scoreboard_grid)
-	scoreboard_grid.columns = 5
+	var sheet := VBoxContainer.new()
+	var frame := StyleBoxFlat.new()
+	frame.bg_color = Color("#10181dee")
+	frame.border_color = Color("#a49a73")
+	frame.set_border_width_all(1)
+	frame.set_content_margin_all(15)
+	scoreboard.add_theme_stylebox_override("panel",frame)
+	scoreboard.add_child(sheet)
+	sheet.add_child(scoreboard_title)
+	scoreboard_title.modulate = Color("#ebcd84")
+	sheet.add_child(HSeparator.new())
+	sheet.add_child(scoreboard_grid)
+	scoreboard_grid.columns = 2
+	scoreboard_grid.add_theme_constant_override("h_separation",30)
 	overlay.add_child(scoreboard)
 	scoreboard.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	scoreboard.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	scoreboard.grow_vertical = Control.GROW_DIRECTION_BOTH
 	scoreboard.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	scoreboard.hide()
+	overlay.add_child(marks)
+	marks.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	marks.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	marks.draw.connect(_map_markers)
+	marks.hide()
 	overlay.add_child(map_hint)
 	map_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	map_hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -172,7 +198,7 @@ func _ready() -> void:
 	map_hint.position.y = 13
 	map_hint.add_theme_constant_override("outline_size", 4)
 	map_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	map_hint.text = "地图平面图　滚轮缩放　[M] 关闭"
+	map_hint.text = "左键拖动　滚轮缩放　[M] 关闭"
 	map_hint.hide()
 	map_camera = Camera3D.new()
 	map_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
@@ -195,7 +221,8 @@ func _ready() -> void:
 func _read_arena() -> void:
 	spawns = {"T": [], "CT": []}
 	sites.clear()
-	routes = load("res://scripts/map_routes.gd").new(map_asset("_routes.json"))
+	site_targets.clear()
+	routes = load("res://scripts/map_routes.gd").new(map_asset("_outdoor.json" if map_id == "foundry" else "_routes.json"))
 	for e in JSON.parse_string(FileAccess.get_file_as_string(map_asset("_entities.json"))):
 		if e.classname == "ambient_generic" and e.get("message","") == "ambience/cricket.wav":
 			var xyz := String(e.origin).split_floats(" ")
@@ -215,6 +242,7 @@ func _read_arena() -> void:
 			var lo := Vector3(e.bounds_min[0],e.bounds_min[1],e.bounds_min[2])
 			var hi := Vector3(e.bounds_max[0],e.bounds_max[1],e.bounds_max[2])
 			sites.append(AABB(lo, hi-lo))
+			site_targets.append(e.get("target",""))
 
 func _switch_arena(id: String) -> void:
 	if id == map_id: return
@@ -232,6 +260,7 @@ func _switch_arena(id: String) -> void:
 
 func _apply_stage() -> void:
 	menu.stage = stage.to_int()
+	if menu.stage >= 11: menu.modes = ["objective","infection","survival"]
 	if menu.stage >= 20:
 		var nina: Dictionary = catalog.roles.lciay.duplicate(true)
 		nina.merge({"id": "nina", "name": "Nina", "config_name": "Nina", "model": CHARACTERS.NINA,
@@ -250,7 +279,7 @@ func _apply_stage() -> void:
 		if catalog.weapons[id].get("first_stage", 1) > menu.stage: catalog.weapons.erase(id)
 	if stage == "3":
 		for id in catalog.weapons.keys():
-			if id not in ["usp","glock18","m4a1","ak47","knife"]: catalog.weapons.erase(id)
+			if id not in ["usp","glock18","m4a1","ak47","knife","c4"]: catalog.weapons.erase(id)
 	if stage in ["3","4"]:
 		menu.modes = ["objective"]
 		menu.mode = "objective"
@@ -258,7 +287,10 @@ func _apply_stage() -> void:
 		menu.modes = ["objective"]
 		menu.mode = "objective"
 
+var survival := preload("res://scripts/survival.gd").new()
+
 func return_lobby() -> void:
+	survival.stop(self)
 	if map_open: _set_map_view(false)
 	scoreboard.hide()
 	if is_instance_valid(foundry_weather): foundry_weather.stop()
@@ -288,6 +320,7 @@ func return_lobby() -> void:
 	_set_alive_collision(player, true)
 
 func clear_round_objects() -> void:
+	live_watch = false
 	bot_assignments.clear()
 	bot_objective_worker = null
 	_clear_death_view()
@@ -372,7 +405,7 @@ func _load_match(selected_mode: String, id: String) -> void:
 	start_match(selected_mode,id)
 
 func start_match(selected_mode: String, id: String) -> void:
-	if phase != "lobby" or not selected_mode in menu.modes or not catalog.roles.has(id):
+	if phase != "lobby" or not selected_mode in menu.modes or not catalog.roles.has(id) or selected_mode not in menu.Arenas.MAPS[menu.arena].modes:
 		return
 	_switch_arena(menu.arena if stage.to_int() >= 8 else "cf_dust")
 	if is_instance_valid(foundry_weather): foundry_weather.start_random()
@@ -383,6 +416,7 @@ func start_match(selected_mode: String, id: String) -> void:
 		preload("res://scripts/dust2_detail.gd").apply(get_node("OriginalMap"), menu.detailed_hands)
 	for sound in get_tree().get_nodes_in_group("arena_ambience"): sound.play()
 	mode = selected_mode
+	if mode == "survival": survival.begin(self)
 	friendly_fire = menu.friendly_fire
 	ai_paused = false
 	if menu.music: menu.music.stop()
@@ -392,7 +426,7 @@ func start_match(selected_mode: String, id: String) -> void:
 	var own := local.team
 	var other := "T" if own == "CT" else "CT"
 	var members := [own, other, other]
-	if mode == "objective" and stage.to_int() >= 7:
+	if mode in ["objective","survival"] and stage.to_int() >= 7:
 		members.clear()
 		for i in menu.t_players - (1 if own == "T" else 0): members.append("T")
 		for i in menu.ct_players - (1 if own == "CT" else 0): members.append("CT")
@@ -402,7 +436,7 @@ func start_match(selected_mode: String, id: String) -> void:
 			members.append(other if i % 2 == 0 else own)
 	var used := [id]
 	var profiles: Array = []
-	if mode == "objective" and stage.to_int() >= 12:
+	if mode in ["objective","survival"] and stage.to_int() >= 12:
 		var database: Array = preload("res://assets/zbot_profiles.json").data
 		var difficulty := str(menu.BOT_DIFFICULTIES[menu.bot_difficulty]) if stage.to_int() >= 13 else "NORMAL"
 		profiles = database.filter(func(profile): return difficulty in profile.difficulty)
@@ -424,7 +458,7 @@ func start_match(selected_mode: String, id: String) -> void:
 			bot.reaction_time = float(bot.profile.reactiontime) + float(bot.profile.get("attackdelay", 0))
 			bot.easy = menu.bot_difficulty == "简单"
 			bot.safe_time = 15.0 + 0.05 * float(bot.profile.aggression)
-		bot.use_view_cone = stage.to_int() >= 10
+		bot.use_view_cone = true
 		bot.ladder_volumes = ladders
 	score = {"CT":0, "T":0, "human":0, "infected":0}
 	round_number = 0
@@ -437,6 +471,8 @@ func start_match(selected_mode: String, id: String) -> void:
 func start_round() -> void:
 	spectator_mode = 0
 	if is_instance_valid(foundry_architecture): foundry_architecture.reset_doors()
+	if map_id == "winter":
+		for door in get_node("OriginalMap").district.doors: door.reset_door()
 	for brush in map_brushes: brush.reset_brush()
 	clear_round_objects()
 	round_number += 1
@@ -448,10 +484,18 @@ func start_round() -> void:
 	winner = ""
 	reason = ""
 	var used := {"CT":0,"T":0}
+	var occupied: Array[Vector3] = []
+	if mode == "survival": survival.reset(self)
+	if map_open: _set_map_view(false)
 	for body in state_by_body:
 		var f: Fighter = state_by_body[body]
-		var keep := round_number > 1 and f.hp > 0 and mode != "infection"
+		var keep := round_number > 1 and f.hp > 0 and mode == "objective"
 		f.spawn(keep)
+		if mode == "survival":
+			f.slots.clear()
+			f.clips.clear()
+			f.reserve.clear()
+			f.give("knife")
 		if mode == "infection":
 			f.faction = "human"
 			f.hp = 1000
@@ -463,7 +507,12 @@ func start_round() -> void:
 		var spawn_team: String = f.team
 		var spawn: Dictionary = spawns[spawn_team][(used[spawn_team]+(round_number-1)*3)%spawns[spawn_team].size()]
 		used[spawn_team] += 1
+		if mode == "survival":
+			spawn = {"feet":survival.spawn_point(occupied),"yaw":rng.randf_range(-PI,PI)}
+		elif stage.to_int() >= 7:
+			spawn = {"feet":_clear_spawn(spawn.feet,occupied),"yaw":spawn.yaw}
 		body.position = spawn.feet
+		occupied.append(body.position)
 		body.set_meta("step_cooldown",0.0)
 		body.set_meta("step_index",0)
 		body.rotation.y = spawn.yaw
@@ -471,6 +520,7 @@ func start_round() -> void:
 		_set_alive_collision(body,true)
 		if body != player:
 			body.stop()
+			Parts.restore(body.model)
 			body.set_meta("patrol_waypoint",0)
 			body.set_meta("bot_buy_done", false)
 			body.set_meta("bot_buy_at", elapsed + 2.0)
@@ -482,6 +532,7 @@ func start_round() -> void:
 			body.set_meta("bot_buy_pistol", f.slots.get("secondary", "") == default_pistol and body.rng.randf_range(0.0, 100.0) < pistol_chance)
 			_bot_buy(body)
 			_bot_visual(body)
+			if ai_paused: body.freeze_pose(true)
 		elif body == player:
 			_set_duck_shape(false)
 			duck_time = 0.0
@@ -501,12 +552,38 @@ func start_round() -> void:
 			_give_device(human_carriers[0])
 		else:
 			_give_device(ts[(round_number-1)%ts.size()])
+	if mode=="survival":
+		for actor in state_by_body:
+			if actor!=player: actor.hide()
 	if stage.to_int() >= 12:
 		_assign_bot_routes()
 	_update_hud()
 
+func _clear_spawn(original: Vector3, occupied: Array[Vector3]) -> Vector3:
+	var area: int = routes.area_at(original)
+	var start: Vector3 = routes.surface(area,Vector2(original.x,original.z))
+	var space := get_world_3d().direct_space_state
+	var query := PhysicsShapeQueryParameters3D.new()
+	var shape := CylinderShape3D.new()
+	shape.radius = .41
+	shape.height = 1.8
+	query.shape = shape
+	query.collision_mask = 1
+	for i in 160:
+		var offset := Vector2.from_angle(i*2.4)*sqrt(float(i))*0.68
+		var point := start+Vector3(offset.x,0,offset.y)
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(point+Vector3.UP,point-Vector3.UP*1.5,1))
+		if hit.is_empty() or hit.normal.y < .75: continue
+		point = hit.position + Vector3.UP*.055
+		if occupied.any(func(other): return other.distance_squared_to(point)<1.1): continue
+		query.transform.origin = point + Vector3.UP*.91
+		if not space.intersect_shape(query,1).is_empty(): continue
+		if i > 0 and not space.intersect_ray(PhysicsRayQueryParameters3D.create(start+Vector3.UP,point+Vector3.UP,1)).is_empty(): continue
+		return point
+	return original
+
 func _bot_buy(body: CharacterBody3D) -> void:
-	if ai_paused: return
+	if ai_paused or mode == "survival": return
 	if body.get_meta("bot_buy_done", false) or elapsed < float(body.get_meta("bot_buy_at", elapsed + 2.0)):
 		return
 	var f: Fighter = state_by_body[body]
@@ -771,7 +848,7 @@ func _in_buy_zone(body: CharacterBody3D) -> bool:
 	return false
 
 func _can_buy(body: CharacterBody3D) -> bool:
-	return phase in ["freeze","active"] and elapsed <= BUY_SECONDS and _in_buy_zone(body) and (mode != "infection" or not bio_started or (bio.enabled() and state_by_body[body].infected))
+	return mode != "survival" and phase in ["freeze","active"] and elapsed <= BUY_SECONDS and _in_buy_zone(body) and (mode != "infection" or not bio_started or (bio.enabled() and state_by_body[body].infected))
 
 func _menu_buy(id: String) -> void:
 	var text := purchase(id)
@@ -797,7 +874,7 @@ func purchase(id: String) -> String:
 				local.shield = true
 				_refresh_weapon()
 		local.cash -= cost
-		return "按 N 切换夜视" if id == "@night" else ("持副武器时右键举盾" if id == "@shield" else "购买成功")
+		return "按 J 切换夜视" if id == "@night" else ("持副武器时右键举盾" if id == "@shield" else "购买成功")
 	if id in ["@gas","@launcher"]:
 		var gun := local.active
 		if not allowed or local.hp <= 0 or local.infected or gun=="m79" or not local.definition().has("launcher"): return "当前无法购买"
@@ -849,6 +926,9 @@ func _drop_item(body: CharacterBody3D, id: String) -> void:
 	var f: Fighter = state_by_body[body]
 	var item: Dictionary = catalog.weapons[id]
 	var p := body.position - body.global_basis.z * 0.55 + Vector3.UP*0.1
+	var space := get_world_3d().direct_space_state
+	if not space.intersect_ray(PhysicsRayQueryParameters3D.create(body.position+Vector3.UP,p,1)).is_empty():
+		p = body.position + Vector3.UP*.12
 	if item.droppable:
 		var node := _world_item(item.world,p)
 		drops.append({"node":node,"id":id,"blocked":body == player,"clip":int(f.clips[id]),"gas":f.launcher_rounds.get(id+".gas",0),"launcher_rounds":f.launcher_rounds.get(id,0)})
@@ -868,7 +948,7 @@ func _world_item(path: String, p: Vector3) -> Node3D:
 		obj.add_child(load(path).instantiate())
 	return obj
 
-func _pickup(body: CharacterBody3D, automatic := false) -> bool:
+func _pickup(body: CharacterBody3D, automatic := false, own := false) -> bool:
 	var f: Fighter = state_by_body[body]
 	if f.hp <= 0 or f.infected:
 		return false
@@ -877,17 +957,30 @@ func _pickup(body: CharacterBody3D, automatic := false) -> bool:
 	for i in drops.size():
 		var drop := drops[i]
 		var distance := body.global_position.distance_to(drop.node.global_position)
-		if distance > 1.2: drop.blocked = false
+		if own and (not is_instance_valid(last_drop) or drop.node != last_drop): continue
+		if body == player and distance > 1.2: drop.blocked = false
 		if distance > nearest:
 			continue
-		if automatic and (drop.get("blocked", false) or f.slots.has(catalog.weapons[drop.id].slot)):
+		var kind: String = drop.get("kind","")
+		if survival.LABEL.has(kind):
+			if not survival.useful(f,kind): continue
+		elif automatic and (drop.get("blocked", false) or f.slots.has(catalog.weapons[drop.id].slot)):
 			continue
+		var ray := PhysicsRayQueryParameters3D.create(body.global_position+Vector3.UP,drop.node.global_position+Vector3.UP*0.08)
+		ray.exclude = [body.get_rid()]
+		if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty(): continue
 		selected = i
 		nearest = distance
 	if selected >= 0:
 		var drop := drops[selected]
-		var slot: String = catalog.weapons[drop.id].slot
 		drops.remove_at(selected)
+		var kind: String = drop.get("kind","")
+		if survival.LABEL.has(kind):
+			survival.consume(f,kind)
+			drop.node.queue_free()
+			if body == player: say(survival.LABEL[kind])
+			return true
+		var slot: String = catalog.weapons[drop.id].slot
 		if f.slots.has(slot):
 			_drop_item(body,f.slots[slot])
 		f.give(drop.id,drop.clip)
@@ -903,13 +996,28 @@ func _overlay_input(event: InputEvent) -> bool:
 	if local == null or menu.visible:
 		return false
 	if event is InputEventKey and event.keycode == KEY_ESCAPE:
+		if map_open:
+			_set_map_view(false)
+			return true
 		return false
 	if event is InputEventKey and not event.echo and event.keycode == KEY_TAB:
 		scoreboard.visible = event.pressed
 		if event.pressed: _fill_scoreboard()
 		return true
-	if event is InputEventKey and not event.echo and event.pressed and event.keycode == KEY_M and phase in ["active","freeze","finished"]:
+	if event is InputEventKey and not event.echo and event.pressed and event.keycode == KEY_M and local.hp > 0 and phase in ["active","freeze","finished"]:
 		_set_map_view(not map_open)
+		return true
+	if map_open and mode=="survival" and phase=="active" and local.hp>0:
+		if event is InputEventKey and event.keycode==KEY_X and event.pressed and not event.echo:
+			survival.blink(self)
+			return true
+		if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
+			if event.pressed: map_press = event.position
+			elif map_press.distance_to(event.position)<5:
+				survival.select_point(self,event.position)
+			return true
+	if map_open and event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+		map_camera.position -= Vector3(event.relative.x,0,event.relative.y) * map_camera.size / marks.size.y
 		return true
 	if map_open and event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
@@ -923,6 +1031,15 @@ func _overlay_input(event: InputEvent) -> bool:
 
 func _set_map_view(open: bool) -> void:
 	map_open = open
+	map_press = Vector2.INF
+	survival.landing = Vector3.INF
+	survival.blink_note = ""
+	if mode=="survival":
+		for actor in state_by_body:
+			if actor!=player and state_by_body[actor].hp>0:
+				actor.visible = not open and (elapsed>4 or actor.position.distance_squared_to(player.position)<144)
+	marks.visible = open
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if open else Input.MOUSE_MODE_CAPTURED
 	map_hint.visible = open
 	if open:
 		map_camera.size = 120.0
@@ -931,7 +1048,38 @@ func _set_map_view(open: bool) -> void:
 	else:
 		_set_camera_mode(third_person_mode)
 
+func _map_markers() -> void:
+	if not map_open or not local: return
+	if survival.landing.is_finite():
+		var center := map_camera.unproject_position(survival.landing)
+		marks.draw_arc(center,13,0,TAU,32,Color.AQUAMARINE,3,true)
+		marks.draw_circle(center,4,Color.AQUAMARINE)
+	var tracked := survival.tracked(self,player) if mode=="survival" else null
+	for actor in state_by_body:
+		var f: Fighter = state_by_body[actor]
+		if f.hp<=0: continue
+		if mode=="survival" and actor!=player and actor!=tracked: continue
+		if actor!=tracked and f.faction != local.faction: continue
+		var pos := map_camera.unproject_position(actor.global_position)
+		var facing: Vector3 = -actor.global_basis.z
+		var front := Vector2(facing.x,facing.z).normalized()
+		var size := 8.0
+		var color := Color("#60deff")
+		if actor==tracked:
+			color = Color("#ff674d") if f.faction!=local.faction else Color("#60deff")
+			size = 13
+			marks.draw_arc(pos,21,0,TAU,32,color,3,true)
+		if actor == player:
+			size = 14.0 + 2.0*sin(Time.get_ticks_msec()*0.006)
+			color = Color("#ffdf56")
+			marks.draw_arc(pos,size+6,0,TAU,32,color,2.0,true)
+		for scale_factor in [1.35,1.0]:
+			var points := PackedVector2Array()
+			for angle in [0,2.42,-2.42]: points.append(pos+front.rotated(angle)*size*scale_factor)
+			marks.draw_colored_polygon(points,Color.BLACK if scale_factor > 1.0 else color)
+
 func _fill_scoreboard() -> void:
+	board_refresh = Time.get_ticks_msec()+350
 	var alive := tally()
 	if mode == "infection":
 		scoreboard_title.text = "战绩　人类 %d　感染者 %d　·　第 %d 回合" % [int(alive.get("human",0)), int(alive.get("infected",0)), round_number]
@@ -940,58 +1088,82 @@ func _fill_scoreboard() -> void:
 	for child in scoreboard_grid.get_children():
 		scoreboard_grid.remove_child(child)
 		child.queue_free()
-	for caption in ["阵营","角色","击杀","阵亡","状态"]:
-		var head := Label.new()
-		head.text = caption
-		scoreboard_grid.add_child(head)
-	var rows: Array = state_by_body.keys()
-	rows.sort_custom(func(a, b):
-		var left: Fighter = state_by_body[a]
-		var right: Fighter = state_by_body[b]
-		return left.team < right.team if left.team != right.team else left.kills > right.kills)
-	for body in rows:
-		var f: Fighter = state_by_body[body]
-		var side: String = ("感染者" if f.infected else "人类") if mode == "infection" else f.team
-		for value in [side, str(catalog.roles[f.role_id].name), str(f.kills), str(f.deaths), "存活" if f.hp > 0 else "阵亡"]:
-			var cell := Label.new()
-			cell.text = value
-			scoreboard_grid.add_child(cell)
+	var teams := ["human","infected"] if mode == "infection" else ["CT","T"]
+	for side in teams:
+		var rows := state_by_body.keys().filter(func(b): return state_by_body[b].faction == side)
+		rows.sort_custom(func(a,b): return state_by_body[a].kills > state_by_body[b].kills)
+		var tint := Color("#88caff") if side == teams[0] else Color("#ff9482")
+		var list := GridContainer.new()
+		list.columns = 4
+		list.add_theme_constant_override("v_separation",0)
+		list.add_theme_constant_override("h_separation",16)
+		scoreboard_grid.add_child(list)
+		var font_size := clampi(int((get_viewport().get_visible_rect().size.y-120)/(rows.size()+1)/1.5),10,17)
+		for b in [null]+rows:
+			var values := [str(side)+"   /   "+str(score[side]),"击杀","阵亡","状态"]
+			var color := tint
+			if b:
+				var f: Fighter = state_by_body[b]
+				values = [("▶ " if b == player else "")+str(catalog.roles[f.role_id].name),str(f.kills),str(f.deaths),"存活" if f.hp > 0 else "阵亡"]
+				if b == player: color = Color("#ffe693")
+				elif f.hp <= 0: color = tint.darkened(.4)
+			for i in 4:
+				var cell := Label.new()
+				if i == 0: cell.custom_minimum_size.x = 190
+				cell.add_theme_font_size_override("font_size",font_size)
+				cell.modulate = color
+				cell.text = values[i]
+				list.add_child(cell)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if phase in ["lobby","results","loading"]:
 		return
+	if not live_watch and mode=="survival" and is_instance_valid(survival.district) and local.hp>0 and phase=="active" and not menu.visible and not map_open:
+		var city = survival.district.city
+		if event is InputEventKey and event.pressed and not event.echo and city.interact(player,event.keycode): return
+		if city.riding or city.selecting: return
+	if not menu.visible and local.hp>0 and phase=="active" and event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_N:
+		if live_watch: _leave_watch()
+		else: _join_watch()
+		return
+	if live_watch:
+		if event is InputEventKey and event.pressed and event.keycode==KEY_ESCAPE: _leave_watch()
+		else: _watch_input(event)
+		return
+	if event is InputEventKey and event.keycode==KEY_C and event.pressed and not event.echo and mode=="survival" and not menu.visible and phase=="active":
+		if survival.scan(self,player):
+			var target := survival.tracked(self,player)
+			_set_map_view(true)
+			map_camera.size = maxf(120,player.position.distance_to(target.position)*2.6)
+			map_camera.position = (player.position+target.position)*.5+Vector3.UP*300
+		else: say(survival.scan_label(self))
+		return
 	if _overlay_input(event):
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_F and mode == "survival" and local.hp > 0 and not menu.visible:
+			if is_instance_valid(foundry_architecture) and foundry_architecture.use_door(camera): return
+			if map_id == "winter" and get_node("OriginalMap").district.use_door(camera): return
+			survival.light.visible = not survival.light.visible
+			return
 		if event.keycode == KEY_P and local != null and phase in ["active", "freeze"]:
 			ai_paused = not ai_paused
+			for actor in state_by_body:
+				if actor != player and state_by_body[actor].hp > 0: actor.freeze_pose(ai_paused)
 			say("AI 已暂停" if ai_paused else "AI 已恢复")
 			return
 		if event.keycode == KEY_ESCAPE:
 			if menu.visible: menu.close()
 			else: menu.pause_menu()
 			return
-		if event.keycode == KEY_B and local.hp > 0 and not third_person_mode and phase in ["active","freeze"]:
+		if event.keycode == KEY_B and mode != "survival" and local.hp > 0 and not third_person_mode and phase in ["active","freeze"]:
 			if menu.visible and menu.screen == "shop": menu.close()
 			elif not menu.visible: menu.shop(local,_can_buy(player))
 			return
 	if menu.visible:
 		return
 	if local.hp <= 0:
-		if not is_instance_valid(watched_bot): return
-		if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_SPACE:
-			spectator_mode = (spectator_mode + 1) % 3
-			orbit = third_person_camera.global_rotation
-			_spectate()
-		elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-			var eligible := state_by_body.keys().filter(func(b): return b != player and state_by_body[b].hp > 0 and state_by_body[b].faction == local.faction)
-			if eligible.size() > 1:
-				var next = eligible[(eligible.find(watched_bot) + 1) % eligible.size()]
-				_clear_death_view()
-				watched_bot = next
-				_spectate()
-		elif event is InputEventMouseMotion and spectator_mode == 2:
-			orbit = _look_angles(orbit, event.relative)
+		_watch_input(event)
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_V:
 		_set_camera_mode(not third_person_mode)
@@ -1004,7 +1176,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			third_person_camera.global_rotation = _look_angles(third_person_camera.global_rotation, event.relative)
 		return
 	if event is InputEventMouseMotion:
-		super._unhandled_input(event)
+		super._unhandled_input(_optic_motion(event))
 	if event is InputEventKey and event.pressed and not event.echo:
 		var slots := {KEY_1:"primary", KEY_2:"secondary", KEY_3:"melee", KEY_4:"grenade", KEY_5:"objective"}
 		if slots.has(event.keycode) and local.slots.get(slots[event.keycode],"") not in ["",local.active]:
@@ -1013,15 +1185,18 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.keycode == KEY_G and phase in ["active","freeze"] and not local.infected:
 			if mode == "objective" and carrier == player and weapon == "c4":
 				_drop_device(player)
+			elif _pickup(player,false,true):
+				last_drop = null
 			elif weapon != "knife" and local.definition().droppable:
 				_drop_item(player,weapon)
+				last_drop = drops.back().node
 				_refresh_weapon()
 		elif event.keycode in [KEY_F,KEY_G] and bio.enabled() and local.infected:
 			bio.use_skill(player)
 		elif event.keycode == KEY_E:
 			if not is_instance_valid(foundry_architecture) or not foundry_architecture.use_door(camera):
 				_pickup(player)
-		elif event.keycode == KEY_N and local.night_vision and not local.infected:
+		elif event.keycode == KEY_J and local.night_vision and not local.infected:
 			night_enabled = not night_enabled
 	if event is InputEventMouseButton and event.pressed and phase == "active":
 		if event.button_index == MOUSE_BUTTON_RIGHT:
@@ -1046,6 +1221,12 @@ func _optic_levels() -> Array:
 		if int(item.launcher.get("zoom",0)) and item.zoom.is_empty(): return [55]
 	if local.alternate and local.active == "xm8": return [40]
 	return item.zoom
+
+func _optic_motion(event: InputEventMouseMotion) -> InputEventMouseMotion:
+	if local.zoom_level <= 0: return event
+	var scaled := event.duplicate() as InputEventMouseMotion
+	scaled.relative *= 1.2 * camera.fov / 90.0
+	return scaled
 
 func _cycle_optic() -> void:
 	var levels := _optic_levels()
@@ -1091,8 +1272,14 @@ func _secondary() -> void:
 func _physics_process(delta: float) -> void:
 	if phase in ["lobby","results","loading"] or local == null:
 		return
+	if is_instance_valid(survival.district): survival.district.running = phase == "active" and not ai_paused and not menu.visible
 	if menu.visible and menu.screen == "pause":
 		return
+	var in_lift := false
+	if phase=="active" and is_instance_valid(survival.district):
+		var city = survival.district.city
+		city.tick(self,delta)
+		in_lift = city.riding or city.selecting
 	body_action_time = maxf(0,body_action_time-delta)
 	var alternate_before := local.alternate
 	var shell_count: int = local.clips[local.active]
@@ -1116,17 +1303,21 @@ func _physics_process(delta: float) -> void:
 	if damage_overlay.visible:
 		damage_overlay.color.a = minf(0.87,hud.damage_time*2.1)
 		damage_overlay.material.set_shader_parameter("direction",hud.damage_direction)
-	if local.hp > 0:
+	if live_watch and local.hp>0:
+		player.velocity = Vector3(0,player.velocity.y-GRAVITY*delta,0)
+		player.move_and_slide()
+		_spectate(delta)
+	elif local.hp > 0:
 		if is_instance_valid(watched_bot) or death_time > 0:
 			_clear_death_view()
 			_set_camera_mode(false)
 			_refresh_weapon()
 		if phase in ["active","freeze"] and not menu.visible and not third_person_mode and not drops.is_empty():
 			_pickup(player,true)
-		if phase in ["active","finished"] and not menu.visible and not third_person_mode:
+		if phase in ["active","finished"] and not menu.visible and not third_person_mode and not map_open and not in_lift:
 			_update_movement(delta)
 			_update_view_bob(delta)
-		if phase == "active" and not menu.visible and not third_person_mode and not map_open:
+		if phase == "active" and not menu.visible and not third_person_mode and not map_open and not in_lift:
 			var semi: bool = not bool(local.definition().automatic) and local.definition().slot != "melee"
 			var pressed := Input.is_action_just_pressed("fire")
 			if stage.to_int() >= 12:
@@ -1140,7 +1331,7 @@ func _physics_process(delta: float) -> void:
 				if _shoot(player,-camera.global_basis.z): local.burst_left = maxi(0,local.burst_left-1)
 			if Input.is_action_pressed("reload"):
 				_reload_active_weapon()
-		elif phase != "finished":
+		elif phase != "finished" and not in_lift:
 			player.velocity = Vector3(0,player.velocity.y-GRAVITY*delta,0)
 			player.move_and_slide()
 			_update_role_animation(false)
@@ -1173,9 +1364,14 @@ func _physics_process(delta: float) -> void:
 		if elapsed >= 0:
 			phase = "active"
 			elapsed = 0
+			if mode=="survival": survival.tick(self)
 	else:
 		elapsed += delta
 		time_left = maxf(0,time_left-delta)
+		if mode=="survival":
+			for actor in state_by_body:
+				if actor!=player and state_by_body[actor].hp>0:
+					actor.visible = not map_open and (elapsed>4 or actor.position.distance_squared_to(player.position)<144)
 		_tick_bots(delta)
 		if stage.to_int() >= 6: _tick_footsteps(delta)
 		if phase == "active":
@@ -1451,6 +1647,9 @@ func _shoot(body: CharacterBody3D, direction: Vector3, secondary := false) -> bo
 			_trace_corpses(origin,hit.get("position",q.to),aim)
 		if hit.is_empty():
 			continue
+		if (hit.collider.has_meta("resident") or hit.collider.has_meta("patrol")) and is_instance_valid(survival.district):
+			survival.district.city.hurt(self,hit.collider,int(w.damage),body)
+			continue
 		if state_by_body.has(hit.collider):
 			var victim: Fighter = state_by_body[hit.collider]
 			if (f.faction != victim.faction or friendly_fire) and victim.hp > 0:
@@ -1708,21 +1907,25 @@ func _damage(attacker: CharacterBody3D, victim: CharacterBody3D, amount: int, he
 	var f: Fighter = state_by_body[victim]
 	if f.hp <= 0:
 		return
-	if not friendly_fire and attacker != victim and state_by_body[attacker].faction == f.faction: return
+	if not friendly_fire and attacker != victim and state_by_body.has(attacker) and state_by_body[attacker].faction == f.faction: return
 	var before := f.hp
 	var bypass_armor := hit_group == "legs" or (headshot and stage.to_int() >= 7 and not f.helmet and not f.infected)
 	var killed := f.receive_damage(amount, bypass_armor, hit_group != "")
 	if stage.to_int() >= 12 and before > f.hp:
 		_hit_feedback(attacker, victim, f, before - f.hp, killed, point, direction)
+	if killed and victim==player and live_watch: _leave_watch()
 	if not killed:
 		if bio.enabled() and f.infected:
 			bio.hurt(victim,amount)
 			if f.custom_id == "": _play_sound(victim,bio.data.classes[f.zombie_class].sounds.hurt)
-		if stage.to_int() >= 6 and not f.infected:
+		if stage.to_int() >= 6 and not f.infected and (victim == player or not ai_paused):
 			if victim == player: _body_action("hurt")
 			else: victim.action("hurt")
 		return
 	if bio.enabled() and f.infected and f.custom_id == "": _play_sound(victim,bio.data.classes[f.zombie_class].sounds.death)
+	if headshot and not f.infected:
+		var part := Parts.detach(role_character if victim == player else victim.model,self,direction)
+		if part: effects.append({"node":part,"kind":"part","time":8.0})
 	if carrier == victim: _drop_device(victim)
 	if interacting == victim:
 		interacting = null
@@ -1764,8 +1967,11 @@ func _damage(attacker: CharacterBody3D, victim: CharacterBody3D, amount: int, he
 			if is_instance_valid(victim.held): victim.held.equip(victim.model, "")
 	if mode == "infection" and f.infected and not headshot and not bio.custom_mode():
 		revive_queue[victim] = 5.0
-	var killer: Fighter = state_by_body[attacker]
 	f.deaths += 1
+	if attacker.has_meta("patrol"):
+		say("巡警击败 %s" % catalog.roles[f.role_id].name)
+		return
+	var killer: Fighter = state_by_body[attacker]
 	if attacker != victim: killer.kills += 1
 	if killer.faction != f.faction: killer.cash = mini(16000,killer.cash+300)
 	say("%s 击败 %s" % [catalog.roles[killer.role_id].name,catalog.roles[f.role_id].name])
@@ -1795,9 +2001,25 @@ func _trace_corpses(origin: Vector3, end: Vector3, direction: Vector3) -> void:
 func _spray(point: Vector3, direction: Vector3) -> void:
 	if point.is_finite():
 		var spray := Sprite3D.new()
-		spray.texture = preload("res://assets/effects/bloodspray.png")
+		var red := rng.randf() < 0.5
+		spray.texture = preload("res://assets/effects/bloodspray_red.res") if red else preload("res://assets/effects/bloodspray.png")
 		# GoldSrc red blood uses palette entry 247 on the grayscale sprite.
-		spray.modulate = Color8(103, 0, 0)
+		spray.modulate = Color.WHITE if red else Color8(103, 0, 0)
+		for i in 3:
+			var drop := Sprite3D.new()
+			drop.texture = preload("res://assets/effects/blood.res") if i == 0 else preload("res://assets/effects/blooddrop.res")
+			drop.hframes = 9 if i == 0 else 2
+			drop.modulate = Color8(140,4,4)
+			drop.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			drop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(drop)
+			drop.global_position = point
+			var drift := Vector3(randf_range(-.35,.35),randf_range(.05,.28),randf_range(-.35,.35))
+			var tween := drop.create_tween()
+			tween.tween_property(drop,"position",point+drift,.13)
+			tween.tween_property(drop,"position",point+drift*1.6-Vector3.UP*.7,.23)
+			drop.create_tween().tween_property(drop,"frame",drop.hframes-1,.35)
+			effects.append({"node":drop,"kind":"blood","time":.37})
 		spray.hframes = 10
 		spray.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		spray.pixel_size = 0.010
@@ -1813,6 +2035,7 @@ func _spray(point: Vector3, direction: Vector3) -> void:
 
 func _hit_feedback(attacker: CharacterBody3D, victim: CharacterBody3D, fighter: Fighter,
 		lost: int, killed: bool, point: Vector3, direction: Vector3) -> void:
+	if victim == player and not killed: recoil_angle = minf(8.0,recoil_angle + clampf(lost*0.07,0.85,3.0))
 	if victim == player or victim == watched_bot:
 		hud.show_damage(camera.to_local(attacker.global_position), lost)
 	_spray(point,direction)
@@ -1827,6 +2050,50 @@ func _hit_feedback(attacker: CharacterBody3D, victim: CharacterBody3D, fighter: 
 	var prefix := ("f_die" if female else "die") if killed else ("f_bhit_flesh-" if female else "pl_pain")
 	_world_sound(victim.global_position + Vector3.UP,
 		"res://assets/sounds/phase12/%s%d.wav" % [prefix, variants[posmod(now + victim.get_instance_id(), variants.size())]])
+
+func _join_watch() -> void:
+	var eligible := state_by_body.keys().filter(func(b): return b!=player and state_by_body[b].hp>0 and state_by_body[b].faction==local.faction)
+	if eligible.is_empty():
+		say("没有存活的队友")
+		return
+	if map_open: _set_map_view(false)
+	scoreboard.hide()
+	saved_camera = camera.transform
+	saved_zoom = camera.fov
+	saved_light = mode=="survival" and survival.light.visible
+	if saved_light: survival.light.hide()
+	camera.fov = 90
+	live_watch = true
+	spectator_mode = 0
+	player.velocity = Vector3.ZERO
+	local.burst_left = 0
+	_spectate()
+
+func _leave_watch() -> void:
+	live_watch = false
+	_clear_death_view()
+	_set_camera_mode(false)
+	_refresh_weapon()
+	camera.transform = saved_camera
+	camera.fov = saved_zoom
+	if saved_light and is_instance_valid(survival.light): survival.light.show()
+
+func _watch_input(event: InputEvent) -> void:
+	if not is_instance_valid(watched_bot): return
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_SPACE:
+		spectator_mode = (spectator_mode + 1) % 3
+		orbit = third_person_camera.global_rotation
+		_spectate()
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		var eligible := state_by_body.keys().filter(func(b): return b != player and state_by_body[b].hp > 0 and state_by_body[b].faction == local.faction)
+		if eligible.size() > 1:
+			var next = eligible[(eligible.find(watched_bot) + 1) % eligible.size()]
+			_clear_death_view()
+			watched_bot = next
+			_spectate()
+	elif event is InputEventMouseMotion and spectator_mode == 2:
+		orbit = _look_angles(orbit, event.relative)
+	return
 
 func _clear_death_view() -> void:
 	_clear_view_flash()
@@ -1867,6 +2134,9 @@ func _spectate(delta := 0.0) -> void:
 				target = body
 				break
 		if not is_instance_valid(target):
+			if live_watch:
+				_leave_watch()
+				return
 			_set_camera_mode(true)
 			_position_inspection_camera()
 			return
@@ -1935,7 +2205,14 @@ func _assign_bot_routes() -> void:
 		if mode == "objective":
 			body.crossing_fraction = plan_rng.randf_range(0.15, 0.85)
 
+var worker_check := 0.0
+var worker_status := ""
+
 func _select_objective_worker() -> void:
+	if device_status == worker_status and elapsed < worker_check and is_instance_valid(bot_objective_worker) and state_by_body[bot_objective_worker].hp > 0 and interacting == null:
+		return
+	worker_check = elapsed+.4
+	worker_status = device_status
 	bot_objective_worker = null
 	if mode != "objective" or device_status not in ["dropped", "planted"]:
 		return
@@ -2104,7 +2381,7 @@ func _tick_bots(delta: float) -> void:
 		if body == player: continue
 		var f: Fighter = state_by_body[body]
 		if f.hp <= 0 or f.frozen_time > 0: continue
-		if bot_assignments.has(body):
+		if mode != "survival" and bot_assignments.has(body):
 			var plan: Dictionary = bot_assignments[body]
 			if body.position.distance_squared_to(plan.get("area_check_position", Vector3.INF)) >= 0.04:
 				var area: int = routes.area_at(body.position)
@@ -2119,6 +2396,7 @@ func _tick_bots(delta: float) -> void:
 			if opponent.hp <= 0 or opponent.faction == f.faction: continue
 			var distance: float = body.position.distance_squared_to(other.position)
 			if bio.enabled() and opponent.zombie_class == "speed" and opponent.skill_time > 0 and distance > 4.0: continue
+			if mode=="survival" and elapsed<4 and distance>=144: continue
 			if distance < nearest and f.blind <= 0 and not _smoke_between(body.position+Vector3.UP,other.position+Vector3.UP) and body.has_sight(other):
 				target = other
 				nearest = distance
@@ -2133,10 +2411,14 @@ func _tick_bots(delta: float) -> void:
 			continue
 		if _bot_throw_grenade(body, f, target):
 			continue
+		if target:
+			body.set_meta("last_seen",target.position)
+			body.set_meta("seen_until",elapsed+3.0)
 		var destination: Vector3 = _destination(body)
+		# 只有导航覆盖不到的远处目标才主动追击，避免打乱常规地图的原有战术。
 		if target == null and not body.investigating_noise and _free_to_pursue(body, f):
 			var hunt := _pursuit_goal(body, f)
-			if hunt.is_finite():
+			if hunt.is_finite() and not routes.covers(hunt):
 				destination = hunt
 		# The four-role build repeats the same input route for damage/round regressions.
 		if stage == "3":
@@ -2166,6 +2448,8 @@ func _tick_bots(delta: float) -> void:
 		for other: CharacterBody3D in state_by_body:
 			if other != body and state_by_body[other].hp > 0 and state_by_body[other].team == f.team:
 				teammates.append(other)
+		if not target and is_instance_valid(survival.district) and f.blind<=0:
+			survival.district.city.consider(self,body,melee)
 		var firing: bool = body.tick(delta,target,destination,melee,teammates)
 		body.movement_speed = normal_speed
 		if target == null and device_status == "planted" and f.team == "T" and (not destination.is_finite() or interacting != null):
@@ -2181,24 +2465,11 @@ func _free_to_pursue(body: CharacterBody3D, f: Fighter) -> bool:
 		return true
 	return body != carrier and body != bot_objective_worker and device_status != "planted"
 
-# 大地图里 AI 找不到人时，主动向最近的敌人靠拢。
-func _pursuit_goal(body: CharacterBody3D, f: Fighter) -> Vector3:
-	if elapsed < float(body.get_meta("bot_pursue_at", 0.0)):
-		var cached: Vector3 = body.get_meta("bot_pursue_goal", Vector3.INF)
-		return cached
-	body.set_meta("bot_pursue_at", elapsed + body.rng.randf_range(3.0, 6.0))
-	var nearest := INF
-	var goal := Vector3.INF
-	for other in state_by_body:
-		var rival: Fighter = state_by_body[other]
-		if rival.hp <= 0 or rival.faction == f.faction:
-			continue
-		var distance := body.position.distance_to(other.position)
-		if distance < nearest:
-			nearest = distance
-			goal = other.position
-	body.set_meta("bot_pursue_goal", goal)
-	return goal
+# Search only the last observed position, never the live location behind cover.
+func _pursuit_goal(body: CharacterBody3D, _f: Fighter) -> Vector3:
+	if elapsed <= float(body.get_meta("seen_until",-1.0)):
+		return body.get_meta("last_seen",Vector3.INF)
+	return Vector3.INF
 
 func _bot_throw_grenade(body: CharacterBody3D, f: Fighter, target: CharacterBody3D) -> bool:
 	var grenade: String = f.slots.get("grenade", "")
@@ -2211,8 +2482,6 @@ func _bot_throw_grenade(body: CharacterBody3D, f: Fighter, target: CharacterBody
 		focus = target.position
 	elif body.last_seen.is_finite():
 		focus = body.last_seen
-	elif body.heard_position.is_finite():
-		focus = body.heard_position
 	if not focus.is_finite():
 		return false
 	var distance := body.position.distance_to(focus)
@@ -2230,6 +2499,7 @@ func _bot_throw_grenade(body: CharacterBody3D, f: Fighter, target: CharacterBody
 
 func _destination(body: CharacterBody3D) -> Vector3:
 	var f: Fighter = state_by_body[body]
+	if mode == "survival": return survival.destination(self,body,f)
 	if bio.enabled() and not f.infected and not bio.supplies.is_empty(): return bio.nearest_box(body)
 	if bot_assignments.has(body): return _bot_goal(body, f)
 	if mode == "objective":
@@ -2387,8 +2657,12 @@ func _detonate() -> void:
 		shake.parallel().tween_property(camera,"v_offset",randf_range(-1,1)*strength*(1.0-i/10.0),0.05)
 	shake.tween_property(camera,"h_offset",0.0,0.05)
 	shake.parallel().tween_property(camera,"v_offset",0.0,0.05)
+	var linked := ""
+	for i in sites.size():
+		if sites[i].grow(1.0).has_point(device_position): linked = site_targets[i]
 	for brush in map_brushes:
-		if brush.definition.classname == "func_breakable" and brush.bounds.grow(7).has_point(device_position):
+		var matched := linked != "" and str(brush.definition.get("targetname","")) == linked
+		if brush.definition.classname == "func_breakable" and (matched or brush.bounds.grow(7).has_point(device_position)):
 			brush.damage(brush.health)
 	for i in 4:
 		var ball := Sprite3D.new()
@@ -2409,6 +2683,7 @@ func _defuse_time() -> float:
 	return 5.0 if interacting and state_by_body[interacting].kit else 10.0
 
 func _infect(body: CharacterBody3D, first: bool, attacker: CharacterBody3D = null) -> void:
+	if body==player and live_watch: _leave_watch()
 	if bio.enabled():
 		bio.infect_actor(body,first,attacker)
 		return
@@ -2436,6 +2711,13 @@ func _infect(body: CharacterBody3D, first: bool, attacker: CharacterBody3D = nul
 	say("%s 已感染" % catalog.roles[f.role_id].name)
 
 func _tick_rules(delta: float) -> void:
+	if mode == "survival":
+		survival.tick(self)
+		if time_left <= 0:
+			var counts := tally()
+			var diff := int(counts.get("CT",0)) - int(counts.get("T",0))
+			finish_round("平局" if diff == 0 else ("CT" if diff > 0 else "T"),"时限结束，按存活人数结算")
+			return
 	if mode == "infection":
 		if not bio_started and bio.enabled() and not bio.custom_mode(): bio.countdown(20-elapsed)
 		if not bio_started and elapsed >= 20 and not ai_paused:
@@ -2471,11 +2753,12 @@ func tally() -> Dictionary:
 	return alive
 
 func finish_round(side: String, why: String) -> void:
+	if live_watch: _leave_watch()
 	if phase != "active": return
 	phase = "finished"
 	winner = side
 	reason = why
-	score[side] += 1
+	if score.has(side): score[side] += 1
 	elapsed = 0
 	for f: Fighter in state_by_body.values():
 		f.losses = 0 if f.faction == side else f.losses+1
@@ -2502,14 +2785,14 @@ func _update_hud() -> void:
 	if stage.to_int() >= 10:
 		hud.contacts.clear()
 		for other in state_by_body:
-			if other != viewer and state_by_body[other].faction == local.faction and state_by_body[other].hp > 0:
+			if mode!="survival" and other != viewer and state_by_body[other].faction == local.faction and state_by_body[other].hp > 0:
 				hud.add_contact(viewer.to_local(other.global_position),false)
 		if mode == "objective":
 			for site in sites: hud.add_contact(viewer.to_local(site.get_center()),true)
 	hud.queue_redraw()
 	hud.set_weapon_state(viewed.clips[viewed.active],viewed.spare(),viewed.definition().slot not in ["melee","grenade"],
 		local.hp > 0 and _can_buy(player),ceili(seconds),viewed.hp,viewed.armor,viewed.cash)
-	var scoped := local.hp > 0 and local.zoom_level > 0 and sight.texture != null and not third_person_mode
+	var scoped := not live_watch and not map_open and local.hp > 0 and local.zoom_level > 0 and sight.texture != null and not third_person_mode
 	sight.visible = scoped
 	sight_back.visible = scoped
 	sight_right.visible = scoped
@@ -2534,8 +2817,13 @@ func _update_hud() -> void:
 	if map_open and local.hp <= 0:
 		_set_map_view(false)
 	if map_open:
-		map_camera.global_position = player.global_position + Vector3.UP * 260.0
-	if scoreboard.visible:
+		marks.queue_redraw()
+		map_hint.text = "左键拖动　滚轮缩放　[M] 关闭"
+		if mode=="survival" and phase=="active":
+			var wait := ceili(survival.blink_at-elapsed)
+			var action := "瞬移冷却 %ds"%wait if wait>0 else "左键选点　[X] 瞬移"
+			map_hint.text += "\n"+survival.scan_label(self)+"　"+action+"　"+survival.blink_note
+	if scoreboard.visible and Time.get_ticks_msec() >= board_refresh:
 		_fill_scoreboard()
 	var scoreline := "CT %d  :  %d T" % [score.CT,score.T]
 	if mode == "infection": scoreline = "人类 %d  :  %d 感染者" % [score.human,score.infected]
@@ -2553,8 +2841,11 @@ func _update_hud() -> void:
 		hint = "自定义 · ZP "+str(bio.data.custom[local.custom_id].name_label)+("　[G] 跃击" if local.custom_id == "nemesis" else "")
 	if bio.enabled() and not local.infected and not bio.supplies.is_empty():
 		hint += "　补给 %.0fm" % player.position.distance_to(bio.nearest_box(player))
-	if phase == "freeze": hint += "　准备 %d 秒　[B] 购买" % ceili(-elapsed)
-	elif phase == "finished": hint = "%s 胜  ·  %s" % [winner,reason]
+	if phase == "freeze": hint += "　准备 %d 秒" % ceili(-elapsed) + ("　[B] 购买" if mode != "survival" else "")
+	elif mode == "survival" and phase == "active" and local.hp>0:
+		hint += survival.district.city.hint(player.position,player) if is_instance_valid(survival.district) else "　[F] 门 / 手电筒"
+		hint += "　补给 %d 秒　" % ceili(survival.next_wave-elapsed)+survival.scan_label(self)
+	elif phase == "finished": hint = ("平局" if winner == "平局" else winner+" 胜")+"  ·  "+reason
 	elif local.hp <= 0: hint = "观战　%s" % catalog.roles[viewed.role_id].name if is_instance_valid(watched_bot) else "已阵亡"
 	elif mode == "infection" and not bio_started: hint += "　感染倒计时 %d" % ceili(20-elapsed)
 	elif device_status == "planted": hint += "　目标已激活　CT 靠近后按住 E 解除"
@@ -2568,6 +2859,8 @@ func _update_hud() -> void:
 		var angle := wrapf(rad_to_deg(atan2(-offset.x,-offset.z)-player.rotation.y),-180,180)
 		if absf(offset.y) > 2.5: hint += "　上层" if offset.y > 0 else "　下层"
 		hint += "　%s %.0fm" % ["←" if angle > 20 else ("→" if angle < -20 else "↑"),offset.length()]
+	if live_watch:
+		hint = "队友视角　%s　本人 HP %d　[左键] 换人　[空格] 视角　[N] 返回" % [catalog.roles[viewed.role_id].name,local.hp]
 	var round_label := "%d / %d" % [round_number,menu.round_limit] if stage.to_int() >= 7 else str(round_number)
 	var text := "%s   /   第 %s 回合   /   %s\n%s" % [MODE_NAMES[mode],round_label,scoreline,hint]
 	if ai_paused: text += "　[P] AI 已暂停"

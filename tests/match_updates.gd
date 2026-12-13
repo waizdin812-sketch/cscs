@@ -7,7 +7,7 @@ func run():
 	var game = load("res://scenes/match.tscn").instantiate()
 	game.stage = "36"
 	root.add_child(game)
-	game.menu.arena = "winter"
+	game.menu.arena = "cf_dust"
 	game.menu.ct_players = 3
 	game.menu.t_players = 2
 	await game._load_match("objective","nina")

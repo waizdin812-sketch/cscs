@@ -106,7 +106,22 @@ func set_visuals(role_path: String, held_path: String) -> void:
 
 
 
+func freeze_pose(paused: bool) -> void:
+	if not animation: return
+	animation.speed_scale = 1.0
+	if paused:
+		velocity = Vector3.ZERO
+		_action_time = 0
+		_play("aim","idle1",true)
+		animation.advance(0)
+		animation.speed_scale = 0.0
+
 func stop() -> void:
+	if animation: animation.speed_scale = 1.0
+	set_meta("last_seen",Vector3.INF)
+	set_meta("seen_until",-1.0)
+	set_meta("wander_until",-1.0)
+	_detour_time = 0
 	heard_position = Vector3.INF
 	noise_age = INF
 	investigating_noise = false
@@ -148,7 +163,9 @@ func point_visible(point: Vector3, target: CharacterBody3D = null) -> bool:
 	if offset.length_squared() > SIGHT_RANGE * SIGHT_RANGE:
 		return false
 	var horizontal := Vector3(offset.x, 0, offset.z)
-	if use_view_cone and horizontal.length_squared() > 0.01 and (-global_basis.z).dot(horizontal.normalized()) < 0.5:
+	if horizontal.length_squared() > 0.0001 and (-global_basis.z).dot(horizontal.normalized()) < cos(PI/4):
+		return false
+	if absf(atan2(offset.y,horizontal.length()) - view_pitch) > deg_to_rad(36.0) and horizontal.length() > 0.65:
 		return false
 	var query := PhysicsRayQueryParameters3D.create(eye, point)
 	query.exclude = [get_rid()]
@@ -354,7 +371,13 @@ func _face(direction: Vector3, delta: float) -> void:
 		rotation.y = rotate_toward(rotation.y, atan2(-direction.x, -direction.z), 8.0 * delta)
 
 
+var _detour_time := 0.0
+var _detour := Vector3.ZERO
+
 func _walk_direction(goal: Vector3, delta: float) -> Vector3:
+	if _detour_time > 0:
+		_detour_time -= delta
+		goal = _detour
 	_retry -= delta
 	if not _goal.is_finite() or _goal.distance_squared_to(goal) > 0.64 or (route.is_empty() and _retry <= 0.0):
 		route = routes.path(global_position, goal, crossing_fraction)
@@ -367,15 +390,11 @@ func _walk_direction(goal: Vector3, delta: float) -> Vector3:
 		if offset.length_squared() > 0.20 or (not ladder_volumes.is_empty() and absf(route[waypoint].y-global_position.y)>1.2 and ladder_volumes.any(func(box: AABB): return box.has_point(global_position+Vector3.UP))):
 			break
 		waypoint += 1
-	if waypoint >= route.size():
-		if route.is_empty():
-			# 导航图覆盖不到时直线逼近目标。
-			var direct := goal - global_position
-			direct.y = 0
-			if direct.length_squared() > 0.25:
-				return direct.normalized()
+	var direction := goal - global_position
+	if waypoint < route.size():
+		direction = route[waypoint] - global_position
+	elif not route.is_empty() or direction.length_squared() < 0.25:
 		return Vector3.ZERO
-	var direction := route[waypoint] - global_position
 	direction.y = 0
 	direction = direction.normalized()
 	_progress_time += delta
@@ -383,7 +402,22 @@ func _walk_direction(goal: Vector3, delta: float) -> Vector3:
 		if _progress.distance_squared_to(global_position) < 0.15:
 			# Step away from a blocked portal or another body before replanning.
 			_stuck_count += 1
-			if is_on_floor() and _stuck_count % 2 == 1:
+			if _stuck_count >= 2:
+				# Choose a clear exit instead of retrying the same portal.
+				var area := routes.area_at(global_position)
+				var best := -INF
+				for id in routes.graph.get_point_connections(area):
+					var point := routes.graph.get_point_position(id)
+					var exit_dir := (point-global_position).normalized()
+					var score := rng.randf() - direction.dot(exit_dir)
+					if score > best and not test_move(global_transform,exit_dir*0.85):
+						best = score
+						_detour = point
+				if best > -INF: _detour_time = 2.2
+				set_meta("wander_until",-1.0)
+				crossing_fraction = rng.randf_range(0.2,0.8)
+				_goal = Vector3.INF
+			if is_on_floor() and _stuck_count == 1:
 				velocity.y = 6.82
 				_progress = global_position
 				_progress_time = 0.0

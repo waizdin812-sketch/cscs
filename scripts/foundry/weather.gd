@@ -2,6 +2,7 @@ extends Node3D
 
 const Architecture := preload("res://scripts/foundry/architecture.gd")
 const PROFILES := {
+	"wind": ["#758397","#a3b2c2","#bcc6ce",.74,.25,"#cfdef2",.68,"#c7dbed",.37,.0026,-6.0],
 	"sunny": ["#517da9", "#c4d4db", "#e0ded5", .45, .92, "#fff0dc", 1.36, "#bdcce0", .26, .0008, -27.0],
 	"cloudy": ["#8896a2", "#c1c7cb", "#cfd1d0", .83, .12, "#e6edf3", .49, "#ccd5df", .40, .0022, -20.0],
 	"rain": ["#505f71", "#87969e", "#858d98", 1.0, 0.0, "#c6d3df", .25, "#a9baca", .40, .0050, -14.0],
@@ -9,6 +10,7 @@ const PROFILES := {
 }
 # Distance at which haze starts, followed by the strength of the display curve.
 const VISIBILITY := {
+	"wind": Vector2(38,.45),
 	"sunny": Vector2(75, .54),
 	"cloudy": Vector2(32, .39),
 	"rain": Vector2(17, .33),
@@ -19,6 +21,19 @@ const COUNT := 1100
 const WEATHER_SOUNDS := "res://assets/sounds/foundry/"
 
 var current := ""
+var winter := false
+var change_at := 0.0
+var nearby_roofs: Array[AABB] = []
+
+func forecast(t: float) -> void:
+	if t<change_at: return
+	var options := ["snow","snow","rain","sunny","cloudy","wind"]
+	if cos(TAU*t/180.0)<0: options.append_array(["snow","wind"])
+	else: options.append("sunny")
+	while current in options: options.erase(current)
+	apply(options[rng.randi_range(0,options.size()-1)])
+	change_at = t+rng.randf_range(32,58)
+
 var sheltered := false
 var rng := RandomNumberGenerator.new()
 var _game: Node3D
@@ -69,7 +84,8 @@ func setup(game: Node3D, district: Node3D, architecture: Architecture) -> void:
 	_splash_surface.shader = preload("res://scripts/foundry/weather_surface.gdshader")
 	_road_splash = _splash_surface.duplicate() as ShaderMaterial
 	_road_splash.set_shader_parameter("road_surface", true)
-	_prepare_surfaces()
+	winter = architecture == null
+	if not winter: _prepare_surfaces()
 	_prepare_precipitation()
 	_wind = _sound("wind")
 	_rain = _sound("rain")
@@ -140,7 +156,7 @@ func _prepare_precipitation() -> void:
 
 
 func start_random() -> void:
-	var choices := PROFILES.keys()
+	var choices := ["sunny","cloudy","rain","snow"]
 	apply(choices[rng.randi_range(0, choices.size()-1)])
 
 
@@ -148,6 +164,7 @@ func apply(id: String) -> void:
 	if not PROFILES.has(id): return
 	var profile: Array = PROFILES[id]
 	current = id
+	_sky.set_shader_parameter("drift",.13 if id=="wind" else .009)
 	var world := _game.get_node("WorldLighting") as WorldEnvironment
 	world.environment = _environment
 	_sky.set_shader_parameter("zenith", Color(profile[0]))
@@ -222,6 +239,11 @@ func _physics_process(delta: float) -> void:
 		_shelter_poll = .19
 		var query := PhysicsRayQueryParameters3D.create(point, point + Vector3.UP*35, 1)
 		sheltered = not get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+		if winter:
+			nearby_roofs.clear()
+			for area: AABB in _district.roofs:
+				if absf(area.get_center().x-point.x)<29 and absf(area.get_center().z-point.z)<29:
+					nearby_roofs.append(area)
 		var profile: Array = PROFILES[current]
 		_wind.volume_db = move_toward(_wind.volume_db, profile[10]+(-13.0 if sheltered else 0.0), 5.0)
 		_rain.volume_db = move_toward(_rain.volume_db, -27.0 if sheltered else -15.0, 5.0)
@@ -245,7 +267,7 @@ func _update_precipitation(camera_position: Vector3, facing: Basis, delta: float
 		_points[i] = offset
 		var world_point := _precipitation.global_position + offset
 		var concealed := false
-		for area in _architecture.roof_areas:
+		for area in (nearby_roofs if winter else _architecture.roof_areas):
 			if area.has_point(world_point):
 				concealed = true
 				break
@@ -263,7 +285,7 @@ func _tick_storm(delta: float) -> void:
 	if _flash > 0.0:
 		_flash = maxf(0.0, _flash-delta)
 		var brightness := maxf(0.0,cos(_flash*39.0)) * _flash
-		_sun.light_energy = _sun_energy + brightness * 1.1
+		_sun.light_energy = _sun_energy * (0.56 + 0.44*cos(TAU*_game.elapsed/180.0)) + brightness * 1.1
 	if _thunder_delay >= 0.0:
 		_thunder_delay -= delta
 		if _thunder_delay < 0.0:

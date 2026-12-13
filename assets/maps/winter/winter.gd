@@ -1,22 +1,75 @@
 extends Node3D
 var shaders := {}
+var district := preload("res://assets/maps/winter/district.gd").new()
 const WATER_SHADER := """
 shader_type spatial;
-render_mode blend_mix, cull_disabled, specular_schlick_ggx;
-uniform vec3 deep : source_color = vec3(0.05, 0.16, 0.25);
-uniform vec3 bright : source_color = vec3(0.32, 0.52, 0.64);
-void fragment() {
-	vec3 world = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	vec2 p = world.xz * 0.45;
-	float a = sin(p.x * 1.7 + TIME * 1.3) * 0.5 + sin(p.y * 2.3 - TIME * 1.1) * 0.5;
-	float b = sin((p.x + p.y) * 3.1 + TIME * 2.0);
-	float wave = clamp(0.5 + 0.32 * a + 0.14 * b, 0.0, 1.0);
-	ALBEDO = mix(deep, bright, wave);
-	ROUGHNESS = 0.12;
-	SPECULAR = 0.7;
-	ALPHA = 0.84;
+render_mode blend_mix, cull_back;
+varying vec3 wp;
+varying float depth;
+void vertex(){
+	wp=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+	depth=COLOR.r;
+	VERTEX.y+=.048*sin(wp.x*.94+wp.z*.38+TIME*1.7)+.032*sin(wp.z*1.31-TIME*.85);
+}
+void fragment(){
+	float a=cos(wp.x*3.1+wp.z*1.32+TIME*2.);
+	float b=sin(wp.z*5.3-wp.x*.75-TIME*3.);
+	vec3 n=normalize(vec3(.09*a+.04*b,1.,.11*b+.03*a));
+	NORMAL=normalize(mat3(VIEW_MATRIX)*n);
+	float fresnel=pow(1.-max(0.,dot(VIEW,NORMAL)),3.);
+	float foam=(1.-smoothstep(.0,.36,depth))*(.34+.16*b);
+	ALBEDO=mix(vec3(.095,.31,.29),vec3(.011,.072,.11),depth)+vec3(.44,.56,.63)*fresnel+foam;
+	ROUGHNESS=.16;
+	SPECULAR=.72;
+	ALPHA=clamp(.43+.37*depth+fresnel,.4,.98);
 }
 """
+
+func _river(terrain: MeshInstance3D) -> void:
+	# Keep only cells intersecting the channel. Terrain clips the margins.
+	var data := terrain.mesh.surface_get_arrays(0)
+	var vertices: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
+	var indices: PackedInt32Array = data[Mesh.ARRAY_INDEX]
+	var water := PackedVector3Array()
+	var depth := PackedColorArray()
+	var faces := PackedInt32Array()
+	for i in vertices.size():
+		var v := vertices[i]
+		water.append(Vector3(v.x,-.14,v.z))
+		depth.append(Color(clampf((-.14-v.y)/1.7,0,1),0,0))
+		if v.y < -.14: vertices[i].y = -.14 + (v.y+.14)*.51
+	for i in range(0,indices.size(),3):
+		var a := indices[i]
+		var b := indices[i+1]
+		var c := indices[i+2]
+		if minf(vertices[a].y,minf(vertices[b].y,vertices[c].y)) < .04:
+			faces.append(a)
+			faces.append(b)
+			faces.append(c)
+	var coast := preload("res://assets/maps/winter/coast.gd").new()
+	add_child(coast)
+	coast.build(vertices)
+	var bed := ArrayMesh.new()
+	data[Mesh.ARRAY_VERTEX] = vertices
+	bed.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data)
+	bed.surface_set_material(0,terrain.mesh.surface_get_material(0))
+	terrain.mesh = bed
+	var surface := ArrayMesh.new()
+	var channels := []
+	channels.resize(Mesh.ARRAY_MAX)
+	channels[Mesh.ARRAY_VERTEX] = water
+	channels[Mesh.ARRAY_COLOR] = depth
+	channels[Mesh.ARRAY_INDEX] = faces
+	surface.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,channels)
+	var stream := MeshInstance3D.new()
+	stream.mesh = surface
+	var mat := ShaderMaterial.new()
+	mat.shader = Shader.new()
+	mat.shader.code = WATER_SHADER
+	stream.material_override = mat
+	stream.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(stream)
+
 const MATERIALS = {
 	"Rock":["scans/plastered_wall_03_Diffuse","877e73",1.1,4,.94], "Ground":["scans/snow_03_Diffuse","eeeefa",2.3,1,.95], "Ice":["ice","b8c9d4",4.0,2,.25],
 	"Brick":["scans/brown_brick_02_Diffuse","fff3e9",1.86,4,.88], "Ochre":["scans/brown_brick_02_Diffuse","deba90",1.86,4,.92],
@@ -32,6 +85,7 @@ const MATERIALS = {
 func _ready() -> void:
 	var base_world := preload("res://assets/maps/winter/polder.glb").instantiate()
 	add_child(base_world)
+	add_child(district)
 	var shapes := {}
 	for mesh_node: MeshInstance3D in base_world.find_children("*","MeshInstance3D",true,false):
 		var plot := str(mesh_node.name)
@@ -50,14 +104,16 @@ func _ready() -> void:
 			replacement = "gate"
 		if replacement != "":
 			mesh_node.mesh = load("res://assets/maps/winter/architecture/%s.res"%replacement)
-		var mesh := mesh_node.mesh
 		if plot == "SolidIce":
-			var water := ShaderMaterial.new()
-			water.shader = Shader.new()
-			water.shader.code = WATER_SHADER
-			for i in mesh.get_surface_count():
-				mesh_node.set_surface_override_material(i, water)
+			mesh_node.queue_free()
 			continue
+		if plot == "SolidTerrain": _river(mesh_node)
+		if plot.begins_with("Grove") or plot.begins_with("Plant"):
+			var key := Vector2i(roundi(mesh_node.position.x/5),roundi(mesh_node.position.z/5))
+			if district.blocked.has(key):
+				mesh_node.queue_free()
+				continue
+		var mesh := mesh_node.mesh
 		for i in mesh.get_surface_count():
 			var key := mesh.surface_get_material(i).resource_name
 			if not shaders.has(key):
@@ -88,12 +144,3 @@ func _ready() -> void:
 			collider.shape = shapes[mesh]
 			mesh_node.add_child(body)
 			body.add_child(collider)
-	# 河面改成可以涉水通过的浅水：水面网格不再挡人，河床抬到水面下约 0.4 米。
-	var river_bed := StaticBody3D.new()
-	var bed_shape := BoxShape3D.new()
-	bed_shape.size = Vector3(1300.0, 1.0, 1300.0)
-	var bed_collider := CollisionShape3D.new()
-	bed_collider.shape = bed_shape
-	river_bed.add_child(bed_collider)
-	river_bed.position = Vector3(0.0, -1.05, 0.0)
-	add_child(river_bed)

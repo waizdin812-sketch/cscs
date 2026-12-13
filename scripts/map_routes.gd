@@ -7,13 +7,18 @@ var graph := AStar3D.new()
 var bounds := {}
 var heights := {}
 var hiding_spots := {}
+var outdoor := false
+var transit_only := {}
 
 
 func _init(path := PATH) -> void:
 	var data: Array = JSON.parse_string(FileAccess.get_file_as_string(path))
+	outdoor = path.ends_with("_outdoor.json") or path.ends_with("winter_routes.json")
 	graph.reserve_space(data.size())
+	var isolated: Array = preload("res://assets/maps/isolated.json").data.get(path.get_file().get_basename(),[])
 	for row: Array in data:
 		var id := int(row[0])
+		if row[0] in isolated: continue
 		if row.size() > 11 and not row[11].is_empty():
 			hiding_spots[id] = row[11]
 		var low := Vector2(row[2], row[3])
@@ -22,11 +27,14 @@ func _init(path := PATH) -> void:
 		heights[id] = Vector4(row[6], row[7], row[8], row[9])
 		var center := (low + high) * 0.5
 		var flags := int(row[1])
+		if outdoor and flags & 4: transit_only[id] = true
 		# Prefer standing routes over crouch or jump surfaces from the NAV.
 		var cost := 4.0 if flags & 3 else 1.0
 		graph.add_point(id, surface(id, center), cost)
 	for row: Array in data:
+		if not graph.has_point(int(row[0])): continue
 		for next in row[10]:
+			if not graph.has_point(int(next)): continue
 			graph.connect_points(int(row[0]), int(next), false)
 
 
@@ -39,7 +47,17 @@ func surface(id: int, point: Vector2) -> Vector3:
 	return Vector3(p.x, y, p.y)
 
 
+func covers(point: Vector3) -> bool:
+	var p := Vector2(point.x, point.z)
+	for id: int in bounds:
+		var rect: Rect2 = bounds[id]
+		if rect.grow(1.0).has_point(p):
+			return true
+	return false
+
+
 func area_at(position: Vector3) -> int:
+	if outdoor: return graph.get_closest_point(position)
 	var point := Vector2(position.x, position.z)
 	var best := -1
 	var distance := INF
@@ -58,6 +76,10 @@ func path(start: Vector3, goal: Vector3, crossing_fraction := 0.5) -> PackedVect
 	var ids := graph.get_id_path(start_id, goal_id)
 	var points := PackedVector3Array()
 	if ids.is_empty():
+		return points
+	if outdoor:
+		for i in range(1,ids.size()): points.append(graph.get_point_position(ids[i]))
+		points.append(goal)
 		return points
 	for i in range(1, ids.size()):
 		var a: Rect2 = bounds[ids[i-1]]
@@ -78,7 +100,7 @@ func path(start: Vector3, goal: Vector3, crossing_fraction := 0.5) -> PackedVect
 	var arrival := surface(goal_id, Vector2(goal.x, goal.z))
 	points.append(arrival)
 	# 目标在导航覆盖之外时，最后一段直接走向真实目标点。
-	if arrival.distance_to(goal) > 1.0:
+	if not covers(goal) and arrival.distance_to(goal) > 1.0:
 		points.append(goal)
 	return points
 

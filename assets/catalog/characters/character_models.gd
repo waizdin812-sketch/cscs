@@ -42,6 +42,7 @@ static func attach(character: Node3D, body_name: String) -> void:
 	var body := character.find_child(body_name, true, false) as MeshInstance3D
 	if body == null:
 		return
+	preload("res://scripts/studio_pose.gd").male_pose(character,body_name.trim_suffix("Body")+"_v3")
 	var modifier = FLOOR.attach(character)
 	if modifier == null:
 		return

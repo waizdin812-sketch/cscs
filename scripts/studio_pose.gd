@@ -47,3 +47,38 @@ static func fall(player: AnimationPlayer, choice: String) -> String:
 	clip.loop_mode = Animation.LOOP_NONE
 	player.get_animation_library("").add_animation(choice,clip)
 	return choice
+
+# Retarget only matching rotation tracks. Keep the remesh's bind offsets and helpers.
+static var male_libraries := {}
+
+static func male_pose(model: Node3D, asset: String) -> void:
+	if asset not in ["gign_v3","gsg9_v3"]: return
+	var target := model.find_children("*","AnimationPlayer",true,false)[0] as AnimationPlayer
+	if male_libraries.has(asset):
+		target.remove_animation_library("")
+		target.add_animation_library("",male_libraries[asset])
+		return
+	var original := (load("res://assets/catalog/players/"+asset.trim_suffix("_v3")+".glb") as PackedScene).instantiate()
+	var source := original.find_children("*","AnimationPlayer",true,false)[0] as AnimationPlayer
+	var library := AnimationLibrary.new()
+	for key in target.get_animation_list():
+		var clip := target.get_animation(key)
+		if source.has_animation(key):
+			clip = clip.duplicate()
+			var male := source.get_animation(key)
+			var rotations := {}
+			for i in male.get_track_count():
+				if male.track_get_type(i) == Animation.TYPE_ROTATION_3D:
+					rotations[male.track_get_path(i).get_concatenated_subnames()] = i
+			for i in clip.get_track_count():
+				if clip.track_get_type(i) != Animation.TYPE_ROTATION_3D: continue
+				var bone := clip.track_get_path(i).get_concatenated_subnames()
+				if not rotations.has(bone): continue
+				for k in clip.track_get_key_count(i):
+					var t := clip.track_get_key_time(i,k) * male.length / clip.length
+					clip.track_set_key_value(i,k,male.rotation_track_interpolate(rotations[bone],t))
+		library.add_animation(key,clip)
+	target.remove_animation_library("")
+	target.add_animation_library("",library)
+	male_libraries[asset] = library
+	original.free()

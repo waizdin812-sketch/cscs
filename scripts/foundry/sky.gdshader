@@ -3,6 +3,7 @@ shader_type sky;
 uniform vec4 zenith : source_color = vec4(0.29, 0.50, 0.73, 1.0);
 uniform vec4 horizon : source_color = vec4(0.68, 0.75, 0.78, 1.0);
 uniform vec4 clouds : source_color = vec4(0.86, 0.87, 0.85, 1.0);
+uniform float drift = 0.0;
 uniform float cover = 0.43;
 uniform float sunshine = 1.0;
 
@@ -23,6 +24,7 @@ void sky() {
 	vec3 color = mix(horizon.rgb, zenith.rgb, pow(altitude, 0.5));
 	if (!AT_CUBEMAP_PASS) {
 		vec2 uv = (ray.xz / (altitude + 0.19)) * vec2(2.3, 1.85);
+		uv.x += TIME * drift;
 		uv += vec2(noise(uv * 1.7), noise(uv * 1.55 + 7.2)) * 0.58;
 		float f = noise(uv) * 0.46 + noise(uv * 2.11 + 11.0) * 0.26
 			+ noise(uv * 4.22) * 0.15 + noise(uv * 8.3) * 0.08 + noise(uv*16.5)*0.05;

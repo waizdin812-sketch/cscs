@@ -187,6 +187,8 @@ func _elbows(sk: Skeleton3D) -> void:
 			sk.set_bone_global_pose(index,pose)
 
 func _process_modification() -> void:
+	if not is_inside_tree() or not is_instance_valid(actor) or not actor.is_inside_tree(): return
+	if not get_skeleton() or not get_skeleton().is_inside_tree(): return
 	if animation and animation.current_animation.contains("ref_"):
 		_elbows(get_skeleton())
 	corrections=Vector2.ZERO
