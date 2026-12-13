@@ -22,6 +22,9 @@ var encounters := {}
 var search_point := Vector3.ZERO
 var cooldown := 0.0
 const AI_CHANCE := .10
+# 车辆总数上限：车越多每帧移动和碰撞越多。
+const MAX_VEHICLES := 5
+var spawned := 0
 var path: Curve3D
 var distance := 0.0
 var stop_at := 0.0
@@ -65,7 +68,10 @@ func build(parent: Node) -> void:
 		streets.append(curve)
 		for i in range(line.size()-1,-1,-1):
 			lanes.append(curve.get_point_position(i)*2-lanes[i])
-		traffic.add_route(lanes,clampi(roundi(curve.get_baked_length()/58),2,22),9+streets.size()%5,streets.size())
+		var count := mini(clampi(roundi(curve.get_baked_length()/58),2,22), MAX_VEHICLES - spawned)
+		if count > 0:
+			traffic.add_route(lanes,count,9+streets.size()%5,streets.size())
+			spawned += count
 	traffic.set_running(false)
 	cabin = Node3D.new()
 	add_child(cabin)

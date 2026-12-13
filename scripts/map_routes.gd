@@ -9,6 +9,9 @@ var heights := {}
 var hiding_spots := {}
 var outdoor := false
 var transit_only := {}
+# 冬季图有三万多个导航点，全量最近点查询每次约 0.3 毫秒；按 16 米网格索引后只查邻近格子。
+const CELL := 16.0
+var cells := {}
 
 
 func _init(path := PATH) -> void:
@@ -36,6 +39,11 @@ func _init(path := PATH) -> void:
 		for next in row[10]:
 			if not graph.has_point(int(next)): continue
 			graph.connect_points(int(row[0]), int(next), false)
+	for id: int in bounds:
+		var center: Vector2 = (bounds[id] as Rect2).get_center()
+		var key := Vector2i(floori(center.x / CELL), floori(center.y / CELL))
+		if not cells.has(key): cells[key] = []
+		cells[key].append(id)
 
 
 func surface(id: int, point: Vector2) -> Vector3:
@@ -49,15 +57,35 @@ func surface(id: int, point: Vector2) -> Vector3:
 
 func covers(point: Vector3) -> bool:
 	var p := Vector2(point.x, point.z)
-	for id: int in bounds:
-		var rect: Rect2 = bounds[id]
-		if rect.grow(1.0).has_point(p):
-			return true
+	var center := Vector2i(floori(p.x / CELL), floori(p.y / CELL))
+	for cx in range(center.x - 1, center.x + 2):
+		for cz in range(center.y - 1, center.y + 2):
+			var key := Vector2i(cx, cz)
+			if not cells.has(key): continue
+			for id: int in cells[key]:
+				var rect: Rect2 = bounds[id]
+				if rect.grow(1.0).has_point(p):
+					return true
 	return false
 
 
 func area_at(position: Vector3) -> int:
-	if outdoor: return graph.get_closest_point(position)
+	if outdoor:
+		var center := Vector2i(floori(position.x / CELL), floori(position.z / CELL))
+		var nearest := -1
+		var nearest_cost := INF
+		for cx in range(center.x - 1, center.x + 2):
+			for cz in range(center.y - 1, center.y + 2):
+				var key := Vector2i(cx, cz)
+				if not cells.has(key): continue
+				for id: int in cells[key]:
+					var cost := graph.get_point_position(id).distance_squared_to(position)
+					if cost < nearest_cost:
+						nearest_cost = cost
+						nearest = id
+		if nearest >= 0 and nearest_cost <= CELL * CELL * 2.0:
+			return nearest
+		return graph.get_closest_point(position)
 	var point := Vector2(position.x, position.z)
 	var best := -1
 	var distance := INF

@@ -61,23 +61,27 @@ func _ready() -> void:
 	for entry in PLAN.data.roads:
 		_road(entry[1],entry[0]>0)
 	# Valley crossings and ramps to the two elevated north/south trunks.
+	# 立交桥只保留四分之一：每段都会生成大量桥面、护栏和桥墩碰撞体。
+	var spans: Array = []
 	for z in [-527,-466,-382,-260,-68,74,307,385,456]:
-		_span(Vector3(-168,2.44,z),Vector3(-32,2.44,z))
+		spans.append([Vector3(-168,2.44,z),Vector3(-32,2.44,z)])
 	for z in [-265,280]:
-		_span(Vector3(28,10.24,z),Vector3(89,2.36,z))
-	_span(Vector3(-149,15,-374),Vector3(-225,2.45,-374))
-	_span(Vector3(-149,5,374),Vector3(-182,2.44,374))
-	_span(Vector3(206,12.3,-148),Vector3(129,2.48,-134))
-	_span(Vector3(206,12.3,12),Vector3(130,2.43,12))
-	_span(Vector3(204,12.35,138),Vector3(128,2.42,138))
-	_span(Vector3(-303,2.51,31),Vector3(-303,2.51,93))
-	_span(Vector3(-412,2.65,19),Vector3(-412,2.65,90))
-	_span(Vector3(180,2.57,105),Vector3(265,2.83,105))
-	_span(Vector3(260,2.83,105),Vector3(307,3.38,194))
-	_span(Vector3(306,3.38,194),Vector3(371,6.9,269))
-	_span(Vector3(173,11.48,-463),Vector3(93,2.44,-463))
-	_span(Vector3(45,10.22,341),Vector3(117,2.45,343))
-	_span(Vector3(28,10.22,-218),Vector3(-33,2.45,-218))
+		spans.append([Vector3(28,10.24,z),Vector3(89,2.36,z)])
+	spans.append([Vector3(-149,15,-374),Vector3(-225,2.45,-374)])
+	spans.append([Vector3(-149,5,374),Vector3(-182,2.44,374)])
+	spans.append([Vector3(206,12.3,-148),Vector3(129,2.48,-134)])
+	spans.append([Vector3(206,12.3,12),Vector3(130,2.43,12)])
+	spans.append([Vector3(204,12.35,138),Vector3(128,2.42,138)])
+	spans.append([Vector3(-303,2.51,31),Vector3(-303,2.51,93)])
+	spans.append([Vector3(-412,2.65,19),Vector3(-412,2.65,90)])
+	spans.append([Vector3(180,2.57,105),Vector3(265,2.83,105)])
+	spans.append([Vector3(260,2.83,105),Vector3(307,3.38,194)])
+	spans.append([Vector3(306,3.38,194),Vector3(371,6.9,269)])
+	spans.append([Vector3(173,11.48,-463),Vector3(93,2.44,-463)])
+	spans.append([Vector3(45,10.22,341),Vector3(117,2.45,343)])
+	spans.append([Vector3(28,10.22,-218),Vector3(-33,2.45,-218)])
+	for i in range(0,spans.size(),4):
+		_span(spans[i][0],spans[i][1])
 	add_child(city)
 	city.build(self)
 	for row in PLAN.data.plots:
@@ -86,13 +90,6 @@ func _ready() -> void:
 		_walker(base+Vector3(1.62,.04,0),Vector3(0,0,5.8))
 		var offset := Vector3(-.15,.04,0) if base == landmarks["游泳馆"] else Vector3(-.84,3.64,0)
 		_walker(base+offset,Vector3(0,0,5.3))
-	for i in range(0,PLAN.data.roads.size(),2):
-		var line: Array = PLAN.data.roads[i][1]
-		var mid := int(line.size()*.41)
-		var a := Vector3(line[mid-1][0],line[mid-1][1],line[mid-1][2])
-		var b := Vector3(line[mid+1][0],line[mid+1][1],line[mid+1][2])
-		var offset := (b-a).cross(Vector3.UP).normalized()*2.9
-		_walker((a+b)*.5+offset+Vector3.UP*.08,(b-a)*.47)
 	for entry in batches.values():
 		var node := MultiMeshInstance3D.new()
 		var mm := MultiMesh.new()

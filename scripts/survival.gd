@@ -13,6 +13,17 @@ var bot_scan := {}
 var spots: Array[Vector3] = []
 var next_wave := 30.0
 const SupplyModel = preload("res://scripts/supply_model.gd")
+# 0 关闭；1 近光：照射范围比原来大，距离不变；2 远光：距离 5 倍，范围小一圈。
+const LIGHT_MODES := [
+	{"range": 128.0, "angle": 24.0, "energy": 10.0, "attenuation": 1.15},
+	{"range": 128.0, "angle": 34.0, "energy": 10.0, "attenuation": 1.15},
+	{"range": 640.0, "angle": 18.0, "energy": 16.0, "attenuation": 0.6},
+]
+var light_mode := 0
+# 夜间亮度调节：只改这三个常量（都是相对白天的比例）。
+const BRIGHTNESS_DAY := 1.0     # 白天，也是最大值
+const BRIGHTNESS_DUSK := 0.12   # 傍晚/黎明结束时的亮度
+const BRIGHTNESS_NIGHT := 0.04  # 黑夜最暗时的亮度，也是最小值
 const INTERVAL := 30.0
 const LIFETIME := 120.0
 const WAVE := {"primary":12,"secondary":4,"grenade":4,"armor":3,"medkit":4,"ammo":3}
@@ -42,12 +53,10 @@ func begin(game) -> void:
 	ambient = world.ambient_light_energy
 	sky_energy = world.background_energy_multiplier
 	light = SpotLight3D.new()
-	light.spot_range = 128
-	light.spot_angle = 24
-	light.light_energy = 10
-	light.spot_attenuation=1.15
 	light.shadow_enabled = true
 	game.camera.add_child(light)
+	light_mode = 0
+	apply_light()
 	for pool in equipment.values(): pool.clear()
 	for id in game.catalog.weapons:
 		var w: Dictionary = game.catalog.weapons[id]
@@ -70,8 +79,22 @@ func stop(game) -> void:
 		weather = null
 	if is_instance_valid(light): light.queue_free()
 
+func cycle_light() -> void:
+	light_mode = (light_mode + 1) % LIGHT_MODES.size()
+	apply_light()
+
+func apply_light() -> void:
+	if not is_instance_valid(light): return
+	var mode: Dictionary = LIGHT_MODES[light_mode]
+	light.visible = light_mode != 0
+	light.spot_range = mode.range
+	light.spot_angle = mode.angle
+	light.light_energy = mode.energy
+	light.spot_attenuation = mode.attenuation
+
 func reset(game) -> void:
-	light.hide()
+	light_mode = 0
+	apply_light()
 	if is_instance_valid(district): district.city.reset()
 	blink_at = 0.0
 	landing = Vector3.INF
@@ -199,33 +222,33 @@ func _daylight(game, t: float) -> void:
 		var profile: Array = weather.PROFILES[weather.current]
 		ambient = profile[8]
 		sun_energy = profile[6]
-	var clock := fposmod(t,420.0)
-	var sun_height := 1.0
+	var level := BRIGHTNESS_DAY
 	var phase := fposmod(t,420.0)
 	# 傍晚时长取黑夜的 1/4：黑夜 150 秒，傍晚 37.5 秒。
 	if phase>=202.5 and phase<240.0:
-		sun_height=lerpf(1.0,.12,(phase-202.5)/37.5)
+		level=lerpf(BRIGHTNESS_DAY,BRIGHTNESS_DUSK,(phase-202.5)/37.5)
 	elif phase>=240.0 and phase<390.0:
 		var dark:=phase-240.0
-		if dark<37.5: sun_height=lerpf(.12,.06,dark/37.5)
-		elif dark<112.5: sun_height=.06
-		else: sun_height=lerpf(.06,.12,(dark-112.5)/37.5)
+		if dark<37.5: level=lerpf(BRIGHTNESS_DUSK,BRIGHTNESS_NIGHT,dark/37.5)
+		elif dark<112.5: level=BRIGHTNESS_NIGHT
+		else: level=lerpf(BRIGHTNESS_NIGHT,BRIGHTNESS_DUSK,(dark-112.5)/37.5)
 	elif phase>=390.0:
-		sun_height=lerpf(.12,1.0,(phase-390.0)/30.0)
+		level=lerpf(BRIGHTNESS_DUSK,BRIGHTNESS_DAY,(phase-390.0)/30.0)
 	var dusk:=phase>=202.5 and phase<240.0 or phase>=390.0
 	# 打开地图平面图时始终按白天亮度渲染，昼夜和傍晚都不影响地图。
 	if game.map_open:
-		sun_height = 1.0
+		level = BRIGHTNESS_DAY
 		dusk = false
-	var factor := lerpf(.045,1.0,sun_height)
-	world.ambient_light_energy = ambient*factor
-	world.background_energy_multiplier = sky_energy*factor
-	game.get_node("Daylight").light_energy = sun_energy*factor
+	world.ambient_light_energy = ambient*level
+	world.background_energy_multiplier = sky_energy*level
+	game.get_node("Daylight").light_energy = sun_energy*level
 	game.get_node("Daylight").light_color=Color("#f39a69") if dusk else Color.WHITE
 
 func tick(game) -> void:
 	_daylight(game,game.elapsed)
-	if game.local.hp <= 0: light.hide()
+	if game.local.hp <= 0 and light_mode != 0:
+		light_mode = 0
+		apply_light()
 	if game.elapsed < next_wave: return
 	for i in range(game.drops.size()-1,-1,-1):
 		var item: Dictionary = game.drops[i]
