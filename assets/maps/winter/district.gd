@@ -56,9 +56,14 @@ func add_house(p: Vector3, town: bool) -> void:
 	homes.append([p,1 if town else 0])
 
 func _ready() -> void:
-	for home in homes:
+	for index in homes.size():
+		if index%10 in [2,5,8]: continue
+		var home: Array=homes[index]
 		_build(home[0],home[1])
 	for entry in PLAN.data.roads:
+		if entry[0]==1:
+			var end: Array=entry[1].back()
+			ramps.append(Vector3(end[0],end[1],end[2]))
 		_road(entry[1],entry[0]>0)
 	# Valley crossings and ramps to the two elevated north/south trunks.
 	# 立交桥只保留四分之一：每段都会生成大量桥面、护栏和桥墩碰撞体。

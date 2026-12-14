@@ -91,7 +91,11 @@ func _draw_radar() -> void:
 		radar.draw_rect(rect,Color.BLACK,false,2.0)
 		# 雷达纵向 352 像素对应 176 米，即每米 2 像素。
 		if zone_radius > 0.0:
-			radar.draw_arc(center + zone_offset * 2.0, zone_radius * 2.0, 0, TAU, 96, Color("#ff674d"), 2.0, true)
+			var ring := PackedVector2Array()
+			for i in 193:
+				ring.append(center+2.0*(zone_offset+Vector2.from_angle(TAU*i/192.0)*zone_radius))
+			for arc in Geometry2D.intersect_polyline_with_polygon(ring,PackedVector2Array([rect.position,Vector2(rect.end.x,rect.position.y),rect.end,Vector2(rect.position.x,rect.end.y)])):
+				if arc.size()>1: radar.draw_polyline(arc,Color("#ff674d"),3,true)
 		var font: Font = map_font if map_font != null else ThemeDB.fallback_font
 		for side in COMPASS_ORDER:
 			var dir := Vector2.UP.rotated(PI*.5*COMPASS_ORDER.find(side))

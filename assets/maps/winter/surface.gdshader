@@ -111,4 +111,8 @@ if(kind==1){
         ROUGHNESS=mix(rough,arm.g,cover);
     }
 }
-ALBEDO=col;SPECULAR=kind==2?.66:.31;}
+if(kind==1 && abs(wn.y)>.6){
+    vec3 up=normalize(mat3(VIEW_MATRIX)*vec3(0.,1.,0.));
+    NORMAL=normalize(mix(dot(NORMAL,up)<0.?-NORMAL:NORMAL,up,.45));
+}
+ALBEDO=col;SPECULAR=kind==2?.35:.12;}
