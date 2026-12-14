@@ -67,8 +67,32 @@ func run():
 	print("CLAW PASS")
 	game._accept_item(f,"usp",7)
 	f.scavenged=3
-	bot.position=s.raid.exits[0]
+	var first_exits=s.raid.exits.duplicate()
+	assert(first_exits.size()==4)
+	for i in 4:
+		var evacuee=actors[i+1]
+		evacuee.position=first_exits[i]
+		game.state_by_body[evacuee].scavenged=3
+		game.state_by_body[evacuee].cash=100+i
+		s.raid.seekers[evacuee]=true
+	game.elapsed=299.99
 	s.raid.extract(game,bot)
+	assert(not f.extracted)
+	s.raid.tick(game,5)
+	assert(s.raid.timers.is_empty())
+	game.elapsed=300
+	s.raid.tick(game,5)
+	game.elapsed=304.75
+	s.raid.tick(game,4.75)
+	for i in 4:
+		assert(s.raid.timers[actors[i+1]]==4.75)
+	game.elapsed=305
+	s.raid.tick(game,.25)
+	db.read_save()
+	for i in 4:
+		assert(game.state_by_body[actors[i+1]].extracted)
+		assert(db.home(db.key_for(game,actors[i+1])).cash==100+i)
+	print("FOUR EXIT DEPOSITS PASS")
 	assert(f.extracted and not bot.visible)
 	assert(db.home(key).items.size()==3)
 	game.player.position=s.raid.exits[0]
@@ -86,6 +110,7 @@ func run():
 	db.selected=[1]
 	db.wallet=80
 	game.start_round()
+	assert(s.raid.exits.size()==4 and s.raid.exits!=first_exits)
 	assert(game.local.active=="ak47" and game.local.clips.ak47==17)
 	assert(f.active=="usp" and f.clips.usp==7 and f.helmet_hp==150 and f.armor==1000)
 	db.read_save()

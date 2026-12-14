@@ -258,8 +258,8 @@ func lobby() -> void:
 			if mode == "survival":
 				survival_players=clampi(survival_players,1,survival_roles.size()+1)
 				_population(survival_players, func(v): survival_players = v, "生存人数")
-				description.text="含本人，最多 %d 人 · 1000 HP · 60 秒后出现僵尸 · 收集 3 件物资或赚取 $600 后前往绿色撤离点"%(survival_roles.size()+1)
-				_option("目标",["自由撤离","限时撤离","末日委托","极限寒冬","势力争霸","和平统一"],survival_rule,func(value): survival_rule=value)
+				description.text="含本人，最多 %d 人 · 1000 HP · 60 秒后出现僵尸 · 搜集 3 件或净赚 $600 · 4 个撤离点 05:00 开放"%(survival_roles.size()+1)
+				_option("目标",["自由撤离","末日委托","极限寒冬","势力争霸","和平统一"],survival_rule,func(value): survival_rule=value)
 				_option("出生区域",["所有出生点","荒野出生点","大厦出生点"],spawn_region,func(value): spawn_region=value)
 			else:
 				_population(ct_players, func(v): ct_players = v, "CT人数")
@@ -473,7 +473,7 @@ func pause_menu() -> void:
 	info.text = "G 丢弃武器　E 拾取或执行任务　右键使用武器副功能"
 	if stage >= 7: info.text += "　J 夜视　N 队友视角"
 	if mode=="survival":
-		description.text="目标 · "+survival_rule+"　　搜集 3 件或净赚 $600，按 M 查找绿色撤离点"
+		description.text="目标 · "+survival_rule+"　　搜集 3 件或净赚 $600，开局满 5 分钟开放 4 个撤离点，按 M 查看"
 		info.text="F 开箱 / 救援 / 互动　Tab 背包　C 侦测　Z 无线电　N 队友视角　E 按住撤离\n公共频道 · 1 招募　2 停战　3 集合　　Y 同意　U 拒绝　L 上下车\n返回大厅时仅保留安全箱中的物资。"
 	if mode == "infection" and stage >= 8: info.text += "　F 感染技能"
 	button(footer, "继续比赛", func(): resume_requested.emit())

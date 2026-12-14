@@ -196,8 +196,6 @@ func escape_direction(game,body,away: Vector3,previous: Vector3) -> Vector3:
 		var floor_check:=PhysicsRayQueryParameters3D.create(p+Vector3.UP*.45,p-Vector3.UP*1.3,1)
 		if space.intersect_ray(floor_check).is_empty(): continue
 		var score:=dir.dot(away)+.3*dir.dot(previous)
-		var s=game.survival
-		if s.zone_active and not s.raid.available(s,p): score-=2
 		if score>best:
 			best=score
 			result=dir

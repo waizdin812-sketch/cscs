@@ -29,8 +29,8 @@ var winter_map := false
 var map_player := Vector3.ZERO
 var map_yaw := 0.0
 var map_destination := Vector3.INF
-var zone_offset := Vector2.ZERO
-var zone_radius := 0.0
+var exit_offsets: Array[Vector2]=[]
+var exit_color:=Color.WHITE
 
 func show_damage(relative: Vector3, amount: int) -> void:
 	var direction := Vector2(relative.x, relative.z)
@@ -90,12 +90,9 @@ func _draw_radar() -> void:
 			radar.draw_texture_rect(map_texture,rect,false)
 		radar.draw_rect(rect,Color.BLACK,false,2.0)
 		# 雷达纵向 352 像素对应 176 米，即每米 2 像素。
-		if zone_radius > 0.0:
-			var ring := PackedVector2Array()
-			for i in 193:
-				ring.append(center+2.0*(zone_offset+Vector2.from_angle(TAU*i/192.0)*zone_radius))
-			for arc in Geometry2D.intersect_polyline_with_polygon(ring,PackedVector2Array([rect.position,Vector2(rect.end.x,rect.position.y),rect.end,Vector2(rect.position.x,rect.end.y)])):
-				if arc.size()>1: radar.draw_polyline(arc,Color("#ff674d"),3,true)
+		for offset in exit_offsets:
+			if rect.grow(-10).has_point(center+offset):
+				radar.draw_arc(center+offset,9,0,TAU,32,exit_color,2,true)
 		var font: Font = map_font if map_font != null else ThemeDB.fallback_font
 		for side in COMPASS_ORDER:
 			var dir := Vector2.UP.rotated(PI*.5*COMPASS_ORDER.find(side))

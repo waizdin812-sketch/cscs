@@ -105,17 +105,23 @@ func run():
 	s.tick(game)
 	assert(game.crates.back().items.size()==6)
 	print("AIR PASS")
-	var low=Vector3.INF
-	var high=-Vector3.INF
-	for p in s.spots:
-		low=low.min(p)
-		high=high.max(p)
-	for t in range(300,841,30):
-		game.elapsed=t
-		s._update_zone(game)
-		assert(s.zone_center.x-s.zone_radius>=low.x-.01 and s.zone_center.x+s.zone_radius<=high.x+.01)
-		assert(s.zone_center.z-s.zone_radius>=low.z-.01 and s.zone_center.z+s.zone_radius<=high.z+.01)
-	print("ZONE PASS")
+	assert(s.raid.exits.size()==4 and s.raid.markers.size()==4)
+	var fixed_exits=s.raid.exits.duplicate()
+	var original_pos=game.player.position
+	game.local.scavenged=3
+	for i in 4:
+		game.player.position=fixed_exits[i]
+		assert(s.raid.nearest(game,game.player)==fixed_exits[i])
+		for j in i:
+			assert(not s.raid.near(game.player,fixed_exits[j]))
+		for t in [0,299.99,300,450,599,839,899,900]:
+			game.elapsed=t
+			s.raid.tick(game,.01)
+			assert(s.raid.can_extract(game,game.player)==(t>=300 and t<900))
+			assert(s.raid.exits==fixed_exits)
+			if t<300: assert(s.raid.timers.is_empty())
+	game.player.position=original_pos
+	print("FOUR EXITS PASS")
 	game.elapsed=355
 	for i in 30:
 		game.elapsed+=.2

@@ -17,53 +17,75 @@ func reset() -> void:
 	timers.clear()
 	seekers.clear()
 
+const COUNT:=4
+const OPEN_AT:=300.0
+const LOCKED_COLOR:=Color("#a4b5cf")
+const OPEN_COLOR:=Color("#45f7ad")
+var ring_material:=StandardMaterial3D.new()
+
 func begin(game,s) -> void:
-	# Keep one route available even at the smallest circle.
-	exits.append(s.zone_end)
-	for point in s.drop_points:
-		if exits.size()>=4: break
-		if is_instance_valid(s.district) and point.y>12: continue
-		if exits.any(func(p): return p.distance_to(point)<s.start_radius*.65): continue
-		exits.append(point)
+	# Use walkable ground, with room for the marker and no roof or wall at its center.
+	var points: Array=s.drop_points.duplicate()
+	points.shuffle()
+	var space: PhysicsDirectSpaceState3D=game.get_world_3d().direct_space_state
+	var query:=PhysicsShapeQueryParameters3D.new()
+	var clearance:=BoxShape3D.new()
+	clearance.size=Vector3(5,5,5)
+	query.shape=clearance
+	query.collision_mask=1
+	var candidates: Array[Vector3]=[]
+	for point in points:
+		if point.y>12: continue
+		var hit:=space.intersect_ray(PhysicsRayQueryParameters3D.create(point+Vector3.UP,point-Vector3.UP*2,1))
+		if hit.is_empty() or hit.normal.y<.97 or not hit.collider is StaticBody3D: continue
+		query.transform.origin=hit.position+Vector3.UP*2.85
+		if not space.intersect_shape(query,1).is_empty(): continue
+		candidates.append(hit.position)
+		if candidates.size()>=128: break
+	# Relax spacing on small maps instead of dropping an exit.
+	for pool in [candidates,points,s.spots]:
+		for spacing in [240.0,120.0,60.0,2.1*RADIUS]:
+			for p in pool:
+				if exits.any(func(q):return Vector2(q.x-p.x,q.z-p.z).length()<spacing): continue
+				exits.append(p)
+				if exits.size()==COUNT: break
+			if exits.size()==COUNT: break
+		if exits.size()==COUNT: break
+	ring_material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	ring_material.albedo_color=LOCKED_COLOR
+	var ring:=TorusMesh.new()
+	ring.inner_radius=RADIUS-.28
+	ring.outer_radius=RADIUS
+	ring.material=ring_material
 	for p in exits:
-		var marker := MeshInstance3D.new()
-		var ring := TorusMesh.new()
-		ring.inner_radius=RADIUS-.28
-		ring.outer_radius=RADIUS
-		var mat := StandardMaterial3D.new()
-		mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.albedo_color=Color("#45f7ad")
-		ring.material=mat
+		var marker:=MeshInstance3D.new()
 		marker.mesh=ring
 		game.add_child(marker)
 		marker.position=p+Vector3.UP*.16
 		markers.append(marker)
 
-func available(s,p: Vector3) -> bool:
-	return not s.zone_active or Vector2(p.x-s.zone_center.x,p.z-s.zone_center.z).length()<=s.zone_radius
+func is_open(game) -> bool:
+	return game.elapsed>=OPEN_AT and game.elapsed<game.survival.MATCH_SECONDS
 
-func nearest(game,body) -> Vector3:
+func schedule(game) -> String:
+	if game.elapsed>=game.survival.MATCH_SECONDS: return "撤离结束"
+	if is_open(game): return "%d 个撤离点已开放"%exits.size()
+	var remaining:=ceili(OPEN_AT-game.elapsed)
+	return "撤离开放倒计时 %02d:%02d"%[remaining/60,remaining%60]
+
+func nearest(_game,body) -> Vector3:
 	var best:=Vector3.INF
-	var s=game.survival
 	for p in exits:
-		if not available(s,p): continue
 		if body.position.distance_squared_to(p)<body.position.distance_squared_to(best): best=p
 	return best
 
 func eligible(f,body) -> bool:
 	return f.scavenged>=REQUIRED or f.cash-int(body.get_meta("start_cash",0))>=CASH
 
-func window(t: float) -> bool:
-	return (t>=360 and t<450) or (t>=600 and t<690) or t>=780
-
 func restriction(game,body) -> String:
 	match game.menu.survival_rule:
-		"限时撤离":
-			if not window(game.elapsed): return "等待第 %d 分钟开放"%(6 if game.elapsed<360 else (10 if game.elapsed<600 else 13))
 		"末日委托":
 			if not game.survival.events.completed.has(body): return "完成委托或开启 1408"
-		"极限寒冬":
-			if game.elapsed<600: return "坚持至第 10 分钟"
 		"势力争霸","和平统一":
 			var faction: String=game.state_by_body[body].faction
 			for other in game.state_by_body.values():
@@ -72,7 +94,7 @@ func restriction(game,body) -> String:
 	return ""
 
 func can_extract(game,body) -> bool:
-	return eligible(game.state_by_body[body],body) and restriction(game,body)==""
+	return is_open(game) and eligible(game.state_by_body[body],body) and restriction(game,body)==""
 
 func wants_out(game,body) -> bool:
 	var f=game.state_by_body[body]
@@ -102,12 +124,17 @@ func hint(game) -> String:
 	var status := "搜集 %d/%d 或净赚 $%d/%d"%[f.scavenged,REQUIRED,maxi(0,f.cash-body.get_meta("start_cash",0)),CASH]
 	var rule:=restriction(game,body)
 	if rule!="": status+=" · "+rule
+	elif eligible(f,body) and not is_open(game): status="物资达标，等待开放"
 	elif eligible(f,body): status="按住 E 撤离 %.1f / 5 秒"%timers.get(body,0.0) if near(body,p) else "已满足撤离条件"
 	if game.menu.survival_rule!="自由撤离": status=game.menu.survival_rule+" · "+status
 	return "%s　撤离点 %s %.0fm [M]　头盔 %d"%[status,dir,body.position.distance_to(p),f.helmet_hp]
 
 func tick(game,delta: float) -> void:
-	for i in markers.size(): markers[i].visible=available(game.survival,exits[i])
+	ring_material.albedo_color=OPEN_COLOR if is_open(game) else LOCKED_COLOR
+	if not is_open(game):
+		timers.clear()
+		return
+	delta=minf(delta,game.elapsed-OPEN_AT)
 	for body in game.state_by_body:
 		var f=game.state_by_body[body]
 		if f.hp<=0 or f.extracted: continue

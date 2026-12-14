@@ -30,21 +30,8 @@ const LIGHT_MODES := [
 	{"range": 640.0, "angle": 18.0, "energy": 16.0, "attenuation": 0.6},
 ]
 var light_mode := 0
-# 缩圈规则：整局 15 分钟；前 5 分钟自由搜索，之后必须进圈，圈逐渐缩小，14 分钟时缩到 100 米以内。
 const MATCH_SECONDS := 900.0
-const ZONE_SAFE_SECONDS := 300.0
-const ZONE_FINAL_SECONDS := 840.0
-const ZONE_START_RADIUS := 520.0
-const ZONE_FINAL_RADIUS := 45.0
-const ZONE_DAMAGE := 30.0
-var zone_center := Vector3.ZERO
-var zone_origin := Vector3.ZERO
-var zone_end := Vector3.ZERO
 var ground: ShaderMaterial
-var zone_radius := ZONE_START_RADIUS
-var zone_active := false
-var start_radius := ZONE_START_RADIUS
-var outside_time := {}
 # 夜间亮度调节：只改这三个常量（都是相对白天的比例）。
 const BRIGHTNESS_DAY := 1.0     # 白天，也是最大值
 const BRIGHTNESS_DUSK := 0.10   # 傍晚/黎明结束时的亮度
@@ -167,25 +154,6 @@ func reset(game) -> void:
 		if not game.routes.transit_only.has(id) and graph.get_point_connections(id).size() >= 2:
 			spots.append(graph.get_point_position(id)+Vector3.UP*.08)
 	spots.shuffle()
-	outside_time.clear()
-	var low := Vector2(INF,INF)
-	var high := -low
-	for pos in spots:
-		var planar := Vector2(pos.x,pos.z)
-		low=low.min(planar)
-		high=high.max(planar)
-	var mid := (low+high)*.5
-	var half := (high-low)*.5
-	start_radius=minf(ZONE_START_RADIUS,minf(half.x,half.y)*.85)
-	var margin := half-Vector2.ONE*start_radius
-	var candidates := spots.filter(func(p): return absf(p.x-mid.x)<=margin.x and absf(p.z-mid.y)<=margin.y)
-	zone_center=candidates.pick_random() if not candidates.is_empty() else Vector3(mid.x,0,mid.y)
-	zone_origin=zone_center
-	# A disk interpolated between two contained disks stays inside the bounds.
-	var destinations := spots.filter(func(p): return absf(p.x-mid.x)<=half.x-ZONE_FINAL_RADIUS and absf(p.z-mid.y)<=half.y-ZONE_FINAL_RADIUS and Vector2(p.x-zone_origin.x,p.z-zone_origin.z).length()<=start_radius-ZONE_FINAL_RADIUS)
-	zone_end=destinations.pick_random() if not destinations.is_empty() else zone_origin
-	zone_radius=start_radius
-	zone_active = false
 	respawn_rng.seed = game.rng.randi()
 	# One random candidate per cell prevents high-density road samples dominating the draw.
 	var cells := {}
@@ -326,35 +294,8 @@ func _daylight(game, t: float) -> void:
 		if events.storm>0:
 			weather._contact.set_shader_parameter("haze_density",lerpf(weather.blended[9],.029,events.storm))
 
-func _update_zone(game) -> void:
-	var t: float = game.elapsed
-	zone_active = t >= ZONE_SAFE_SECONDS
-	if not zone_active:
-		zone_radius = start_radius
-	elif t >= ZONE_FINAL_SECONDS:
-		zone_radius = ZONE_FINAL_RADIUS
-	else:
-		zone_radius = lerpf(start_radius, ZONE_FINAL_RADIUS, (t - ZONE_SAFE_SECONDS) / (ZONE_FINAL_SECONDS - ZONE_SAFE_SECONDS))
-	zone_center=zone_origin.lerp(zone_end,clampf((t-ZONE_SAFE_SECONDS)/(ZONE_FINAL_SECONDS-ZONE_SAFE_SECONDS),0,1))
-	if not zone_active: return
-	var delta: float = game.get_physics_process_delta_time()
-	for body in game.state_by_body:
-		var f = game.state_by_body[body]
-		if f.hp <= 0: continue
-		var offset := Vector2(body.position.x - zone_center.x, body.position.z - zone_center.z)
-		if offset.length() <= zone_radius:
-			outside_time.erase(body)
-			continue
-		outside_time[body]=float(outside_time.get(body,0.0))+delta
-		if body==game.player and game.notice_time<=0: game.say("圈外持续掉血，请尽快进入安全圈")
-		if outside_time[body]>=1.0:
-			outside_time[body]-=1.0
-			game._damage(body,body,int(ZONE_DAMAGE),false,Vector3.INF,Vector3.ZERO,"zone")
-			if game.phase!="active": return
-
 func tick(game) -> void:
 	_daylight(game,game.elapsed)
-	_update_zone(game)
 	if game.phase!="active": return
 	if game.local.hp <= 0 and light_mode != 0:
 		light_mode = 0

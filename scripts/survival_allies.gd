@@ -164,7 +164,7 @@ func patrol(game,b,goal: Vector3) -> Vector3:
 	var center: Vector3=leaders[b].position
 	var raid=game.survival.raid
 	if game.elapsed<traits[b].get("rally",0): return center if b.position.distance_to(center)>3 else Vector3.INF
-	if leaders[b]==game.player and raid.eligible(game.local,game.player):
+	if leaders[b]==game.player and raid.can_extract(game,game.player):
 		var exit_point: Vector3=raid.nearest(game,game.player)
 		if center.distance_to(exit_point)<35:
 			return exit_point

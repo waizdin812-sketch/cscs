@@ -103,7 +103,7 @@ func site(game,around: Vector3,max_distance: float) -> Vector3:
 	var s=game.survival
 	for p in s.drop_points:
 		var d: float=p.distance_to(around)
-		if d<12 or d>max_distance or not s.raid.available(s,p): continue
+		if d<12 or d>max_distance: continue
 		if p.y>12 or s.raid.exits.any(func(exit): return exit.distance_to(p)<8): continue
 		var space: PhysicsDirectSpaceState3D=game.get_world_3d().direct_space_state
 		var hit:=space.intersect_ray(PhysicsRayQueryParameters3D.create(p+Vector3.UP,p-Vector3.UP*2,1))
@@ -131,7 +131,7 @@ func secure_room(game) -> void:
 	options.shuffle()
 	for entry in options:
 		var center: Vector3=entry.global_position+Vector3.RIGHT*(1.0 if winter else .75)
-		if center.distance_to(s.zone_origin)>s.start_radius*.79: continue
+		if s.raid.exits.any(func(p):return p.distance_to(center)<10): continue
 		var inside:=center+Vector3.FORWARD*2.8
 		if game.state_by_body.keys().any(func(b):return b.position.distance_to(inside)<22): continue
 		var space: PhysicsDirectSpaceState3D=game.get_world_3d().direct_space_state
@@ -271,7 +271,7 @@ func plan(game) -> void:
 	if kind not in deck: deck.pop_back()
 	else: deck.erase(kind)
 	var p:=site(game,game.player.position,155)
-	if not p.is_finite(): p=site(game,s.zone_center,220)
+	if not p.is_finite(): p=site(game,game.player.position,INF)
 	if not p.is_finite() and kind in ["黑市","停电","医疗援助"]: kind="赏金"
 	start(game,kind,p)
 

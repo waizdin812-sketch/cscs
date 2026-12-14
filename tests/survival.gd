@@ -275,9 +275,9 @@ func run():
 		await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(game.survival.homes.path))
 	if game.menu.music: game.menu.music.stop()
-	await create_timer(.25).timeout
 	game.queue_free()
 	await process_frame
+	await create_timer(.25).timeout
 	quit()
 
 func check_supplies(game,bot):

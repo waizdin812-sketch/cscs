@@ -1593,9 +1593,6 @@ func _set_map_view(open: bool) -> void:
 
 func _map_markers() -> void:
 	if not map_open or not local: return
-	if mode=="survival" and survival.zone_radius > 0.0:
-		var pixels_per_meter := marks.size.y / map_camera.size
-		marks.draw_arc(map_camera.unproject_position(survival.zone_center), survival.zone_radius * pixels_per_meter, 0, TAU, 96, Color("#ff674d"), 3.0, true)
 	if mode=="survival":
 		var events=survival.events
 		for poi in [events.point,events.chest_point]:
@@ -1603,11 +1600,12 @@ func _map_markers() -> void:
 			var site_pos:=map_camera.unproject_position(poi)
 			marks.draw_circle(site_pos,8,Color.GOLD)
 			marks.draw_string(ThemeDB.fallback_font,site_pos+Vector2(10,-6),"1408" if poi==events.chest_point else "EVENT")
-		for p in survival.raid.exits:
-			if not survival.raid.available(survival,p): continue
-			var marker:=map_camera.unproject_position(p)
-			marks.draw_circle(marker,9,Color("#45f7ad"))
-			marks.draw_string(ThemeDB.fallback_font,marker+Vector2(12,5),"EXIT")
+		var raid=survival.raid
+		var tint: Color=raid.OPEN_COLOR if raid.is_open(self) else raid.LOCKED_COLOR
+		for i in raid.exits.size():
+			var marker:=map_camera.unproject_position(raid.exits[i])
+			marks.draw_circle(marker,9,tint)
+			marks.draw_string(ThemeDB.fallback_font,marker+Vector2(12,5),"EXIT %d"%(i+1),HORIZONTAL_ALIGNMENT_LEFT,-1,16,tint)
 	if survival.landing.is_finite():
 		var center := map_camera.unproject_position(survival.landing)
 		marks.draw_arc(center,13,0,TAU,32,Color.AQUAMARINE,3,true)
@@ -2646,7 +2644,7 @@ func _damage(attacker: CharacterBody3D, victim: CharacterBody3D, amount: int, he
 		victim.set_meta("think_at",elapsed)
 		victim.set_meta("loot_check",-1.0)
 	var before := f.hp
-	var bypass_armor := hit_group in ["zone","legs"] or (headshot and stage.to_int() >= 7 and not f.helmet and not f.infected)
+	var bypass_armor := hit_group=="legs" or (headshot and stage.to_int() >= 7 and not f.helmet and not f.infected)
 	if mode=="survival" and headshot:
 		var absorbed := mini(f.helmet_hp,amount/2)
 		f.helmet_hp-=absorbed
@@ -2655,12 +2653,12 @@ func _damage(attacker: CharacterBody3D, victim: CharacterBody3D, amount: int, he
 		bypass_armor=true
 	var killed := f.receive_damage(amount, bypass_armor, hit_group != "")
 	if mode=="survival":
-		if killed and hit_group not in ["bleed","zone"] and survival.story.incapacitate(self,victim,attacker):
+		if killed and hit_group!="bleed" and survival.story.incapacitate(self,victim,attacker):
 			killed=false
 		if killed and victim==player: survival.story.candidates(self)
 		if hit_group!="bleed": survival.story.hit(self,attacker,victim,before-f.hp)
 		survival.allies.hurt(self,attacker,victim,before-f.hp)
-	if stage.to_int() >= 12 and before > f.hp and hit_group!="zone":
+	if stage.to_int() >= 12 and before > f.hp:
 		_hit_feedback(attacker, victim, f, before - f.hp, killed, point, direction)
 	if killed and victim==player and mode=="survival" and attacker!=victim:
 		killer_view=attacker
@@ -3341,10 +3339,6 @@ func _tick_bots(delta: float) -> void:
 			if mode=="survival":
 				goal=survival.events.destination(self,body,goal)
 				goal=survival.allies.patrol(self,body,goal)
-				var offset:=Vector2(body.position.x-survival.zone_center.x,body.position.z-survival.zone_center.z)
-				if survival.zone_active and offset.length()>survival.zone_radius*.85:
-					goal=survival.zone_center
-					body.investigating_noise=false
 				if elapsed<float(body.get_meta("under_attack_until",-1.0)):
 					var rival: CharacterBody3D=body.get_meta("last_attacker")
 					if not survival.allies.requests.has(body) and is_instance_valid(rival) and state_by_body.has(rival) and state_by_body[rival].hp>0 and state_by_body[rival].faction!=f.faction:
@@ -3833,8 +3827,11 @@ func _update_hud() -> void:
 	hud.map_player=player.global_position
 	hud.map_yaw=player.rotation.y
 	hud.map_destination=survival_destination
-	hud.zone_offset=Vector2(survival.zone_center.x-player.global_position.x, survival.zone_center.z-player.global_position.z)
-	hud.zone_radius=survival.zone_radius if mode=="survival" else 0.0
+	hud.exit_offsets.clear()
+	if mode=="survival":
+		hud.exit_color=survival.raid.OPEN_COLOR if survival.raid.is_open(self) else survival.raid.LOCKED_COLOR
+		for p in survival.raid.exits:
+			hud.exit_offsets.append(Vector2(p.x-player.position.x,p.z-player.position.z)*2)
 	var scoped := not live_watch and not map_open and local.hp > 0 and local.zoom_level > 0 and sight.texture != null and not third_person_mode
 	sight.visible = scoped
 	sight_back.visible = scoped
@@ -3913,7 +3910,7 @@ func _update_hud() -> void:
 	if ai_paused: text += "　[P] AI 已暂停"
 	if notice_time > 0: text += "\n"+notice
 	if mode=="survival":
-		text="生存歼灭　存活 %d　圈半径 %.0f 米　%s\n%s" % [_survivors(),survival.zone_radius,"缩圈中" if survival.zone_active else "自由搜索",hint]
+		text="生存歼灭　存活 %d　%s\n%s"%[_survivors(),survival.raid.schedule(self),hint]
 		if survival.radio.subtitle!="": text+="\n"+survival.radio.subtitle
 		if phase=="active": text+="\n"+survival.raid.hint(self)+("　僵尸 %ds"%ceili(60-elapsed) if elapsed<60 else "　僵尸 %d"%survival.horde.living.size())
 		if phase=="active":

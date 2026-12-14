@@ -405,11 +405,9 @@ func take_over(game,b) -> void:
 	game._load_role_character()
 	game._refresh_weapon()
 	s.scans.clear()
-	s.outside_time.erase(p)
 	s.raid.timers.erase(p)
 	s.raid.timers.erase(b)
 	s.raid.seekers.erase(b)
-	s.outside_time.erase(b)
 	for data in s.horde.living.values():
 		if data.target in [p,b]:
 			data.target=null

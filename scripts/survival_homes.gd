@@ -246,7 +246,7 @@ func commit_deployment(game) -> bool:
 	return true
 
 func deposit(game,body) -> bool:
-	if game.phase!="active" or game.elapsed>=game.survival.MATCH_SECONDS: return false
+	if game.phase!="active" or not game.survival.raid.is_open(game): return false
 	if not game.state_by_body.has(body) or game.survival.story.down.has(body): return false
 	var f=game.state_by_body[body]
 	if f.extracted or f.hp<=0: return false

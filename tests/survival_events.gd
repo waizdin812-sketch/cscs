@@ -31,7 +31,7 @@ func run():
 	assert(e.unlock(g) and not e.door.locked and e.unseal(g,e.vault))
 	assert(f.cash==350 and not e.keys.has(p))
 	print("VAULT PASS")
-	var target=e.site(g,s.zone_center,s.start_radius)
+	var target=e.site(g,p.position,INF)
 	assert(target.is_finite())
 	p.position=target+Vector3.RIGHT
 	b.position=target+Vector3.LEFT
@@ -77,7 +77,6 @@ func run():
 		await physics_frame
 	print("DIRECTOR PASS")
 	g.elapsed=120
-	s._update_zone(g)
 	e.start(g,"公路列车",target)
 	assert(e.transport.stopped and e.transport.cases.size()==3)
 	p.position=e.transport.seat.position+Vector3.RIGHT
@@ -100,10 +99,10 @@ func run():
 	e.close(g)
 	print("TRANSIT PASS")
 	f.scavenged=3
-	g.menu.survival_rule="限时撤离"
-	g.elapsed=358
+	g.menu.survival_rule="极限寒冬"
+	g.elapsed=299.99
 	assert(not s.raid.can_extract(g,p))
-	g.elapsed=360
+	g.elapsed=300
 	assert(s.raid.can_extract(g,p))
 	g.menu.survival_rule="末日委托"
 	assert(s.raid.can_extract(g,p))

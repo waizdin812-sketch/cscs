@@ -85,6 +85,7 @@ func run():
 	g._unequip_pack()
 	assert(f.pack_perks==66 and Inventory.used(g.catalog,g.survival_bag)==30)
 	f.cash+=650
+	g.elapsed=300
 	g.player.position=s.raid.exits[0]
 	s.raid.extract(g,g.player)
 	db.read_save()
@@ -105,8 +106,10 @@ func run():
 	g.start_round()
 	assert(g.local.pack_perks==0 and g.local.cash==0)
 	g.return_lobby()
+	if g.menu.music: g.menu.music.stop()
 	g.queue_free()
 	await process_frame
+	await create_timer(.25).timeout
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(db.path))
 	print("INVENTORY PASS")
 	quit()

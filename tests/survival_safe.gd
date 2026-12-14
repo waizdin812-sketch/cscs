@@ -104,6 +104,8 @@ func run():
 	assert(db.home("player").safe.size()==2)
 	g.start_round()
 	g.set_physics_process(false)
+	assert(not db.deposit(g,g.player))
+	g.elapsed=300
 	assert(db.deposit(g,g.player))
 	db.read_save()
 	assert(db.home("player").safe.size()==2 and db.home("player").items.size()==1)

@@ -77,7 +77,6 @@ func convoy(game,events) -> bool:
 		for j in 12:
 			var t: float=route.length*j/12
 			var p: Vector3=route.path.sample_baked(t)
-			if not s.raid.available(s,p): continue
 			var distance: float=p.distance_to(game.player.position)
 			if distance<best:
 				best=distance
@@ -169,7 +168,7 @@ func airfield(game,events) -> bool:
 	query.shape=shape
 	var space: PhysicsDirectSpaceState3D=game.get_world_3d().direct_space_state
 	for p in s.drop_points:
-		if p.y>12 or not s.raid.available(s,p): continue
+		if p.y>12: continue
 		query.transform.origin=p+Vector3.UP*60.72
 		if not space.intersect_shape(query,1).is_empty(): continue
 		var level:=true

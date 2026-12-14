@@ -128,6 +128,7 @@ func run():
 	assert(db.home(peer_key).favor==0 and db.home("ai/nina").reputation==2)
 	var old_rep=owner.reputation
 	db.writable=false
+	game.elapsed=300
 	p.position=s.raid.exits[0]
 	f.scavenged=3
 	s.raid.extract(game,p)
