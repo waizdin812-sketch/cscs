@@ -103,7 +103,13 @@ func _draw_radar() -> void:
 			radar.draw_string(font,pos+Vector2(-10,8),COMPASS[side],HORIZONTAL_ALIGNMENT_LEFT,-1,21,Color.WHITE)
 		var facing := Vector2(-sin(map_yaw),-cos(map_yaw))
 		radar.draw_colored_polygon(PackedVector2Array([center+facing*18,center+facing.rotated(2.45)*14,center+facing.rotated(-2.45)*14]),Color.WHITE)
-		for contact in map_contacts: radar.draw_circle(center+contact,5,Color("#de544b"))
+		for contact: Vector2 in map_contacts:
+			if rect.grow(-5).has_point(center+contact):
+				radar.draw_circle(center+contact,5,Color("#ff4940"))
+			else:
+				var dir := contact.normalized()
+				var tip := center+dir*minf(258/maxf(absf(dir.x),.001),170/maxf(absf(dir.y),.001))
+				radar.draw_colored_polygon(PackedVector2Array([tip,tip+dir.rotated(2.68)*25,tip+dir.rotated(-2.68)*25]),Color("#ff4940"))
 		if map_destination_direction.length_squared()>.1:
 			var direction:=map_destination_direction.normalized()
 			var edge:=center+direction*minf(230/maxf(absf(direction.x),.001),142/maxf(absf(direction.y),.001))

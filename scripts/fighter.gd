@@ -8,6 +8,13 @@ var cash := 800
 var hp := 100
 var armor := 0
 var helmet := false
+var helmet_hp := 0
+var kills_pvp:=0
+var individual_ammo:=false
+var entry_value:=0
+var pack_perks:=0
+var scavenged := 0
+var extracted := false
 var night_vision := false
 var shield := false
 var shield_up := false
@@ -141,6 +148,7 @@ func store_item(id: String, magazine := -1) -> String:
 	return previous
 
 func ammo_type(id: String) -> String:
+	if individual_ammo: return id
 	var item: Dictionary = catalog.weapons[id]
 	return str(item.get("ammo_type", id))
 
@@ -173,7 +181,7 @@ func spare() -> int:
 	return reserve.get(ammo_type(active), 0)
 
 func ammo_box() -> Array:
-	return AMMO_BOXES.get(ammo_type(active),[int(definition().clip),60])
+	return AMMO_BOXES.get(definition().get("ammo_type",active),[int(definition().clip),60])
 
 func start_reload() -> bool:
 	var item := definition()

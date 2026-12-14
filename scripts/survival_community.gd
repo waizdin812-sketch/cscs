@@ -1,0 +1,193 @@
+extends RefCounted
+
+const BEDS := [1,2,4,6,10,20,40,80]
+const TASKS := {
+	"附近超市":[5,95,120,"medkit"],
+	"城市废墟":[10,82,450,"ammo"],
+	"医院搜集":[15,78,300,"medkit"],
+	"港口货运":[20,70,850,"armor"],
+	"特殊调查":[30,60,1250,"helmet"]
+}
+var focus := ""
+var notice := ""
+var roster := []
+var filter_name := "全部"
+var descending := false
+
+func available(db,id: String) -> bool:
+	return not db.home("ai/"+id).has("trip")
+
+func members(db) -> Array:
+	var result:=[]
+	for key in db.records:
+		if key.begins_with("ai/") and db.records[key].get("resident",false): result.append(key.substr(3))
+	return result
+
+func relation(value: int) -> String:
+	for threshold in [100,90,75,60,40,20,-20,-60,-100]:
+		if value>=threshold:
+			return {100:"生死之交",90:"挚友",75:"亲密伙伴",60:"信任",40:"好友",20:"熟人",-20:"陌生人",-60:"敌视",-100:"仇敌"}[threshold]
+	return "仇敌"
+
+func write(db,message: String) -> bool:
+	if db.save():
+		notice=message
+		return true
+	db.read_save()
+	notice="保存失败，已还原上次记录"
+	return false
+
+func enlist(db,id: String) -> bool:
+	var h: Dictionary=db.home("ai/"+id)
+	if not available(db,id): return false
+	if not h.get("resident",false):
+		if h.favor<75 or members(db).size()>=BEDS[int(db.home("player").get("level",1))-1]: return false
+		h.resident=true
+	else:
+		h.resident=false
+		roster.erase(id)
+	return write(db,"入住安排已更新")
+
+func upgrade(db) -> bool:
+	var h: Dictionary=db.home("player")
+	var level:=int(h.get("level",1))
+	if level>=BEDS.size() or h.cash<level*600: return false
+	h.cash-=level*600
+	h.level=level+1
+	db.wallet=mini(db.wallet,h.cash)
+	return write(db,"已扩建，可入住 %d 人"%BEDS[level])
+
+func dispatch(db,id: String,task: String,now: int) -> bool:
+	var h: Dictionary=db.home("ai/"+id)
+	if not TASKS.has(task) or not h.get("resident",false) or h.favor<40 or h.has("trip") or id in roster: return false
+	var config: Array=TASKS[task]
+	var chance:=mini(99,config[1]+int(h.get("traits",{}).get("exploration",1))*2)
+	h.trip={"task":task,"end":now+config[0]*60,"success":randi_range(1,100)<=chance}
+	return write(db,"已派往%s，%d 分钟后返回"%[task,config[0]])
+
+# Resolve once, including time spent offline. Never use an expedition to refund raid losses.
+func settle(db,now: int) -> bool:
+	var count:=0
+	for id in members(db):
+		var h: Dictionary=db.home("ai/"+id)
+		if not h.has("trip") or now<int(h.trip.end): continue
+		var task: String=h.trip.task
+		var config: Array=TASKS[task]
+		var detail: String=task+" · 空手返回"
+		if h.trip.success:
+			var owner: Dictionary=db.home("player")
+			owner.cash+=int(config[2])
+			var item: String=config[3]
+			var amount:=3 if task=="医院搜集" else 1
+			for i in amount:
+				owner.items.append({"id":item,"clip":300 if item in ["armor","helmet"] else 0,"value":0})
+			h.cash+=int(config[2]) / 4
+			detail="%s · $%d 和 %s ×%d"%[task,config[2],{"armor":"护甲","helmet":"头盔","ammo":"弹药包","medkit":"医疗包"}[item],amount]
+		h.report=detail
+		h.erase("trip")
+		count+=1
+	return count>0 and write(db,"%d 名成员已返回，详情见伙伴档案"%count)
+
+func schedule(h: Dictionary,hour: int) -> String:
+	if h.has("trip"): return h.trip.task
+	var t:=posmod(hour+int(h.get("traits",{}).get("exploration",3))-3,24)
+	if t<7 or t>=23: return "休息"
+	if t in [7,8,12,18]: return "用餐"
+	if t<12: return "整理仓库"
+	return "自由活动" if t<18 else "客厅休闲"
+
+func toggle(db,id: String) -> void:
+	if id in roster: roster.erase(id)
+	elif roster.size()<2 and available(db,id) and db.home("ai/"+id).favor>=90: roster.append(id)
+
+func show(db,menu,id: String) -> void:
+	focus=id
+	notice=""
+	db.open(menu)
+
+func action(db,menu,callback: Callable) -> void:
+	notice=""
+	callback.call()
+	db.open(menu)
+
+func social(db,menu) -> void:
+	var owner: Dictionary=db.home("player")
+	var now:=int(Time.get_unix_time_from_system())
+	menu.button(menu.top,"刷新",db.open.bind(menu))
+	if focus=="":
+		menu.info.text="好感 10 可做客，75 可入住，90 可共同出发。外出期间不参加对局。"
+		for id in menu.survival_roles:
+			var h: Dictionary=db.home("ai/"+id)
+			if h.favor==0 and not h.has("history") and not h.get("resident",false): continue
+			var state: String="同行" if id in roster else ("外出" if h.has("trip") else ("常住" if h.get("resident",false) else relation(h.favor)))
+			menu.button(menu.grid,"%s · %s %d"%[menu.catalog.roles[id].name,state,h.favor],show.bind(db,menu,id))
+		return
+	var h: Dictionary=db.home("ai/"+focus)
+	menu.model_frame.show()
+	menu.load_role_model(menu.catalog.roles[focus])
+	var resident: bool=h.get("resident",false)
+	menu.button(menu.top,"伙伴列表",show.bind(db,menu,""))
+	menu.description.text="%s · %s %d　%s　出发 %d 次 / 撤离 %d 次"%[menu.catalog.roles[focus].name,relation(h.favor),h.favor,schedule(h,owner.get("hour",8)),h.trips,h.returns]
+	menu.info.text=str(h.get("report",""))+"\n"+ "\n".join(h.get("history",[]).slice(-4))
+	if h.has("trip"):
+		menu.description.text+="　还需 %d 秒"%maxi(0,int(h.trip.end)-now)
+		return
+	menu.button(menu.grid,"邀请做客",db.visit.bind(menu,focus)).disabled=h.favor<10
+	menu.button(menu.grid,"迁出" if resident else "邀请入住",action.bind(db,menu,enlist.bind(db,focus))).disabled=not resident and (h.favor<75 or members(db).size()>=BEDS[int(owner.get("level",1))-1])
+	menu.button(menu.grid,"取消同行" if focus in roster else "下局同行",action.bind(db,menu,toggle.bind(db,focus))).disabled=focus not in roster and (roster.size()>=2 or h.favor<90)
+	if resident and focus not in roster and h.favor>=40:
+		for task in TASKS:
+			menu.button(menu.grid,"%s · %d 分钟"%[task,TASKS[task][0]],action.bind(db,menu,send_now.bind(db,focus,task)))
+
+func send_now(db,id: String,task: String) -> void:
+	dispatch(db,id,task,int(Time.get_unix_time_from_system()))
+
+func category(menu,e: Dictionary) -> String:
+	if menu.supplies.Inventory.TREASURE.has(e.id): return "藏品"
+	if e.id in ["armor","helmet"]: return "防具"
+	return "补给" if menu.supplies.LABEL.has(e.id) else "装备"
+
+func value(menu,e: Dictionary) -> int:
+	if e.id=="fieldpack" and not e.clip: return 0
+	if menu.supplies.Inventory.TREASURE.has(e.id): return menu.supplies.Inventory.value(menu.catalog,e)
+	return maxi(20,int(menu.catalog.weapons.get(e.id,{}).get("price",200)) / 4)
+
+func indices(db,menu,items: Array) -> Array:
+	var list:=range(items.size())
+	if filter_name!="全部": list=list.filter(func(i):return category(menu,items[i])==filter_name)
+	if descending: list.sort_custom(func(a,b):return value(menu,items[a])>value(menu,items[b]))
+	return list
+
+func sort_by(db,menu,name: String) -> void:
+	if name=="估价": descending=not descending
+	else: filter_name=name
+	db.page=0
+	db.open(menu)
+
+func sell(db,menu) -> void:
+	var h: Dictionary=db.home("player")
+	if db.selected.is_empty(): return
+	var indices_to_sell: Array=db.selected.duplicate()
+	indices_to_sell.sort()
+	indices_to_sell.reverse()
+	var income:=0
+	for i in indices_to_sell:
+		income+=value(menu,h.items[i])
+		h.items.remove_at(i)
+	h.cash+=income
+	if write(db,"出售成功，收入 $%d"%income): db.selected.clear()
+	db.open(menu)
+
+func confirm_sale(db,menu) -> void:
+	menu.reset()
+	menu.title.text="确认出售 · 共 %d 件"%db.selected.size()
+	var h: Dictionary=db.home("player")
+	var price:=0
+	for i in db.selected:
+		var e: Dictionary=h.items[i]
+		var label: String=menu.supplies.pack_name(e.id,e.clip) if menu.supplies.LABEL.has(e.id) else menu.catalog.weapons.get(e.id,{}).get("name",e.id)
+		price+=value(menu,e)
+		menu.button(menu.grid,"%s  $%d"%[label,value(menu,e)],func():pass).disabled=true
+	menu.description.text="出售后将从家园移除，包括其它分类里勾选的物品。"
+	menu.button(menu.footer,"取消",db.open.bind(menu))
+	menu.button(menu.footer,"确认出售  $%d"%price,sell.bind(db,menu))

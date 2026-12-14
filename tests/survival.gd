@@ -12,6 +12,8 @@ func run():
 	var game = load("res://scenes/match.tscn").instantiate()
 	game.stage = "36"
 	root.add_child(game)
+	game.survival.homes.path="user://legacy_test_%d.json"%Time.get_ticks_usec()
+	game.survival.homes.read_save()
 	game.menu.select_mode("survival")
 	game.menu.survival_players = 6
 	game.menu.t_players = 3
@@ -53,12 +55,11 @@ func run():
 		game._tick_rules(.016)
 		key(game,KEY_C)
 		var marked = game.survival.tracked(game,game.player)
-		assert(marked and game.map_open)
+		assert(marked and not game.map_open)
 		for other in actors:
 			if other!=game.player: assert(game.player.position.distance_to(other.position)>=game.player.position.distance_to(marked.position))
 		game._update_hud()
-		assert(game.map_hint.text.contains("护甲") and game.hud.contacts.is_empty())
-		key(game,KEY_M)
+		assert(game.survival.scan_label(game).contains("护甲") and not game.hud.map_contacts.is_empty())
 		game.elapsed = 29.99
 		assert(game.survival.tracked(game,game.player)==marked)
 		game.elapsed = 30
@@ -94,6 +95,10 @@ func run():
 			var w = game.survival.weather
 			for kind in ["rain","snow","sunny","wind","cloudy"]:
 				w.apply(kind)
+				w.transition=0
+				w.previous=kind
+				w.change_at=60
+				w.forecast(12)
 				w._physics_process(.2)
 				assert(w._precipitation.visible==(kind in ["rain","snow"]))
 				assert(w._wind.playing and w._rain.playing==(kind=="rain"))
@@ -112,9 +117,9 @@ func run():
 						var hit = space.intersect_ray(PhysicsRayQueryParameters3D.create(direction*613+Vector3.UP*y,direction*630+Vector3.UP*y,1))
 						assert(hit.collider.name=="CoastBoundary" and abs(max(abs(hit.position.x),abs(hit.position.z))-618)<.05)
 			print("BOUNDARY PASS")
-			assert(game.drops.size()==30)
+			assert(game.drops.size()==game.survival.WAVE.values().reduce(func(a,b):return a+b,0))
 			print("floors ",d.floors.size()," landmarks ",d.landmarks," doors ",d.doors.size())
-			assert(d.walkers.size()>=24 and d.landmarks.size()==3)
+			assert(d.walkers.size()==2*d.landmarks.size() and d.landmarks.size()==3)
 			var residents := {}
 			for walker in d.walkers:
 				var source: String = walker.actor.get_child(0).scene_file_path
@@ -124,7 +129,7 @@ func run():
 			assert(residents.size()==6 and residents.has_all(["Tifa.scn","MHXX.scn","PillarWoman.scn"]))
 			print("INDEPENDENT RESIDENTS PASS ",residents.keys())
 			var city = d.city
-			assert(city.lifts.size()>=20 and city.traffic.fleets.size()==d.PLAN.data.roads.size())
+			assert(city.lifts.size()==d.PLAN.data.plots.filter(func(row):return int(row[3]) in [2,4]).size() and city.streets.size()==d.PLAN.data.roads.size() and city.spawned==city.MAX_VEHICLES)
 			var tower = d.landmarks["世贸大厦"]+Vector3(-5.9,0,5.65)
 			game.player.position = tower
 			key(game,KEY_F)
@@ -178,18 +183,18 @@ func run():
 			city.tick(game,.016)
 			assert(city.suspect==bot)
 			city.clear_report()
-			var door = d.doors[0]
+			var door = d.doors.filter(func(x):return not x.locked)[0]
 			bot.position = door.position+Vector3(1,0,1.8)
 			bot.rotation.y = 0
 			d.assist(bot)
 			assert(door.opened)
 		else:
 			var arch = game.foundry_architecture
-			assert(game.drops.size()==30)
+			assert(game.drops.size()==game.survival.WAVE.values().reduce(func(a,b):return a+b,0))
 			print("foundry floors ",arch.floors.size())
 			for point in arch.floors:
 				assert(game.routes.graph.get_point_position(game.routes.area_at(point)).distance_to(point)<.2)
-			var door = arch.doors[0]
+			var door = arch.doors.filter(func(x):return not x.locked)[0]
 			bot.position = door.global_position+Vector3(.75,0,1.8)
 			bot.rotation.y = 0
 			game.survival.destination(game,bot,game.state_by_body[bot])
@@ -228,48 +233,60 @@ func run():
 		check_supplies(game,bot)
 		game.start_round()
 		assert(game.local.active=="knife" and game.drops.is_empty())
-		game.elapsed=1801
-		game.time_left=0
+		game.elapsed=899
+		game.time_left=1
 		game._tick_rules(.016)
 		assert(game.phase=="active")
-		for id in ["ak47","m4a1","awp"]: assert(game._accept_primary(game.local,id,3))
+		for id in ["ak47","m4a1","awp"]: assert(game._accept_item(game.local,id,3))
 		key(game,KEY_1)
 		assert(game.local.active=="ak47")
 		key(game,KEY_2)
 		assert(game.local.active=="m4a1")
-		key(game,KEY_H)
+		key(game,KEY_TAB)
 		assert(game.bag_panel.visible)
-		game._equip_bag_item(1,0)
+		game._equip_bag_item(0)
 		assert(game.local.slots.primary2=="awp")
 		game._sell_bag_item(0)
 		assert(game.local.cash==floori(game.catalog.weapons.m4a1.price*.1))
-		key(game,KEY_H)
+		key(game,KEY_TAB)
 		game.local.cash=10000
 		key(game,KEY_B)
 		assert(game.menu.screen=="shop" and game.menu.allowed)
 		game.menu.close()
-		assert(game.purchase("m4a1").contains("已购买"))
-		assert(game.local.cash==10000-game.catalog.weapons.m4a1.price)
-		while game.survival_bag.size()<20: assert(game._accept_primary(game.local,"m4a1",2))
-		assert(not game._accept_primary(game.local,"m4a1",2))
-		game.local.hp=1980
+		game.local.reserve[game.local.ammo_type("m4a1")]=game.catalog.weapons.m4a1.reserve
+		assert(game.purchase("m4a1")=="无法购买" and game.local.cash==10000)
+		for id in ["ammo","medkit","armor"]:
+			assert(game.purchase(id).contains("已购买"))
+			assert(game.survival_bag[0].id==id)
+			game._sell_bag_item(0)
+		assert(game.local.cash==9145)
+		assert(game._accept_item(game.local,"m4a1",2))
+		assert(game._accept_item(game.local,"m4a1",2))
+		assert(not game._accept_item(game.local,"m4a1",2))
+		game.local.hp=980
 		game.survival.consume(game.local,"medkit")
-		assert(game.local.hp==2000)
+		assert(game.local.hp==1000)
 		game._damage(bot,game.player,5000,false)
-		assert(game.phase=="results" and game.menu.info.text.contains("第 6 名"))
+		assert(game.phase=="killcam")
+		game._physics_process(4.1)
+		assert(game.phase=="results" and game.menu.info.text.contains("遗失"))
 		print("SURVIVAL PASS ",arena)
 		game.return_lobby()
 		await process_frame
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(game.survival.homes.path))
+	if game.menu.music: game.menu.music.stop()
+	await create_timer(.25).timeout
 	game.queue_free()
 	await process_frame
 	quit()
 
 func check_supplies(game,bot):
+	var wave=game.drops.size()
 	var first = game.drops[0].node
 	var counts := {}
 	for drop in game.drops:
 		counts[drop.kind] = counts.get(drop.kind,0)+1
-		assert(drop.node.get_child_count()==1 and drop.expires_at==120)
+		assert(drop.node.has_node("Lid") and drop.expires_at==120)
 	assert(counts==game.survival.WAVE)
 	assert(game.drops.filter(func(d): return d.floor_item).size()==10)
 	game._drop_item(game.player,"awp")
@@ -277,7 +294,7 @@ func check_supplies(game,bot):
 	for t in [30,60,90,119.99,120,150,360]:
 		game.elapsed = t
 		game.survival.tick(game)
-		assert(game.drops.size()==1+mini(120,30*(1+floori(t/30.0))))
+		assert(game.drops.size()==1+wave*mini(2,1+floori(t/60.0)))
 		assert(first.is_queued_for_deletion()==(t>=120))
 		assert(not discarded.is_queued_for_deletion())
 		for drop in game.drops:
@@ -291,16 +308,23 @@ func check_supplies(game,bot):
 	f.give("awp",2)
 	f.equip("knife")
 	f.reserve.clear()
-	assert(game._pickup(game.player,true))
+	assert(game._open_crate())
+	game._take_loot(ammo.items[0])
 	assert(f.active=="knife" and f.clips.awp==2)
-	for id in ["usp","awp"]:
-		assert(f.reserve[f.ammo_type(id)]==game.catalog.weapons[id].reserve)
-	assert(not game.survival.useful(f,"ammo"))
+	assert(game.survival_bag.back().id=="ammo" and f.reserve.is_empty())
+	game._apply_ammo(game.survival_bag.back(),"primary","awp")
+	assert(f.clips.awp==game.catalog.weapons.awp.clip and f.reserve[f.ammo_type("awp")]==game.catalog.weapons.awp.reserve)
+	assert(f.clips.usp==1 and not f.reserve.get(f.ammo_type("usp"),0))
+	assert(game.survival.useful(f,"ammo"))
 	var med = game.drops.filter(func(d): return d.get("kind")=="medkit")[0]
 	med.node.position = game.player.position+Vector3.UP*.3
 	f.hp = 30
-	assert(game._pickup(game.player) and f.hp==130)
+	assert(game._open_crate())
+	game._take_loot(med.items[0])
+	assert(f.hp==30 and game.survival_bag.back().id=="medkit")
+	game._equip_bag_item(game.survival_bag.size()-1)
+	assert(f.hp==130)
 	var armor = game.drops.filter(func(d): return d.get("kind")=="armor")[0]
 	armor.node.position = bot.position+Vector3.UP*.3
-	assert(game._pickup(bot,true) and game.state_by_body[bot].armor==100)
+	assert(game._pickup(bot,true) and game.state_by_body[bot].armor==armor.clip)
 	print("SUPPLIES PASS ",game.map_id)

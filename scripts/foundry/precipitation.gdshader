@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, cull_disabled, depth_draw_never;
 
+uniform float density = 1.0;
 uniform float snow = 0.0;
 varying vec2 point;
 
@@ -17,4 +18,5 @@ void fragment() {
 		ALBEDO = vec3(0.73, 0.80, 0.87);
 		ALPHA = (1.0 - p.y) * (1.0 - p.x) * 0.55;
 	}
+	ALPHA *= density;
 }

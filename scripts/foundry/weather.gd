@@ -25,8 +25,56 @@ var winter := false
 var change_at := 0.0
 var nearby_roofs: Array[AABB] = []
 
+var blended := []
+var previous := ""
+var transition := 0.0
+var particles := ""
+var daylight := 1.0
+
+func set_brightness(level: float) -> void:
+	daylight=level
+	_contact.set_shader_parameter("haze_color",blended[1]*level)
+
+
 func forecast(t: float) -> void:
-	if t<change_at: return
+	if t>=change_at:
+		previous=current
+		transition=t
+		_roll(t)
+		if previous=="": previous=current
+	var weight := smoothstep(0.0,12.0,t-transition)
+	blended.clear()
+	for i in PROFILES[current].size():
+		var a = PROFILES[previous][i]
+		var b = PROFILES[current][i]
+		blended.append(Color(a).lerp(Color(b),weight) if a is String else lerpf(a,b,weight))
+	for i in 5:
+		_sky.set_shader_parameter(["zenith","horizon","clouds","cover","sunshine"][i],blended[i])
+	_environment.ambient_light_color=blended[7]
+	_contact.set_shader_parameter("haze_density",blended[9])
+	var view: Vector2=VISIBILITY[previous].lerp(VISIBILITY[current],weight)
+	_contact.set_shader_parameter("haze_start",view.x)
+	_contact.set_shader_parameter("daylight_contrast",view.y)
+	_wind.volume_db=blended[10]-(13 if sheltered else 0)
+	var rain := lerpf(float(previous=="rain"),float(current=="rain"),weight)
+	if rain>0:
+		if not _rain.playing: _rain.play()
+		_rain.volume_db=linear_to_db(rain)- (27 if sheltered else 15)
+	elif _rain.playing: _rain.stop()
+	particles=previous if weight<.5 else current
+	_precipitation.visible=particles in ["rain","snow"]
+	_flakes.set_shader_parameter("snow",float(particles=="snow"))
+	var density := 1.0 if previous==current else absf(2*weight-1)
+	_flakes.set_shader_parameter("density",density)
+	if not winter:
+		for mat in [_splash_surface,_road_splash]:
+			mat.set_shader_parameter("snow",float(particles=="snow"))
+			mat.set_shader_parameter("wet",float(particles=="rain"))
+			mat.set_shader_parameter("density",density)
+		if _weather_surfaces.size()>0 and _weather_surfaces[0].visible!=_precipitation.visible:
+			for surface in _weather_surfaces: surface.visible=_precipitation.visible
+
+func _roll(t: float) -> void:
 	var options := ["snow","snow","rain","sunny","cloudy","wind"]
 	if cos(TAU*t/180.0)<0: options.append_array(["snow","wind"])
 	else: options.append("sunny")
@@ -202,7 +250,7 @@ func apply(id: String) -> void:
 	if id == "rain":
 		_rain.volume_db = -15.0
 		if not _rain.playing: _rain.play()
-	else:
+	elif blended.is_empty():
 		_rain.stop()
 	_thunder.stop()
 	_next_lightning = rng.randf_range(12.0, 28.0) if id=="rain" else INF
@@ -215,6 +263,8 @@ func apply(id: String) -> void:
 func stop() -> void:
 	if current.is_empty(): return
 	current = ""
+	blended.clear()
+	daylight=1
 	set_physics_process(false)
 	for sound in [_wind,_rain,_thunder]: sound.stop()
 	for surface in _weather_surfaces: surface.hide()
@@ -245,16 +295,16 @@ func _physics_process(delta: float) -> void:
 				if absf(area.get_center().x-point.x)<29 and absf(area.get_center().z-point.z)<29:
 					nearby_roofs.append(area)
 		var profile: Array = PROFILES[current]
-		_wind.volume_db = move_toward(_wind.volume_db, profile[10]+(-13.0 if sheltered else 0.0), 5.0)
-		_rain.volume_db = move_toward(_rain.volume_db, -27.0 if sheltered else -15.0, 5.0)
-	if current in ["rain","snow"]:
+		if blended.is_empty(): _wind.volume_db = move_toward(_wind.volume_db, profile[10]+(-13.0 if sheltered else 0.0), 5.0)
+		if blended.is_empty(): _rain.volume_db = move_toward(_rain.volume_db, -27.0 if sheltered else -15.0, 5.0)
+	if _precipitation.visible:
 		_update_precipitation(point, viewpoint.global_basis, delta)
 	if current == "rain":
 		_tick_storm(delta)
 
 
 func _update_precipitation(camera_position: Vector3, facing: Basis, delta: float) -> void:
-	var snowing := current == "snow"
+	var snowing := (particles if not blended.is_empty() else current) == "snow"
 	var speed := Vector3(.55,-1.85,.24) if snowing else Vector3(2.2,-15.0,.8)
 	var position_y := camera_position.y - 5.5
 	_precipitation.global_position = Vector3(camera_position.x, position_y, camera_position.z)
@@ -285,7 +335,8 @@ func _tick_storm(delta: float) -> void:
 	if _flash > 0.0:
 		_flash = maxf(0.0, _flash-delta)
 		var brightness := maxf(0.0,cos(_flash*39.0)) * _flash
-		_sun.light_energy = _sun_energy * (0.56 + 0.44*cos(TAU*_game.elapsed/180.0)) + brightness * 1.1
+		if not blended.is_empty(): _sun.light_energy = daylight*(blended[6]+brightness*1.1)
+		else: _sun.light_energy = _sun_energy + brightness*1.1
 	if _thunder_delay >= 0.0:
 		_thunder_delay -= delta
 		if _thunder_delay < 0.0:

@@ -26,6 +26,7 @@ var animation: AnimationPlayer
 var animations := {}
 var movement_speed := 0.0
 var gravity_factor := 1.0
+var retreat_direction := Vector3.ZERO
 var staggered := false
 var impact_velocity := Vector3.ZERO
 var held: HeldModel
@@ -143,6 +144,7 @@ func stop() -> void:
 	waypoint = 0
 	velocity = Vector3.ZERO
 	view_pitch = 0.0
+	retreat_direction = Vector3.ZERO
 	impact_velocity = Vector3.ZERO
 
 
@@ -159,13 +161,13 @@ func has_sight(target: CharacterBody3D) -> bool:
 	return point_visible(target.global_position + Vector3.UP, target)
 
 
-func point_visible(point: Vector3, target: CharacterBody3D = null) -> bool:
+func point_visible(point: Vector3, target: CharacterBody3D = null, peripheral := false) -> bool:
 	var eye := global_position + Vector3.UP * EYE
 	var offset := point - eye
 	if offset.length_squared() > night_sight_range * night_sight_range:
 		return false
 	var horizontal := Vector3(offset.x, 0, offset.z)
-	if horizontal.length_squared() > 0.0001 and (-global_basis.z).dot(horizontal.normalized()) < cos(PI/4):
+	if not peripheral and horizontal.length_squared() > 0.0001 and (-global_basis.z).dot(horizontal.normalized()) < cos(PI/4):
 		return false
 	if absf(atan2(offset.y,horizontal.length()) - view_pitch) > deg_to_rad(36.0) and horizontal.length() > 0.65:
 		return false
@@ -305,7 +307,13 @@ func tick(delta: float, target: CharacterBody3D, destination: Vector3, melee: bo
 		state = "search"
 	if wait_for_friend(delta, goal, teammates, sees_target):
 		goal = Vector3.INF
-	if goal.is_finite():
+	if retreat_direction != Vector3.ZERO:
+		direction = retreat_direction
+		_goal = Vector3.INF
+	elif sees_target and melee and goal.is_finite() and has_meta("survival_zombie") and global_position.distance_squared_to(goal)<100 and absf(goal.y-global_position.y)<.5 and not test_move(global_transform,global_position.direction_to(goal)*.55):
+		direction = (goal-global_position).slide(Vector3.UP).normalized()
+		_goal = Vector3.INF
+	elif goal.is_finite():
 		direction = _walk_direction(goal, delta)
 	else:
 		_goal = Vector3.INF
@@ -313,6 +321,8 @@ func tick(delta: float, target: CharacterBody3D, destination: Vector3, melee: bo
 		var aim := last_seen + Vector3.UP * (1.0 - EYE) - global_position
 		view_pitch = move_toward(view_pitch, atan2(aim.y, Vector2(aim.x, aim.z).length()), 8.0 * delta)
 		_face(last_seen - global_position, delta)
+	elif retreat_direction != Vector3.ZERO and target:
+		_face(target.position-position,delta)
 	elif direction.length_squared() > 0:
 		_face(direction, delta)
 	if not sees_target:
@@ -342,13 +352,14 @@ func tick(delta: float, target: CharacterBody3D, destination: Vector3, melee: bo
 	return wants_attack
 
 
-func action(kind: String) -> void:
+func action(kind: String, hold_seconds := -1.0) -> void:
 	last_action = kind
 	action_serial += 1
 	var fallback := {"shoot":"ref_shoot_rifle", "reload":"ref_reload_rifle",
 		"death":"death1", "hurt":"flinch"}.get(kind, "idle1") as String
 	if _play(kind, fallback, true):
-		_action_time = minf(animation.current_animation_length, 0.17 if kind == "shoot" else 1.0)
+		var duration := hold_seconds if hold_seconds > 0 else (0.17 if kind == "shoot" else 1.0)
+		_action_time = minf(animation.current_animation_length, duration)
 
 
 func _play(key: String, fallback: String, restart := false) -> bool:

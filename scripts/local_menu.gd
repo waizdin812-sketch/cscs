@@ -24,8 +24,12 @@ var start_cash := 800
 var friendly_fire := false
 var ct_players := 5
 var t_players := 5
+var survival_rule:="自由撤离"
 var survival_players := 30
-var survival_hp := 100
+var radio_voice := true
+var survival_roles := []
+var homes
+var supplies
 var spawn_region := "所有出生点"
 var objective_players: int:
 	get: return ct_players + t_players
@@ -185,6 +189,10 @@ func button(parent: Container, caption: String, callback: Callable) -> Button:
 		b.add_theme_stylebox_override("disabled", _list_style(texture, Color(0.65, 0.65, 0.65)))
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.custom_minimum_size.y = 26
+		if screen in ["home","succession"]:
+			b.custom_minimum_size=Vector2(194,38)
+			b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			b.tooltip_text=caption
 		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	b.pressed.connect(callback)
 	parent.add_child(b)
@@ -201,6 +209,7 @@ func reset() -> void:
 		clear(row)
 	preview_frame.add_theme_stylebox_override("panel", _list_style("info_wpnmenu" if screen == "shop" else "info_classmenu"))
 	model_frame.add_theme_stylebox_override("panel", _list_style("info_classmenu"))
+	preview_frame.visible=screen not in ["home","succession","results"]
 	model_frame.visible = screen == "lobby"
 	scroll.scroll_vertical = 0
 	preview.texture = null
@@ -209,6 +218,7 @@ func reset() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 func lobby() -> void:
+	if mode=="survival" and not selected_role in survival_roles and not survival_roles.is_empty(): selected_role=survival_roles[0]
 	if music and not music_started:
 		music.play()
 		music_started = true
@@ -235,7 +245,7 @@ func lobby() -> void:
 		if not catalog.roles.has(id):
 			continue
 		var entry: Dictionary = catalog.roles[id]
-		if mode=="survival" or entry.team == team:
+		if (id in survival_roles if mode=="survival" else entry.team == team):
 			var choice := button(grid, entry.name, select_role.bind(id))
 			choice.set_meta("role_id", id)
 			choice.tooltip_text = id
@@ -246,15 +256,10 @@ func lobby() -> void:
 		if mode != "survival": _option("初始资金", [800,3000,5000,8000,16000], start_cash, func(v): start_cash = v)
 		if mode in ["objective","survival"]:
 			if mode == "survival":
+				survival_players=clampi(survival_players,1,survival_roles.size()+1)
 				_population(survival_players, func(v): survival_players = v, "生存人数")
-				var hp := SpinBox.new()
-				hp.prefix="初始血量"
-				hp.min_value=1
-				hp.max_value=2000
-				hp.value=survival_hp
-				hp.get_line_edit().select_all_on_focus=true
-				hp.value_changed.connect(func(value): survival_hp=int(value))
-				match_options.add_child(hp)
+				description.text="含本人，最多 %d 人 · 1000 HP · 60 秒后出现僵尸 · 收集 3 件物资或赚取 $600 后前往绿色撤离点"%(survival_roles.size()+1)
+				_option("目标",["自由撤离","限时撤离","末日委托","极限寒冬","势力争霸","和平统一"],survival_rule,func(value): survival_rule=value)
 				_option("出生区域",["所有出生点","荒野出生点","大厦出生点"],spawn_region,func(value): spawn_region=value)
 			else:
 				_population(ct_players, func(v): ct_players = v, "CT人数")
@@ -300,7 +305,15 @@ func lobby() -> void:
 	friendly.toggled.connect(func(enabled): friendly_fire = enabled)
 	if mode!="survival": top.add_child(friendly)
 	else: friendly.free()
-	button(footer, "开始比赛", func(): start_requested.emit(mode, selected_role))
+	if mode=="survival":
+		var voice := CheckButton.new()
+		voice.text="中文无线电"
+		voice.button_pressed=radio_voice
+		voice.tooltip_text="内置普通话语音，关闭后保留字幕。"
+		voice.toggled.connect(func(value): radio_voice=value)
+		top.add_child(voice)
+		button(footer,"我的家园 · 仓库",func(): homes.open(self))
+	button(footer, "开始比赛", func(): start_requested.emit(mode, selected_role)).disabled=mode=="survival" and survival_roles.is_empty()
 	button(footer, "退出游戏", func(): get_tree().quit())
 	volume_control()
 
@@ -309,8 +322,8 @@ func _population(current: int, select: Callable, label := "总人数") -> void:
 	caption.text = label
 	match_options.add_child(caption)
 	var count := SpinBox.new()
-	count.min_value = 2 if label in ["总人数","生存人数"] else 1
-	count.max_value = 150 if label == "生存人数" else 32
+	count.min_value = 2 if label=="总人数" or (label=="生存人数" and survival_roles.size()>1) else 1
+	count.max_value = survival_roles.size()+1 if label == "生存人数" else 32
 	count.value = current
 	count.get_line_edit().select_all_on_focus = true
 	count.value_changed.connect(func(value): select.call(int(value)))
@@ -399,6 +412,21 @@ func shop(state, can_buy: bool, message := "") -> void:
 	reset()
 	title.text = "购买装备   /   $%d" % fighter.cash
 	description.text = "%s   ·   %s" % [fighter.team, "购买区" if can_buy else "当前无法购买"]
+	if mode=="survival":
+		title.text="战地补给   /   $%d"%fighter.cash
+		description.text="购买后放入背包，按 Tab 选择使用或赠送"
+		info.text=message
+		for id in supplies.Inventory.SHOP:
+			var product: Array=supplies.Inventory.SHOP[id]
+			var b:=button(grid,"%s  $%d"%[product[0],product[1]],func():buy_requested.emit(id))
+			b.custom_minimum_size=Vector2(200,62)
+			b.icon=supplies.Inventory.icon(id,0)
+			b.add_theme_constant_override("icon_max_width",48)
+			b.tooltip_text=product[3]
+			b.disabled=not allowed or fighter.cash<product[1]
+			b.mouse_entered.connect(func():preview.texture=b.icon)
+		button(footer,"返回对局 [B]",func():resume_requested.emit())
+		return
 	var choices := OptionButton.new()
 	top.add_child(choices)
 	var categories := [""]
@@ -412,7 +440,7 @@ func shop(state, can_buy: bool, message := "") -> void:
 	choices.item_selected.connect(func(i): category = categories[i]; shop(fighter, allowed))
 	for id in catalog.weapons:
 		var w: Dictionary = catalog.weapons[id]
-		if w.slot == "objective" or (id == "knife" and stage < 7) or (mode!="survival" and w.team not in ["both", fighter.team]) or (mode=="survival" and (not w.buyable or w.slot not in ["primary","secondary","grenade"])) or (category != "" and category != w.category):
+		if w.slot == "objective" or (id == "knife" and stage < 7) or w.team not in ["both", fighter.team] or (category != "" and category != w.category):
 			continue
 		var b := button(grid, "%s  $%d" % [w.name, w.price], func(): buy_requested.emit(id))
 		b.custom_minimum_size.x = 194
@@ -420,12 +448,9 @@ func shop(state, can_buy: bool, message := "") -> void:
 			preview.texture = load(w.preview) if w.get("preview","") != "" else null
 		b.mouse_entered.connect(show_preview)
 		b.focus_entered.connect(show_preview)
-		b.tooltip_text = ("" if allowed and fighter.cash>=w.price else "资金不足") if mode=="survival" else fighter.purchase_error(id, allowed)
+		b.tooltip_text = fighter.purchase_error(id, allowed)
 		b.disabled = b.tooltip_text != ""
 	info.text = message
-	if mode=="survival":
-		description.text="生存歼灭　随时购买"
-		return
 	if stage >= 7:
 		match_options.show()
 		button(match_options, "防弹衣与头盔  $1000", func(): buy_requested.emit("@helmet"))
@@ -447,6 +472,9 @@ func pause_menu() -> void:
 	description.text = "WASD 移动　1 至 5 切换装备　B 购买　R 换弹"
 	info.text = "G 丢弃武器　E 拾取或执行任务　右键使用武器副功能"
 	if stage >= 7: info.text += "　J 夜视　N 队友视角"
+	if mode=="survival":
+		description.text="目标 · "+survival_rule+"　　搜集 3 件或净赚 $600，按 M 查找绿色撤离点"
+		info.text="F 开箱 / 救援 / 互动　Tab 背包　C 侦测　Z 无线电　N 队友视角　E 按住撤离\n公共频道 · 1 招募　2 停战　3 集合　　Y 同意　U 拒绝　L 上下车\n返回大厅时仅保留安全箱中的物资。"
 	if mode == "infection" and stage >= 8: info.text += "　F 感染技能"
 	button(footer, "继续比赛", func(): resume_requested.emit())
 	button(footer, "返回本地游戏", func(): lobby_requested.emit())

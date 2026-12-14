@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_back;
 
+uniform float density = 1.;
 uniform float snow = 0.0;
 uniform float wet = 0.0;
 uniform bool road_surface = false;
@@ -50,4 +51,5 @@ void fragment() {
 		NORMAL_MAP = vec3(vec2(0.5 + 0.045 * ring * pooling), 1.0);
 		ALPHA = wet * (0.22 + 0.24 * pooling);
 	}
+	ALPHA *= density;
 }

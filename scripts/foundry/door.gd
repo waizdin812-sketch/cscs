@@ -1,5 +1,6 @@
 extends AnimatableBody3D
 
+var locked:=false
 var opened := false
 var occupants: Area3D
 
@@ -9,6 +10,7 @@ func _ready() -> void:
 
 
 func toggle() -> void:
+	if locked: return
 	if opened and occupants.has_overlapping_bodies():
 		return
 	opened = not opened
@@ -16,6 +18,7 @@ func toggle() -> void:
 
 
 func reset_door() -> void:
+	locked=false
 	opened = false
 	rotation.y = 0
 	set_physics_process(false)

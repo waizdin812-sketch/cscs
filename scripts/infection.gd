@@ -496,10 +496,17 @@ func tick_bolts(delta: float) -> void:
 func knockback(body, direction: Vector3, weapon: Dictionary) -> void:
 	var f = game.state_by_body[body]
 	var multiplier: float = data.custom[f.custom_id].knockback if f.custom_id != "" else data.classes[f.zombie_class].knockback
-	var force: float = data.knockback.get(weapon.base,1.0)
-	if force <= 0 or multiplier <= 0: return
-	var push := Vector3(direction.x,0,direction.z).normalized() * clampf(sqrt(force*multiplier),1.2,5.5)
-	f.stagger = clampf(0.06 + push.length()*0.025,0.08,0.19)
+	var push := impact_push(direction,weapon,multiplier)
+	if push.is_zero_approx(): return
+	f.stagger = impact_time(push)
 	if body == game.player:
 		body.velocity = push + Vector3.UP * body.velocity.y
 	else: body.impact_velocity = (body.impact_velocity + push).limit_length(6.0)
+
+func impact_push(direction: Vector3, weapon: Dictionary, multiplier: float) -> Vector3:
+	var force: float = data.knockback.get(weapon.get("base",""),1.0)
+	if force <= 0 or multiplier <= 0: return Vector3.ZERO
+	return Vector3(direction.x,0,direction.z).normalized() * clampf(sqrt(force*multiplier),1.2,5.5)
+
+func impact_time(push: Vector3) -> float:
+	return clampf(0.06 + push.length()*0.025,0.08,0.19)

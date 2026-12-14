@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Inventory=preload("res://scripts/survival_inventory.gd")
+
 const Weather = preload("res://scripts/foundry/weather.gd")
 var weather: Weather
 var blink_at := 0.0
@@ -12,7 +14,15 @@ var ready_at := {}
 var bot_scan := {}
 var spots: Array[Vector3] = []
 var next_wave := 30.0
-const SupplyModel = preload("res://scripts/supply_model.gd")
+const Cargo = preload("res://scripts/survival_cargo.gd")
+var allies := preload("res://scripts/survival_allies.gd").new()
+var radio := preload("res://scripts/survival_radio.gd").new()
+var events:=preload("res://scripts/survival_events.gd").new()
+var story:=preload("res://scripts/survival_story.gd").new()
+var raid := preload("res://scripts/survival_raid.gd").new()
+var horde := preload("res://scripts/survival_horde.gd").new()
+var homes := preload("res://scripts/survival_homes.gd").new()
+var cargo := Cargo.new()
 # 0 关闭；1 近光：照射范围比原来大，距离不变；2 远光：距离 5 倍，范围小一圈。
 const LIGHT_MODES := [
 	{"range": 128.0, "angle": 24.0, "energy": 10.0, "attenuation": 1.15},
@@ -28,20 +38,24 @@ const ZONE_START_RADIUS := 520.0
 const ZONE_FINAL_RADIUS := 45.0
 const ZONE_DAMAGE := 30.0
 var zone_center := Vector3.ZERO
+var zone_origin := Vector3.ZERO
+var zone_end := Vector3.ZERO
+var ground: ShaderMaterial
 var zone_radius := ZONE_START_RADIUS
 var zone_active := false
 var start_radius := ZONE_START_RADIUS
 var outside_time := {}
 # 夜间亮度调节：只改这三个常量（都是相对白天的比例）。
 const BRIGHTNESS_DAY := 1.0     # 白天，也是最大值
-const BRIGHTNESS_DUSK := 0.12   # 傍晚/黎明结束时的亮度
-const BRIGHTNESS_NIGHT := 0.01  # 黑夜最暗时的亮度，也是最小值
+const BRIGHTNESS_DUSK := 0.10   # 傍晚/黎明结束时的亮度
+const BRIGHTNESS_NIGHT := 0.0   # 黑夜最暗时的亮度，也是最小值
 const INTERVAL := 60.0
 const LIFETIME := 120.0
-const WAVE := {"primary":12,"secondary":4,"grenade":4,"armor":3,"medkit":4,"ammo":3}
-const LABEL := {"armor":"护甲已补满","medkit":"已恢复生命","ammo":"备弹已补满"}
+const WAVE := {"fieldpack":2,"primary":12,"secondary":4,"grenade":4,"armor":3,"helmet":2,"medkit":4,"ammo":3}
+var valuables:=preload("res://scripts/survival_valuables.gd").new()
+var LABEL := {"fieldpack":"已装备背包","helmet":"已装备头盔","armor":"已装备护甲","medkit":"已恢复生命","ammo":"备弹已补满"}
 var equipment := {"primary":[],"secondary":[],"grenade":[]}
-var cache := {}
+
 var district: Node
 var architecture: Node
 var sun_energy := 0.0
@@ -52,13 +66,21 @@ var drop_points: Array[Vector3] = []
 var respawn_rng := RandomNumberGenerator.new()
 var claims := {}
 
+func _init() -> void:
+	for id in Inventory.TREASURE: LABEL[id]=Inventory.Collection.label(id)
+
 func begin(game) -> void:
 	district = game.get_node("OriginalMap").district if game.map_id == "winter" else null
 	architecture = game.foundry_architecture if game.map_id == "foundry" else null
 	if district:
+		ground = game.get_node("OriginalMap").shaders.get("Ground")
 		weather = preload("res://scripts/foundry/weather.gd").new()
 		district.add_child(weather)
 		weather.setup(game,district,null)
+		weather.forecast(0)
+	elif is_instance_valid(game.foundry_weather):
+		weather=game.foundry_weather
+		weather.change_at=0
 		weather.forecast(0)
 	world = game.get_node("WorldLighting").environment
 	sun_energy = game.get_node("Daylight").light_energy
@@ -77,14 +99,22 @@ func begin(game) -> void:
 	for pool in equipment.values(): pool.clear()
 	for id in game.catalog.weapons:
 		var w: Dictionary = game.catalog.weapons[id]
-		if w.buyable and w.slot in ["primary","secondary","grenade"] and w.world != "" and ResourceLoader.exists(w.world):
+		if id not in Cargo.PREMIUM and w.buyable and w.slot in ["primary","secondary","grenade"] and w.world != "" and ResourceLoader.exists(w.world):
 			equipment[w.slot].append(id)
 
 func stop(game) -> void:
+	valuables.clear()
+	events.stop(game)
+	radio.stop()
+	RenderingServer.global_shader_parameter_set("survival_daylight",1.0)
+	if ground: ground.set_shader_parameter("torch_origin",Vector4.ZERO)
+	ground=null
 	if is_instance_valid(district): district.running = false
 	district = null
 	architecture = null
-	cache.clear()
+	horde.reset()
+	raid.reset()
+	cargo.reset()
 	if world:
 		world.ambient_light_energy = ambient
 		world.background_energy_multiplier = sky_energy
@@ -92,7 +122,7 @@ func stop(game) -> void:
 		world = null
 	if is_instance_valid(weather):
 		weather.stop()
-		weather.queue_free()
+		if weather!=game.foundry_weather: weather.queue_free()
 		weather = null
 	if is_instance_valid(light): light.queue_free()
 
@@ -111,12 +141,20 @@ func apply_light() -> void:
 	light.spot_attenuation = .65 if light_mode==1 else .8
 
 func reset(game) -> void:
+	if not world: begin(game)
+	events.begin(game)
+	story.reset()
+	radio.stop()
+	allies.reset(game)
+	horde.reset()
+	raid.reset()
+	cargo.reset()
 	light_mode = 0
 	apply_light()
 	if is_instance_valid(district): district.city.reset()
 	blink_at = 0.0
 	landing = Vector3.INF
-	if weather: weather.change_at = 0
+	if weather and game.round_number>1: weather.change_at = 0
 	next_wave = 0.0
 	scans.clear()
 	ready_at.clear()
@@ -142,6 +180,10 @@ func reset(game) -> void:
 	var margin := half-Vector2.ONE*start_radius
 	var candidates := spots.filter(func(p): return absf(p.x-mid.x)<=margin.x and absf(p.z-mid.y)<=margin.y)
 	zone_center=candidates.pick_random() if not candidates.is_empty() else Vector3(mid.x,0,mid.y)
+	zone_origin=zone_center
+	# A disk interpolated between two contained disks stays inside the bounds.
+	var destinations := spots.filter(func(p): return absf(p.x-mid.x)<=half.x-ZONE_FINAL_RADIUS and absf(p.z-mid.y)<=half.y-ZONE_FINAL_RADIUS and Vector2(p.x-zone_origin.x,p.z-zone_origin.z).length()<=start_radius-ZONE_FINAL_RADIUS)
+	zone_end=destinations.pick_random() if not destinations.is_empty() else zone_origin
 	zone_radius=start_radius
 	zone_active = false
 	respawn_rng.seed = game.rng.randi()
@@ -159,10 +201,13 @@ func reset(game) -> void:
 		if not drop_cells.has(cell): drop_cells[cell]=point
 	drop_points.assign(drop_cells.values())
 	for b in game.state_by_body:
+		for key in ["agreed_truce","bot_target","bot_destination","threat","think_at","last_attacker","under_attack_until","retaliate_until","progress_at","progress_origin","last_safe_position","safe_point_at"]:
+			if b.has_meta(key): b.remove_meta(key)
 		bot_scan[b] = 0.0
 		b.set_meta("wander_until",-1.0)
 		b.set_meta("loot_check",-1.0)
 		b.set_meta("next_resident_check",-1.0)
+	raid.begin(game,self)
 	_daylight(game,0.0)
 
 func player_spawn(region: String) -> Vector3:
@@ -216,7 +261,8 @@ func scan(game,body: CharacterBody3D) -> bool:
 	var nearest: CharacterBody3D
 	var distance := INF
 	for other: CharacterBody3D in game.state_by_body:
-		if other==body or game.state_by_body[other].hp<=0: continue
+		if story.peaceful(game,body,other) or story.down.has(other): continue
+		if game.state_by_body[body].faction==game.state_by_body[other].faction or game.state_by_body[other].hp<=0: continue
 		var d := body.position.distance_squared_to(other.position)
 		if d<distance:
 			nearest = other
@@ -226,7 +272,7 @@ func scan(game,body: CharacterBody3D) -> bool:
 	var rival = game.state_by_body[nearest]
 	var diff := strength(game,f)-strength(game,rival)
 	var chance := .60 if diff>0 else (.10 if diff<0 else .30)
-	var hunt: bool = body!=game.player and f.faction!=rival.faction and game.rng.randf()<chance
+	var hunt: bool = body!=game.player and f.faction!=rival.faction and game.rng.randf()<chance*(.4+.2*allies.traits[body].courage)
 	scans[body] = {"target":nearest,"end":game.elapsed+30.0,"hunt":hunt}
 	ready_at[body] = game.elapsed+60.0
 	return true
@@ -234,7 +280,7 @@ func scan(game,body: CharacterBody3D) -> bool:
 func tracked(game,body: CharacterBody3D) -> CharacterBody3D:
 	if not scans.has(body): return null
 	var data: Dictionary = scans[body]
-	if game.phase!="active" or game.elapsed>=data.end or not game.state_by_body.has(data.target) or game.state_by_body[data.target].hp<=0 or game.state_by_body[body].hp<=0:
+	if game.phase!="active" or game.elapsed>=data.end or not game.state_by_body.has(data.target) or story.peaceful(game,body,data.target) or story.down.has(data.target) or game.state_by_body[data.target].faction==game.state_by_body[body].faction or game.state_by_body[data.target].hp<=0 or game.state_by_body[body].hp<=0:
 		scans.erase(body)
 		return null
 	return data.target
@@ -249,33 +295,36 @@ func scan_label(game) -> String:
 	var wait := ceili(ready_at.get(game.player,0.0)-game.elapsed)
 	return "[C] 侦测" if wait<=0 else "侦测冷却 %ds" % wait
 
+func brightness(hour: float) -> float:
+	if hour<4 or hour>=20: return BRIGHTNESS_NIGHT
+	if hour<12: return lerpf(BRIGHTNESS_NIGHT,BRIGHTNESS_DAY,(hour-4)/8)
+	if hour<18: return lerpf(BRIGHTNESS_DAY,BRIGHTNESS_DUSK,(hour-12)/6)
+	return lerpf(BRIGHTNESS_DUSK,BRIGHTNESS_NIGHT,(hour-18)/2)
+
 func _daylight(game, t: float) -> void:
+	var tint := Color.WHITE
 	if weather:
 		weather.forecast(t)
-		var profile: Array = weather.PROFILES[weather.current]
-		ambient = profile[8]
-		sun_energy = profile[6]
-	var level := BRIGHTNESS_DAY
-	var phase := fposmod(t,420.0)
-	# 傍晚时长取黑夜的 1/4：黑夜 150 秒，傍晚 37.5 秒。
-	if phase>=202.5 and phase<240.0:
-		level=lerpf(BRIGHTNESS_DAY,BRIGHTNESS_DUSK,(phase-202.5)/37.5)
-	elif phase>=240.0 and phase<390.0:
-		var dark:=phase-240.0
-		if dark<37.5: level=lerpf(BRIGHTNESS_DUSK,BRIGHTNESS_NIGHT,dark/37.5)
-		elif dark<112.5: level=BRIGHTNESS_NIGHT
-		else: level=lerpf(BRIGHTNESS_NIGHT,BRIGHTNESS_DUSK,(dark-112.5)/37.5)
-	elif phase>=390.0:
-		level=lerpf(BRIGHTNESS_DUSK,BRIGHTNESS_DAY,(phase-390.0)/30.0)
-	var dusk:=phase>=202.5 and phase<240.0 or phase>=390.0
-	# 打开地图平面图时始终按白天亮度渲染，昼夜和傍晚都不影响地图。
-	if game.map_open:
-		level = BRIGHTNESS_DAY
-		dusk = false
+		ambient = weather.blended[8]
+		sun_energy = weather.blended[6]
+		tint = weather.blended[5]
+	var hour := fposmod(12+t*24/420,24)
+	var level := BRIGHTNESS_DAY if game.map_open else maxf(events.night_level,brightness(hour))
+	RenderingServer.global_shader_parameter_set("survival_daylight",level)
+	if ground:
+		var axis := -light.global_basis.z
+		var pos := light.global_position
+		ground.set_shader_parameter("torch_origin",Vector4(pos.x,pos.y,pos.z,light.spot_range if light.visible and not game.map_open else 0.0))
+		ground.set_shader_parameter("torch_axis",Vector4(axis.x,axis.y,axis.z,cos(deg_to_rad(light.spot_angle))))
 	world.ambient_light_energy = ambient*level
-	world.background_energy_multiplier = sky_energy*level
+	world.background_energy_multiplier = sky_energy*maxf(level,events.aurora*.38)
 	game.get_node("Daylight").light_energy = sun_energy*level
-	game.get_node("Daylight").light_color=Color("#f39a69") if dusk else Color.WHITE
+	game.get_node("Daylight").light_color=tint.lerp(Color("#f39a69"),0.0 if game.map_open else clampf(1-absf(hour-18)/3,0,1))
+	if weather:
+		weather.set_brightness(level)
+		weather._sky.set_shader_parameter("aurora",events.aurora)
+		if events.storm>0:
+			weather._contact.set_shader_parameter("haze_density",lerpf(weather.blended[9],.029,events.storm))
 
 func _update_zone(game) -> void:
 	var t: float = game.elapsed
@@ -286,6 +335,7 @@ func _update_zone(game) -> void:
 		zone_radius = ZONE_FINAL_RADIUS
 	else:
 		zone_radius = lerpf(start_radius, ZONE_FINAL_RADIUS, (t - ZONE_SAFE_SECONDS) / (ZONE_FINAL_SECONDS - ZONE_SAFE_SECONDS))
+	zone_center=zone_origin.lerp(zone_end,clampf((t-ZONE_SAFE_SECONDS)/(ZONE_FINAL_SECONDS-ZONE_SAFE_SECONDS),0,1))
 	if not zone_active: return
 	var delta: float = game.get_physics_process_delta_time()
 	for body in game.state_by_body:
@@ -309,10 +359,13 @@ func tick(game) -> void:
 	if game.local.hp <= 0 and light_mode != 0:
 		light_mode = 0
 		apply_light()
+	valuables.tick(game)
+	cargo.tick(game,drop_points)
 	if game.elapsed < next_wave: return
 	for i in range(game.drops.size()-1,-1,-1):
 		var item: Dictionary = game.drops[i]
 		if item.get("supply",false) and item.expires_at <= game.elapsed:
+			if game.opened_crate.get("node")==item.node and game.bag_panel.visible: game._toggle_bag()
 			item.node.queue_free()
 			game.drops.remove_at(i)
 	while next_wave <= game.elapsed:
@@ -322,6 +375,7 @@ func tick(game) -> void:
 	game.say("补给已刷新")
 
 func _wave(game, expiry: float) -> void:
+	var first: int=game.drops.size()
 	var kinds := []
 	for kind in WAVE:
 		for i in WAVE[kind]: kinds.append(kind)
@@ -343,52 +397,79 @@ func _wave(game, expiry: float) -> void:
 		if _place(game,point+Vector3.UP*.08,kinds.back(),expiry,false):
 			kinds.pop_back()
 
+	if events.vault.get("locked",false):
+		var count:=0
+		for i in range(first,game.drops.size()):
+			var drop: Dictionary=game.drops[i]
+			if drop.node.position.distance_to(events.chest_point)<24: continue
+			drop.key=true
+			count+=1
+			if count==3: break
+
 func _place(game, point: Vector3, kind: String, expiry: float, indoor: bool) -> bool:
 	var ray := PhysicsRayQueryParameters3D.create(point+Vector3.UP*.55,point-Vector3.UP*1.2,1)
 	var hit: Dictionary = game.get_world_3d().direct_space_state.intersect_ray(ray)
 	if hit.is_empty() or hit.normal.y<.65 or not hit.collider is StaticBody3D: return false
 	point=hit.position+Vector3.UP*.1
+	for pile in valuables.piles:
+		if pile.node.global_position.distance_squared_to(point)<1.44: return false
 	for d in game.drops:
 		if d.node.position.distance_squared_to(point)<2.0: return false
 	for b in game.state_by_body:
 		if b.position.distance_squared_to(point)<4.0: return false
 	var id: String = equipment[kind].pick_random() if equipment.has(kind) else kind
 	var clip := 0
+	if kind=="fieldpack":
+		var traits:=[1,2,4,8,16]
+		traits.shuffle()
+		for i in [1,1,1,2,2,3,4].pick_random(): clip|=traits[i]
+	if kind=="armor": clip=[100,100,200,200,300,1000].pick_random()
+	if kind=="helmet": clip=[100,200,300,500].pick_random()
 	if equipment.has(kind):
 		var w: Dictionary = game.catalog.weapons[id]
 		clip = int(w.clip)
-		if not cache.has(id): cache[id] = load(w.world)
-	elif not cache.has(id):
-		cache[id] = SupplyModel.scene(kind)
-	var node: Node3D = game._world_item("",point)
-	node.add_child(cache[id].instantiate())
+	var node := Cargo.box(game,point-Vector3.UP*.1,"supply")
 	game.drops.append({"node":node,"id":id,"kind":kind,"blocked":false,"clip":clip,
+		"items":[{"id":id,"clip":clip}],"owner":"补给箱",
 		"supply":true,"expires_at":expiry,"floor_item":indoor})
 	return true
 
-func missing_ammo(f) -> Dictionary:
-	var amounts := {}
-	for slot in ["primary","primary2","secondary"]:
-		if not f.slots.has(slot): continue
-		var id: String = f.slots[slot]
-		var key: String = f.ammo_type(id)
-		var cap := int(f.catalog.weapons[id].reserve)
-		if cap > f.reserve.get(key,0):
-			amounts[key] = maxi(cap,amounts.get(key,0))
-	return amounts
+func ammo_target(f) -> String:
+	for id in [f.active,f.slots.get("primary",""),f.slots.get("primary2",""),f.slots.get("secondary","")]:
+		if id!="" and Inventory.needs_ammo(f.catalog,Inventory.weapon_entry(f,id)): return id
+	return ""
 
-func useful(f, kind: String) -> bool:
+func pack_name(id: String, points: int) -> String:
+	if Inventory.TREASURE.has(id): return LABEL[id]
+	if id=="fieldpack":
+		if Inventory.frame(points)>0: return Inventory.PRODUCTS[Inventory.frame(points)].name
+		if not points: return "标准背包"
+		var names:=[]
+		for i in 5:
+			if points & (1<<i): names.append(["轻盈","保温","急救","外交","富足"][i])
+		return ["普通","优良","稀有","史诗","传奇","特殊"][names.size()]+"背包 · "+" / ".join(names)
+	if id=="helmet": return "头盔 · %d"%maxi(1,points)
+	if id=="armor": return "护甲 · %d"%(points if points>0 else 100)
+	return "医疗包" if id=="medkit" else "弹药包"
+
+func useful(f, kind: String, points:=0) -> bool:
 	match kind:
-		"medkit": return f.hp < 2000
-		"armor": return f.armor < 100
-		"ammo": return not missing_ammo(f).is_empty()
+		"fieldpack": return f.pack_perks==0
+		"medkit": return f.hp < 1000
+		"armor": return f.armor < (points if points>0 else 100)
+		"helmet": return f.helmet_hp < points
+		"ammo": return ammo_target(f)!=""
 	return false
 
-func consume(f, kind: String) -> void:
+func consume(f, kind: String, points:=0) -> void:
 	match kind:
-		"medkit": f.hp = mini(2000,f.hp+100)
-		"armor": f.armor = 100
-		"ammo": f.reserve.merge(missing_ammo(f),true)
+		"fieldpack": f.pack_perks=points
+		"medkit": f.hp = mini(1000,f.hp+(120 if f.pack_perks & 4 else 100))
+		"armor": f.armor = maxi(f.armor,points if points>0 else 100)
+		"helmet":
+			f.helmet_hp=maxi(f.helmet_hp,points)
+			f.helmet=f.helmet_hp>0
+		"ammo": Inventory.refill(f,ammo_target(f))
 
 func destination(game, body: CharacterBody3D, f) -> Vector3:
 	if is_instance_valid(district): district.assist(body)
@@ -401,21 +482,23 @@ func destination(game, body: CharacterBody3D, f) -> Vector3:
 	if game.phase=="active" and game.elapsed>=bot_scan.get(body,INF):
 		scan(game,body)
 		bot_scan[body] = game.elapsed+60
+	if allies.requests.has(body): return Vector3.INF
 	var target := tracked(game,body)
+	if target and story.peaceful(game,body,target): target=null
+	var threat: CharacterBody3D=body.get_meta("threat") if body.has_meta("threat") else target
+	var style: Dictionary=allies.traits.get(body,{"patience":3,"courage":3,"exploration":3})
 	var unarmed := str(f.definition().slot)=="melee"
 	if not unarmed and game.elapsed<body.get_meta("under_attack_until",-1.0):
 		return body.get_meta("attack_origin",body.position)
-	if unarmed and body.get_meta("avoid_until",-1.0)>game.elapsed:
-		return body.get_meta("avoid_point")
 	if target and not unarmed and (body==game.player or scans[body].hunt):
 		if game.elapsed>=scans[body].get("refresh",-1.0):
 			scans[body].goal = target.position
 			scans[body].refresh = game.elapsed+.7
 		return scans[body].goal
-	if game.elapsed < body.get_meta("loot_check",-1.0):
+	if game.elapsed < body.get_meta("loot_check",-1.0) and (not unarmed or is_instance_valid(claims.get(body))):
 		var cached: Vector3 = body.get_meta("loot_point",Vector3.INF)
 		if cached.is_finite(): return cached
-	body.set_meta("loot_check",game.elapsed+.35)
+	body.set_meta("loot_check",game.elapsed+.2+.09*style.patience)
 	if game.phase == "active" and game._pickup(body,true):
 		var best := "knife"
 		for slot in ["primary","primary2","secondary"]:
@@ -426,6 +509,7 @@ func destination(game, body: CharacterBody3D, f) -> Vector3:
 		if f.active != best:
 			f.equip(best)
 			game._bot_visual(body)
+	unarmed=f.definition().slot=="melee"
 	var nearest := INF
 	var goal := Vector3.INF
 	var choice: Node3D
@@ -437,18 +521,55 @@ func destination(game, body: CharacterBody3D, f) -> Vector3:
 		if unarmed:
 			if item.get("kind","") not in ["primary","secondary"] and not (game.catalog.weapons.has(item.id) and game.catalog.weapons[item.id].slot in ["primary","secondary"]): continue
 			var owner = item.node.get_meta("claimant") if item.node.has_meta("claimant") else null
-			if is_instance_valid(owner) and game.state_by_body.has(owner) and game.state_by_body[owner].hp>0 and game.elapsed<item.node.get_meta("claim_end",0.0): continue
-			if target and target.position.distance_squared_to(item.node.position)<225: continue
+			if is_instance_valid(owner) and game.state_by_body.has(owner) and game.state_by_body[owner].hp>0 and game.elapsed<item.node.get_meta("claim_end",0.0) and owner.position.distance_squared_to(item.node.position)<=distance: continue
+			if threat:
+				var rival := threat.position.distance_squared_to(item.node.position)
+				if rival<distance and rival<225: continue
+			if is_instance_valid(old) and item.node==old: distance*=.65
 		if distance >= nearest: continue
 		var kind: String = item.get("kind","")
 		if LABEL.has(kind):
-			if not useful(f,kind): continue
+			if not useful(f,kind,item.clip): continue
 		elif f.slots.has(game.catalog.weapons[item.id].slot):
 			if game.catalog.weapons[item.id].slot!="primary" or f.slots.has("primary2") or item.id in f.slots.values(): continue
 		if distance < nearest:
 			nearest = distance
 			goal = item.node.position
 			choice = item.node
+	for crate in game.crates:
+		if not crate.get("air",false): continue
+		var d := body.position.distance_squared_to(crate.node.position)
+		if d>nearest or d>14400: continue
+		var gun: Dictionary={}
+		for entry in crate.items:
+			if entry.get("full",false) and entry.id not in f.slots.values() and not f.slots.has("primary2" if game.catalog.weapons[entry.id].slot=="primary" else "secondary"):
+				gun=entry
+				break
+		if gun.is_empty(): continue
+		if d<3:
+			var ray := PhysicsRayQueryParameters3D.create(body.position+Vector3.UP,crate.node.position+Vector3.UP,1)
+			ray.exclude=[body.get_rid()]
+			if not game.get_world_3d().direct_space_state.intersect_ray(ray).is_empty(): continue
+			if not game._accept_item(f,gun.id,gun.clip): continue
+			Cargo.animate(game,crate.node,body)
+			f.reserve[f.ammo_type(gun.id)]=game.catalog.weapons[gun.id].reserve
+			crate.items.erase(gun)
+			f.scavenged+=1
+			unarmed=false
+			game._bot_visual(body)
+			if game.opened_crate.get("node")==crate.node: game._refresh_bag()
+			break
+		nearest=d
+		choice=crate.node
+		goal=choice.position
+	if unarmed and threat and body.position.distance_to(threat.position)<28-style.courage*3:
+		if not choice or threat.position.distance_squared_to(goal)<body.position.distance_squared_to(goal):
+			if game.elapsed>=body.get_meta("avoid_until",-1.0):
+				var away: Vector3=(body.position-threat.position).normalized()
+				var graph: AStar3D=game.routes.graph
+				body.set_meta("avoid_point",graph.get_point_position(graph.get_closest_point(body.position+away*24)))
+				body.set_meta("avoid_until",game.elapsed+1.6)
+			return body.get_meta("avoid_point")
 	if choice and unarmed:
 		claims[body]=choice
 		choice.set_meta("claimant",body)
@@ -460,7 +581,7 @@ func destination(game, body: CharacterBody3D, f) -> Vector3:
 	if game.elapsed >= body.get_meta("wander_until",-1.0) or body.position.distance_squared_to(goal)<2.0:
 		goal = spots.pick_random()
 		body.set_meta("wander",goal)
-		body.set_meta("wander_until",game.elapsed+24)
+		body.set_meta("wander_until",game.elapsed+10+style.exploration*4)
 	body.set_meta("loot_point",goal)
 	return goal
 

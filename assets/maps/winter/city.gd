@@ -5,6 +5,7 @@ const REPORT_CHANCE := .5
 const STOREY := 3.6
 var traffic := Traffic.new()
 var streets: Array[Curve3D] = []
+var powered:=true
 var lifts := []
 var decks := {}
 var cabin: Node3D
@@ -129,6 +130,7 @@ func interact(player: CharacterBody3D,key: int) -> bool:
 	if lift.is_empty():
 		selecting = false
 		return false
+	if not powered: return true
 	if not selecting:
 		selecting = true
 		destination = (lift[2]+1)%(lift[1]+1)
@@ -152,7 +154,7 @@ func hint(pos: Vector3,player: CharacterBody3D) -> String:
 		var lift := nearby(pos)
 		var label := "屋顶" if not lift.is_empty() and destination==lift[1] else "%d 层" % (destination+1)
 		return text+("　电梯运行中" if riding else "　↑↓ 选层　%s　[F] 确认　Esc 取消" % label)
-	if not nearby(pos).is_empty(): return text+"　[F] 乘电梯"
+	if not nearby(pos).is_empty(): return text+("　[F] 乘电梯" if powered else "　电梯停电 · 请走楼梯")
 	return text+"　[F] 门 / 手电筒"
 
 func reset() -> void:

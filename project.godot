@@ -29,3 +29,10 @@ theme/custom_font="res://assets/ui/InterfaceFont.tres"
 
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+
+[shader_globals]
+
+survival_daylight={
+"type": "float",
+"value": 1.0
+}

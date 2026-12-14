@@ -4,6 +4,9 @@ uniform sampler2D tile : source_color, repeat_enable, filter_linear_mipmap;
 uniform vec4 tint : source_color=vec4(1.);
 uniform vec2 meters=vec2(2.);
 uniform float rough=.87;
+// Large terrain meshes can miss the compatibility renderer's per-object spot list.
+uniform vec4 torch_axis = vec4(0.);
+uniform vec4 torch_origin = vec4(0.);
 uniform int kind=0;
 uniform sampler2D mud_scan : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D stone_diff : source_color, repeat_enable, filter_linear_mipmap;
@@ -114,5 +117,12 @@ if(kind==1){
 if(kind==1 && abs(wn.y)>.6){
     vec3 up=normalize(mat3(VIEW_MATRIX)*vec3(0.,1.,0.));
     NORMAL=normalize(mix(dot(NORMAL,up)<0.?-NORMAL:NORMAL,up,.45));
+}
+if(kind==1 && torch_origin.w>0.){
+    vec3 ray=wp-torch_origin.xyz;
+    float dist=max(length(ray),.001);
+    float beam=smoothstep(torch_axis.w,1.,dot(ray/dist,torch_axis.xyz));
+    float falloff=1.-smoothstep(.0,torch_origin.w,dist);
+    EMISSION=col*vec3(1.,.95,.87)*beam*falloff*.87;
 }
 ALBEDO=col;SPECULAR=kind==2?.35:.12;}
