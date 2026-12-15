@@ -98,6 +98,20 @@ func area_at(position: Vector3) -> int:
 	return best
 
 
+func recovery_point(position: Vector3) -> Vector3:
+	var center:=Vector2i(floori(position.x/CELL),floori(position.z/CELL))
+	var best:=Vector3.INF
+	var distance:=INF
+	for x in range(center.x-1,center.x+2):
+		for z in range(center.y-1,center.y+2):
+			for id in cells.get(Vector2i(x,z),[]):
+				var p:=graph.get_point_position(id)+Vector3.UP*.08
+				var d:=position.distance_squared_to(p)
+				if d>16 and d<distance and not transit_only.has(id) and graph.get_point_connections(id).size()>=2:
+					best=p
+					distance=d
+	return best
+
 func path(start: Vector3, goal: Vector3, crossing_fraction := 0.5) -> PackedVector3Array:
 	var start_id := area_at(start)
 	var goal_id := area_at(goal)

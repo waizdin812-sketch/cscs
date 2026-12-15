@@ -67,12 +67,16 @@ func forecast(t: float) -> void:
 	var density := 1.0 if previous==current else absf(2*weight-1)
 	_flakes.set_shader_parameter("density",density)
 	if not winter:
+		if t<latest or latest<0: snow_cover=0
+		var dt:=clampf(t-latest,0,.5)
+		latest=t
+		snow_cover=move_toward(snow_cover,float(particles=="snow"),dt*(.027 if particles=="snow" else .04 if particles=="rain" else .012))
 		for mat in [_splash_surface,_road_splash]:
-			mat.set_shader_parameter("snow",float(particles=="snow"))
+			mat.set_shader_parameter("snow",snow_cover)
 			mat.set_shader_parameter("wet",float(particles=="rain"))
-			mat.set_shader_parameter("density",density)
-		if _weather_surfaces.size()>0 and _weather_surfaces[0].visible!=_precipitation.visible:
-			for surface in _weather_surfaces: surface.visible=_precipitation.visible
+			mat.set_shader_parameter("density",maxf(snow_cover,density*rain))
+		if _weather_surfaces.size()>0 and _weather_surfaces[0].visible!=(_precipitation.visible or snow_cover>0):
+			for surface in _weather_surfaces: surface.visible=_precipitation.visible or snow_cover>0
 
 func _roll(t: float) -> void:
 	var options := ["snow","snow","rain","sunny","cloudy","wind"]
@@ -99,12 +103,17 @@ var _splash_surface: ShaderMaterial
 var _road_splash: ShaderMaterial
 var _precipitation: MultiMeshInstance3D
 var _flakes: ShaderMaterial
-var _points := PackedVector3Array()
+const MAX_ROOFS:=128
+var drift:=Vector3.ZERO
+var snow_cover:=0.0
+var latest:=-1.0
+var previous_camera:=Vector3.INF
 var _wind: AudioStreamPlayer
 var _rain: AudioStreamPlayer
 var _thunder: AudioStreamPlayer
 var _next_lightning := INF
 var _thunder_delay := -1.0
+var flash_level:=0.0
 var _flash := 0.0
 var _sun_energy := 0.0
 var _shelter_poll := 0.0
@@ -185,6 +194,7 @@ func _prepare_precipitation() -> void:
 	_precipitation = MultiMeshInstance3D.new()
 	var points := MultiMesh.new()
 	points.transform_format = MultiMesh.TRANSFORM_3D
+	points.use_custom_data=true
 	var quad := QuadMesh.new()
 	quad.size = Vector2(1,1)
 	points.mesh = quad
@@ -198,9 +208,9 @@ func _prepare_precipitation() -> void:
 	_precipitation.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_precipitation.hide()
 	add_child(_precipitation)
-	_points.resize(COUNT)
 	for i in COUNT:
-		_points[i] = Vector3(rng.randf_range(-20,20),rng.randf_range(0,20),rng.randf_range(-20,20))
+		points.set_instance_transform(i,Transform3D.IDENTITY)
+		points.set_instance_custom_data(i,Color(rng.randf(),rng.randf(),rng.randf(),1))
 
 
 func start_random() -> void:
@@ -285,20 +295,28 @@ func _physics_process(delta: float) -> void:
 	if viewpoint == null: return
 	var point := viewpoint.global_position
 	_shelter_poll -= delta
-	if _shelter_poll <= 0.0:
+	if _shelter_poll <= 0.0 or point.distance_squared_to(previous_camera)>16:
+		previous_camera=point
 		_shelter_poll = .19
 		var query := PhysicsRayQueryParameters3D.create(point, point + Vector3.UP*35, 1)
 		sheltered = not get_world_3d().direct_space_state.intersect_ray(query).is_empty()
-		if winter:
-			nearby_roofs.clear()
-			for area: AABB in _district.roofs:
-				if absf(area.get_center().x-point.x)<29 and absf(area.get_center().z-point.z)<29:
-					nearby_roofs.append(area)
+		nearby_roofs.clear()
+		var volume:=AABB(point-Vector3(25,12,25),Vector3(50,33,50))
+		for area: AABB in (_district.roofs if winter else _architecture.roof_areas):
+			if volume.intersects(area): nearby_roofs.append(area)
+		var boxes:=PackedVector3Array()
+		boxes.resize(MAX_ROOFS*2)
+		for i in mini(nearby_roofs.size(),MAX_ROOFS):
+			boxes[i*2]=nearby_roofs[i].position
+			boxes[i*2+1]=nearby_roofs[i].end
+		_flakes.set_shader_parameter("boxes",boxes)
+		_flakes.set_shader_parameter("roof_count",mini(nearby_roofs.size(),MAX_ROOFS))
 		var profile: Array = PROFILES[current]
 		if blended.is_empty(): _wind.volume_db = move_toward(_wind.volume_db, profile[10]+(-13.0 if sheltered else 0.0), 5.0)
 		if blended.is_empty(): _rain.volume_db = move_toward(_rain.volume_db, -27.0 if sheltered else -15.0, 5.0)
 	if _precipitation.visible:
 		_update_precipitation(point, viewpoint.global_basis, delta)
+	flash_level=0
 	if current == "rain":
 		_tick_storm(delta)
 
@@ -308,23 +326,10 @@ func _update_precipitation(camera_position: Vector3, facing: Basis, delta: float
 	var speed := Vector3(.55,-1.85,.24) if snowing else Vector3(2.2,-15.0,.8)
 	var position_y := camera_position.y - 5.5
 	_precipitation.global_position = Vector3(camera_position.x, position_y, camera_position.z)
-	var movement_basis := facing.rotated(facing.z, .16 if snowing else -.17)
-	for i in COUNT:
-		var offset := _points[i] + speed * delta
-		offset.x = wrapf(offset.x,-20.0,20.0)
-		offset.y = wrapf(offset.y,0.0,20.0)
-		offset.z = wrapf(offset.z,-20.0,20.0)
-		_points[i] = offset
-		var world_point := _precipitation.global_position + offset
-		var concealed := false
-		for area in (nearby_roofs if winter else _architecture.roof_areas):
-			if area.has_point(world_point):
-				concealed = true
-				break
-		var size := Vector3(.073,.073,1) if snowing else Vector3(.031,.55,1)
-		if concealed or world_point.y < .20: size = Vector3(.0001, .0001, .0001)
-		_precipitation.multimesh.set_instance_transform(i, Transform3D(movement_basis * Basis.from_scale(size), offset))
-
+	drift+=speed*delta
+	drift=Vector3(fposmod(drift.x,40),fposmod(drift.y,20),fposmod(drift.z,40))
+	_flakes.set_shader_parameter("drift",drift)
+	_flakes.set_shader_parameter("billboard",facing.rotated(facing.z,.16 if snowing else -.17))
 
 func _tick_storm(delta: float) -> void:
 	_next_lightning -= delta
@@ -335,7 +340,8 @@ func _tick_storm(delta: float) -> void:
 	if _flash > 0.0:
 		_flash = maxf(0.0, _flash-delta)
 		var brightness := maxf(0.0,cos(_flash*39.0)) * _flash
-		if not blended.is_empty(): _sun.light_energy = daylight*(blended[6]+brightness*1.1)
+		flash_level=brightness
+		if not blended.is_empty(): _sun.light_energy = daylight*blended[6]+brightness*1.1
 		else: _sun.light_energy = _sun_energy + brightness*1.1
 	if _thunder_delay >= 0.0:
 		_thunder_delay -= delta

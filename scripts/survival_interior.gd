@@ -100,8 +100,18 @@ func stove(world: Node3D,p: Vector3) -> void:
 			Form.rail(base,Vector3(x,.975,z),Vector3(x,1,z),.16,iron)
 			Form.rail(base,Vector3(x,1,z),Vector3(x,1.014,z),.11,brass)
 	Form.rail(base,Vector3(.21,1.013,.19),Vector3(.21,1.24,.19),.146,teal,.168)
-	Form.rail(base,Vector3(.21,1.24,.19),Vector3(.21,1.277,.19),.18,brass,.11)
-	Form.rail(base,Vector3(.21,1.275,.19),Vector3(.21,1.32,.19),.036,iron)
+	var lid:=Node3D.new()
+	lid.name="PotLid"
+	base.add_child(lid)
+	Form.rail(lid,Vector3(.21,1.24,.19),Vector3(.21,1.277,.19),.18,brass,.11)
+	Form.rail(lid,Vector3(.21,1.275,.19),Vector3(.21,1.32,.19),.036,iron)
+	var soup:=Form.material(Color("#aa5025"),0,.25)
+	Form.rail(base,Vector3(.21,1.24,.19),Vector3(.21,1.243,.19),.155,soup)
+	var herbs:=[Form.material(Color("#ed9640")),Form.material(Color("#699140")),Form.material(Color("#fdd89f"))]
+	for i in 17:
+		var a:=i*2.4
+		var loc:=Vector3(.21,1.245,.19)+Vector3(cos(a),0,sin(a))*sqrt(i/16.0)*.132
+		Form.rounded(base,loc,Vector3(.027,.01,.015),.005,herbs[i%3]).rotation.y=a
 	for x in [-.67,.67]:
 		Form.rounded(base,Vector3(x,1.94,-.23),Vector3(.53,.81,.42),.018,oak)
 		Form.rounded(base,Vector3(x,1.94,0),Vector3(.518,.796,.054),.01,enamel)
@@ -127,6 +137,15 @@ func shell(world: Node3D) -> void:
 		for y in [.09,3.39]:
 			rounded_wall(world,Vector3(0,y,side*3.94),Vector3(9,.15,.11),oak)
 			rounded_wall(world,Vector3(side*4.41,y,0),Vector3(.11,.15,8),oak)
+	Form.rounded(world,Vector3(0,1.16,3.87),Vector3(1.22,2.32,.15),.035,oak)
+	Form.rounded(world,Vector3(0,1.12,3.79),Vector3(1.06,2.24,.07),.015,teal)
+	for x in [-.218,.218]:
+		for h in [.54,1.64]:
+			Form.rounded(world,Vector3(x,h,3.757),Vector3(.385,.91,.042),.019,oak)
+			Form.rounded(world,Vector3(x,h,3.739),Vector3(.324,.844,.027),.012,teal)
+	Form.rail(world,Vector3(.439,1.08,3.77),Vector3(.439,1.08,3.65),.039,brass)
+	Form.rail(world,Vector3(.439,1.08,3.65),Vector3(.268,1.08,3.65),.025,brass)
+	Form.rail(world,Vector3(0,1.62,3.76),Vector3(0,1.62,3.721),.018,brass)
 	var sky:=Form.material(Color.WHITE)
 	sky.albedo_texture=preload("res://assets/sky/greenft.png")
 	sky.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -219,3 +238,28 @@ func showcase(world: Node3D,pos: Vector3,entries: Array) -> void:
 		light.light_energy=.68
 		light.omni_range=1.62
 	Form.rounded(stand,Vector3(0,1.972,0),Vector3(2.22,.065,.63),.014,oak)
+
+func locker(world: Node3D,pos: Vector3) -> void:
+	var cabinet:=Node3D.new()
+	world.add_child(cabinet)
+	cabinet.position=pos
+	cabinet.rotation.y=-PI*.5
+	var enamel:=Form.material(Color("#43595a"),.43,.36)
+	var lip:=Form.material(Color("#829493"),.68,.28)
+	Form.rounded(cabinet,Vector3(0,.98,0),Vector3(1.32,1.9,.55),.045,enamel)
+	for side in [-1,1]:
+		var x: float=side*.32
+		Form.rounded(cabinet,Vector3(x,1,.28),Vector3(.616,1.79,.035),.019,iron)
+		Form.rounded(cabinet,Vector3(x,1,.301),Vector3(.593,1.767,.035),.011,enamel)
+		for row in [0,1]:
+			for i in 5:
+				var p:=Vector3(x,.28+row*1.26+i*.042,.32)
+				Form.rounded(cabinet,p,Vector3(.37,.023,.011),.005,iron)
+				Form.rounded(cabinet,p+Vector3.UP*.013,Vector3(.38,.014,.026),.006,lip)
+		var grip:=Vector3(.13*side,.94,.386)
+		for sign_ in [-1,1]:
+			var tip: Vector3=grip+Vector3.UP*.101*sign_
+			Form.rail(cabinet,tip,tip-Vector3.BACK*.075,.016,brass)
+		Form.rail(cabinet,grip-Vector3.UP*.11,grip+Vector3.UP*.11,.018,brass)
+		Form.rounded(cabinet,Vector3(x,1.38,.326),Vector3(.24,.099,.016),.007,lip)
+		Form.rounded(cabinet,Vector3(x,1.38,.336),Vector3(.203,.072,.009),.003,linen)

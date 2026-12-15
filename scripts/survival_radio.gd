@@ -5,7 +5,7 @@ const CLIPS := {
 	"start": ["准备时间一分钟。收集物资，找到绿色撤离点。",preload("res://assets/catalog/radio/start.res")],
 	"wave": ["警报！大批僵尸已经进入城区！",preload("res://assets/catalog/radio/wave.res")],
 	"warning": ["还有十秒，僵尸就要来了。",preload("res://assets/catalog/radio/warning.res")],
-	"exit": ["收到！再坚持五秒，马上撤离！",preload("res://assets/catalog/radio/exit.res")],
+	"exit": ["撤离倒计时开始，请留在圈内。",null],
 	"final": ["只剩最后一分钟了，立即撤离！",preload("res://assets/catalog/radio/final.res")],
 	"flight": ["运输机已经起飞，物资马上就到。",preload("res://assets/catalog/radio/flight.res")],
 	"ready": ["物资达标。打开地图，前往绿色撤离点。",preload("res://assets/catalog/radio/ready.res")],
@@ -29,6 +29,18 @@ const CLIPS := {
 	"offer": ["我想买点物资，方便交易吗？",preload("res://assets/catalog/radio/offer.res")],
 	"stop": ["列车已经停稳，可以上下车了。",preload("res://assets/catalog/radio/stop.res")],
 }
+const SPOKEN:={"join":"别开火，能带我一起走吗？","follow":"收到，我跟着你。","danger":"小心，附近有僵尸！","rescue":"坚持住，我来救你！","offer":"我想买你的物资。","friend":"老朋友，是我！","truce":"好，两分钟内停火。","rally":"全队集合，注意警戒！","refuse":"不行，我拒绝停战。","recruit":"有人愿意加入我的小队吗？","peace":"我们停战吧。","release":"解除集合，自由行动。"}
+var history: Array[String]=[]
+var banks:={}
+func bank(role: String) -> Resource:
+	if not banks.has(role):
+		var path:="res://assets/catalog/radio/roles/"+role+".res"
+		if not ResourceLoader.exists(path): return null
+		if banks.size()>=10: banks.erase(banks.keys()[0])
+		banks[role]=load(path)
+	return banks[role]
+
+var queue: Array[AudioStream]=[]
 var layers := []
 var subtitle := ""
 var until := 0.0
@@ -44,6 +56,7 @@ func begin(game) -> void:
 	stop()
 	enabled=game.menu.radio_voice
 	receiver=AudioStreamPlayer.new()
+	receiver.finished.connect(next_voice)
 	game.add_child(receiver)
 	for id in TRACKS:
 		var player:=AudioStreamPlayer.new()
@@ -64,16 +77,51 @@ func stop() -> void:
 	for music in layers:
 		if is_instance_valid(music): music.queue_free()
 	layers.clear()
+	history.clear()
+	queue.clear()
 	subtitle=""
 
-# Each clip includes the receiver tone. Dynamic details are shown in the subtitle.
-func play_clip(game,speaker: String,key: String,detail: String="") -> void:
-	var line: Array=CLIPS[key]
-	subtitle="〔无线电 · %s〕 %s%s"%[speaker,line[0],detail]
-	until=game.elapsed+maxf(4.5,line[1].get_length()+.25)
-	if not enabled or not is_instance_valid(receiver): return
-	receiver.stream=line[1]
+func post(speaker: String,line: String) -> void:
+	subtitle=speaker+"："+line
+	history.append(subtitle)
+	if history.size()>5: history.pop_front()
+
+func next_voice() -> void:
+	if queue.is_empty() or not enabled or not is_instance_valid(receiver): return
+	receiver.stream=queue.pop_front()
 	receiver.play()
+
+func play_clip(game,speaker: String,key: String,detail: String="",role:="") -> void:
+	var line: Array=CLIPS.get(key,[])
+	var message: String=SPOKEN.get(key,"") if line.is_empty() or role!="" else line[0]
+	var voice: AudioStream=null
+	if role!="":
+		var pack:=bank(role)
+		if pack and pack.has_meta(key):
+			voice=pack.get_meta(key)
+			message=pack.get_meta(key+"_text")
+	else:
+		if not line.is_empty(): voice=line[1]
+		var dispatch:=bank("system")
+		if dispatch and dispatch.has_meta(key):
+			voice=dispatch.get_meta(key)
+			message=dispatch.get_meta(key+"_text")
+	post(speaker if role!="" else "系统提示",message+detail)
+	until=game.elapsed+maxf(4.5,voice.get_length()+.25 if voice else 0)
+	if not enabled or not is_instance_valid(receiver) or not voice: return
+	if key=="exit":
+		queue.clear()
+		receiver.stop()
+	if queue.size()>=2: queue.pop_front()
+	queue.append(voice)
+	if not receiver.playing: next_voice()
+
+func speak(game,b,key: String,detail:="") -> void:
+	var role: String=game.state_by_body[b].role_id
+	var who: String=game.catalog.roles[role].name
+	if b==game.player: who+="（你）"
+	elif game.state_by_body[b].faction==game.local.faction: who+="（队友）"
+	play_clip(game,who,key,detail,role)
 
 func tick(game,delta: float) -> void:
 	if layers.is_empty(): return
@@ -103,12 +151,12 @@ func tick(game,delta: float) -> void:
 		play_clip(game,"指挥台","ready")
 	elif contact and t-last_contact>=25 and t>until:
 		last_contact=t
-		var speaker: String="指挥台"
+		var nearby=game.player
 		for ally in s.allies.leaders:
-			if s.allies.leaders[ally]==game.player:
-				speaker=game.catalog.roles[game.state_by_body[ally].role_id].name
+			if s.allies.leaders[ally]==game.player and ally.position.distance_to(game.player.position)<40:
+				nearby=ally
 				break
-		play_clip(game,speaker,"danger")
+		speak(game,nearby,"danger")
 	at_exit=extracting
 	previous=t
 	var priority := 2 if extracting or t<alarm_until or t>=840 else (0 if t<50 else 1)

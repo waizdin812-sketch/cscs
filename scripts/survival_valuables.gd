@@ -32,11 +32,29 @@ func place(game,point: Vector3,id: String,blocked:=false) -> bool:
 	game.add_child(node)
 	node.global_position=hit.position+hit.normal*.005
 	node.quaternion=Quaternion(Vector3.UP,hit.normal)*Quaternion(Vector3.UP,randf()*TAU)
-	piles.append({"node":node,"id":id,"blocked":blocked,"discarded":blocked})
+	var halo:=MeshInstance3D.new()
+	var ring:=TorusMesh.new()
+	ring.inner_radius=.21
+	ring.outer_radius=.223
+	ring.rings=48
+	ring.ring_segments=8
+	var mat:=StandardMaterial3D.new()
+	mat.albedo_color=Color(Inventory.Collection.COLORS[Inventory.Collection.tier(id)])
+	mat.roughness=.42
+	ring.material=mat
+	halo.mesh=ring
+	node.add_child(halo)
+	halo.position.y=.015
+	piles.append({"base":node.position,"node":node,"id":id,"blocked":blocked,"discarded":blocked})
 	return true
 
 # Only proximity can reveal a collectible. No entry in the map or AI loot targets.
 func tick(game) -> void:
+	for i in piles.size():
+		var pile:=piles[i]
+		if pile.base.distance_squared_to(game.player.position)>6400: continue
+		pile.node.position.y=pile.base.y+.28+.04*sin(game.elapsed*1.85+i)
+		pile.node.rotation.y=game.elapsed*.74+i
 	if piles.is_empty() or game.elapsed<next_check: return
 	next_check=game.elapsed+.10
 	for body in game.state_by_body:
@@ -59,6 +77,7 @@ func collect(game,body) -> void:
 		ray.exclude=[body.get_rid()]
 		if not game.get_world_3d().direct_space_state.intersect_ray(ray).is_empty(): continue
 		if not game._store_entry(f,{"id":p.id,"clip":0}): return
+		game.survival.story.review.add(game,"物资",body,null,"拾获 "+Inventory.Collection.label(p.id))
 		if not p.get("discarded",false): f.scavenged+=1
 		if body==game.player: game.say("拾获 %s　估价 $%d"%[Inventory.Collection.label(p.id),Inventory.TREASURE[p.id][1]])
 		p.node.queue_free()

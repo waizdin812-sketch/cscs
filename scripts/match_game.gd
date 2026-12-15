@@ -89,7 +89,6 @@ var scoreboard_grid := GridContainer.new()
 var map_camera: Camera3D
 var map_surface: MeshInstance3D
 var map_overlay: Node3D
-var mini_overlay: Node3D
 var mini_terrain := Node3D.new()
 var mini_terrain_ready := false
 var map_terrain := Node3D.new()
@@ -138,12 +137,22 @@ func _setup_environment() -> void:
 func _is_practice() -> bool:
 	return false
 
+var metrics: Node
+
+func _exit_tree() -> void:
+	if is_instance_valid(metrics): metrics.flush()
+	survival.stop_streaming()
+
 func _ready() -> void:
 	catalog = JSON.parse_string(FileAccess.get_file_as_string("res://assets/catalog.json"))
 	muzzle_models = JSON.parse_string(FileAccess.get_file_as_string("res://assets/effects/muzzles.json"))
 	_apply_stage()
 	bio.configure(self,catalog.get("bio",{}))
 	super._ready()
+	if "--survival-metrics" in OS.get_cmdline_user_args():
+		metrics=preload("res://scripts/survival_metrics.gd").new()
+		add_child(metrics)
+		metrics.setup(self)
 	_read_arena()
 	var overlay := CanvasLayer.new()
 	add_child(overlay)
@@ -237,25 +246,28 @@ func _ready() -> void:
 	bag_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	overlay.add_child(bag_panel)
 	bag_panel.add_child(bag_view)
-	var model_view := SubViewportContainer.new()
-	model_view.stretch = true
+	var model_view:=TextureRect.new()
+	model_view.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	model_view.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+	model_view.texture=bag_viewport.get_texture()
 	bag_view.setup(self,model_view)
+	bag_viewport.texture_mipmap_bias=-.35
 	bag_viewport.own_world_3d = true
 	bag_viewport.transparent_bg = true
 	bag_viewport.msaa_3d = Viewport.MSAA_4X
-	bag_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	bag_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 	model_view.add_child(bag_viewport)
 	var bag_environment := WorldEnvironment.new()
 	var bag_environment_data := Environment.new()
 	bag_environment_data.background_mode = Environment.BG_CLEAR_COLOR
 	bag_environment_data.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	bag_environment_data.ambient_light_color = Color("#d8dde2")
-	bag_environment_data.ambient_light_energy = 0.75
+	bag_environment_data.ambient_light_energy = 0.86
 	bag_environment.environment = bag_environment_data
 	bag_viewport.add_child(bag_environment)
 	var bag_light := DirectionalLight3D.new()
 	bag_light.rotation_degrees = Vector3(-35, 35, 0)
-	bag_light.light_energy = 1.1
+	bag_light.light_energy = 1.36
 	bag_viewport.add_child(bag_light)
 	bag_viewport.add_child(bag_camera)
 	bag_viewport.add_child(bag_pivot)
@@ -307,8 +319,6 @@ func _ready() -> void:
 	mini_surface.material_override=mini_material
 	mini_surface.visible=false
 	mini_camera.add_child(mini_surface)
-	mini_overlay=Node3D.new()
-	mini_view.add_child(mini_overlay)
 	mini_view.add_child(mini_terrain)
 	hud.map_texture=mini_view.get_texture()
 	menu.catalog = catalog
@@ -406,6 +416,10 @@ func _apply_stage() -> void:
 var survival := preload("res://scripts/survival.gd").new()
 
 func return_lobby() -> void:
+	if mode=="survival" and phase in ["active","killcam","succession"] and not survival.story.review.people.is_empty() and not survival.story.recorded and survival.homes.writable:
+		if phase=="active": reason="中途退出"
+		survival.story.finish(self,false)
+	if metrics: metrics.flush()
 	survival.stop(self)
 	if map_open: _set_map_view(false)
 	scoreboard.hide()
@@ -603,6 +617,7 @@ func start_match(selected_mode: String, id: String) -> void:
 		state_by_body[bot] = Fighter.new(catalog,bot_role)
 
 		state_by_body[bot].cash = menu.start_cash
+		bot.long_paths=survival.long_paths if mode=="survival" else null
 		bot.setup(routes, _role_mesh(state_by_body[bot]), "", rng.randi())
 		if profiles.is_empty(): profiles = pool.duplicate()
 		if not profiles.is_empty():
@@ -720,6 +735,7 @@ func start_round() -> void:
 			_refresh_weapon()
 	if mode=="survival":
 		survival.events.secure_room(self)
+		survival.events.bank.build(self)
 		survival.valuables.begin(self,survival.drop_points)
 		survival.story.begin(self)
 	if mode=="survival" and not survival.homes.commit_deployment(self):
@@ -853,18 +869,7 @@ func _appearance(f: Fighter) -> Dictionary:
 	return catalog.infected if f.infected else catalog.roles[f.role_id]
 
 func _role_mesh(f: Fighter) -> String:
-	var original: String = _appearance(f).model
-	if menu.stage >= 11 and menu.detailed_hands and original == "res://assets/catalog/players/%s.glb" % f.role_id and f.role_id in ["lciay","jennifer","gsg9"]:
-		if f.role_id == "lciay":
-			if menu.stage >= 19 and not (menu.lciay_base and f == local):
-				return CHARACTERS.LCIAY
-			if menu.stage >= 15:
-				return preload("res://scripts/lciay_lod.gd").PHASE15_BASE if menu.lciay_base and f == local else preload("res://scripts/lciay_lod.gd").PHASE15_UNIFORM
-			if menu.stage >= 14 and menu.lciay_base and f == local:
-				return preload("res://scripts/lciay_lod.gd").BASE
-			return preload("res://scripts/lciay_lod.gd").NEAR
-		return "res://assets/hd/%s_hands.glb" % f.role_id
-	return original
+	return menu.character_path(_appearance(f),f==local)
 
 func _body_animations(f: Fighter) -> Dictionary:
 	var entry := _appearance(f)
@@ -1043,6 +1048,8 @@ func purchase(id: String) -> String:
 	var allowed := _can_buy(player)
 	if mode=="survival":
 		if not allowed: return "当前无法购买"
+		if survival.events.outage(player.position): return "本区停电，战地商店暂停"
+		if survival.events.current=="物资短缺": return "物资短缺，暂停购买"
 		if not Inventory.SHOP.has(id): return "无法购买"
 		var product: Array=Inventory.SHOP[id]
 		if local.cash<product[1]: return "资金不足"
@@ -1129,7 +1136,7 @@ func _drop_crate(body: CharacterBody3D, f: Fighter) -> void:
 		survival.events.keys.erase(body)
 		box.set_meta("key",true)
 	if f.helmet_hp>0: items.append({"id":"helmet","clip":f.helmet_hp})
-	crates.append({"pack":f.pack_perks,"node":box,"items":items,"key":box.has_meta("key"),"owner":catalog.roles[f.role_id].name})
+	crates.append({"owner_key":survival.homes.key_for(self,body),"pack":f.pack_perks,"node":box,"items":items,"key":box.has_meta("key"),"owner":catalog.roles[f.role_id].name})
 
 func _open_crate() -> bool:
 	var nearest:=2.6
@@ -1146,6 +1153,7 @@ func _open_crate() -> bool:
 		nearest=distance
 	if choice.is_empty(): return false
 	if not survival.events.unseal(self,choice): return true
+	survival.events.open_bonus(self,choice)
 	Cargo.animate(self,choice.node,player)
 	_toggle_bag()
 	bag_panel.modulate.a=0
@@ -1155,20 +1163,23 @@ func _open_crate() -> bool:
 	_refresh_bag()
 	return true
 
-func _take_loot(entry: Dictionary, store := false, cell:=Rect2i()) -> void:
+func _take_loot(entry: Dictionary, store := false, cell:=Rect2i(), secure:=false) -> void:
 	if opened_crate.is_empty(): return
 	var index: int=opened_crate.items.find_custom(func(e):return is_same(e,entry))
 	if index<0: return
 	if not is_instance_valid(opened_crate.node) or player.position.distance_to(opened_crate.node.position)>3:
 		_toggle_bag()
 		return
-	if store or survival.LABEL.has(entry.id):
+	if secure:
+		if not survival.homes.secure_external(self,entry,cell): return
+	elif store or survival.LABEL.has(entry.id):
 		if not _store_entry(local,entry,cell):
 			bag_title.text="连续空格不足，请先整理背包"
 			return
 	elif not _accept_item(local,entry.id,entry.clip,entry):
 		bag_title.text="连续空格不足，请先整理背包"
 		return
+	survival.story.judgment.acquired(self,player,entry.id,"搜取"+opened_crate.get("owner","补给"),opened_crate.get("owner_key",""))
 	survival.events.loot(self,player,opened_crate)
 	local.scavenged+=1
 	opened_crate.items.remove_at(index)
@@ -1236,6 +1247,7 @@ func _refresh_bag() -> void:
 		if b==survival.allies.recipient: gift_target.select(gift_target.item_count-1)
 	gift_target.visible=gift_target.item_count>0
 	if gift_target.visible: survival.allies.recipient=gift_target.get_item_metadata(gift_target.selected)
+	gift_target.hide()
 	bag_view.build(self)
 	_refresh_bag_model()
 
@@ -1260,6 +1272,7 @@ func _refresh_bag_model() -> void:
 	var path := _role_mesh(local) if local != null else ""
 	if path == bag_model_path: return
 	bag_model_path = path
+	bag_pivot.rotation.y=0.0
 	# The SAS idle pose extends an elbow beyond the normal portrait bounds.
 	var wide_pose:=local!=null and local.role_id=="sas"
 	bag_camera.position=Vector3(-.062 if wide_pose else -.05,.79,3.65)
@@ -1267,18 +1280,7 @@ func _refresh_bag_model() -> void:
 	for child in bag_pivot.get_children():
 		bag_pivot.remove_child(child)
 		child.queue_free()
-	if path == "" or not ResourceLoader.exists(path): return
-	var scene := load(path) as PackedScene
-	if scene == null: return
-	var model := scene.instantiate() as Node3D
-	model.rotation.y = -PI * 0.5
-	model.position.y = 36.0 * 0.0254
-	bag_pivot.add_child(model)
-	var players := model.find_children("*","AnimationPlayer",true,false)
-	if not players.is_empty():
-		var animation := players[0] as AnimationPlayer
-		var idle := str(_appearance(local).get("animations",{}).get("idle","idle1"))
-		if animation.has_animation(idle): animation.play(idle)
+	if local: menu.populate_preview(bag_pivot,_appearance(local),path)
 
 # 主武器进两个主武器栏，副武器、近战、投掷物进对应栏；栏位已满时进背包。
 func _accept_item(f: Fighter,id: String,clip: int,source: Dictionary={}) -> bool:
@@ -1302,9 +1304,12 @@ func _store_entry(f: Fighter,entry: Dictionary,cell:=Rect2i()) -> bool:
 	bag.append(copy)
 	return true
 
-func _stow_slot(slot: String,id: String,cell: Rect2i) -> void:
+func _stow_slot(slot: String,id: String,cell: Rect2i,secure:=false) -> void:
 	if local.slots.get(slot)!=id or id=="knife" or not cell.has_area(): return
-	if not _store_entry(local,Inventory.weapon_entry(local,id),cell): return
+	var e:=Inventory.weapon_entry(local,id)
+	if secure:
+		if not survival.homes.secure_external(self,e,cell): return
+	elif not _store_entry(local,e,cell): return
 	local.slots.erase(slot)
 	local.reserve.erase(local.ammo_type(id))
 	local.clips.erase(id)
@@ -1341,7 +1346,7 @@ func _equip_bag_item(index: int,target:="") -> void:
 	if target!="" and not _can_equip(index,target): return
 	if index<0 or index>=survival_bag.size(): return
 	var incoming: Dictionary=survival_bag[index]
-	if incoming.id=="ammo":
+	if incoming.id in Inventory.AMMO.values():
 		bag_view.choose_ammo(self,incoming)
 		return
 	var next:=survival_bag.duplicate()
@@ -1380,9 +1385,22 @@ func _equip_bag_item(index: int,target:="") -> void:
 	survival_bag.assign(next)
 	_refresh_bag()
 
+func _quick_ammo() -> void:
+	var slot=local.slots.find_key(local.active)
+	if slot not in ["primary","primary2","secondary"]:
+		say("请先切换到要补给的枪")
+		return
+	for pack in survival_bag:
+		if not Inventory.matches_ammo(catalog,pack.id,local.active): continue
+		var count:=survival_bag.size()
+		_apply_ammo(pack,slot,local.active)
+		say("已补满当前枪支" if survival_bag.size()<count else "弹药已满，保留弹药包")
+		return
+	say("缺少"+Inventory.SHOP[Inventory.pack_for(catalog,local.active)][0])
+
 func _apply_ammo(pack: Dictionary,slot: String,id: String,stored: Dictionary={}) -> void:
 	var index:=survival_bag.find_custom(func(e):return is_same(e,pack))
-	if index<0 or pack.id!="ammo": return
+	if index<0 or not Inventory.matches_ammo(catalog,pack.id,id): return
 	if slot!="":
 		if local.slots.get(slot)!=id or not Inventory.refill(local,id): return
 	else:
@@ -1392,24 +1410,24 @@ func _apply_ammo(pack: Dictionary,slot: String,id: String,stored: Dictionary={})
 		stored.reserve=int(catalog.weapons[id].reserve)
 		stored.full=true
 	survival_bag.remove_at(index)
-	_refresh_bag()
+	_sync_ammo()
+	if bag_panel.visible: _refresh_bag()
 
-func _buy_ammo_for(f: Fighter, id: String, stored: Dictionary={}) -> void:
-	var item: Dictionary = catalog.weapons[id]
-	var key := f.ammo_type(id)
-	var cap := int(item.reserve)
-	var have := int(f.reserve.get(key,0) if stored.is_empty() else stored.get("reserve",0))
-	if have >= cap: return
-	var box: Array = Fighter.AMMO_BOXES.get(item.ammo_type, [int(item.clip), 60])
-	var price := int(box[1])
-	while have < cap and f.cash >= price:
-		f.cash -= price
-		have = mini(cap, have + int(box[0]))
-	if stored.is_empty(): f.reserve[key]=have
-	else: stored.reserve=have
+func _resupply_bot(f: Fighter,id: String,powered:=true) -> void:
+	var kind:=Inventory.pack_for(catalog,id)
+	if kind=="": return
+	var bag: Array=bot_bags.get(f,[])
+	var index:=bag.find_custom(func(e):return e.id==kind)
+	var price: int=Inventory.SHOP[kind][1]
+	if index<0 and (not powered or survival.events.current=="物资短缺"): return
+	if index<0 and f.cash<price: return
+	if not Inventory.refill(f,id): return
+	if index>=0: bag.remove_at(index)
+	else: f.cash-=price
 
 func _sell_bag_item(index: int) -> void:
 	if index<0 or index>=survival_bag.size(): return
+	survival.story.review.add(self,"交易",player,null,"出售 "+bag_view.item_name(self,survival_bag[index])+" · $%d"%Inventory.sale(catalog,survival_bag[index]))
 	local.cash += Inventory.sale(catalog,survival_bag[index])
 	survival_bag.remove_at(index)
 	_refresh_bag()
@@ -1428,7 +1446,7 @@ func _drop_item(body: CharacterBody3D, id: String) -> void:
 	else: p=body.position+Vector3.UP*.12
 	if item.droppable:
 		var node := _world_item(item.world,p)
-		drops.append({"node":node,"id":id,"blocked":body == player,"clip":int(f.clips[id]),"reserve":int(f.reserve.get(f.ammo_type(id),0)),"launcher":f.launcher_rounds.get(id,0),"gas":f.launcher_rounds.get(id+".gas",0),"launcher_rounds":f.launcher_rounds.get(id,0)})
+		drops.append({"owner_key":survival.homes.key_for(self,body) if mode=="survival" else "","node":node,"id":id,"blocked":body == player,"clip":int(f.clips[id]),"reserve":int(f.reserve.get(f.ammo_type(id),0)),"launcher":f.launcher_rounds.get(id,0),"gas":f.launcher_rounds.get(id+".gas",0),"launcher_rounds":f.launcher_rounds.get(id,0)})
 	var slot_key: String = item.slot
 	if mode=="survival" and item.slot=="primary":
 		for candidate in ["primary","primary2"]:
@@ -1486,6 +1504,8 @@ func _pickup(body: CharacterBody3D, automatic := false, own := false) -> bool:
 		var kind: String = drop.get("kind","")
 		if mode=="survival" and not survival.LABEL.has(kind):
 			if not _accept_item(f,drop.id,drop.clip,drop): return false
+		if mode=="survival":
+			survival.story.judgment.acquired(self,body,drop.id,"补给箱" if drop.get("supply",false) else "地面拾取",drop.get("owner_key",""))
 		if drop.get("supply",false):
 			survival.events.loot(self,body,drop)
 			f.scavenged+=1
@@ -1600,6 +1620,16 @@ func _map_markers() -> void:
 			var site_pos:=map_camera.unproject_position(poi)
 			marks.draw_circle(site_pos,8,Color.GOLD)
 			marks.draw_string(ThemeDB.fallback_font,site_pos+Vector2(10,-6),"1408" if poi==events.chest_point else "EVENT")
+		if events.clinic_point.is_finite() and events.badges.has(player):
+			var clinic_pos:=map_camera.unproject_position(events.clinic_point)
+			marks.draw_string(ThemeDB.fallback_font,clinic_pos,"302",HORIZONTAL_ALIGNMENT_LEFT,-1,16,Color.LIGHT_GREEN)
+		for atm in events.bank.machines:
+			var pos:=map_camera.unproject_position(atm.position)
+			marks.draw_string(ThemeDB.fallback_font,pos,"ATM",HORIZONTAL_ALIGNMENT_LEFT,-1,14,Color.AQUAMARINE)
+		if events.jobs.target.is_finite():
+			var pin:=map_camera.unproject_position(events.jobs.target)
+			marks.draw_circle(pin,7,Color.CORAL)
+			marks.draw_string(ThemeDB.fallback_font,pin+Vector2(10,0),"TASK")
 		var raid=survival.raid
 		var tint: Color=raid.OPEN_COLOR if raid.is_open(self) else raid.LOCKED_COLOR
 		for i in raid.exits.size():
@@ -1617,6 +1647,9 @@ func _map_markers() -> void:
 		if mode=="survival" and actor!=player and actor!=tracked and f.faction!=local.faction: continue
 		if mode!="survival" and actor!=tracked and f.faction != local.faction: continue
 		var pos := map_camera.unproject_position(actor.global_position)
+		if mode=="survival" and actor!=player and f.faction==local.faction:
+			hud.badge(marks,pos,hud.portrait(catalog.roles[f.role_id]),16,survival.story.down.has(actor))
+			continue
 		var facing: Vector3 = -actor.global_basis.z
 		var front := Vector2(facing.x,facing.z).normalized()
 		var size := 8.0
@@ -1774,18 +1807,48 @@ func _fill_scoreboard() -> void:
 				list.add_child(cell)
 
 func _unhandled_input(event: InputEvent) -> void:
+	if mode=="survival" and phase=="active" and survival.story.down.has(player) and not menu.visible and event is InputEventKey and not event.echo:
+		if event.pressed and event.keycode==KEY_Z:
+			if survival.events.current!="通信故障": survival.story.network.request_help(self,KEY_9)
+			return
+		if event.pressed and event.keycode not in [KEY_V,KEY_TAB,KEY_H,KEY_ESCAPE,KEY_SPACE]: return
+		if event.keycode==KEY_H:
+			_overlay_input(event)
+			return
+		if event.pressed and event.keycode==KEY_TAB:
+			_toggle_bag()
+			return
+		if event.pressed and event.keycode==KEY_V:
+			if bag_panel.visible: _toggle_bag()
+			if not live_watch: _join_watch()
+			else:
+				var click:=InputEventMouseButton.new()
+				click.pressed=true
+				click.button_index=MOUSE_BUTTON_LEFT
+				_watch_input(click)
+			return
 	if phase in ["lobby","results","loading","killcam","succession"]:
 		return
 	if mode=="survival" and phase=="active" and not menu.visible and not live_watch and not map_open and not bag_panel.visible and event is InputEventKey and event.pressed and not event.echo:
 		if survival.story.input(self,event.keycode): return
+		if event.keycode==KEY_COMMA:
+			_quick_ammo()
+			return
 		if event.keycode==KEY_L and survival.events.transport.board(self): return
 		if event.keycode==KEY_O and survival.events.stored>0 and survival.raid.near(player,survival.raid.nearest(self,player)):
 			local.cash+=survival.events.stored
 			survival.events.stored=0
 			say("已取回全部暂存现金")
 			return
+		if survival.events.bank.interact(self,event.keycode): return
+		if event.keycode==KEY_T:
+			survival.events.jobs.accept(self)
+			return
+		if event.keycode==KEY_F and survival.events.lift.request(self): return
+		if event.keycode==KEY_F and survival.events.transport.rescue(self,player): return
+		if event.keycode==KEY_F and survival.events.jobs.interact(self): return
 		if event.keycode==KEY_F and survival.events.unlock(self): return
-		if event.keycode in [KEY_F,KEY_I,KEY_O,KEY_K] and survival.events.interact(self,player,event.keycode): return
+		if event.keycode in [KEY_F,KEY_I,KEY_O,KEY_K,KEY_6,KEY_7,KEY_8,KEY_9] and survival.events.interact(self,player,event.keycode): return
 	if mode=="survival" and phase=="active" and survival.allies.pending and event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_Y,KEY_U]:
 		survival.allies.answer(self,survival.allies.pending,event.keycode==KEY_Y)
 		return
@@ -1874,7 +1937,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.keycode in [KEY_F,KEY_G] and bio.enabled() and local.infected:
 			bio.use_skill(player)
 		elif event.keycode == KEY_E:
-			if mode=="survival" and survival.raid.near(player,survival.raid.nearest(self,player)): return
 			if not is_instance_valid(foundry_architecture) or not foundry_architecture.use_door(camera): _pickup(player)
 		elif event.keycode == KEY_J and local.night_vision and not local.infected:
 			night_enabled = not night_enabled
@@ -1994,7 +2056,9 @@ func _physics_process(delta: float) -> void:
 		damage_overlay.color.a = minf(0.87,hud.damage_time*2.1)
 		damage_overlay.material.set_shader_parameter("direction",hud.damage_direction)
 	if mode=="survival" and survival.story.down.has(player):
-		player.velocity=Vector3(0,player.velocity.y-GRAVITY*delta,0)
+		if live_watch: _spectate(delta)
+		var crawl:=Vector2.ZERO if live_watch or bag_panel.visible or menu.visible else Input.get_vector("move_left","move_right","move_forward","move_back")
+		player.velocity=player.global_basis*Vector3(crawl.x*.85,0,crawl.y*.85)+Vector3.UP*(player.velocity.y-GRAVITY*delta)
 		player.move_and_slide()
 	elif live_watch and local.hp>0:
 		player.velocity = Vector3(0,player.velocity.y-GRAVITY*delta,0)
@@ -2009,6 +2073,7 @@ func _physics_process(delta: float) -> void:
 			_pickup(player,true)
 		if phase in ["active","finished"] and not menu.visible and not third_person_mode and not map_open and not bag_panel.visible and not in_lift:
 			_update_movement(delta)
+			if metrics: metrics.moved()
 			_update_view_bob(delta)
 		if phase == "active" and not menu.visible and not third_person_mode and not map_open and not bag_panel.visible and not in_lift:
 			var semi: bool = not bool(local.definition().automatic) and local.definition().slot != "melee"
@@ -2325,7 +2390,7 @@ func _shoot(body: CharacterBody3D, direction: Vector3, secondary := false) -> bo
 			if f.zoom_level and f.active in ["awp","scout","m24"]:
 				f.zoom_level = 0
 				camera.fov = 90
-	if firearm and not f.suppressed and (body != player or third_person_mode):
+	if firearm and not f.suppressed and (body != player or third_person_mode) and (mode!="survival" or body==player or live_watch or camera.is_position_in_frustum(origin)):
 		var flash := _flash_sprite(body,origin + direction * 0.68,1,3,0.0038)
 		var grip = held if body == player else body.held
 		if is_instance_valid(grip): grip.attach_flash(flash,direction)
@@ -2369,7 +2434,7 @@ func _shoot(body: CharacterBody3D, direction: Vector3, secondary := false) -> bo
 			survival.district.city.hurt(self,hit.collider,int(w.damage),body)
 			continue
 		if mode=="survival" and survival.horde.living.has(hit.collider):
-			survival.horde.hurt(self,hit.collider,body,roundi(w.damage*(1.8 if secondary and melee else 1.0)),aim,w if firearm else {})
+			survival.horde.hurt(self,hit.collider,body,roundi(w.damage*(1.8 if secondary and melee else 1.0)),aim,w if firearm else {},hit.position)
 			continue
 		if state_by_body.has(hit.collider):
 			var victim: Fighter = state_by_body[hit.collider]
@@ -2449,6 +2514,7 @@ func _tick_footsteps(delta: float) -> void:
 		var f: Fighter = state_by_body[body]
 		if f.hp <= 0 or f.infected or (ai_paused and body != player):
 			continue
+		if mode=="survival" and body!=player and body.position.distance_squared_to(camera.global_position)>2500: continue
 		var cooldown := maxf(0.0, float(body.get_meta("step_cooldown", 0.0)) - delta)
 		body.set_meta("step_cooldown", cooldown)
 		if cooldown > 0.00001:
@@ -2468,6 +2534,11 @@ func _tick_footsteps(delta: float) -> void:
 		body.set_meta("step_index", index + 1)
 		body.set_meta("step_cooldown", 0.4 if body == player and ducked else 0.3)
 
+func _sound_stream(path: String) -> AudioStream:
+	if mode!="survival": return load(path) as AudioStream
+	if not survival.resident.has(path): survival.resident[path]=load(path)
+	return survival.resident[path] as AudioStream
+
 func _world_sound(point: Vector3, path: String, gain_db := 0.0) -> void:
 	if path == "": return
 	var sound := AudioStreamPlayer3D.new()
@@ -2475,7 +2546,7 @@ func _world_sound(point: Vector3, path: String, gain_db := 0.0) -> void:
 	add_child(sound)
 	sound.position = point
 	sound.volume_db = gain_db
-	sound.stream = load(path)
+	sound.stream = _sound_stream(path)
 	sound.finished.connect(sound.queue_free)
 	sound.play()
 
@@ -2483,9 +2554,10 @@ func _play_sound(body: CharacterBody3D, path: Variant) -> void:
 	if path is Array:
 		if path.is_empty(): return
 		path = path[rng.randi_range(0,path.size()-1)]
-	if not path is String or path == "" or not ResourceLoader.exists(path):
+	if mode=="survival" and body!=player and body.position.distance_squared_to(camera.global_position)>90000: return
+	if not path is String or path == "" or (not survival.resident.has(path) and not ResourceLoader.exists(path)):
 		return
-	var stream := load(path) as AudioStream
+	var stream := _sound_stream(path)
 	if body == player:
 		weapon_audio.stream = stream
 		weapon_audio.play()
@@ -2656,6 +2728,7 @@ func _damage(attacker: CharacterBody3D, victim: CharacterBody3D, amount: int, he
 		if killed and hit_group!="bleed" and survival.story.incapacitate(self,victim,attacker):
 			killed=false
 		if killed and victim==player: survival.story.candidates(self)
+		survival.story.review.combat(self,attacker,victim,before-f.hp,killed,hit_group=="bleed")
 		if hit_group!="bleed": survival.story.hit(self,attacker,victim,before-f.hp)
 		survival.allies.hurt(self,attacker,victim,before-f.hp)
 	if stage.to_int() >= 12 and before > f.hp:
@@ -2798,7 +2871,7 @@ func _trace_corpses(origin: Vector3, end: Vector3, direction: Vector3) -> void:
 			body.set_meta("hit_bone","Bip01 "+struck)
 		_spray(contact,direction)
 
-func _spray(point: Vector3, direction: Vector3) -> void:
+func _spray(point: Vector3, direction: Vector3,grey:=false) -> void:
 	if point.is_finite():
 		var spray := Sprite3D.new()
 		var red := rng.randf() < 0.5
@@ -2829,16 +2902,18 @@ func _spray(point: Vector3, direction: Vector3) -> void:
 		blood_material.shader=Shader.new()
 		blood_material.shader.code="""shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;
+uniform vec3 blood_color;
 uniform sampler2D texture_albedo : source_color, filter_linear_mipmap, repeat_disable;
 void vertex(){ MODELVIEW_MATRIX=VIEW_MATRIX*mat4(INV_VIEW_MATRIX[0],INV_VIEW_MATRIX[1],INV_VIEW_MATRIX[2],MODEL_MATRIX[3]); }
 void fragment(){
  vec4 tex=texture(texture_albedo,UV);
  float shade=dot(tex.rgb,vec3(.299,.587,.114));
  float matte=(1.0-smoothstep(.04,.16,tex.b-max(tex.r,tex.g)))*smoothstep(.002,.045,max(shade,tex.r));
- ALBEDO=vec3(.62,.012,.008)*mix(.45,1.0,shade);
+ ALBEDO=blood_color*mix(.45,1.0,shade);
  ALPHA=tex.a*matte;
 }
 """
+		blood_material.set_shader_parameter("blood_color",Vector3(.56,.58,.57) if grey else Vector3(.62,.012,.008))
 		blood_material.set_shader_parameter("texture_albedo",spray.texture)
 		spray.material_override=blood_material
 		for i in range(effects.size()-3,effects.size()):
@@ -2859,6 +2934,7 @@ func _hit_feedback(attacker: CharacterBody3D, victim: CharacterBody3D, fighter: 
 	if victim == player and not killed: recoil_angle = minf(8.0,recoil_angle + clampf(lost*0.07,0.85,3.0))
 	if victim == player or victim == watched_bot:
 		hud.show_damage(camera.to_local(attacker.global_position), lost)
+	if mode=="survival" and victim!=player and victim!=watched_bot and camera.global_position.distance_squared_to(victim.global_position)>14400: return
 	_spray(point,direction)
 	if fighter.infected and bio.enabled():
 		return
@@ -3209,18 +3285,21 @@ const THINK_INTERVAL := 0.2
 const MOVE_INTERVAL := 2
 
 func _tick_bots(delta: float) -> void:
+	if survival.long_paths: survival.long_paths.pump()
 	for brush in map_brushes: brush.tick_door(delta,state_by_body)
 	if ai_paused: return
 	if stage.to_int() >= 12:
 		_select_objective_worker()
 	var bodies: Array = state_by_body.keys()
 	var survival_cells := {}
+	var night:=mode=="survival" and survival.brightness(fposmod(12+elapsed*24/420,24))<=.01
+	var viewpoint:=camera.global_position
 	var teammates_by_team := {}
 	for actor: CharacterBody3D in bodies:
 		var actor_state: Fighter = state_by_body[actor]
 		if actor_state.hp <= 0: continue
 		if mode=="survival":
-			var cell := Vector2i(floori(actor.position.x/36.0),floori(actor.position.z/36.0))
+			var cell := Vector2i(floori(actor.position.x/72.0),floori(actor.position.z/72.0))
 			if not survival_cells.has(cell): survival_cells[cell]=[]
 			survival_cells[cell].append(actor)
 		else:
@@ -3233,35 +3312,31 @@ func _tick_bots(delta: float) -> void:
 		if phase in ["killcam","succession"]: return
 		if body == player: continue
 		var f: Fighter = state_by_body[body]
-		if mode=="survival" and body.has_method("set"):
-			var night := survival.brightness(fposmod(12+elapsed*24/420,24))<=.01
+		if mode=="survival":
 			body.night_sight_range=20.0 if night else 72.0
 			body.combat_range=14.0 if night else 72.0
 		if f.hp <= 0 or f.frozen_time > 0: continue
 		if mode=="survival":
-			if survival.story.down.has(body): continue
-			var injured=survival.story.aid_target(self,body)
-			if injured:
-				body.retreat_direction=Vector3.ZERO
-				body.contact_lost()
-				body.tick(delta,null,Vector3.INF if survival.story.near(self,body,injured) else injured.position,true)
+			if survival.story.down.has(body) or survival.events.transport.riders.has(body): continue
+			if body.animation and (Engine.get_physics_frames()+body.get_instance_id())%6==0:
+				var visible_now: bool=live_watch or body.position.distance_squared_to(viewpoint)<3600 or camera.is_position_in_frustum(body.position+Vector3.UP)
+				if body.animation.active!=visible_now: body.animation.active=visible_now
+				if body.held and body.held.instance: body.held.set_process(visible_now)
+			if survival.story.offers.get("actor")==body:
+				body.velocity=Vector3.ZERO
+				body._face(player.position-body.position,delta)
 				continue
 		# 决策（选目标、算目的地、噪声）按 THINK_INTERVAL 分摊到各帧，移动和开火仍然每帧执行。
 		if not body.has_meta("think_at"):
 			body.set_meta("think_at", elapsed + THINK_INTERVAL * float(body.get_instance_id() % 12) / 12.0)
 		if elapsed >= float(body.get_meta("think_at")):
-			body.set_meta("think_at", elapsed + THINK_INTERVAL)
+			var distant: bool=mode=="survival" and body.position.distance_squared_to(viewpoint)>14400 and not body.has_meta("bot_target") and not survival.allies.leaders.has(body) and elapsed>=body.get_meta("under_attack_until",-1)
+			body.set_meta("think_at", elapsed + (.43 if distant else THINK_INTERVAL))
 			if mode=="survival":
-				if elapsed>=float(body.get_meta("progress_at",0.0)) and not survival.allies.requests.has(body):
+				if elapsed>=float(body.get_meta("progress_at",0.0)) and not survival.allies.requests.has(body) and not survival.allies.traits[body].get("rally",false) and not survival.raid.timers.has(body):
 					var previous: Vector3=body.get_meta("progress_origin",Vector3.INF)
 					if previous.distance_squared_to(body.position)<2.25 and not f.trigger_held:
-						var nearest_spot := INF
-						var recovery := Vector3.INF
-						for spot in survival.spots:
-							var d := spot.distance_squared_to(body.position)
-							if d>16 and d<nearest_spot:
-								nearest_spot=d
-								recovery=spot
+						var recovery: Vector3=routes.recovery_point(body.position)
 						if recovery.is_finite():
 							body.position=recovery
 							body.velocity=Vector3.ZERO
@@ -3281,10 +3356,12 @@ func _tick_bots(delta: float) -> void:
 					body.set_meta("last_safe_position",body.position)
 					body.set_meta("safe_point_at",elapsed+1.0)
 				# 有钱且打空了就自己买弹药。
-				if f.cash > 0:
-					var gun: String = f.slots.get("primary", f.slots.get("secondary",""))
-					if gun != "" and int(f.clips.get(gun,0)) <= 0 and int(f.reserve.get(f.ammo_type(gun),0)) <= 0:
-						_buy_ammo_for(f, gun)
+				if (f.cash >= 90 and not survival.events.outage(body.position)) or not bot_bags.get(f,[]).is_empty():
+					for slot in ["primary","primary2","secondary"]:
+						var gun: String=f.slots.get(slot,"")
+						if gun!="" and f.clips.get(gun,0)<=0 and f.reserve.get(f.ammo_type(gun),0)<=0:
+							_resupply_bot(f,gun,not survival.events.outage(body.position))
+							if f.active=="knife" and not survival.allies.requests.has(body): survival.allies.arm(self,body)
 			if mode != "survival" and bot_assignments.has(body):
 				var plan: Dictionary = bot_assignments[body]
 				if body.position.distance_squared_to(plan.get("area_check_position", Vector3.INF)) >= 0.04:
@@ -3298,18 +3375,21 @@ func _tick_bots(delta: float) -> void:
 			var candidates: Array = bodies
 			if mode=="survival":
 				candidates=[]
-				var center := Vector2i(floori(body.position.x/36.0),floori(body.position.z/36.0))
-				for x in range(center.x-2,center.x+3):
-					for z in range(center.y-2,center.y+3): candidates.append_array(survival_cells.get(Vector2i(x,z),[]))
+				var center := Vector2i(floori(body.position.x/72.0),floori(body.position.z/72.0))
+				for x in range(center.x-1,center.x+2):
+					for z in range(center.y-1,center.y+2):
+						var bucket:=Vector2i(x,z)
+						if survival_cells.has(bucket): candidates.append_array(survival_cells[bucket])
 			for other: CharacterBody3D in candidates:
 				var opponent: Fighter = state_by_body[other]
 				if opponent.hp <= 0 or opponent.faction == f.faction: continue
 				if mode=="survival" and (survival.story.down.has(other) or survival.story.peaceful(self,body,other)): continue
 				if mode=="survival" and survival.allies.requests.get(other,{}).get("host")==body: continue
 				var distance: float = body.position.distance_squared_to(other.position)
+				if mode=="survival" and distance>body.night_sight_range*body.night_sight_range: continue
 				if bio.enabled() and opponent.zombie_class == "speed" and opponent.skill_time > 0 and distance > 4.0: continue
 				if mode=="survival" and elapsed<4 and distance>=144: continue
-				if distance < nearest and f.blind <= 0 and not _smoke_between(body.position+Vector3.UP,other.position+Vector3.UP) and body.has_sight(other):
+				if distance < nearest and f.blind <= 0 and (mode!="survival" or survival.allies.hostile(self,body,other)) and not _smoke_between(body.position+Vector3.UP,other.position+Vector3.UP) and body.has_sight(other):
 					found = other
 					nearest = distance
 			var fighting_horde := mode=="survival" and survival.horde.living.has(body.get_meta("bot_target",false))
@@ -3339,6 +3419,7 @@ func _tick_bots(delta: float) -> void:
 			if mode=="survival":
 				goal=survival.events.destination(self,body,goal)
 				goal=survival.allies.patrol(self,body,goal)
+				goal=survival.story.network.destination(self,body,goal)
 				if elapsed<float(body.get_meta("under_attack_until",-1.0)):
 					var rival: CharacterBody3D=body.get_meta("last_attacker")
 					if not survival.allies.requests.has(body) and is_instance_valid(rival) and state_by_body.has(rival) and state_by_body[rival].hp>0 and state_by_body[rival].faction!=f.faction:
@@ -3363,7 +3444,14 @@ func _tick_bots(delta: float) -> void:
 					if not found or nearest>144:
 						if not fighting_horde: body.contact_lost()
 						if body.has_meta("bot_target"): body.remove_meta("bot_target")
+				var injured=survival.story.aid_target(self,body)
+				if injured or survival.story.approaching==body:
+					goal=(Vector3.INF if survival.story.near(self,body,injured) else injured.position) if injured else player.position-player.global_basis.z*2.4
+					if not fighting_horde: body.contact_lost()
+					if body.has_meta("bot_target"): body.remove_meta("bot_target")
+					nearest=INF
 				survival.horde.respond(self,body,f,nearest)
+				survival.story.judgment.withdraw(self,body,found)
 			body.set_meta("bot_destination", goal)
 			if mode == "objective" and bot_assignments.has(body) and body.heard_position.is_finite():
 				var friends := 0
@@ -3384,10 +3472,13 @@ func _tick_bots(delta: float) -> void:
 			body.contact_lost()
 		if mode=="survival" and survival.allies.leaders.has(body) and not survival.horde.living.has(target):
 			var leader: CharacterBody3D=survival.allies.leaders[body]
-			if body.position.distance_to(leader.position)>195 or (target and target.position.distance_to(leader.position)>200):
+			if (survival.allies.traits[body].get("rally",false) and body.position.distance_to(leader.position)>10) or body.position.distance_to(leader.position)>195 or (target and target.position.distance_to(leader.position)>200):
 				target=null
 				body.contact_lost()
 		var destination: Vector3 = body.get_meta("bot_destination") if body.has_meta("bot_destination") else Vector3.INF
+		if mode=="survival" and target==null and body.position.distance_squared_to(viewpoint)>14400 and body.is_on_floor() and body.retreat_direction==Vector3.ZERO and not live_watch and not survival.allies.leaders.has(body) and (Engine.get_physics_frames()+body.get_instance_id())%3!=0 and body.deferred_move<.04:
+			body.deferred_move+=delta
+			continue
 		if bio.enabled():
 			body.staggered = f.stagger > 0
 			if f.infected and target and not body.staggered: bio.use_skill(body,target)
@@ -3421,7 +3512,9 @@ func _tick_bots(delta: float) -> void:
 		var firing := false
 		# move_and_slide uses the engine physics step even when tick receives a larger delta.
 		if mode=="survival":
-			firing=body.tick(delta,target,destination,melee,teammates)
+			var step: float=delta+body.deferred_move
+			body.deferred_move=0.0
+			firing=body.tick(step,target,destination,melee,teammates,step/maxf(.0001,delta))
 		elif (Engine.get_physics_frames() + body.get_instance_id()) % MOVE_INTERVAL == 0:
 			firing = body.tick(delta * MOVE_INTERVAL, target, destination, melee, teammates)
 		body.movement_speed = normal_speed
@@ -3737,6 +3830,7 @@ func tally() -> Dictionary:
 	return alive
 
 func finish_round(side: String, why: String) -> void:
+	if metrics: metrics.flush()
 	if live_watch: _leave_watch()
 	if phase != "active": return
 	phase = "finished"
@@ -3797,28 +3891,22 @@ func _update_hud() -> void:
 	hud.set_weapon_state(viewed.clips[viewed.active],viewed.spare(),viewed.definition().slot not in ["melee","grenade"],
 		local.hp > 0 and _can_buy(player),ceili(seconds),viewed.hp,viewed.armor,viewed.cash)
 	hud.winter_map=mode=="survival" and not map_open and phase=="active" and local.hp>0
+	var cold:=clampf((45.0-survival.events.temperature.get(player,100.0))/45.0,0,1)
+	hud.frost.visible=hud.winter_map and cold>0 and not bag_panel.visible
+	if hud.frost.visible: hud.frost.material.set_shader_parameter("cold",cold)
 	if hud.winter_map and not mini_terrain_ready and is_instance_valid(survival.district):
 		_build_abstract_terrain(mini_terrain)
 		mini_terrain_ready = true
+	if map_id!="winter": hud.supply_offsets.clear()
 	if hud.winter_map and Time.get_ticks_msec()>=mini_refresh:
 		mini_refresh=Time.get_ticks_msec()+200
 		mini_camera.position=player.position+Vector3.UP*620
 		if map_id=="winter":
-			for child in mini_overlay.get_children(): child.queue_free()
+			hud.supply_offsets.clear()
 			for item in drops:
-				if item.node.global_position.distance_squared_to(player.global_position)>40000: continue
-				var dot:=MeshInstance3D.new()
-				var mesh:=SphereMesh.new()
-				mesh.radius=2.0
-				mesh.height=.4
-				dot.mesh=mesh
-				dot.position=Vector3(item.node.position.x,0,item.node.position.z)
-				dot.layers=16
-				var material:=StandardMaterial3D.new()
-				material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-				material.albedo_color=Color.WHITE
-				dot.material_override=material
-				mini_overlay.add_child(dot)
+				var p: Vector3=item.node.position
+				if p.distance_squared_to(player.position)<40000:
+					hud.supply_offsets.append(Vector2(p.x,p.z))
 		mini_view.render_target_update_mode=SubViewport.UPDATE_ONCE
 	hud.map_contacts.clear()
 	if hud.winter_map:
@@ -3827,6 +3915,15 @@ func _update_hud() -> void:
 	hud.map_player=player.global_position
 	hud.map_yaw=player.rotation.y
 	hud.map_destination=survival_destination
+	hud.squad.clear()
+	hud.chat=survival.radio.history
+	hud.channel=survival.story.channel(self)
+	hud.countdown=survival.raid.countdown
+	if hud.winter_map:
+		for b in state_by_body:
+			var ally: Fighter=state_by_body[b]
+			if b!=player and ally.hp>0 and ally.faction==local.faction:
+				hud.squad.append({"icon":hud.portrait(catalog.roles[ally.role_id]),"offset":Vector2(b.position.x-player.position.x,b.position.z-player.position.z)*2,"down":survival.story.down.has(b)})
 	hud.exit_offsets.clear()
 	if mode=="survival":
 		hud.exit_color=survival.raid.OPEN_COLOR if survival.raid.is_open(self) else survival.raid.LOCKED_COLOR
@@ -3911,7 +4008,6 @@ func _update_hud() -> void:
 	if notice_time > 0: text += "\n"+notice
 	if mode=="survival":
 		text="生存歼灭　存活 %d　%s\n%s"%[_survivors(),survival.raid.schedule(self),hint]
-		if survival.radio.subtitle!="": text+="\n"+survival.radio.subtitle
 		if phase=="active": text+="\n"+survival.raid.hint(self)+("　僵尸 %ds"%ceili(60-elapsed) if elapsed<60 else "　僵尸 %d"%survival.horde.living.size())
 		if phase=="active":
 			text+="　[Z] 无线电　"+survival.story.hint(self)

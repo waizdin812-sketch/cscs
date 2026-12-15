@@ -315,7 +315,7 @@ func check_supplies(game,bot):
 	game._apply_ammo(game.survival_bag.back(),"primary","awp")
 	assert(f.clips.awp==game.catalog.weapons.awp.clip and f.reserve[f.ammo_type("awp")]==game.catalog.weapons.awp.reserve)
 	assert(f.clips.usp==1 and not f.reserve.get(f.ammo_type("usp"),0))
-	assert(game.survival.useful(f,"ammo"))
+	assert(game.survival.useful(f,"side_ammo"))
 	var med = game.drops.filter(func(d): return d.get("kind")=="medkit")[0]
 	med.node.position = game.player.position+Vector3.UP*.3
 	f.hp = 30

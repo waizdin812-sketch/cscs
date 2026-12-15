@@ -82,11 +82,11 @@ func run():
 	assert(s.raid.timers.is_empty())
 	game.elapsed=300
 	s.raid.tick(game,5)
-	game.elapsed=304.75
-	s.raid.tick(game,4.75)
+	game.elapsed=309.75
+	s.raid.tick(game,9.75)
 	for i in 4:
-		assert(s.raid.timers[actors[i+1]]==4.75)
-	game.elapsed=305
+		assert(s.raid.timers[actors[i+1]]==9.75)
+	game.elapsed=310
 	s.raid.tick(game,.25)
 	db.read_save()
 	for i in 4:
@@ -112,9 +112,13 @@ func run():
 	game.start_round()
 	assert(s.raid.exits.size()==4 and s.raid.exits!=first_exits)
 	assert(game.local.active=="ak47" and game.local.clips.ak47==17)
-	assert(f.active=="usp" and f.clips.usp==7 and f.helmet_hp==150 and f.armor==1000)
+	var returned: Array=db.home(key).items
+	assert((f.active=="usp" and f.clips.usp==7) or returned.any(func(e):return e.id=="usp"))
+	assert(f.helmet_hp==150 or returned.any(func(e):return e.id=="helmet"))
+	assert(f.armor==1000 or returned.any(func(e):return e.id=="armor"))
+	var left_at_home:=returned.size()
 	db.read_save()
-	assert(db.home(key).items.is_empty() and db.home("player").items.size()==1)
+	assert(db.home(key).items.size()==left_at_home and db.home("player").items.size()==1)
 	assert(db.home("player").cash==120)
 	game._damage(game.player,bot,5000,false)
 	assert(not f.extracted and f.hp==0)
@@ -127,7 +131,7 @@ func run():
 	assert(game.phase=="results" and not game.local.extracted)
 	game.return_lobby()
 	db.read_save()
-	assert(db.home(key).items.is_empty())
+	assert(db.home(key).items.size()==left_at_home)
 	assert(db.home("player").items.size()==1 and db.home("player").items[0].id=="medkit")
 	assert(db.home("player").cash==120)
 	db.wallet=40

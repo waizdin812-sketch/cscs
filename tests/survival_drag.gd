@@ -127,8 +127,11 @@ func run():
 	g.bot_bags[ai].clear()
 	s.allies.ask(g,bot,g.player)
 	s.allies.answer(g,bot,true)
-	s.allies.recipient=bot
-	g._gift(0)
+	g._toggle_bag()
+	v.context({"from":"bag","index":0,"entry":bag[0]})
+	assert(v.actions.has_node("Recipients"))
+	v.actions.get_node("Recipients").id_pressed.emit(0)
+	g._toggle_bag()
 	assert(bag.is_empty() and g.bot_bags[ai].back().id=="ruby")
 	print("TREASURE PASS")
 	g.return_lobby()

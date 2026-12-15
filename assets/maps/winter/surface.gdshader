@@ -7,6 +7,9 @@ uniform float rough=.87;
 // Large terrain meshes can miss the compatibility renderer's per-object spot list.
 uniform vec4 torch_axis = vec4(0.);
 uniform vec4 torch_origin = vec4(0.);
+uniform int ally_count=0;
+uniform vec4 ally_origins[4];
+uniform vec4 ally_axes[4];
 uniform int kind=0;
 uniform sampler2D mud_scan : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D stone_diff : source_color, repeat_enable, filter_linear_mipmap;
@@ -124,5 +127,13 @@ if(kind==1 && torch_origin.w>0.){
     float beam=smoothstep(torch_axis.w,1.,dot(ray/dist,torch_axis.xyz));
     float falloff=1.-smoothstep(.0,torch_origin.w,dist);
     EMISSION=col*vec3(1.,.95,.87)*beam*falloff*.87;
+}
+if(kind==1){
+    for(int i=0;i<ally_count;i++){
+        vec3 diff=wp-ally_origins[i].xyz;
+        float d=max(length(diff),.001);
+        float factor=smoothstep(ally_axes[i].w,1.,dot(diff/d,ally_axes[i].xyz));
+        EMISSION+=col*vec3(1.,.95,.87)*factor*(1.-smoothstep(0.,62.,d))*ally_origins[i].w*.29;
+    }
 }
 ALBEDO=col;SPECULAR=kind==2?.35:.12;}

@@ -8,6 +8,9 @@ var path: Curve3D
 var start_at:=0.0
 var offset:=0.0
 var riding:=false
+var cabin_offset:=Vector3.ZERO
+var previous_age:=0.0
+var survivors:=[]
 var stopped:=false
 var landing:=Vector3.INF
 var landed:=false
@@ -15,9 +18,21 @@ var seat: Node3D
 var fleet:={}
 var hidden:=[]
 var last_stop:=-1
+var riders:={}
+var boarded:={}
+var merchant: Node3D
+var evacuees:=[]
+var aided:=0
 
 func reset(game) -> void:
 	if riding: dismount(game)
+	for rider in riders:
+		if is_instance_valid(rider): step_off(game,rider)
+	riders.clear()
+	boarded.clear()
+	merchant=null
+	evacuees.clear()
+	aided=0
 	for box in cases:
 		if game.opened_crate==box and game.bag_panel.visible: game._toggle_bag()
 		game.crates.erase(box)
@@ -37,6 +52,7 @@ func reset(game) -> void:
 	riding=false
 	stopped=false
 	last_stop=-1
+	survivors.clear()
 
 func trailer(game,passenger: bool) -> Node3D:
 	var root: Node3D=game._world_item("",Vector3.ZERO)
@@ -98,8 +114,26 @@ func convoy(game,events) -> bool:
 	var goods:=trailer(game,false)
 	seat=trailer(game,true)
 	vehicles=[truck,goods,seat]
+	if events.current in ["流动黑市","居民撤离"]:
+		for i in (1 if events.current=="流动黑市" else 3):
+			var npc: Node3D=load("res://assets/maps/winter/npc/Male_Adult_01.scn").instantiate()
+			goods.add_child(npc)
+			npc.position=Vector3(0,.78,0)
+			npc.rotation.y=PI*.5
+			var animation: AnimationPlayer=npc.find_children("*","AnimationPlayer",true,false)[0]
+			animation.play("stroll")
+			animation.seek(.23,true)
+			animation.pause()
+			if events.current=="流动黑市":
+				merchant=npc
+				events.stock=6
+			else:
+				npc.visible=false
+				evacuees.append(npc)
+		tick(game,events)
+		return true
 	for i in 3:
-		var supplies: Array=[[{"id":"medkit","clip":0},{"id":"medkit","clip":0}],[{"id":"armor","clip":300},{"id":"helmet","clip":300}],[{"id":"ammo","clip":0},{"id":"fieldpack","clip":7}]][i]
+		var supplies: Array=[[{"id":"medkit","clip":0},{"id":"medkit","clip":0}],[{"id":"armor","clip":300},{"id":"helmet","clip":300}],[{"id":"ammo","clip":0},{"id":"side_ammo","clip":0},{"id":"fieldpack","clip":7}]][i]
 		var box: Dictionary=events.crate(game,Vector3.ZERO,"列车货箱",supplies)
 		box.node.reparent(goods)
 		box.node.position=Vector3(0,.78,(i-1)*1.26)
@@ -123,12 +157,58 @@ func update_convoy(game,events,age: float) -> void:
 	events.point=vehicles[1].position
 	if stopped and leg!=last_stop:
 		last_stop=leg
-		game.survival.radio.play_clip(game,"运输队","stop"," 第%d站 · [F] 取货 [L] 上下车"%(leg+1))
+		if merchant: game.survival.radio.post("商人","第%d站营业 · 在货厢旁购买，发车后暂停交易"%(leg+1))
+		elif not evacuees.is_empty():
+			game.survival.radio.post("救援队","第%d站 · F 交医疗包帮助居民登车"%(leg+1))
+			events.delivered.clear()
+		else: game.survival.radio.play_clip(game,"运输队","stop"," 第%d站 · [F] 取货 [L] 上下车"%(leg+1))
+	for b in riders.keys():
+		if (stopped and riders[b].leg!=leg) or game.state_by_body[b].hp<=0 or game.survival.story.down.has(b):
+			step_off(game,b)
+			riders.erase(b)
+		else:
+			b.position=seat.to_global(Vector3(.62,.81,riders[b].z))
+			b.velocity=Vector3.ZERO
+	if not evacuees.is_empty() and stopped and not evacuees[leg].has_meta("safe"):
+		var npc: Node3D=evacuees[leg]
+		npc.visible=true
+		npc.global_position=vehicles[1].to_global(Vector3(1.74,0,0))
+	elif not stopped and not evacuees.is_empty():
+		for i in evacuees.size():
+			if not evacuees[i].has_meta("safe"): evacuees[i].hide()
 	if not stopped and game.opened_crate.get("transport",false): game._toggle_bag()
 	if riding:
-		game.player.position=seat.to_global(Vector3(0,.8,0))
+		if not game.bag_panel.visible and not game.menu.visible and not game.map_open:
+			var input:=Input.get_vector("move_left","move_right","move_forward","move_back")
+			var step: Vector3=seat.global_basis.inverse()*game.player.global_basis*Vector3(input.x,0,input.y)
+			cabin_offset=(cabin_offset+step*clampf(age-previous_age,0,.06)*2.25).clamp(Vector3(-.3,0,-1.92),Vector3(.3,0,1.92))
+		previous_age=age
+		game.player.position=seat.to_global(Vector3(0,.8,0)+cabin_offset)
 		game.player.velocity=Vector3.ZERO
 		if game.survival.story.down.has(game.player) or game.local.hp<=0: dismount(game)
+
+func help_resident(game,b) -> bool:
+	if not stopped or last_stop<0 or evacuees.is_empty(): return false
+	var npc: Node3D=evacuees[last_stop]
+	if npc.has_meta("safe"): return false
+	var bag: Array=game.survival_bag if b==game.player else game.bot_bags.get(game.state_by_body[b],[])
+	var index:=bag.find_custom(func(e):return e.id=="medkit")
+	if index<0:
+		if b==game.player: game.say("需要一份医疗包")
+		return true
+	bag.remove_at(index)
+	npc.set_meta("safe",true)
+	npc.position=Vector3(0,.78,(last_stop-1)*1.27)
+	aided+=1
+	game.survival.events.reward(game,b,"帮助居民登车",350)
+	return true
+
+func board_bot(game,b) -> void:
+	if not stopped or last_stop>=2 or boarded.has(b) or riders.size()>=2 or b.position.distance_to(seat.position)>3.5: return
+	if b.has_meta("bot_target") or not game.survival.events.visible(game,b.position,seat.position): return
+	boarded[b]=true
+	b.stop()
+	riders[b]={"leg":last_stop,"z":1.2 if riders.is_empty() else -1.2}
 
 func board(game) -> bool:
 	if not path or not stopped: return false
@@ -138,12 +218,16 @@ func board(game) -> bool:
 	if game.player.position.distance_to(seat.position)>4.3: return false
 	if not game.survival.events.visible(game,game.player.position,seat.position): return false
 	riding=true
+	cabin_offset=Vector3.ZERO
+	previous_age=game.elapsed-start_at
 	game.survival.story.log_event(game,"搭乘公路列车")
 	return true
 
 func dismount(game) -> void:
 	riding=false
-	var p=game.player
+	step_off(game,game.player)
+
+func step_off(game,p) -> void:
 	var space: PhysicsDirectSpaceState3D=game.get_world_3d().direct_space_state
 	for dir in [Vector3.RIGHT,Vector3.LEFT,Vector3.BACK]:
 		var spot:=seat.to_global(dir*2.6)
@@ -217,8 +301,39 @@ func tick(game,events) -> void:
 				var pos:=landing+Vector3(4+i*1.55,0,7)
 				var hit: Dictionary=game.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(pos+Vector3.UP*2,pos-Vector3.UP*2,1))
 				if hit.is_empty(): continue
-				var box: Dictionary=events.crate(game,hit.position,"应急行李",[{"id":"medkit","clip":0},{"id":"ammo","clip":0}])
+				var box: Dictionary=events.crate(game,hit.position,"应急行李",[{"id":"medkit","clip":0},{"id":"ammo","clip":0},{"id":"side_ammo","clip":0}])
 				box.key=i==0
+				if i==2:
+					box.locked=true
+					box.hold=true
+					box.owner="上锁货舱"
+					box.items.append({"id":"fieldpack","clip":101})
 				box.transport=true
 				cases.append(box)
+			for side in [-1,1]:
+				var p: Vector3=landing+Vector3(side*3.8,0,4.8)
+				var hit: Dictionary=game.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p+Vector3.UP*2,p-Vector3.UP*2,1))
+				if hit.is_empty(): continue
+				var person: Node3D=load("res://assets/maps/winter/npc/Male_Adult_01.scn").instantiate()
+				plane.add_child(person)
+				person.global_position=hit.position
+				person.rotation.y=side*.85
+				survivors.append(person)
 			game.survival.radio.play_clip(game,"机组","landed")
+
+func rescue(game,b) -> bool:
+	for person in survivors:
+		if b.position.distance_to(person.global_position)>2.6 or not game.survival.events.visible(game,b.position,person.global_position): continue
+		var f=game.state_by_body[b]
+		var bag: Array=game.survival_bag if b==game.player else game.bot_bags.get(f,[])
+		var i:=bag.find_custom(func(item):return item.id=="medkit")
+		if i<0:
+			if b==game.player: game.say("救助乘客需要医疗包")
+			return true
+		bag.remove_at(i)
+		survivors.erase(person)
+		person.queue_free()
+		game.survival.events.reward(game,b,"救助乘客",450)
+		game.survival.events.keys[b]=true
+		return true
+	return false

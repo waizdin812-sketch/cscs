@@ -58,12 +58,14 @@ func run():
 	game.set_physics_process(false)
 	await physics_frame
 	var radio=s.radio
-	assert(radio.receiver.stream==radio.CLIPS.start[1])
+	assert(radio.receiver.stream and radio.history[0].begins_with("系统提示："))
 	for clip in radio.CLIPS:
+		radio.receiver.stop()
+		radio.queue.clear()
 		radio.play_clip(game,"测试",clip)
-		assert(radio.receiver.stream==radio.CLIPS[clip][1])
+		assert(radio.history.size()<=5 and radio.history.back()==radio.subtitle)
 		assert(radio.receiver.stream.get_length()>1 and radio.receiver.playing)
-		assert(radio.subtitle.contains(radio.CLIPS[clip][0]))
+		assert(radio.subtitle.begins_with("系统提示："))
 	radio.enabled=false
 	radio.receiver.stop()
 	radio.play_clip(game,"测试","rally"," · 3 人")
@@ -79,9 +81,14 @@ func run():
 	for a in actors: assert(game.state_by_body[a].role_id!="runan")
 	var origin=Vector3(0,200,0)
 	p.position=origin
-	b.position=origin+Vector3.RIGHT*1.2
+	p.rotation=Vector3.ZERO
+	game.camera.rotation=Vector3.ZERO
+	b.position=origin+Vector3.FORWARD*1.7
 	other.position=origin+Vector3.LEFT*2
 	s.allies.traits[other].sociability=5
+	s.allies.traits[other].obedience=5
+	s.allies.traits[other].courage=1
+	game.rng.seed=42
 	s.story.call_radio(game,KEY_2)
 	assert(s.story.peaceful(game,other,p))
 	game._damage(p,other,20,false)
@@ -101,6 +108,12 @@ func run():
 	assert(s.story.input(game,KEY_F) and f.hp==350)
 	game._damage(other,p,3000,false)
 	assert(s.story.down.has(p))
+	for key in [KEY_TAB,KEY_H,KEY_V]:
+		var input=InputEventKey.new()
+		input.keycode=key
+		input.pressed=true
+		game._unhandled_input(input)
+		assert(game.bag_panel.visible if key==KEY_TAB else (game.scoreboard.visible if key==KEY_H else game.live_watch))
 	s.story.tick(game)
 	game.elapsed+=3.2
 	s.story.tick(game)

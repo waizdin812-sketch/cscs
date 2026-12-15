@@ -38,7 +38,7 @@ void fragment() {
 			clearing = (1.0-smoothstep(2.3,5.3,lane)) * 0.82;
 		}
 	}
-	if (snow > 0.5) {
+	if (snow > 0.0 && wet < 0.5) {
 		ALBEDO = mix(vec3(0.63, 0.69, 0.73), vec3(0.89, 0.91, 0.93), 0.48 + 0.38 * grain);
 		ROUGHNESS = 0.88;
 		ALPHA = mix(0.21, 0.94, smoothstep(0.19, 0.53, drift)) * (1.0-clearing * (0.80 + 0.19 * grain));

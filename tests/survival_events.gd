@@ -97,6 +97,21 @@ func run():
 		print("LANDING PASS")
 	else: print("NO FIELD · FALLBACK ",e.current)
 	e.close(g)
+	e.start(g,"流动黑市",target)
+	assert(e.transport.merchant and e.stock==6)
+	p.position=e.point
+	f.cash=600
+	assert(e.interact(g,p,KEY_6))
+	e.close(g)
+	e.start(g,"地震",target)
+	assert(e.chain==["居民撤离"])
+	e.tick(g,.01)
+	e.start(g,"居民撤离",target)
+	p.position=e.point
+	g.survival_bag.append({"id":"medkit","clip":0})
+	assert(e.interact(g,p,KEY_F) and e.transport.aided==1)
+	assert(not e.interact(g,p,KEY_F))
+	e.close(g)
 	print("TRANSIT PASS")
 	f.scavenged=3
 	g.menu.survival_rule="极限寒冬"

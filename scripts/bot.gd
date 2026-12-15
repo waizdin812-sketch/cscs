@@ -12,6 +12,7 @@ const MEMORY := 3.0
 
 var use_view_cone := false
 var ladder_volumes: Array[AABB] = []
+var long_paths: RefCounted
 var routes: Routes
 var state := "search"
 var last_seen := Vector3.INF
@@ -120,6 +121,7 @@ func freeze_pose(paused: bool) -> void:
 		animation.speed_scale = 0.0
 
 func stop() -> void:
+	deferred_move=0.0
 	if animation: animation.speed_scale = 1.0
 	set_meta("last_seen",Vector3.INF)
 	set_meta("seen_until",-1.0)
@@ -266,7 +268,9 @@ func update_noise(delta: float, can_investigate: bool, friends: int) -> void:
 	investigating_noise = rng.randf() <= chance
 
 
-func tick(delta: float, target: CharacterBody3D, destination: Vector3, melee: bool, teammates: Array[CharacterBody3D] = []) -> bool:
+var deferred_move:=0.0
+
+func tick(delta: float, target: CharacterBody3D, destination: Vector3, melee: bool, teammates: Array[CharacterBody3D] = [], step_scale:=1.0) -> bool:
 	var sees_target := has_sight(target)
 	var wants_attack := false
 	var goal := destination
@@ -340,7 +344,7 @@ func tick(delta: float, target: CharacterBody3D, destination: Vector3, melee: bo
 			if ladder.has_point(global_position+Vector3.UP) and absf(route[waypoint].y-global_position.y)>0.4:
 				velocity.y = signf(route[waypoint].y-global_position.y)*2.5
 				break
-	_step_and_slide(direction, delta)
+	_step_and_slide(direction, delta,step_scale)
 	_action_time = maxf(0.0, _action_time - delta)
 	if _action_time <= 0.0:
 		if direction.length_squared() > 0.1:
@@ -392,8 +396,14 @@ func _walk_direction(goal: Vector3, delta: float) -> Vector3:
 		_detour_time -= delta
 		goal = _detour
 	_retry -= delta
-	if not _goal.is_finite() or _goal.distance_squared_to(goal) > 0.64 or (route.is_empty() and _retry <= 0.0):
-		route = routes.path(global_position, goal, crossing_fraction)
+	var tolerance:=9.0 if routes.outdoor and waypoint<route.size() and global_position.distance_squared_to(goal)>400 else .64
+	if not _goal.is_finite() or _goal.distance_squared_to(goal)>tolerance or (route.is_empty() and _retry <= 0.0):
+		if long_paths and global_position.distance_squared_to(goal)>10000:
+			var result=long_paths.request(get_instance_id(),routes,global_position,goal)
+			if result==null: return Vector3.ZERO
+			route=result
+		else:
+			route = routes.path(global_position, goal, crossing_fraction)
 		waypoint = 0
 		_goal = goal
 		_retry = 0.7
@@ -448,16 +458,23 @@ func _walk_direction(goal: Vector3, delta: float) -> Vector3:
 	return direction
 
 
-func _step_and_slide(direction: Vector3, delta: float) -> void:
-	if is_on_floor() and direction != Vector3.ZERO:
+var step_collision:=KinematicCollision3D.new()
+var step_landing:=KinematicCollision3D.new()
+
+func _step_and_slide(direction: Vector3, delta: float,step_scale:=1.0) -> void:
+	# A distant actor only needs the step-up probes after contacting a wall.
+	if is_on_floor() and direction != Vector3.ZERO and (step_scale<=1.0 or is_on_wall()):
 		var stride := Vector3(velocity.x, 0, velocity.z) * delta
-		var collision := KinematicCollision3D.new()
+		var collision := step_collision
 		if test_move(global_transform, stride, collision) and collision.get_normal().y < 0.65:
 			# GoldSrc step height is 18 units. Check head space and landing before ascending.
 			var lift := Vector3.UP * 0.458
 			var raised := global_transform.translated(lift)
-			var landing := KinematicCollision3D.new()
+			var landing := step_landing
 			if not test_move(global_transform, lift) and not test_move(raised, stride):
 				if test_move(raised.translated(stride), -lift, landing) and landing.get_normal().y > 0.65:
 					global_position.y += lift.y + landing.get_travel().y + safe_margin
+	# Godot uses one physics step for move_and_slide even after a deferred update.
+	velocity*=step_scale
 	move_and_slide()
+	velocity/=step_scale

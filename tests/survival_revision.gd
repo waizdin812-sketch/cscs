@@ -100,10 +100,10 @@ func run():
 	assert(not s.cargo.flight.is_empty())
 	game.elapsed=s.cargo.flight.at+1
 	s.tick(game)
-	assert(s.cargo.flight.box.has_node("Rig"))
+	assert(s.cargo.flight.loads[0].box.has_node("Rig"))
 	game.elapsed+=35
 	s.tick(game)
-	assert(game.crates.back().items.size()==6)
+	assert(game.crates.back().items.size()==7)
 	print("AIR PASS")
 	assert(s.raid.exits.size()==4 and s.raid.markers.size()==4)
 	var fixed_exits=s.raid.exits.duplicate()
@@ -121,6 +121,17 @@ func run():
 			assert(s.raid.exits==fixed_exits)
 			if t<300: assert(s.raid.timers.is_empty())
 	game.player.position=original_pos
+	game.elapsed=301
+	game.player.position=fixed_exits[2]
+	s.raid.tick(game,.25)
+	assert(s.raid.countdown==10)
+	game.player.position=fixed_exits[1]
+	s.raid.tick(game,.25)
+	assert(s.raid.timers[game.player]==.25)
+	game.player.position+=Vector3.RIGHT*7
+	s.raid.tick(game,.25)
+	assert(s.raid.countdown==0)
+	game.player.position=original_pos
 	print("FOUR EXITS PASS")
 	game.elapsed=355
 	for i in 30:
@@ -131,7 +142,9 @@ func run():
 		await physics_frame
 	print("SURVIVAL REVISION PASS")
 	game.return_lobby()
+	if game.menu.music: game.menu.music.stop()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(game.survival.homes.path))
 	game.queue_free()
 	await process_frame
+	await create_timer(.5).timeout
 	quit()

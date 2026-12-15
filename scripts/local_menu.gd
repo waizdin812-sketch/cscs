@@ -29,6 +29,7 @@ var survival_players := 30
 var radio_voice := true
 var survival_roles := []
 var homes
+var warehouse: Control
 var supplies
 var spawn_region := "所有出生点"
 var objective_players: int:
@@ -153,7 +154,7 @@ func _ready() -> void:
 	model_viewport.own_world_3d = true
 	model_viewport.transparent_bg = true
 	model_viewport.msaa_3d = Viewport.MSAA_4X
-	model_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	model_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 	model_view.add_child(model_viewport)
 	var model_environment := WorldEnvironment.new()
 	var environment_data := Environment.new()
@@ -204,6 +205,9 @@ func clear(parent: Node) -> void:
 		child.queue_free()
 
 func reset() -> void:
+	if is_instance_valid(warehouse):
+		warehouse.detach()
+		warehouse=null
 	match_options.hide()
 	for row in [top, grid, footer, match_options]:
 		clear(row)
@@ -259,7 +263,7 @@ func lobby() -> void:
 				survival_players=clampi(survival_players,1,survival_roles.size()+1)
 				_population(survival_players, func(v): survival_players = v, "生存人数")
 				description.text="含本人，最多 %d 人 · 1000 HP · 60 秒后出现僵尸 · 搜集 3 件或净赚 $600 · 4 个撤离点 05:00 开放"%(survival_roles.size()+1)
-				_option("目标",["自由撤离","末日委托","极限寒冬","势力争霸","和平统一"],survival_rule,func(value): survival_rule=value)
+				_option("目标",["自由撤离","末日委托","极限寒冬","势力争霸","和平统一","财富战争","赏金猎人","城市霸主"],survival_rule,func(value): survival_rule=value)
 				_option("出生区域",["所有出生点","荒野出生点","大厦出生点"],spawn_region,func(value): spawn_region=value)
 			else:
 				_population(ct_players, func(v): ct_players = v, "CT人数")
@@ -289,7 +293,7 @@ func lobby() -> void:
 		quality.toggled.connect(func(enabled: bool):
 			detailed_hands = enabled
 			if is_instance_valid(base_choice): base_choice.disabled = not enabled
-			if enabled and selected_role=="lciay": preload("res://scripts/lciay_lod.gd").prepare()
+			if selected_role=="lciay": load_role_model(catalog.roles.lciay)
 		)
 	if stage >= 14:
 		base_choice = CheckButton.new()
@@ -297,7 +301,10 @@ func lobby() -> void:
 		base_choice.button_pressed = lciay_base
 		base_choice.disabled = not detailed_hands
 		top.add_child(base_choice)
-		base_choice.toggled.connect(func(enabled: bool): lciay_base = enabled)
+		base_choice.toggled.connect(func(enabled: bool):
+			lciay_base = enabled
+			if selected_role=="lciay": load_role_model(catalog.roles.lciay)
+		)
 	select_role(selected_role)
 	var friendly := CheckButton.new()
 	friendly.text = "友军伤害"
@@ -366,21 +373,39 @@ func select_role(id: String) -> void:
 	for item in grid.get_children():
 		if item.has_meta("role_id"):
 			item.add_theme_color_override("font_color", Color("#ebcd84") if item.get_meta("role_id") == id else Color.WHITE)
-	if stage>=11 and detailed_hands and id=="lciay": preload("res://scripts/lciay_lod.gd").prepare()
 	var entry: Dictionary = catalog.roles[id]
 	info.text = entry.name if mode=="survival" else "%s   ·   %s   ·   %s" % [entry.team, entry.name, id]
 	var path := str(entry.get("preview", ""))
 	preview.texture = load(path) if path != "" else null
 	load_role_model(entry)
 
+func character_path(entry: Dictionary, personal: bool) -> String:
+	var path:=str(entry.get("model",""))
+	var id:=str(entry.get("id",""))
+	if not detailed_hands or stage<11 or path!="res://assets/catalog/players/%s.glb"%id: return path
+	if id=="lciay":
+		const Lod=preload("res://scripts/lciay_lod.gd")
+		var base:=personal and lciay_base
+		if stage>=19 and not base: return preload("res://assets/catalog/characters/character_models.gd").LCIAY
+		if stage>=15: return Lod.PHASE15_BASE if base else Lod.PHASE15_UNIFORM
+		if stage>=14 and base: return Lod.BASE
+		Lod.prepare()
+		return Lod.NEAR
+	if id in ["jennifer","gsg9"]: return "res://assets/hd/%s_hands.glb"%id
+	return path
+
 func load_role_model(entry: Dictionary) -> void:
-	var path := str(entry.get("model", ""))
+	var path := character_path(entry,true)
 	if path == model_path:
 		return
 	model_path = path
 	for child in model_pivot.get_children():
 		model_pivot.remove_child(child)
 		child.queue_free()
+	populate_preview(model_pivot,entry,path)
+	model_pivot.rotation.y = 0.0
+
+func populate_preview(pivot: Node3D,entry: Dictionary,path: String) -> void:
 	if path == "" or not ResourceLoader.exists(path):
 		return
 	var scene := load(path) as PackedScene
@@ -389,7 +414,16 @@ func load_role_model(entry: Dictionary) -> void:
 	var model := scene.instantiate() as Node3D
 	model.rotation.y = -PI * 0.5
 	model.position.y = 36.0 * 0.0254
-	model_pivot.add_child(model)
+	pivot.add_child(model)
+	for mesh in model.find_children("*","MeshInstance3D",true,false):
+		mesh.lod_bias=8.0
+		# Only override preview instances. World actors must still darken at night.
+		for i in mesh.get_surface_override_material_count():
+			var mat:=mesh.get_active_material(i) as ShaderMaterial
+			if not mat or mat.shader not in [preload("res://assets/catalog/characters/character_color.gdshader"),preload("res://assets/catalog/characters/lciay/shoulder.gdshader")]: continue
+			var preview_mat:=mat.duplicate() as ShaderMaterial
+			preview_mat.set_shader_parameter("studio_preview",true)
+			mesh.set_surface_override_material(i,preview_mat)
 	preload("res://scripts/studio_pose.gd").male_pose(model,path.get_file().get_basename())
 	var players := model.find_children("*", "AnimationPlayer", true, false)
 	if not players.is_empty():
@@ -397,7 +431,6 @@ func load_role_model(entry: Dictionary) -> void:
 		var idle := str(entry.get("animations", {}).get("idle", "idle1"))
 		if animation.has_animation(idle):
 			animation.play(idle)
-	model_pivot.rotation.y = 0.0
 
 func _on_model_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:

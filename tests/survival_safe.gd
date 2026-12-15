@@ -84,7 +84,22 @@ func run():
 	bag.resize(1)
 	g._loot_pack(false)
 	assert(f.pack_perks==0 and box.pack==33)
-	g._take_loot(box.items[0],true)
+	await process_frame
+	var free_cell=secure+Vector2(64,0)
+	db.writable=false
+	drag(v,g.bag_grid.get_child(0),free_cell)
+	assert(box.items.size()==1 and db.safe_for(g).size()==2)
+	db.writable=true
+	drag(v,g.bag_grid.get_child(0),free_cell)
+	assert(db.safe_for(g).size()==3 and db.safe_for(g).back().cell==1)
+	var empty=first
+	for i in 20:
+		if Inventory.vacant(f,bag,"ammo",Rect2i(i%5,i/5,1,1)):
+			empty=first+Vector2(i%5,i/5)*v.pitch
+			break
+	drag(v,v.safe_board.get_child(2),empty)
+	assert(db.safe_for(g).size()==2)
+	print("DIRECT SAFE PASS")
 	assert(g.bag_panel.visible and box.items.is_empty() and g.crates.has(box))
 	g._loot_pack(true)
 	assert(not g.crates.has(box) and bag.back().id=="fieldpack" and bag.back().clip==33)

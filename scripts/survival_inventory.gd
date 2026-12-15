@@ -2,16 +2,17 @@ extends RefCounted
 
 # The bottom five bits are the existing perk mask. Older packs retain the 5×4 frame.
 const PRODUCTS := [
-	{"id":"ammo","clip":0,"price":150,"name":"弹药包","detail":"指定一把枪，补满弹匣与备弹"},
+	{"id":"ammo","clip":0,"price":150,"name":"主武器弹药包","detail":"指定一把枪，补满弹匣与备弹"},
 	{"id":"fieldpack","clip":33,"price":900,"name":"苔原 · 轻行包","detail":"5 × 6　30 格　负重降低 15%"},
 	{"id":"fieldpack","clip":66,"price":1100,"name":"冰川 · 横向包","detail":"3 × 10　30 格　降温减缓 30%"},
-	{"id":"fieldpack","clip":101,"price":2200,"name":"赤岩 · 远征包","detail":"6 × 6　36 格　轻盈 + 急救"}
+	{"id":"fieldpack","clip":101,"price":2200,"name":"赤岩 · 远征包","detail":"6 × 6　36 格　轻盈 + 急救"},
+	{"id":"side_ammo","clip":0,"price":90,"name":"副武器弹药包","detail":"为一把副武器补满弹匣与备弹"}
 ]
 const SAFE:=-1
 const FRAMES := [Vector2i(5,4),Vector2i(6,5),Vector2i(10,3),Vector2i(6,6)]
 
 static func frame(code: int) -> int:
-	return clampi(code >> 5,0,FRAMES.size()-1)
+	return (code >> 5) & 3
 
 static func size_for(code: int) -> Vector2i:
 	return Vector2i(2,2) if code==SAFE else FRAMES[frame(code)]
@@ -36,7 +37,8 @@ static func used(catalog: Dictionary,items: Array) -> int:
 
 const SHOP := {
 	"medkit":["医疗包",200,0,"恢复 100 生命"],
-	"ammo":["弹药包",150,0,"指定一把枪补满弹药"],
+	"ammo":["主武器弹药包",150,0,"补满一把主武器"],
+	"side_ammo":["副武器弹药包",90,0,"补满一把副武器"],
 	"armor":["护甲包",600,300,"装备 300 点护甲"]
 }
 const Collection=preload("res://scripts/survival_collection.gd")
@@ -190,6 +192,14 @@ static func equip(f,slot: String,e: Dictionary) -> void:
 	if e.has("gas"): f.launcher_rounds[e.id+".gas"]=int(e.gas)
 	f.equip(e.id)
 
+const AMMO={"primary":"ammo","secondary":"side_ammo"}
+
+static func pack_for(catalog: Dictionary,id: String) -> String:
+	return AMMO.get(catalog.weapons.get(id,{}).get("slot",""),"")
+
+static func matches_ammo(catalog: Dictionary,pack: String,id: String) -> bool:
+	return pack!="" and pack==pack_for(catalog,id)
+
 static func needs_ammo(catalog: Dictionary,e: Dictionary) -> bool:
 	var w: Dictionary=catalog.weapons.get(e.id,{})
 	if w.get("slot","") not in ["primary","secondary"]: return false
@@ -232,6 +242,10 @@ static func icon(id: String,code: int) -> Texture2D:
 				svg+='<g transform="translate(%d 44)"><rect width="13" height="52" fill="#242d30"/><rect x="-3" y="26" width="19" height="15" rx="3" fill="#6c7777"/><path d="M1 33h11"/></g>'%x
 			for y in [132,144]: svg+='<path d="M62 %dh68" stroke="#1c2527" stroke-width="6"/>'%y
 			svg+='<path d="M96 49l12 11-12 11-12-11Z" fill="#efca88"/><path d="M96 55v10"/></g>'
+		"side_ammo":
+			svg+='<rect x="12" y="75" width="168" height="92" rx="14" fill="#23516b" stroke="#87cfeb" stroke-width="5"/>'
+			for x in [30,67,104,141]:
+				svg+='<g transform="translate(%d 43)" stroke="#3c3027" stroke-width="2"><path d="M0 38V18Q0 -7 14 -7Q28 -7 28 18V38Z" fill="#d28a59"/><rect y="29" width="28" height="73" rx="3" fill="url(#metal)"/><path d="M0 95H28" stroke-width="4"/></g>'%x
 		"ammo":
 			for x in [32,66,100,134]:
 				svg+='<g transform="translate(%d 18)" stroke="#4b3622" stroke-width="2"><path d="M5 48Q5 19 13 2Q21 19 21 48Z" fill="#c17f4a"/><path d="M1 153V64L5 54V42H21V54L25 64V153Z" fill="url(#metal)"/><path d="M0 146h26M0 151h26" stroke-width="4"/></g>'%x

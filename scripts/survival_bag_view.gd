@@ -3,6 +3,7 @@ extends Control
 const Inventory=preload("res://scripts/survival_inventory.gd")
 const SLOTS:={"primary":"主武器 1","primary2":"主武器 2","secondary":"副武器","melee":"近战武器","grenade":"投掷物"}
 var game
+var portrait: TextureRect
 var canvas:=Control.new()
 var shade:=ColorRect.new()
 var board:=Control.new()
@@ -72,8 +73,11 @@ func setup(g,model_view) -> void:
 		put(canvas,column,10+75*i,12,75,46)
 		column.add_theme_font_size_override("font_size",14)
 		column.add_theme_color_override("font_color",Color("#c5e8ed"))
-	model_view.mouse_filter=MOUSE_FILTER_IGNORE
-	put(canvas,model_view,1,50,238,591)
+	portrait=model_view
+	portrait.mouse_filter=MOUSE_FILTER_STOP
+	portrait.tooltip_text="滚轮缩放 · 按住左键旋转 · 右键复位"
+	portrait.gui_input.connect(preview_input)
+	put(canvas,portrait,1,50,238,591)
 	put(canvas,gear,240,15,225,482)
 	put(canvas,g.bag_title,485,17,451,30)
 	g.bag_title.add_theme_font_size_override("font_size",17)
@@ -98,6 +102,7 @@ func setup(g,model_view) -> void:
 	load_label.add_theme_font_size_override("font_size",15)
 	put(canvas,details,485,448,450,101)
 	put(canvas,g.gift_target,485,555,320,36)
+	g.gift_target.hide()
 	g.gift_target.fit_to_longest_item=false
 	var close:=button_in(canvas,"返回  [Tab]",g._toggle_bag)
 	close.position=Vector2(811,554)
@@ -124,6 +129,20 @@ func setup(g,model_view) -> void:
 	ghost.hide()
 	get_viewport().size_changed.connect(arrange)
 	visibility_changed.connect(cancel_drag)
+	visibility_changed.connect(close_context)
+
+func preview_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT and drag.is_empty():
+		game.bag_pivot.rotation.y+=event.relative.x*.012
+	elif event is InputEventMouseButton and event.pressed:
+		var cam: Camera3D=game.bag_camera
+		var full:=31.0 if game.local.role_id=="sas" else 29.0
+		if event.button_index==MOUSE_BUTTON_RIGHT:
+			cam.fov=full
+			game.bag_pivot.rotation.y=0
+		elif event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+			cam.fov=clampf(cam.fov+(-3 if event.button_index==MOUSE_BUTTON_WHEEL_UP else 3),10,full)
+		cam.position.y=.79+(1-cam.fov/full)*.89
 
 func arrange() -> void:
 	var extent:=Vector2(1268 if chest.visible else 950,650)
@@ -131,6 +150,11 @@ func arrange() -> void:
 	var factor:=minf((screen.x-16)/extent.x,(screen.y-30)/extent.y)
 	factor=minf(factor,screen.y/720.0)
 	canvas.scale=Vector2.ONE*factor
+	# Match the final physical pixels, even at fractional UI scales.
+	var pixels:=(Vector2(238,591)*factor).round()
+	portrait.size=pixels/factor
+	portrait.position=(Vector2(1,50)*factor).round()/factor
+	game.bag_viewport.size=Vector2i(pixels)
 	game.bag_panel.size=extent*factor
 	game.bag_panel.position=((screen-game.bag_panel.size)*.5).round()
 	shade.position=-game.bag_panel.position
@@ -163,6 +187,7 @@ func _process(_delta: float) -> void:
 	load_label.modulate=Color("#ffcb85") if mass>limit else Color("#c5e8ed")
 
 func build(g) -> void:
+	close_context()
 	cancel_drag()
 	ammo_popup.hide()
 	clear_children(ammo_popup)
@@ -218,7 +243,7 @@ func build(g) -> void:
 			label_in(pack_actions,"取空物品后可收纳" if stow.disabled else "背包已空，可以收纳",13)
 		for e in box.items: item(g.bag_grid,Vector2.ZERO,Vector2(64,86),e,{"from":"chest"})
 	g.bag_title.text="%s    %d × %d    %d / %d 格"%[g.survival.pack_name("fieldpack",f.pack_perks),dims.y,dims.x,Inventory.used(g.catalog,bag),dims.x*dims.y]
-	label_in(details,"拖到边缘自动转向  ·  R 旋转  ·  单击查看操作")
+	label_in(details,"拖到边缘自动转向  ·  R 旋转  ·  右键操作")
 	var row:=HBoxContainer.new()
 	details.add_child(row)
 	button_in(row,"自动整理",organize)
@@ -270,6 +295,10 @@ func item(parent,pos: Vector2,extent: Vector2,e: Dictionary,data: Dictionary,tur
 	return panel
 
 func begin(event: InputEvent,data: Dictionary,panel: Panel) -> void:
+	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_RIGHT and event.pressed:
+		panel.accept_event()
+		context(data)
+		return
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
 		drag=data.duplicate(false)
 		drag.source=panel
@@ -310,7 +339,7 @@ func destination(pos: Vector2) -> Dictionary:
 		if index>=safe.size() or not is_same(safe[index],e): return invalid
 	if safe_board.get_rect().has_point(pos):
 		var shape:=Inventory.shape(game.catalog,e.id)
-		if drag.from not in ["safe","bag"] or maxi(shape.x,shape.y)>2:
+		if maxi(shape.x,shape.y)>2:
 			return {"valid":false,"box":safe_board.get_rect()}
 		var r:=candidate((pos-safe_board.position)/SAFE_PITCH,shape,drag.turned,not drag.get("manual",false),Vector2i(2,2))
 		drag.turned=r.size.y>r.size.x
@@ -330,6 +359,12 @@ func destination(pos: Vector2) -> Dictionary:
 func commit(target: Dictionary) -> void:
 	if not target.valid: return
 	if target.get("safe",false) or drag.from=="safe":
+		if drag.from=="chest":
+			game._take_loot(drag.entry,true,target.cell,true)
+			return
+		if drag.from=="slot":
+			game._stow_slot(drag.slot,drag.entry.id,target.cell,true)
+			return
 		game.survival.homes.transfer_safe(game,drag.from,drag.index,drag.entry,target.get("safe",false),target.cell)
 		return
 	if target.has("slot"):
@@ -356,7 +391,7 @@ func _input(event: InputEvent) -> void:
 		if not ghost.visible and pos.distance_to(source_pos)<5: return
 	elif event is InputEventMouseButton and not event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
 		if ghost.visible or pos.distance_to(source_pos)>=5: commit(destination(pos))
-		elif drag.from=="bag": select(game,drag.index)
+		elif drag.from=="bag": context(drag)
 		elif drag.from=="chest": game._take_loot(drag.entry)
 		cancel_drag()
 		get_viewport().set_input_as_handled()
@@ -393,34 +428,12 @@ func item_name(game,e: Dictionary) -> String:
 	if game.survival.LABEL.has(e.id): return game.survival.pack_name(e.id,e.clip)
 	return game.catalog.weapons[e.id].name
 
-func select(g,index: int) -> void:
-	if index>=g.survival_bag.size(): return
-	ammo_popup.hide()
-	clear_children(details)
-	var e: Dictionary=g.survival_bag[index]
-	var d:=Inventory.shape(g.catalog,e.id)
-	var title:=label_in(details,"%s　%d 格　估价 $%d"%[item_name(g,e),d.x*d.y,Inventory.value(g.catalog,e)],16)
-	title.clip_text=true
-	var supply: bool=g.survival.LABEL.has(e.id)
-	if not supply:
-		var w: Dictionary=g.catalog.weapons[e.id]
-		label_in(details,"弹匣 %d　备弹 %d"%[e.clip,w.reserve if e.get("full",false) else e.get("reserve",0)])
-	var row:=HBoxContainer.new()
-	details.add_child(row)
-	if Inventory.TREASURE.has(e.id):
-		button_in(row,"丢弃",g._discard_treasure.bind(index))
-	else:
-		button_in(row,("选择补给目标" if e.id=="ammo" else "使用") if supply else "装备",g._equip_bag_item.bind(index))
-	if g.gift_target.visible: button_in(row,"赠送",g._gift.bind(index))
-	button_in(row,"出售 $%d"%Inventory.sale(g.catalog,e),g._sell_bag_item.bind(index))
-	button_in(row,"返回",g._refresh_bag)
-
 func choose_ammo(game,pack: Dictionary) -> void:
 	clear_children(ammo_popup)
 	var choices:=VBoxContainer.new()
 	ammo_popup.add_child(choices)
 	ammo_popup.show()
-	label_in(choices,"选择一把枪补满弹药",17)
+	label_in(choices,Inventory.SHOP[pack.id][0]+" · 选择目标",17)
 	var scroll:=ScrollContainer.new()
 	scroll.custom_minimum_size=Vector2(420,250)
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
@@ -442,9 +455,82 @@ func choose_ammo(game,pack: Dictionary) -> void:
 	button_in(choices,"取消",game._refresh_bag)
 
 func target(game,options,pack: Dictionary,e: Dictionary,tag: String,slot: String) -> void:
+	if not Inventory.matches_ammo(game.catalog,pack.id,e.id): return
 	var w: Dictionary=game.catalog.weapons[e.id]
 	var count: int=w.reserve if e.get("full",false) else e.get("reserve",0)
 	var b:=button_in(options,"%s · %s　弹匣 %d　备弹 %d"%[tag,w.name,e.clip,count],game._apply_ammo.bind(pack,slot,e.id,e))
 	b.disabled=not Inventory.needs_ammo(game.catalog,e)
 	b.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	b.tooltip_text=w.name
+
+var actions: PopupMenu
+
+func close_context() -> void:
+	if is_instance_valid(actions):
+		actions.hide()
+		actions.queue_free()
+	actions=null
+
+func context(data: Dictionary) -> void:
+	close_context()
+	var e: Dictionary=data.entry
+	var index: int=data.get("index",-1)
+	actions=PopupMenu.new()
+	add_child(actions)
+	var callbacks: Array[Callable]=[]
+	var option:=func(caption: String,action: Callable):
+		actions.add_item(caption,callbacks.size())
+		callbacks.append(action)
+	match data.from:
+		"bag":
+			if Inventory.TREASURE.has(e.id):
+				option.call("丢弃",game._discard_treasure.bind(index))
+			else:
+				option.call(("选择补给目标" if e.id in Inventory.AMMO.values() else "使用") if game.survival.LABEL.has(e.id) else "装备",game._equip_bag_item.bind(index))
+			if game.survival.events.bank.near(game):
+				option.call("银行暂存 · 仅撤离可带出",game.survival.events.bank.store.bind(game,e))
+			option.call("出售  $%d"%Inventory.sale(game.catalog,e),game._sell_bag_item.bind(index))
+			preload("res://scripts/survival_exchange.gd").options(game,actions,e)
+			var recipients:=PopupMenu.new()
+			recipients.name="Recipients"
+			actions.add_child(recipients)
+			for i in game.gift_target.item_count:
+				recipients.add_item(game.gift_target.get_item_text(i).trim_prefix("赠送给 "),i)
+				recipients.set_item_metadata(i,game.gift_target.get_item_metadata(i))
+			if recipients.item_count:
+				actions.add_submenu_item("赠送","Recipients",100)
+				recipients.id_pressed.connect(func(i):
+					if index<game.survival_bag.size() and is_same(game.survival_bag[index],e):
+						game.survival.allies.recipient=recipients.get_item_metadata(i)
+						game._gift(index))
+			else:
+				actions.add_item("赠送（暂无队友）",100)
+				actions.set_item_disabled(actions.item_count-1,true)
+		"chest": option.call("拾取",game._take_loot.bind(e))
+		"slot","safe":
+			if e.id=="knife":
+				close_context()
+				return
+			option.call("放回背包",auto_move.bind(data.duplicate(false),false))
+	if data.from!="safe" and Inventory.shape(game.catalog,e.id).x<=2 and Inventory.shape(game.catalog,e.id).y<=2:
+		option.call("放入安全箱",auto_move.bind(data.duplicate(false),true))
+	actions.id_pressed.connect(func(id):
+		if data.from=="bag" and (index>=game.survival_bag.size() or not is_same(game.survival_bag[index],e)): return
+		if id>=0 and id<callbacks.size(): callbacks[id].call())
+	actions.position=Vector2i(get_viewport().get_mouse_position()) if actions.is_embedded() else DisplayServer.mouse_get_position()
+	actions.popup()
+
+func auto_move(data: Dictionary,to_safe: bool) -> void:
+	var size:=Vector2i(2,2) if to_safe else dims
+	var d:=Inventory.shape(game.catalog,data.entry.id)
+	var items: Array=game.survival.homes.safe_for(game) if to_safe else game.survival_bag
+	for shape in [d,Vector2i(d.y,d.x)]:
+		for y in size.y-shape.y+1:
+			for x in size.x-shape.x+1:
+				var cell:=Rect2i(Vector2i(x,y),shape)
+				if Inventory.staged(game.catalog,items,Inventory.SAFE if to_safe else game.local.pack_perks,data.entry,cell).is_empty(): continue
+				drag=data
+				commit({"valid":true,"cell":cell,"safe":to_safe})
+				cancel_drag()
+				return
+	game.bag_title.text="没有连续的可用格子"

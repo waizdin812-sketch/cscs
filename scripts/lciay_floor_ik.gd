@@ -126,7 +126,7 @@ func _stance(clip: String) -> bool:
 	return clip=="idle1" or clip=="crouch_idle" or clip.begins_with("ref_aim_") or clip.begins_with("ref_shoot_") or clip.begins_with("ref_reload_")
 
 func _eligible() -> bool:
-	if not is_visible_in_tree() or not is_instance_valid(animation):return false
+	if not is_visible_in_tree() or not is_instance_valid(animation) or not animation.active:return false
 	var clip := animation.current_animation
 	return (clip in GROUND_CLIPS or _stance(clip)) and (studio_floor or (is_instance_valid(actor) and actor.is_on_floor()))
 

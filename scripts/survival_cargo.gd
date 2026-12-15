@@ -83,12 +83,14 @@ static func animate(game, node: Node3D, actor: CharacterBody3D) -> void:
 	game._play_sound(actor,"res://assets/sounds/m4a1_boltpull.wav")
 
 func reset() -> void:
-	for key in ["plane","box"]:
+	for loadout in flight.get("loads",[]):
+		if is_instance_valid(loadout.get("box")): loadout.box.queue_free()
+	for key in ["plane"]:
 		if is_instance_valid(flight.get(key)): flight[key].queue_free()
 	flight={}
 	next=300
 
-func launch(game, points: Array) -> bool:
+func launch(game, points: Array,count:=1) -> bool:
 	var query := PhysicsShapeQueryParameters3D.new()
 	var volume := BoxShape3D.new()
 	volume.size=Vector3(4,120,4)
@@ -96,6 +98,7 @@ func launch(game, points: Array) -> bool:
 	var space: PhysicsDirectSpaceState3D=game.get_world_3d().direct_space_state
 	var candidates := points.duplicate()
 	candidates.shuffle()
+	var loads:=[]
 	var target := Vector3.INF
 	var low := Vector3.INF
 	var high := -Vector3.INF
@@ -107,9 +110,11 @@ func launch(game, points: Array) -> bool:
 		if hit.is_empty() or hit.normal.y<.98 or not hit.collider is StaticBody3D: continue
 		query.transform.origin=hit.position+Vector3.UP*60.4
 		if space.intersect_shape(query,1).is_empty():
-			target=hit.position
-			break
-	if not target.is_finite(): return false
+			if loads.any(func(loadout):return loadout.target.distance_to(hit.position)<12): continue
+			if not target.is_finite(): target=hit.position
+			loads.append({"target":hit.position})
+			if loads.size()>=count: break
+	if loads.size()!=count: return false
 	var edge := low.lerp(high,randf())
 	if randi()%2: edge.x=[low.x,high.x].pick_random()
 	else: edge.z=[low.z,high.z].pick_random()
@@ -120,7 +125,7 @@ func launch(game, points: Array) -> bool:
 	var heading := edge.direction_to(release)
 	if heading.is_zero_approx(): heading=Vector3.FORWARD
 	plane.look_at(edge+heading)
-	flight={"plane":plane,"release":release,"target":target,"dir":heading,"at":game.elapsed+edge.distance_to(release)/55}
+	flight={"loads":loads,"plane":plane,"release":release,"target":target,"dir":heading,"at":game.elapsed+edge.distance_to(release)/55}
 	return true
 
 func aircraft(plane: Node3D) -> void:
@@ -220,12 +225,17 @@ func tick(game, points: Array) -> void:
 		flight.plane.position=flight.release+flight.dir*t*55
 		if t>20: flight.plane.queue_free()
 	if t<0: return
-	if not flight.has("box"):
-		flight.box=box(game,flight.release,"air")
-		parachute(flight.box)
-	var node: Node3D=flight.box
+	for loadout in flight.loads:
+		descend(game,t,loadout)
+	if t>=35: flight={}
+
+func descend(game,t: float,loadout: Dictionary) -> void:
+	if not loadout.has("box"):
+		loadout.box=box(game,flight.release,"air")
+		parachute(loadout.box)
+	var node: Node3D=loadout.box
 	var progress:=clampf(t/35,0,1)
-	node.position=flight.release.lerp(flight.target,progress)
+	node.position=flight.release.lerp(loadout.target,progress)
 	node.position+=Vector3(sin(t*.58)*1.1,0,sin(t*.38)*.74)*sin(progress*PI)
 	node.rotation.z=.065*sin(t*.84)*sin(progress*PI)
 	if t<35: return
@@ -236,6 +246,5 @@ func tick(game, points: Array) -> void:
 	var items := []
 	for id in pool.slice(0,3):
 		items.append({"id":id,"clip":game.catalog.weapons[id].clip,"full":true})
-	for id in ["medkit","armor","ammo"]: items.append({"id":id,"clip":0})
+	for id in ["medkit","armor","ammo","side_ammo"]: items.append({"id":id,"clip":0})
 	game.crates.append({"node":node,"owner":"空投补给","items":items,"air":true})
-	flight={}
