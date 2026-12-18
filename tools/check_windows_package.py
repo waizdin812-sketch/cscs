@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify the embedded Godot 4.4 PCK in a Windows export, including member hashes."""
+"""Verify the embedded Godot 4.4 or 4.8 PCK in a Windows export, including member hashes."""
 import argparse
 import hashlib
 import struct
@@ -15,9 +15,15 @@ def check(exe: Path) -> None:
         handle.seek(-12-length, 2)
         start = handle.tell()
         signature, version, _, _, _, flags, base = struct.unpack('<4s5IQ', handle.read(32))
-        if (signature,version,flags)!=(b'GDPC',2,2):
+        if signature != b'GDPC' or flags != 2 or version not in (2, 4):
             raise ValueError('Unsupported PCK format')
-        handle.seek(64,1)
+        if version == 4:
+            directory, = struct.unpack('<Q', handle.read(8))
+            if not base <= directory <= length - 4:
+                raise ValueError('Invalid PCK directory offset')
+            handle.seek(start + directory)
+        else:
+            handle.seek(64, 1)
         count, = struct.unpack('<I',handle.read(4))
         entries = []
         for _ in range(count):

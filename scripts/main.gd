@@ -163,6 +163,34 @@ func _bind_key(action: StringName, key: Key) -> void:
 	InputMap.action_add_event(action, event)
 
 
+func _configure_forward_plus(env: Environment) -> void:
+	env.ssao_enabled = true
+	env.ssao_radius = 1.2
+	env.ssao_intensity = 1.45
+	env.ssao_light_affect = 0.25
+	env.ssil_enabled = true
+	env.ssil_radius = 3.0
+	env.ssil_intensity = 0.7
+	env.ssr_enabled = true
+	env.ssr_max_steps = 96
+	env.sdfgi_cascades = 2
+	env.sdfgi_min_cell_size = 0.45
+	env.sdfgi_use_occlusion = true
+	env.sdfgi_energy = 0.55
+	env.sdfgi_enabled = true
+	env.volumetric_fog_enabled = true
+	env.volumetric_fog_density = 0.0016
+	env.volumetric_fog_length = 105.0
+	env.volumetric_fog_gi_inject = 0.35
+	env.glow_enabled = true
+	env.glow_intensity = 0.35
+	env.glow_bloom = 0.04
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 1.06
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.025
+
+
 func _setup_environment() -> void:
 	var viewport := get_viewport()
 	viewport.msaa_3d = Viewport.MSAA_4X
@@ -181,7 +209,7 @@ func _setup_environment() -> void:
 	atmosphere.ground_curve = 0.20
 	atmosphere.sun_angle_max = 0.0
 	var sky := Sky.new()
-	sky.radiance_size = Sky.RADIANCE_SIZE_32
+	sky.radiance_size = Sky.RADIANCE_SIZE_256
 	sky.process_mode = Sky.PROCESS_MODE_REALTIME
 	sky.sky_material = atmosphere
 	environment_data.sky = sky
@@ -189,6 +217,11 @@ func _setup_environment() -> void:
 	environment_data.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment_data.ambient_light_color = Color("#dadfe2")
 	environment_data.ambient_light_energy = 0.37
+	var advanced := RenderingServer.get_current_rendering_method() == "forward_plus"
+	if advanced:
+		viewport.use_taa = true
+		viewport.use_debanding = true
+		_configure_forward_plus(environment_data)
 	environment.environment = environment_data
 	add_child(environment)
 	var sun := DirectionalLight3D.new()
@@ -198,6 +231,8 @@ func _setup_environment() -> void:
 	sun.light_energy = 0.47
 	sun.light_cull_mask = 7
 	sun.shadow_enabled = true
+	if advanced:
+		sun.light_angular_distance = 1.3
 	sun.shadow_bias = 0.047
 	sun.shadow_normal_bias = 0.68
 	sun.directional_shadow_max_distance = 42.0
@@ -209,7 +244,7 @@ func _setup_environment() -> void:
 	var quad := QuadMesh.new()
 	quad.size = Vector2(2.0, 2.0)
 	contact_pass.mesh = quad
-	contact_pass.layers = 0 if RenderingServer.get_current_rendering_method()=="gl_compatibility" else 16
+	contact_pass.layers = 16 if advanced else 0
 	contact_pass.custom_aabb = AABB(Vector3(-1024, -1024, -1024), Vector3(2048, 2048, 2048))
 	contact_pass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var pass_material := ShaderMaterial.new()
@@ -485,6 +520,25 @@ func _setup_player() -> void:
 	weapon_camera.fov = camera.fov
 	weapon_camera.near = camera.near
 	weapon_camera.cull_mask = 4
+	# The weapon viewport shares the world, but needs a transparent background
+	# and must not run the map's fog, GI and screen-space passes a second time.
+	if RenderingServer.get_current_rendering_method() == "forward_plus":
+		# Keep targets sharp at gameplay distances, including when aiming.
+		var lens := CameraAttributesPractical.new()
+		lens.dof_blur_far_enabled = true
+		lens.dof_blur_far_distance = 350.0
+		lens.dof_blur_far_transition = 240.0
+		lens.dof_blur_amount = 0.045
+		camera.attributes = lens
+		third_person_camera.attributes = lens
+		var hands := Environment.new()
+		hands.background_mode = Environment.BG_CLEAR_COLOR
+		hands.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		hands.ambient_light_color = Color("#dadfe2")
+		hands.ambient_light_energy = 0.37
+		hands.tonemap_mode = Environment.TONE_MAPPER_ACES
+		hands.tonemap_exposure = 1.06
+		weapon_camera.environment = hands
 	weapon_camera.add_child(viewmodel_root)
 	var spawn := _first_spawn()
 	player.position = spawn.position

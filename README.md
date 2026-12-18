@@ -43,7 +43,11 @@
 
 ## 构建
 
-从本目录执行。需要 Python、Pillow、Godot 4.4.1 和同版本 Windows x64 导出模板。
+Windows x64 上双击 `编译CSCS.bat`，或在命令行运行 `编译CSCS.bat --no-pause`。需要保留 `tools/build_windows.ps1`，使用 Windows PowerShell 5.1。脚本会导入现有资源、检查雪原城区并导出 `build/windows-x64/CSCS.exe`。运行游戏无需安装编辑器。
+
+脚本优先使用 `GODOT_BIN` 指定的官方 Godot 4.8 stable，其次检查用户缓存和 PATH。缺失时从 Godot 官方 GitHub Releases 下载并校验 SHA-512，解压至 `%LOCALAPPDATA%\CSCS\Godot\4.8.stable`，无需管理员权限。默认模板位置为 `%APPDATA%\Godot\export_templates\4.8.stable`。首次自动安装需下载约 1.4 GB，后续可离线复用。桌面默认使用 Forward+，Windows 使用 Vulkan。移动端保留 Compatibility。
+
+以下命令用于从源素材重新生成资源和手动构建，需要 Python、Pillow、Godot 4.8 stable 和对应的 Windows x64 导出模板。
 
 ```sh
 python tools/build_assets.py
