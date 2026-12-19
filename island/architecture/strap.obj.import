@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://ccik14i2kyyrw"
+path="res://.godot/imported/strap.obj-c37c7fc53966f3df8d4328f7b9a0a145.mesh"
+
+[deps]
+
+files=["res://.godot/imported/strap.obj-c37c7fc53966f3df8d4328f7b9a0a145.mesh"]
+
+source_file="res://island/architecture/strap.obj"
+dest_files=["res://.godot/imported/strap.obj-c37c7fc53966f3df8d4328f7b9a0a145.mesh", "res://.godot/imported/strap.obj-c37c7fc53966f3df8d4328f7b9a0a145.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

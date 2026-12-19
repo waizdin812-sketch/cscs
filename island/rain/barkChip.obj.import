@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://dyv2dc5txw3vu"
+path="res://.godot/imported/barkChip.obj-bc1714dddc2df935449cbd0f65e3dbea.mesh"
+
+[deps]
+
+files=["res://.godot/imported/barkChip.obj-bc1714dddc2df935449cbd0f65e3dbea.mesh"]
+
+source_file="res://island/rain/barkChip.obj"
+dest_files=["res://.godot/imported/barkChip.obj-bc1714dddc2df935449cbd0f65e3dbea.mesh", "res://.godot/imported/barkChip.obj-bc1714dddc2df935449cbd0f65e3dbea.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

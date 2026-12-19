@@ -1,0 +1,46 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://island/scenes/island.gd" id="1"]
+[ext_resource type="Script" path="res://island/render_kit/baseline.gd" id="2"]
+[ext_resource type="Script" path="res://island/scenes/traveller.gd" id="3"]
+
+[sub_resource type="Environment" id="Env"]
+
+[sub_resource type="CapsuleShape3D" id="Human"]
+radius = 0.29
+height = 1.76
+
+[node name="Tidefall" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Woodland" type="WorldEnvironment" parent="."]
+environment = SubResource("Env")
+
+[node name="Sunrise" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.385, -1.84, 0)
+shadow_enabled = true
+
+[node name="Lighting" type="Node" parent="."]
+script = ExtResource("2")
+morning = true
+shadow_distance = 112.0
+
+[node name="Explorer" type="CharacterBody3D" parent="."]
+position = Vector3(-58.59, 36.1, 394.94)
+script = ExtResource("3")
+floor_snap_length = 0.33
+floor_max_angle = 0.94
+
+[node name="Body" type="CollisionShape3D" parent="Explorer"]
+shape = SubResource("Human")
+position = Vector3(0, 0.88, 0)
+
+[node name="Aim" type="Node3D" parent="Explorer"]
+position = Vector3(0, 1.603, 0)
+rotation = Vector3(-0.092, 0.15708, 0)
+
+[node name="Eye" type="Camera3D" parent="Explorer/Aim"]
+current = true
+near = 0.055
+far = 6800.0
+fov = 67.0

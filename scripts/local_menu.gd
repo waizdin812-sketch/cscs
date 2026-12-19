@@ -321,8 +321,22 @@ func lobby() -> void:
 		top.add_child(voice)
 		button(footer,"我的家园 · 仓库",func(): homes.open(self))
 	button(footer, "开始比赛", func(): start_requested.emit(mode, selected_role)).disabled=mode=="survival" and survival_roles.is_empty()
+	if stage >= 36:
+		var island := button(footer, "XXXX · 海岛漫游", _enter_island)
+		island.tooltip_text = "自由探索群岛  ·  Tab 选地点  ·  F 飞行  ·  Esc 返回大厅"
 	button(footer, "退出游戏", func(): get_tree().quit())
 	volume_control()
+
+func _enter_island() -> void:
+	description.text = "正在加载海岛…"
+	if music:
+		music.stop()
+	await get_tree().process_frame
+	if get_tree().change_scene_to_file("res://island/scenes/island.tscn") != OK:
+		description.text = "海岛加载失败，请检查地图资源。"
+		if music:
+			music.play()
+
 
 func _population(current: int, select: Callable, label := "总人数") -> void:
 	var caption := Label.new()

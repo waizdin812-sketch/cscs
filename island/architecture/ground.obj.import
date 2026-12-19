@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://gde5rhulbbnr"
+path="res://.godot/imported/ground.obj-88e48736100acff62283d8f3fac8d2ca.mesh"
+
+[deps]
+
+files=["res://.godot/imported/ground.obj-88e48736100acff62283d8f3fac8d2ca.mesh"]
+
+source_file="res://island/architecture/ground.obj"
+dest_files=["res://.godot/imported/ground.obj-88e48736100acff62283d8f3fac8d2ca.mesh", "res://.godot/imported/ground.obj-88e48736100acff62283d8f3fac8d2ca.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

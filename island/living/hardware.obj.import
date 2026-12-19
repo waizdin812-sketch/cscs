@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://cimwn1sljq5eo"
+path="res://.godot/imported/hardware.obj-01fe86ec7fbc815c7e0fb0b2733db90d.mesh"
+
+[deps]
+
+files=["res://.godot/imported/hardware.obj-01fe86ec7fbc815c7e0fb0b2733db90d.mesh"]
+
+source_file="res://island/living/hardware.obj"
+dest_files=["res://.godot/imported/hardware.obj-01fe86ec7fbc815c7e0fb0b2733db90d.mesh", "res://.godot/imported/hardware.obj-01fe86ec7fbc815c7e0fb0b2733db90d.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

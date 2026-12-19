@@ -1,0 +1,10 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://island/render_kit/profile.gd" id="profile"]
+
+[resource]
+script = ExtResource("profile")
+sky_fill = Color(0.81,0.81,0.81,1)
+fill_energy = 0.58
+direct_energy = 0.78
+elevation = 40.0

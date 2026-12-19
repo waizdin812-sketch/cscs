@@ -1,0 +1,381 @@
+[
+  {
+    "slug": "delivery-van",
+    "name": "High-Roof Delivery Van",
+    "category": "vehicles",
+    "tags": [
+      "vehicle",
+      "van",
+      "delivery",
+      "panel van",
+      "commercial",
+      "traffic"
+    ],
+    "description": "Generic high-roof panel van, 5.95 m long, 2.02 m wide and 2.55 m tall. Plain white with black bumpers, a short sloped bonnet, a sliding side door, twin rear doors and windowless cargo sides. Wheels and steering wheel turn.",
+    "license": "CC0-1.0",
+    "version": 1,
+    "changes": "First release.",
+    "created": "2026-10-27",
+    "updated": "2026-10-27",
+    "units": "meters",
+    "up": "+Y",
+    "forward": "+Z",
+    "dimensions": {
+      "x": 2.455,
+      "y": 2.55,
+      "z": 5.948
+    },
+    "parts": [
+      "wheel_FL",
+      "wheel_FR",
+      "wheel_RL",
+      "wheel_RR",
+      "steering_wheel"
+    ],
+    "animations": [],
+    "wind": false,
+    "preview": "/models/delivery-van/v1/preview.webp",
+    "files": [
+      {
+        "lod": 0,
+        "path": "/models/delivery-van/v1/lod0.glb",
+        "bytes": 607240,
+        "sha256": "1d76ab54664f2762964e80972229297078a1a3756e3d202e6b7cc020af08afab",
+        "triangles": 38486
+      },
+      {
+        "lod": 1,
+        "path": "/models/delivery-van/v1/lod1.glb",
+        "bytes": 196028,
+        "sha256": "5629d3762a3c91f007bcc592ee362e1ec77788714777a59449748aa0e73327b0",
+        "triangles": 12034
+      },
+      {
+        "lod": 2,
+        "path": "/models/delivery-van/v1/lod2.glb",
+        "bytes": 66908,
+        "sha256": "4c6d165e7ed863c8aabba89af2b8e38ac4ec9f0529e4ee0c362161e6bc6c7d79",
+        "triangles": 3253
+      }
+    ]
+  },
+  {
+    "slug": "estate-car",
+    "name": "Family Estate Car",
+    "category": "vehicles",
+    "tags": [
+      "vehicle",
+      "car",
+      "estate",
+      "wagon",
+      "traffic",
+      "family"
+    ],
+    "description": "Generic family estate car, 4.70 m long and 1.85 m wide, in grey-blue metallic paint. A boxy body with a long flat roof, roof rails, a near-vertical tailgate, an upright glasshouse and 17 inch wheels. The wheels turn.",
+    "license": "CC0-1.0",
+    "version": 1,
+    "changes": "First release.",
+    "created": "2026-10-26",
+    "updated": "2026-10-27",
+    "units": "meters",
+    "up": "+Y",
+    "forward": "+Z",
+    "dimensions": {
+      "x": 2.08,
+      "y": 1.5,
+      "z": 4.7
+    },
+    "parts": [
+      "wheel_FL",
+      "wheel_FR",
+      "wheel_RL",
+      "wheel_RR",
+      "steering_wheel"
+    ],
+    "animations": [],
+    "wind": false,
+    "preview": "/models/estate-car/v1/preview.webp",
+    "files": [
+      {
+        "lod": 0,
+        "path": "/models/estate-car/v1/lod0.glb",
+        "bytes": 648916,
+        "sha256": "38be587aa4fdebbabefa0cf290c2ac4bae14bbf08b65940dde8baea1b27d1f9e",
+        "triangles": 44776
+      },
+      {
+        "lod": 1,
+        "path": "/models/estate-car/v1/lod1.glb",
+        "bytes": 213348,
+        "sha256": "d6ed2916ac9b4cbeff9876a5d1f94401a21a9f37f096372ae88b505260fe3fb2",
+        "triangles": 10330
+      },
+      {
+        "lod": 2,
+        "path": "/models/estate-car/v1/lod2.glb",
+        "bytes": 71508,
+        "sha256": "dcbad162328214b8939061e020aaf3dac35b3100724e18e360155450b84514c2",
+        "triangles": 3560
+      }
+    ]
+  },
+  {
+    "slug": "family-minivan",
+    "name": "Family Minivan",
+    "category": "vehicles",
+    "tags": [
+      "vehicle",
+      "car",
+      "minivan",
+      "mpv",
+      "people carrier",
+      "family",
+      "traffic",
+      "seven seater"
+    ],
+    "description": "Seven seat family minivan, 5.1 m long and 1.99 m wide, in pale silver with a clear coat. Sliding rear doors on visible rails, roof rails, layered lamps, a tailgate spoiler and 17 inch alloys. Fabric seats in three rows. Wheels, steering wheel, doors, sliding doors, tailgate and bonnet move.",
+    "license": "CC0-1.0",
+    "version": 1,
+    "changes": "First release.",
+    "created": "2026-11-08",
+    "updated": "2026-11-08",
+    "units": "meters",
+    "up": "+Y",
+    "forward": "+Z",
+    "dimensions": {
+      "x": 2.25,
+      "y": 1.736,
+      "z": 5.149
+    },
+    "parts": [
+      "wheel_FL",
+      "wheel_FR",
+      "wheel_RL",
+      "wheel_RR",
+      "steering_wheel",
+      "door_FL",
+      "door_FR",
+      "sliding_door_L",
+      "sliding_door_R",
+      "tailgate",
+      "bonnet"
+    ],
+    "animations": [],
+    "wind": false,
+    "preview": "/models/family-minivan/v1/preview.webp",
+    "files": [
+      {
+        "lod": 0,
+        "path": "/models/family-minivan/v1/lod0.glb",
+        "bytes": 2829416,
+        "sha256": "8d53e73feee08b1f715190f0d957d2c28d74a9530f3309cd70fcc5eb53466400",
+        "triangles": 173759
+      },
+      {
+        "lod": 1,
+        "path": "/models/family-minivan/v1/lod1.glb",
+        "bytes": 1215700,
+        "sha256": "843395a9f04a567d84936f64fec7f77658ebe99ec49ca2f4c18ddc32dda3e222",
+        "triangles": 71980
+      },
+      {
+        "lod": 2,
+        "path": "/models/family-minivan/v1/lod2.glb",
+        "bytes": 211772,
+        "sha256": "55861898a9d87666a904d6f039c0830b09fd355eddf151b38faa587d3a07df80",
+        "triangles": 10560
+      }
+    ]
+  },
+  {
+    "slug": "family-sedan",
+    "name": "Family Sedan",
+    "category": "vehicles",
+    "tags": [
+      "vehicle",
+      "car",
+      "sedan",
+      "saloon",
+      "family",
+      "traffic",
+      "city",
+      "modern"
+    ],
+    "description": "Generic mid-size four-door family sedan, 4.85 m long and 1.84 m wide, in dark blue-grey metallic paint. A smooth modern body with a sloping roofline, slim lights, 18 inch alloy wheels and a full cabin seen through tinted glass. The doors, bonnet and boot open.",
+    "license": "CC0-1.0",
+    "version": 1,
+    "changes": "First release.",
+    "created": "2026-11-08",
+    "updated": "2026-11-08",
+    "units": "meters",
+    "up": "+Y",
+    "forward": "+Z",
+    "dimensions": {
+      "x": 2.1,
+      "y": 1.445,
+      "z": 4.906
+    },
+    "parts": [
+      "wheel_FL",
+      "wheel_FR",
+      "wheel_RL",
+      "wheel_RR",
+      "steer_FL",
+      "steer_FR",
+      "steering_wheel",
+      "door_FL",
+      "door_FR",
+      "door_RL",
+      "door_RR",
+      "bonnet",
+      "boot"
+    ],
+    "animations": [],
+    "wind": false,
+    "preview": "/models/family-sedan/v1/preview.webp",
+    "files": [
+      {
+        "lod": 0,
+        "path": "/models/family-sedan/v1/lod0.glb",
+        "bytes": 2505080,
+        "sha256": "0f5f333d67d76db1d4d39d3e19a21313206a32b81573691d378fb5698cfb7671",
+        "triangles": 149996
+      },
+      {
+        "lod": 1,
+        "path": "/models/family-sedan/v1/lod1.glb",
+        "bytes": 1006584,
+        "sha256": "888340c9d14c2076639f40a339c4fe10913bd6afa5897538cdb6f6d58c314681",
+        "triangles": 60300
+      },
+      {
+        "lod": 2,
+        "path": "/models/family-sedan/v1/lod2.glb",
+        "bytes": 122748,
+        "sha256": "5bc150a22f9363ab1551c773282bd5da286cad2534304e2b24f12fbbca1e9d38",
+        "triangles": 5632
+      }
+    ]
+  },
+  {
+    "slug": "hatchback",
+    "name": "Five-Door Hatchback",
+    "category": "vehicles",
+    "tags": [
+      "vehicle",
+      "car",
+      "hatchback",
+      "compact",
+      "traffic",
+      "city"
+    ],
+    "description": "Generic five-door hatchback, 4.10 m long and 1.80 m wide, in solid red paint. A compact body with a short hood, a raked tailgate with a roof spoiler and 16 inch wheels. Wheels and the left-hand-drive steering wheel turn.",
+    "license": "CC0-1.0",
+    "version": 1,
+    "changes": "First release.",
+    "created": "2026-10-26",
+    "updated": "2026-10-27",
+    "units": "meters",
+    "up": "+Y",
+    "forward": "+Z",
+    "dimensions": {
+      "x": 2.03,
+      "y": 1.465,
+      "z": 4.099
+    },
+    "parts": [
+      "wheel_FL",
+      "wheel_FR",
+      "wheel_RL",
+      "wheel_RR",
+      "steering_wheel"
+    ],
+    "animations": [],
+    "wind": false,
+    "preview": "/models/hatchback/v1/preview.webp",
+    "files": [
+      {
+        "lod": 0,
+        "path": "/models/hatchback/v1/lod0.glb",
+        "bytes": 696792,
+        "sha256": "cda4c23764d292b6feb2e33e386da1cfdff3e2dee831eebb071d7b5c9f1f4009",
+        "triangles": 46170
+      },
+      {
+        "lod": 1,
+        "path": "/models/hatchback/v1/lod1.glb",
+        "bytes": 217424,
+        "sha256": "51816627382232b5d7f0582e2aaff6c5f63c482bd6c859e05022fa129ebdfce0",
+        "triangles": 10512
+      },
+      {
+        "lod": 2,
+        "path": "/models/hatchback/v1/lod2.glb",
+        "bytes": 77432,
+        "sha256": "a313acc6600f7b0085875695ee477c39bbf8fa78c9c2d5127759a5ffc3252600",
+        "triangles": 4086
+      }
+    ]
+  },
+  {
+    "slug": "pickup-truck",
+    "name": "Crew-Cab Pickup",
+    "category": "vehicles",
+    "tags": [
+      "vehicle",
+      "pickup",
+      "truck",
+      "crew-cab",
+      "traffic",
+      "utility"
+    ],
+    "description": "Generic mid-size four-door pickup truck, 5.30 m long and 1.90 m wide, in plain white. A tall flat bonnet, crew cab, open load bed, step bumper, black fender flares and 17 inch all-terrain tires. Wheels, steering wheel and tailgate move.",
+    "license": "CC0-1.0",
+    "version": 1,
+    "changes": "First release.",
+    "created": "2026-10-27",
+    "updated": "2026-10-27",
+    "units": "meters",
+    "up": "+Y",
+    "forward": "+Z",
+    "dimensions": {
+      "x": 2.21,
+      "y": 1.82,
+      "z": 5.3
+    },
+    "parts": [
+      "wheel_FL",
+      "wheel_FR",
+      "wheel_RL",
+      "wheel_RR",
+      "tailgate",
+      "steering_wheel"
+    ],
+    "animations": [],
+    "wind": false,
+    "preview": "/models/pickup-truck/v1/preview.webp",
+    "files": [
+      {
+        "lod": 0,
+        "path": "/models/pickup-truck/v1/lod0.glb",
+        "bytes": 934072,
+        "sha256": "aad5d59ed3c8dc914a42957f7b40d031b04d69cf33921e41c7f24b6381024d89",
+        "triangles": 43964
+      },
+      {
+        "lod": 1,
+        "path": "/models/pickup-truck/v1/lod1.glb",
+        "bytes": 335284,
+        "sha256": "d3d4a6692263e82a3a05beb10bde995849a488d8e14502a033567c493d912fb5",
+        "triangles": 11702
+      },
+      {
+        "lod": 2,
+        "path": "/models/pickup-truck/v1/lod2.glb",
+        "bytes": 110628,
+        "sha256": "e7d540525cd730d5f92bd01298277823ae4e67a54cdaf2dffe7597649dc05fe0",
+        "triangles": 3903
+      }
+    ]
+  }
+]

@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://brx6sg1n7kak"
+path="res://.godot/imported/twig2.obj-b36723ec71ed7e4aac5a4241d2ebabff.mesh"
+
+[deps]
+
+files=["res://.godot/imported/twig2.obj-b36723ec71ed7e4aac5a4241d2ebabff.mesh"]
+
+source_file="res://island/rain/twig2.obj"
+dest_files=["res://.godot/imported/twig2.obj-b36723ec71ed7e4aac5a4241d2ebabff.mesh", "res://.godot/imported/twig2.obj-b36723ec71ed7e4aac5a4241d2ebabff.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false
