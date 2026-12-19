@@ -798,7 +798,7 @@ func _equip_current_weapon(draw_animation: String, shown_weapon := "") -> void:
 	if model_scene == null:
 		push_error("无法载入第一人称模型: " + model_path)
 		return
-	viewmodel = model_scene.instantiate()
+	viewmodel = preload("res://scripts/studio_pose.gd").instantiate_model(model_scene)
 	viewmodel.name = "CurrentWeapon"
 	viewmodel_root.add_child(viewmodel)
 	for geometry: GeometryInstance3D in viewmodel.find_children("*", "GeometryInstance3D", true, false):
@@ -878,7 +878,7 @@ func _load_role_character() -> void:
 	if character_scene == null:
 		push_error("无法载入角色模型: " + character_path)
 		return
-	role_character = character_scene.instantiate()
+	role_character = preload("res://scripts/studio_pose.gd").instantiate_model(character_scene)
 	role_character.name = "RoleCharacter"
 	player.add_child(role_character)
 	preload("res://scripts/lciay_lod.gd").attach(role_character,character_path)

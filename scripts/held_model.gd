@@ -31,7 +31,7 @@ func equip(character: Node3D, path: String) -> void:
 	if scene == null:
 		return
 	owner_skeleton = owner_skeletons[0] as Skeleton3D
-	instance = scene.instantiate() as Node3D
+	instance = preload("res://scripts/studio_pose.gd").instantiate_model(scene)
 	add_child(instance)
 	for mesh: GeometryInstance3D in instance.find_children("*", "GeometryInstance3D", true, false):
 		if not source_meshes.is_empty():

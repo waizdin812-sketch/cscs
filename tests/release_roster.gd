@@ -29,6 +29,8 @@ func _check() -> void:
 		game.menu.select_role(id)
 		game.menu.team_size = 5
 		game.menu.start_requested.emit("objective", id)
+		while game.phase == "loading":
+			await process_frame
 		var mesh := game.role_character.find_child(asset + "Body", true, false) as MeshInstance3D
 		if mesh == null or mesh.skin == null or game.role_character.scene_file_path != expected or game.state_by_body.size() != 10:
 			push_error("Player failed to load " + id)

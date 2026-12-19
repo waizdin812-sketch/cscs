@@ -323,7 +323,7 @@ func lobby() -> void:
 	button(footer, "开始比赛", func(): start_requested.emit(mode, selected_role)).disabled=mode=="survival" and survival_roles.is_empty()
 	if stage >= 36:
 		var island := button(footer, "XXXX · 海岛漫游", _enter_island)
-		island.tooltip_text = "自由探索群岛  ·  Tab 选地点  ·  F 飞行  ·  Esc 返回大厅"
+		island.tooltip_text = "自由探索群岛  ·  Tab 选地点  ·  F 开关门 / 飞行  ·  Esc 返回大厅"
 	button(footer, "退出游戏", func(): get_tree().quit())
 	volume_control()
 
@@ -425,7 +425,7 @@ func populate_preview(pivot: Node3D,entry: Dictionary,path: String) -> void:
 	var scene := load(path) as PackedScene
 	if scene == null:
 		return
-	var model := scene.instantiate() as Node3D
+	var model := preload("res://scripts/studio_pose.gd").instantiate_model(scene)
 	model.rotation.y = -PI * 0.5
 	model.position.y = 36.0 * 0.0254
 	pivot.add_child(model)

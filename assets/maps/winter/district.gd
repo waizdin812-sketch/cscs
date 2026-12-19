@@ -408,7 +408,7 @@ func _walker(point: Vector3, axis: Vector3) -> void:
 	if point.distance_to(landmarks["游泳馆"])<2.0:
 		residents = ["MHXX","PillarWoman"]
 	var id: String = residents[walkers.size()%residents.size()]
-	var model: Node3D = load("res://assets/maps/winter/npc/"+id+".scn").instantiate()
+	var model: Node3D = preload("res://scripts/studio_pose.gd").instantiate_model(load("res://assets/maps/winter/npc/"+id+".scn"))
 	actor.add_child(model)
 	var animation := model.find_children("*","AnimationPlayer",true,false)[0] as AnimationPlayer
 	animation.play("stroll")

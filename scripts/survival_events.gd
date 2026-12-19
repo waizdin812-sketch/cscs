@@ -305,7 +305,7 @@ func start(game,kind: String,p: Vector3) -> void:
 				terminal.reparent(actor)
 				line="power"
 			else:
-				var model: Node3D=load("res://assets/maps/winter/npc/Male_Adult_01.scn").instantiate()
+				var model: Node3D = preload("res://scripts/studio_pose.gd").instantiate_model(load("res://assets/maps/winter/npc/Male_Adult_01.scn"))
 				actor.add_child(model)
 				var animator: AnimationPlayer=model.find_children("*","AnimationPlayer",true,false)[0]
 				animator.play("stroll")

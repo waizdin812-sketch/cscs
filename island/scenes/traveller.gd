@@ -18,6 +18,7 @@ var ray=SphereShape3D.new()
 var locked=false
 var atlas=false
 var bookmark=[]
+var hint=Label.new()
 func toggle_map():
     atlas=not atlas
     if atlas:
@@ -39,6 +40,14 @@ func toggle_map():
 func _ready():
     Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
     ray.radius=.155
+    var overlay=CanvasLayer.new()
+    add_child(overlay)
+    overlay.add_child(hint)
+    hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+    hint.grow_horizontal=Control.GROW_DIRECTION_BOTH
+    hint.position.y-=90
+    hint.add_theme_constant_override("outline_size",6)
+    hint.mouse_filter=Control.MOUSE_FILTER_IGNORE
     var path="res://island/actor/Walker.glb"
     if ResourceLoader.exists(path):
         model=load(path).instantiate()
@@ -94,6 +103,7 @@ func _unhandled_input(ev):
             KEY_M:toggle_map()
             KEY_V:third=not third
             KEY_F:
+                if not atlas and island.interiors.interact(self):return
                 if atlas:toggle_map()
                 flying=not flying
                 velocity=Vector3.ZERO
@@ -121,7 +131,12 @@ func update_view():
     if model:model.visible=back>.52
 
 func _physics_process(dt):
+    hint.hide()
     if locked or atlas:return
+    var door=island.interiors.nearest(self)
+    if door:
+        hint.text="F  关门" if island.interiors.opened.has(door.get_meta("key")) else "F  开门"
+        hint.show()
     var axis=Vector3.ZERO
     if Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
         axis.x=float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A))

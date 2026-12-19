@@ -55,7 +55,7 @@ func build(game):
     places.add_theme_constant_override("v_separation",7)
     stack.add_child(places)
     var help=Label.new()
-    help.text="回车或双击前往    /    Tab 关闭    /    关闭后 Esc 返回大厅\nV 视角    F 飞行    E / Q 升降    M 全岛    Shift 加速    空格 跳跃"
+    help.text="回车或双击前往    /    Tab 关闭    /    关闭后 Esc 返回大厅\nV 视角    F 开关门 / 飞行    E / Q 升降    M 全岛    Shift 加速    空格 跳跃"
     help.modulate=Color(.72,.85,.86)
     stack.add_child(help)
     places.item_activated.connect(visit)

@@ -16,7 +16,7 @@ func setup(room,role) -> void:
 		var rigs=room.avatar.find_children("*","Skeleton3D",true,false)
 		if rigs: rig=rigs[0]
 	var path: String=room.menu.catalog.weapons.knife.view[str(int(role.hand))]
-	hands=load(path).instantiate()
+	hands = preload("res://scripts/studio_pose.gd").instantiate_model(load(path))
 	room.cam.add_child(hands)
 	hands.basis=Basis(Vector3.FORWARD,Vector3.UP,Vector3.RIGHT)
 	var mask:=ShaderMaterial.new()

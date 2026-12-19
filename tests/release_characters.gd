@@ -12,6 +12,16 @@ func check(condition: bool, message: String) -> void:
 		failed = true
 		push_error(message)
 
+# AnimationPlayer can advance even when the visible mesh stays in bind pose.
+func check_rig(model: Node, label: String) -> void:
+	var skinned := 0
+	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		if mesh.skin == null:
+			continue
+		skinned += 1
+		check(mesh.get_node_or_null(mesh.skeleton) is Skeleton3D, label + " unbound mesh " + str(mesh.get_path()))
+	check(skinned > 0, label + " missing skinned geometry")
+
 func _initialize() -> void:
 	call_deferred("run")
 
@@ -29,7 +39,10 @@ func run() -> void:
 		game.menu.team_size = 5
 		game.menu.select_team("CT")
 		game.menu.select_role(role)
+		check_rig(game.menu.model_pivot, role + " preview")
 		game.menu.start_requested.emit("objective", game.menu.selected_role)
+		while game.phase == "loading":
+			await process_frame
 		var model: String = "res://assets/catalog/characters/%s/%s_v3.scn" % [role, role]
 		check(game.state_by_body.size() == 10 and game.local.role_id == role, role + " did not enter match")
 		check(game.role_character.scene_file_path == model, "Unexpected player model for " + role)
@@ -38,6 +51,8 @@ func run() -> void:
 			push_error("Missing skinned body for " + role)
 			quit(1)
 			return
+		check_rig(game.role_character, role + " player")
+		check_rig(game.viewmodel, role + " first person")
 		var lod = mesh.get_node(ROLES[role][1])
 		for tier in 3:
 			lod.update_distance([2.0, 9.0, 17.0][tier])
@@ -51,6 +66,7 @@ func run() -> void:
 			if actor != game.player and game.state_by_body[actor].team == game.local.team:
 				game.state_by_body[actor].role_id = role
 				game._bot_visual(actor)
+				check_rig(actor.model, role + " bot")
 				check(actor.model.scene_file_path == model, "Unexpected Bot model for " + role)
 				break
 		if role == "lciay":

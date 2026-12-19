@@ -92,7 +92,7 @@ func set_visuals(role_path: String, held_path: String) -> void:
 		if not role_path.is_empty():
 			var scene := load(role_path) as PackedScene
 			if scene:
-				model = scene.instantiate()
+				model = preload("res://scripts/studio_pose.gd").instantiate_model(scene)
 				add_child(model)
 				preload("res://scripts/lciay_lod.gd").attach(model,role_path)
 				model.rotation.y = PI * 0.5

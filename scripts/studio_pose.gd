@@ -3,6 +3,16 @@ extends RefCounted
 const FALLS = preload("res://assets/effects/falls.res")
 const NORMAL := ["death1","death2","death3","left","right","back","forward","gutshot"]
 
+# Older scenes omitted the then-default ".." skeleton path. On 4.8 this
+# loads as an empty path, leaving the mesh in bind pose even as bones move.
+static func instantiate_model(scene: PackedScene) -> Node3D:
+	var model := scene.instantiate() as Node3D
+	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		if mesh.skin != null and mesh.skeleton.is_empty() and mesh.get_parent() is Skeleton3D:
+			mesh.skeleton = ^".."
+	return model
+
+
 # Keep the actor's own leg cycle and replace only the upper body.
 static func stride(player: AnimationPlayer, gait: String, aim: String) -> String:
 	if not player or not player.has_animation(gait) or not player.has_animation(aim): return gait

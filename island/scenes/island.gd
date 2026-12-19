@@ -15,6 +15,7 @@ var tracks:Image
 var canopy:Image
 var library=Palette.new()
 var forest=preload("res://island/scenes/forest.gd").new()
+var interiors=preload("res://island/scenes/interiors.gd").new()
 var native=preload("res://island/scenes/details.gd").new()
 var terrain_mat=ShaderMaterial.new()
 var meshes={}
@@ -54,6 +55,7 @@ func _ready():
     bytes=FileAccess.get_file_as_bytes("res://island/world/land.bin")
     bytes.append_array(FileAccess.get_file_as_bytes("res://island/world/craft.bin"))
     forest.index(db.sites)
+    interiors.index(db.sites)
     native.index(db.sites)
     heights=unpack(db.height).to_float32_array()
     library.terrain_y=ImageTexture.create_from_image(image("height",2049,Image.FORMAT_RF))
@@ -336,13 +338,20 @@ func scenery(r,distant=false):
         var id=int(list[i])
         var kind=str(db.materials[int(list[i+1])])
         var num=int(list[i+2])
+        # Replaced by walkable slabs with stair openings and door partitions.
+        if kind=="ceiling" or (r[0]==3 and (kind=="partition" or id==217)):
+            offset+=64*num
+            continue
         if kind.begins_with("pine"):
             forest.pines(group,int(kind.right(1)),b.slice(offset,offset+64*num).to_float32_array(),num,distant)
             offset+=64*num
             continue
         if kind.begins_with("@"):
             var records=b.slice(offset,offset+64*num).to_float32_array()
-            for ii in num:native.prop(group,kind,records.slice(ii*16,ii*16+16))
+            for ii in num:
+                var record=records.slice(ii*16,ii*16+16)
+                if not interiors.reserved(Vector3(record[3],record[7],record[11])):
+                    native.prop(group,kind,record)
             offset+=64*num
             continue
         if not meshes.has(id):meshes[id]=geometry(db.meshes[id])
@@ -353,6 +362,11 @@ func scenery(r,distant=false):
         mm.instance_count=num
         mm.buffer=b.slice(offset,offset+64*num).to_float32_array()
         offset+=64*num
+        if r[0]==2 and id not in [6,7]:
+            for j in num:
+                var tr=mm.get_instance_transform(j)
+                if interiors.reserved(tr.origin):
+                    mm.set_instance_transform(j,Transform3D(tr.basis.scaled(Vector3.ZERO),tr.origin))
         var mi=MultiMeshInstance3D.new()
         if kind=="automotive":
             if db.fleet.has(str(id)):
@@ -415,6 +429,7 @@ func collision(r):
         var pos=Vector3(data[i],data[i+1],data[i+2])
         var size=Vector3(data[i+3],data[i+4],data[i+5])
         if size.min_axis_index()>=0 and (size.x<=0 or size.y<=0 or size.z<=0):continue
+        if size.y<2. and maxf(size.x,size.z)<3. and interiors.reserved(pos):continue
         var b=BoxShape3D.new()
         var pitch=atan2(data[i+8],size.z)
         size.z=sqrt(size.z*size.z+data[i+8]*data[i+8])
@@ -471,6 +486,7 @@ func place_lodge():
     cabin.get_node("Sunrise").visible=false
     cabin.get_node("Lighting").morning=$Lighting.morning
     add_child(cabin)
+    interiors.lodge(cabin)
     cabin.get_node("Woodland").environment=null
     cabin.get_node("Lighting").set_process_unhandled_key_input(false)
     eye.current=true
@@ -612,6 +628,7 @@ func schedule(p:Vector3,now=false):
 
     forest.update(self,p)
     var nearby=forest.plots.get(Vector2i(floori(p.x/16.),floori(p.z/16.)),[])
+    interiors.update(self,p,nearby)
     library.receive(p,nearby)
     window_fill(p,nearby)
     native.lettering(self,p)

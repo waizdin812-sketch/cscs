@@ -116,7 +116,7 @@ func convoy(game,events) -> bool:
 	vehicles=[truck,goods,seat]
 	if events.current in ["流动黑市","居民撤离"]:
 		for i in (1 if events.current=="流动黑市" else 3):
-			var npc: Node3D=load("res://assets/maps/winter/npc/Male_Adult_01.scn").instantiate()
+			var npc: Node3D = preload("res://scripts/studio_pose.gd").instantiate_model(load("res://assets/maps/winter/npc/Male_Adult_01.scn"))
 			goods.add_child(npc)
 			npc.position=Vector3(0,.78,0)
 			npc.rotation.y=PI*.5
@@ -314,7 +314,7 @@ func tick(game,events) -> void:
 				var p: Vector3=landing+Vector3(side*3.8,0,4.8)
 				var hit: Dictionary=game.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p+Vector3.UP*2,p-Vector3.UP*2,1))
 				if hit.is_empty(): continue
-				var person: Node3D=load("res://assets/maps/winter/npc/Male_Adult_01.scn").instantiate()
+				var person: Node3D = preload("res://scripts/studio_pose.gd").instantiate_model(load("res://assets/maps/winter/npc/Male_Adult_01.scn"))
 				plane.add_child(person)
 				person.global_position=hit.position
 				person.rotation.y=side*.85

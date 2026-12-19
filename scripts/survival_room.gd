@@ -88,7 +88,7 @@ func setup(ui,store,id: String,visiting:=false) -> void:
 	world.add_child(follow)
 	cam.current=true
 	var role: Dictionary=menu.catalog.roles[menu.selected_role]
-	avatar=load(role.model).instantiate()
+	avatar = preload("res://scripts/studio_pose.gd").instantiate_model(load(role.model))
 	world.add_child(avatar)
 	avatar.hide()
 	var selected: Dictionary=homes.loadout(menu.catalog)
@@ -162,7 +162,7 @@ func refresh_people() -> void:
 	var seats:=[Vector3(0,.914,-1.8),Vector3(1.4,.914,-2.52),Vector3(-1.65,.914,-2.8),Vector3(3.62,.914,-1.4)]
 	for person in guests.slice(0,seats.size()):
 		var role: Dictionary=menu.catalog.roles[person]
-		var model: Node3D=load(role.model).instantiate()
+		var model: Node3D = preload("res://scripts/studio_pose.gd").instantiate_model(load(role.model))
 		world.add_child(model)
 		model.position=seats[residents.size()]
 		if model.position.distance_to(cam.position)<.83: model.position=Vector3(-.4,.914,1.7)

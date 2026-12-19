@@ -105,7 +105,7 @@ func accept(game) -> void:
 		game.add_child(passenger)
 		passenger.position=target
 		var role: Dictionary=game.catalog.roles.get(distress,{})
-		var model: Node3D=load(role.get("model","res://assets/maps/winter/npc/Male_Adult_01.scn")).instantiate()
+		var model: Node3D = preload("res://scripts/studio_pose.gd").instantiate_model(load(role.get("model","res://assets/maps/winter/npc/Male_Adult_01.scn")))
 		passenger.add_child(model)
 		if distress!="": model.position.y=.914
 		var players:=model.find_children("*","AnimationPlayer",true,false)
