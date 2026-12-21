@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://cfp7embex87"
+
+[deps]
+
+files=["res://第六阶段角色总表.阵营.translation", "res://第六阶段角色总表.重建显示名.translation", "res://第六阶段角色总表.原配置名.translation", "res://第六阶段角色总表.原菜单按钮名.translation", "res://第六阶段角色总表.原菜单指令.translation", "res://第六阶段角色总表.手部组.translation", "res://第六阶段角色总表.玩家与 AI 模型.translation", "res://第六阶段角色总表.菜单图.translation"]
+
+source_file="res://第六阶段角色总表.csv"
+dest_files=["res://第六阶段角色总表.阵营.translation", "res://第六阶段角色总表.重建显示名.translation", "res://第六阶段角色总表.原配置名.translation", "res://第六阶段角色总表.原菜单按钮名.translation", "res://第六阶段角色总表.原菜单指令.translation", "res://第六阶段角色总表.手部组.translation", "res://第六阶段角色总表.玩家与 AI 模型.translation", "res://第六阶段角色总表.菜单图.translation"]
+
+[params]
+
+compress=true
+delimiter=0
