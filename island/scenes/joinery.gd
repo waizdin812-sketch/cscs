@@ -14,6 +14,7 @@ const BRASS="brass"
 const IRON="iron"
 const GLASS="glass"
 const CARPET="dirty_carpet"
+const LINEN="rough_linen"
 const STONE="concrete_wall_007"
 const BRICK="brick_wall_04"
 const LIGHT="light"
@@ -79,7 +80,7 @@ func material(kind):
             m.roughness_texture=load(path+"rough_2k.jpg")
             m.uv1_triplanar=true
             m.uv1_world_triplanar=true
-            m.uv1_scale=Vector3.ONE*(.38 if kind in [FLOOR,BRICK,STONE] else .72)
+            m.uv1_scale=Vector3.ONE*(.38 if kind in [FLOOR,STONE] else (.31 if kind==PLASTER else .72))
             m.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
     materials[kind]=m
     return m

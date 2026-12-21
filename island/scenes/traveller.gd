@@ -19,6 +19,62 @@ var locked=false
 var atlas=false
 var bookmark=[]
 var hint=Label.new()
+var lift_id=0
+var selected_floor=0
+
+func select_stop(stop):
+    if stop.get_instance_id()!=lift_id:
+        lift_id=stop.get_instance_id()
+        selected_floor=stop.get_meta("level")
+
+func ride(stop):
+    var current=stop.get_meta("level")
+    if stop.has_node("Deck"):
+        var deck=stop.get_node("Deck")
+        var p=stop.to_local(global_position)
+        var aboard=absf(p.z)<.48 and absf(p.y-deck.position.y)<.26
+        var target=.8 if deck.position.y<.4 else 0.
+        if not aboard and (absf(p.z)<.96 or absf(p.y-target)>.25):return
+        locked=true
+        flying=false
+        velocity=Vector3.ZERO
+        var t=create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
+        t.tween_property(deck,"position:y",target,1.15)
+        if aboard:t.tween_property(self,"global_position",stop.global_position+Vector3.UP*(target+.025),1.15)
+        await t.finished
+        locked=false
+        return
+    var dest=island.interiors.destination(stop,selected_floor)
+    if dest==null or selected_floor==current:return
+    locked=true
+    flying=false
+    velocity=Vector3.ZERO
+    eye.position=Vector3.ZERO
+    if model:model.hide()
+    var close=create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
+    close.tween_property(self,"global_position",stop.global_position+Vector3.UP*.035,.28)
+    close.tween_property(stop.get_node("Left"),"position:x",-.301,.42)
+    close.tween_property(stop.get_node("Right"),"position:x",.301,.42)
+    await close.finished
+    var step=1 if selected_floor>current else -1
+    for floor_number in range(current,selected_floor,step):
+        hint.text="电梯   %02d  →  %02d"%[floor_number+1,selected_floor+1]
+        hint.show()
+        await get_tree().create_timer(.16).timeout
+    stop.get_node("Left").position.x=-.903
+    stop.get_node("Right").position.x=.903
+    global_position=dest
+    lift_id=0
+    island.schedule(aim.global_position,true)
+    var arrival=island.interiors.at_lift(self)
+    if arrival:
+        select_stop(arrival)
+        var opening=create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
+        opening.tween_property(arrival.get_node("Left"),"position:x",-.903,.42).from(-.301)
+        opening.tween_property(arrival.get_node("Right"),"position:x",.903,.42).from(.301)
+        await opening.finished
+    locked=false
+    update_view()
 func toggle_map():
     atlas=not atlas
     if atlas:
@@ -95,6 +151,19 @@ func arrive(a):
 
 func _unhandled_input(ev):
     if locked:return
+    if not atlas and ev is InputEventKey and ev.pressed and ev.keycode in [KEY_UP,KEY_DOWN,KEY_HOME,KEY_END,KEY_F]:
+        var stop=island.interiors.at_lift(self)
+        if stop:
+            select_stop(stop)
+            var top=stop.get_meta("count")-1
+            match ev.keycode:
+                KEY_UP:selected_floor=mini(selected_floor+1,top)
+                KEY_DOWN:selected_floor=maxi(selected_floor-1,0)
+                KEY_HOME:selected_floor=0
+                KEY_END:selected_floor=top
+                KEY_F:
+                    if not ev.echo:ride(stop)
+            return
     if ev is InputEventKey and ev.pressed and not ev.echo:
         match ev.keycode:
             KEY_ESCAPE:
@@ -131,12 +200,20 @@ func update_view():
     if model:model.visible=back>.52
 
 func _physics_process(dt):
+    if locked:return
     hint.hide()
-    if locked or atlas:return
+    if atlas:return
+    var stop=island.interiors.at_lift(self)
     var door=island.interiors.nearest(self)
-    if door:
-        hint.text="F  关门" if island.interiors.opened.has(door.get_meta("key")) else "F  开门"
+    if stop:
+        select_stop(stop)
+        hint.text="F  呼叫 / 升降平台" if stop.has_node("Deck") else "电梯  %02d → %02d   ↑↓ 选层   Home / End 首层 / 顶层   F 确认"%[stop.get_meta("level")+1,selected_floor+1]
         hint.show()
+    else:
+        lift_id=0
+        if door:
+            hint.text="F  关门" if island.interiors.opened.has(door.get_meta("key")) else "F  开门"
+            hint.show()
     var axis=Vector3.ZERO
     if Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
         axis.x=float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A))

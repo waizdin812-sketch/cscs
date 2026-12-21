@@ -93,6 +93,44 @@ func populate(parent):
         var span=room[3]
         var flip=room[5]
         match room[4]:
+            "salon":
+                prop("sofa_02",3.05,0,-PI*.5,.93,0.,Vector2(1.78,.76))
+                prop("potted_plant_02",3.06,-1.4*flip,0.,1.48)
+                continue
+            "green":
+                prop("potted_plant_02",0,0,0.,1.64)
+                prop("potted_plant_04",.54,.07,0.,1.36)
+                continue
+            "crockery":
+                prop("tea_set_01",1.8,.975,PI*.5,.72,1.056)
+                prop("potted_plant_02",1.25,-1.76,0.,1.24)
+                continue
+            "mantel":
+                picture("porch",0,1.971,0,0.,1.74)
+                prop("potted_plant_04",.65,.08,0.,.82,1.33)
+                prop("book_encyclopedia_set_01",-.61,.077,0.,.66,1.33)
+                continue
+            "hearth_chair":
+                prop("dining_chair_02",2.94,-.89,-PI*.59)
+                prop("side_table_01",3.03,.18)
+                prop("book_encyclopedia_set_01",3.02,.18,PI*.06,.78,.56)
+                warm_light(Vector3(1.34,1.72,.16),3.46)
+                continue
+            "desk","bar","ticket":
+                prop("potted_plant_04",1.8,-.64,0.,.86,1.056)
+                prop("book_encyclopedia_set_01",1.77,-.12,0.,.68,1.056)
+                if room[4]=="bar":
+                    for z in [-.86,0.,.86]:
+                        prop("wooden_stool_01",2.63,z,0.,1.,0.,Vector2(.42,.42))
+                else:
+                    prop("dining_chair_02",1.02,.2,-PI*.5,.9)
+                    prop("potted_plant_02",2.08,1.56)
+            "exhibit","shelf":
+                prop("potted_plant_02",.57,1.32*flip,0.,1.12)
+            "archive":
+                prop("dining_chair_02",1.52,-.54*flip,PI*.41)
+                prop("side_table_01",1.6,.33*flip)
+                prop("book_encyclopedia_set_01",1.6,.33*flip,0.,.8,.55)
             "sleep":bedroom(depth,span,flip)
             "work","eat":dining(span,room[4]=="work")
             "lounge":lounge(depth,span,flip)
@@ -114,5 +152,9 @@ func populate(parent):
             if depth>3.6 and room[6]:
                 picture("portrait" if flip>0 else "porch",depth*.47,1.56,-span*.5+.072,0.,1.54)
             warm_light(Vector3(depth*.46,minf(2.23,parent.get_meta("height")-.84),0),3.32)
+            if room[4]=="bar":continue
+            var light_at=origin+axes.x*(depth*.46)
+            if parent.has_meta("court") and parent.get_meta("court").has_point(Vector2(light_at.x,light_at.z)):
+                continue
             var scale_factor=minf(1.,(parent.get_meta("height")-2.1)/1.15)
             prop("modern_ceiling_lamp_01",depth*.46,0,0.,scale_factor,parent.get_meta("height")-.14-1.17*scale_factor)

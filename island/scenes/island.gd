@@ -328,6 +328,24 @@ func geometry(r,land=false,bed=false):
     mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
     return mesh
 
+func hotel_skirt():
+    # The curved tower's zinc skirt includes a triangle fan across its base.
+    # Remove only the bottom fan. Keep the parapet, window posts and top rim.
+    if meshes.has("skirt"):return meshes["skirt"]
+    var arrays=meshes[483].surface_get_arrays(0)
+    var points=arrays[Mesh.ARRAY_VERTEX]
+    var indices=arrays[Mesh.ARRAY_INDEX]
+    var kept=PackedInt32Array()
+    for i in range(0,indices.size(),3):
+        var tri=indices.slice(i,i+3)
+        if points[tri[0]].y==0. and points[tri[1]].y==0. and points[tri[2]].y==0.:continue
+        kept.append_array(tri)
+    arrays[Mesh.ARRAY_INDEX]=kept
+    var skirt=ArrayMesh.new()
+    skirt.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+    meshes["skirt"]=skirt
+    return skirt
+
 func scenery(r,distant=false):
     var group=Node3D.new()
     group.set_meta("lighting",$Lighting)
@@ -360,7 +378,34 @@ func scenery(r,distant=false):
         mm.use_colors=true
         mm.mesh=meshes[id]
         mm.instance_count=num
-        mm.buffer=b.slice(offset,offset+64*num).to_float32_array()
+        var transforms=b.slice(offset,offset+64*num).to_float32_array()
+        if id==483 and kind=="zinc":
+            var hotel=db.sites[1806]
+            var base=Vector3(hotel[0],hotel[1]+hotel[7],hotel[2])
+            for j in num:
+                var k=j*16
+                var at=Vector3(transforms[k+3],transforms[k+7],transforms[k+11])
+                if at.distance_to(base)>.035:continue
+                var shell=MeshInstance3D.new()
+                shell.mesh=hotel_skirt()
+                shell.material_override=library.surface(kind)
+                shell.transform=Transform3D(Basis(Vector3(transforms[k],0,0),Vector3(0,transforms[k+5],0),Vector3(0,0,transforms[k+10])),at)
+                group.add_child(shell)
+                for component in [0,1,2,4,5,6,8,9,10]:
+                    transforms[k+component]=0.
+        # A legacy podium roof sits across the opening at the first suspended slab.
+        # Match only that elevation and centre, never the skyline roof or nearby lots.
+        if id==185 and kind=="roof":
+            for j in num:
+                var k=j*16
+                var origin=Vector3(transforms[k+3],transforms[k+7],transforms[k+11])
+                for site in [1693,1807,1810]:
+                    var h=db.sites[site-1]
+                    if origin.distance_to(Vector3(h[0],h[1]+h[7],h[2]))<.035 and interiors.atrium(h).has_area():
+                        for component in [0,1,2,4,5,6,8,9,10]:
+                            transforms[k+component]=0.
+                        break
+        mm.buffer=transforms
         offset+=64*num
         if r[0]==2 and id not in [6,7]:
             for j in num:
