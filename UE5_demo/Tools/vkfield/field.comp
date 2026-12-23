@@ -1,0 +1,160 @@
+#version 450
+layout(local_size_x=64) in;
+layout(binding=0) uniform sampler2DArray atlas;
+layout(std430,binding=1) readonly buffer Verts {float v[];};
+layout(std430,binding=2) readonly buffer Inst {vec4 instance[];};
+layout(std430,binding=3) buffer Shadow {uint shadow[];};
+layout(std430,binding=4) buffer Depth {uint depth[];};
+layout(std430,binding=5) buffer Ids {uint ids[];};
+layout(std430,binding=6) buffer Frame {uint frame[];};
+layout(push_constant) uniform Camera {vec4 eye;vec4 forward;vec4 sun;uvec4 draw;} cam;
+#ifndef SCALE
+#define SCALE 1
+#endif
+const int SH=4096,W=1920*SCALE,H=1080*SCALE;
+vec3 L=normalize(cam.sun.xyz);
+vec3 S=normalize(cross(vec3(0,0,1),L));
+vec3 f=normalize(cam.forward.xyz),r=normalize(cross(vec3(0,0,1),f)),u=cross(f,r);
+vec3 light(vec3 p){
+ p-=vec3(23,0,4);
+ return vec3(.5+dot(p,S)/92.,.5+dot(p,cross(S,L))/92.,.5-dot(p,L)/240.);
+}
+bool sun=cam.sun.w==0.;
+vec3 proj(vec3 p){
+ if(sun){vec3 q=light(p);return vec3(q.xy*SH,q.z);}
+ vec3 d=p-cam.eye.xyz;
+ float z=dot(d,f);
+ return vec3(vec2(dot(d,r),-dot(d,u))*cam.forward.w*float(W/2)+vec2(W,H)*.5*z,z);
+}
+vec3 screen(vec3 p){return sun?p:vec3(p.xy/p.z,1./p.z);}
+vec3 v3(uint k){return vec3(v[k],v[k+1],v[k+2]);}
+vec2 uv2(uint k){return vec2(v[k+6],v[k+7]);}
+vec3 A,B,C,pa,pb,pc,scale;
+mat3 R;
+uint k;
+void setup(uint tri,uint obj){
+ vec4 o=instance[obj*2],s=instance[obj*2+1];scale=s.xyz;
+ float a=o.w,b=s.w;
+ R=mat3(cos(a),sin(a),0,-sin(a),cos(a),0,0,0,1)*mat3(cos(b),0,-sin(b),0,1,0,sin(b),0,cos(b));
+ k=tri*27;
+ A=o.xyz+R*(scale*v3(k)); B=o.xyz+R*(scale*v3(k+9)); C=o.xyz+R*(scale*v3(k+18));
+ pa=proj(A);pb=proj(B);pc=proj(C);
+}
+vec3 weights(vec2 pixel){
+ vec3 a=sun?vec3(pa.xy,1):pa,b=sun?vec3(pb.xy,1):pb,c=sun?vec3(pc.xy,1):pc;
+ a.xy-=pixel*a.z;b.xy-=pixel*b.z;c.xy-=pixel*c.z;
+ vec3 w=vec3(cross(b,c).z,cross(c,a).z,cross(a,b).z);
+ return w/(w.x+w.y+w.z);
+}
+vec2 uvAt(vec3 w){return w.x*uv2(k)+w.y*uv2(k+9)+w.z*uv2(k+18);}
+void raster(){
+ uint tri=gl_GlobalInvocationID.x;
+ if(tri>=cam.draw.x)return;
+ tri+=cam.draw.z;
+ uint obj=cam.draw.w+gl_GlobalInvocationID.y;
+ setup(tri,obj);
+ if(!sun && max(pa.z,max(pb.z,pc.z))<.12)return;
+ vec2 lo=vec2(1e9),hi=-lo;
+ vec3 pts[3]=vec3[](pa,pb,pc);
+ for(int j=0;j<3;j++){
+  vec3 a=pts[j],b=pts[(j+1)%3];
+  if(sun||a.z>=.12){vec2 q=screen(a).xy;lo=min(lo,q);hi=max(hi,q);}
+  if(!sun && (a.z<.12)!=(b.z<.12)){
+   vec2 q=mix(a.xy,b.xy,(.12-a.z)/(b.z-a.z))/.12;
+   lo=min(lo,q);hi=max(hi,q);
+  }
+ }
+ ivec2 size=sun?ivec2(SH):ivec2(W,H);
+ ivec2 start=max(ivec2(0),ivec2(ceil(lo-.5))),end=min(size-1,ivec2(floor(hi-.5)));
+ if(any(greaterThan(start,end)))return;
+ float layer=v[k+8]*2.;
+ for(int y=start.y;y<=end.y;y++)for(int x=start.x;x<=end.x;x++){
+  vec3 w=weights(vec2(x,y)+.5);
+  if(!(min(w.x,min(w.y,w.z))>=0.))continue;
+  float z=dot(w,vec3(pa.z,pb.z,pc.z));
+  if(z<(sun?0.:.12))continue;
+  int px=y*size.x+x;
+  uint d=floatBitsToUint(z);
+  if(cam.sun.w==2. && depth[px]!=d)continue;
+  if(layer>=38. && layer<=62. && textureLod(atlas,vec3(uvAt(w),layer),0.).a<.27)continue;
+  if(sun)atomicMin(shadow[px],d);
+  else if(cam.sun.w==1.)atomicMin(depth[px],d);
+  else atomicExchange(ids[px],(obj<<20)|tri);
+ }
+}
+float visibility(vec3 world,float nl){
+ vec3 sc=light(world);
+ if(any(lessThan(sc.xy,vec2(.002)))||any(greaterThan(sc.xy,vec2(.998))))return 1.;
+ float z=sc.z-.00007-.00014*(1.-nl);
+ float vis=0.;
+ ivec2 p=ivec2(sc.xy*SH);
+ for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++)
+  vis+=float(floatBitsToUint(max(z,0.))<=shadow[(p.y+j)*SH+p.x+i]);
+ return vis/25.;
+}
+void main(){
+ if(cam.sun.w<3.){raster();return;}
+ uint px=gl_GlobalInvocationID.x+gl_GlobalInvocationID.y*W;
+ if(px>=W*H)return;
+ uint id=ids[px];
+ vec2 pixel=vec2(px%W,px/W)+.5;
+ if(id==0xffffffffu){
+  frame[px]=packUnorm4x8(vec4(mix(vec3(.49,.67,.82),vec3(.95,.91,.82),smoothstep(0.,.55,pixel.y/H)),1));
+  return;
+ }
+ setup(id&0xfffffu,id>>20);
+ vec3 w=weights(pixel);
+ vec3 world=A*w.x+B*w.y+C*w.z;
+ vec3 N=normalize(R*((w.x*v3(k+3)+w.y*v3(k+12)+w.z*v3(k+21))/scale));
+ vec3 uv=vec3(uvAt(w),2.*v[k+8]);
+ vec2 tx=uvAt(weights(pixel+vec2(1,0)))-uv.xy;
+ vec2 ty=uvAt(weights(pixel+vec2(0,1)))-uv.xy;
+ float mip=clamp(log2(1024.*max(length(tx),length(ty)))-.35,0.,10.);
+ vec4 al=textureLod(atlas,uv,mip);
+ vec4 mat=textureLod(atlas,uv+vec3(0,0,1),mip);
+ vec3 view=cam.eye.xyz-world,V=normalize(view),Hh=normalize(V+L);
+ vec3 n=dot(N,V)<0.?-N:N;
+ vec3 dx=B-A,dy=C-A;
+ tx=uv2(k+9)-uv2(k);ty=uv2(k+18)-uv2(k);
+ vec3 a=cross(dy,n),b=cross(n,dx);
+ vec3 T=a*tx.x+b*ty.x,B=a*tx.y+b*ty.y;
+ float inv=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-14));
+ vec2 bump=mat.xy*2.-1.;
+ n=normalize(n+.8*inv*(bump.x*T-bump.y*B));
+ 
+ vec3 base=pow(al.rgb,vec3(2.2));
+ float rough=clamp(mat.b,.18,.98),metal=mat.a;
+ float nv=max(.02,dot(n,V)),nl=max(0.,dot(n,L)),nh=max(0.,dot(n,Hh));
+ float a2=pow(rough,4.),k=pow(rough+1.,2.)/8.;
+ float D=a2/(3.14159*pow(nh*nh*(a2-1.)+1.,2.));
+ float G=.25/((nv*(1.-k)+k)*(nl*(1.-k)+k));
+ vec3 F=mix(vec3(.038),base,metal);
+ F+=(1.-F)*pow(1.-clamp(dot(V,Hh),0.,1.),5.);
+ float vis=visibility(world,nl);
+ bool foliage=uv.z>37. && uv.z<63.;
+ vec3 direct=((1.-F)*base*(1.-metal)/3.14159+F*D*G)*nl;
+ if(foliage)direct+=base*.09*(1.-nl);
+ vec3 ambient=mix(vec3(.13,.11,.08),vec3(.39,.49,.64),clamp(n.z*.5+.5,0.,1.));
+ float occlusion=0.;
+ float z=dot(world-cam.eye.xyz,f),focal=cam.forward.w*float(W/2);
+ for(int i=0;i<24;i++){
+  float theta=float(i)*2.39996;
+  float radius=clamp(focal*.82/z,4.,160.)*(float(i)+.5)/24.;
+  ivec2 t=ivec2(pixel+radius*vec2(cos(theta),sin(theta)));
+  if(any(lessThan(t,ivec2(0)))||any(greaterThanEqual(t,ivec2(W,H))))continue;
+  float dz=uintBitsToFloat(depth[t.y*W+t.x]);
+  if(!(abs(dz-z)<1.3))continue;
+  vec2 uvp=(vec2(t)+.5-.5*vec2(W,H))/focal;
+  vec3 delta=cam.eye.xyz+dz*(f+r*uvp.x-u*uvp.y)-world;
+  float len=max(.001,length(delta));
+  occlusion+=max(0.,(dot(delta,n)-.008)/len-.08)*(1.-smoothstep(.1,1.3,len));
+ }
+ vec3 c=base*ambient*(.70+.3*vis)*clamp(1.-occlusion*.112,.32,1.)+direct*vec3(7.2,5.95,4.32)*vis;
+ if(abs(uv.z-26.)<.1||abs(uv.z-28.)<.1)c+=base*2.;
+ float dist=length(view);
+ vec3 air=mix(vec3(.60,.71,.82),vec3(1.18,.96,.65),pow(max(dot(-V,L),0.),3.));
+ c=mix(c,air*vec3(.96,.87,.72),1.-exp(-.0026*max(0.,dist-7.)*exp(-.013*max(0.,world.z))));
+ c*=1.25;
+ c=clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),0.,1.);
+ frame[px]=packUnorm4x8(vec4(pow(c,vec3(1./2.2)),1));
+}

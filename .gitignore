@@ -4,11 +4,33 @@
 /build/*
 !/build/.gdignore
 
+# UE5 自动生成的编译产物、着色器缓存、日志和本地试玩数据。
+# 保留 Content、Config、Source、Tools 和 Build 下的打包资源。
+/UE5_demo/Binaries/
+/UE5_demo/DerivedDataCache/
+/UE5_demo/Intermediate/
+/UE5_demo/Saved/
+/UE5_demo/Plugins/**/Intermediate/
+/UE5_demo/Plugins/**/Saved/
+/UE5_demo/Build/Receipts/
+/UE5_demo/Build/*/FileOpenOrder/
+
+# Visual Studio 本地状态和 UE 生成的工程文件
+/.vs/
+/UE5_demo/.vs/
+/UE5_demo/*.sln
+/UE5_demo/*.slnx
+/UE5_demo/*.suo
+/UE5_demo/*.VC.db
+/UE5_demo/*.VC.opendb
+/UE5_demo/**/*.vcxproj.user
+
 # Python 本地环境和缓存
 /.venv/
 __pycache__/
 *.py[cod]
 .pytest_cache/
+.ruff_cache/
 
 # 本机文件
 .DS_Store
