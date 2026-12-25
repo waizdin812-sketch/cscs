@@ -4,6 +4,7 @@ param([switch]$Editor, [switch]$CheckOnly)
 
 $ErrorActionPreference = 'Stop'
 $projectDir = Split-Path -Parent $PSScriptRoot
+if (-not $CheckOnly) { & (Join-Path (Split-Path -Parent $projectDir) 'tools/restore_asset_parts.ps1') -Target UE5 }
 $project = Join-Path $projectDir 'Ridge.uproject'
 $buildDir = Join-Path (Split-Path -Parent $projectDir) 'build\Ridge'
 $pf86 = [Environment]::GetEnvironmentVariable('ProgramFiles(x86)')

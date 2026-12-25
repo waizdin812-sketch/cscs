@@ -1,5 +1,7 @@
 # CSCS 离线 FPS 重建
 
+**大素材**　Windows 构建和打开 UE5 编辑器的批处理会还原缺失的素材。直接打开工程前，请先阅读[分片说明](asset_parts/README.md)。
+
 在 64 位 Windows 上双击 [CSCS.exe](build/windows-x64/CSCS.exe)。选择模式、阵营和角色，设定局数后点击“开始比赛”。爆破可选 2 对 2 或 5 对 5，生化Ⅲ可选 4、8 或 16 人，其余位置由本机 AI 填充。第十阶段共五张地图。爆破支持 `cf_dust`、`de_dust2`、`de_inferno`、`de_nuke`，生化Ⅲ支持 `cf_dust`、`de_dust2`、`zm_abyss`。在 `de_dust2` 的生化比赛中可寻找地图补给箱。EXE 内嵌地图、角色、武器、音频与中文字体。
 
 默认对局里选择 CT 阵营的「露西亚」或「Nina」可使用新版角色。露西亚在默认高清画质下使用 phase19 的 v3，Nina 使用 phase20 发束修复后的 v3。按 V 可在第三人称查看角色。正式模型、三档网格、贴图、骨骼与动作收在 [正式角色资源目录](assets/catalog/characters/)。

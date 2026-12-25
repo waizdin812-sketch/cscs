@@ -1,5 +1,6 @@
 ﻿#requires -Version 5.1
 $ErrorActionPreference = 'Stop'
+& (Join-Path $PSScriptRoot 'restore_asset_parts.ps1') -Target Godot
 $ProgressPreference = 'SilentlyContinue'
 $version = '4.8.stable.official.6b1d9928d'
 $release = 'https://github.com/godotengine/godot-builds/releases/download/4.8-stable'
