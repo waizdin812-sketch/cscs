@@ -10,6 +10,8 @@ const GSG9_M4 := "res://assets/viewmodels/m4a1_gsg9.glb"
 const ANNA_M4 := "res://assets/viewmodels/m4a1_anna.glb"
 const GSG9_KNIFE := "res://assets/viewmodels/knife_gsg9.glb"
 const ANNA_KNIFE := "res://assets/viewmodels/knife_anna.glb"
+const M1911_VIEW := preload("res://scripts/m1911_view.gd")
+const M1911_CLIP := 7
 const GOLD_SRC_UNIT := 0.0254
 const SUN_DIRECTION := Vector3(-0.603956, 0.629320, 0.489074)
 const WALK_SPEED := 5.84
@@ -51,6 +53,10 @@ var reloading := false
 var impacts: Array[Sprite3D] = []
 var shot_cooldown := 0.0
 var reload_time := 0.0
+var pistol_clip := M1911_CLIP
+var pistol_reserve := 35
+var pistol_busy := 0.0
+var pistol_reloading := false
 
 
 func _is_practice() -> bool:
@@ -75,6 +81,7 @@ func _ready() -> void:
 		_equip_current_weapon("draw_unsil")
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	var capture_path := ""
+	var demo := false
 	for argument in OS.get_cmdline_user_args():
 		if argument in ["--role=anna", "--role=yuri2"]:
 			_set_role("anna")
@@ -84,6 +91,10 @@ func _ready() -> void:
 			_set_weapon("knife")
 		elif argument == "--weapon=m4a1":
 			_set_weapon("m4a1")
+		elif argument == "--weapon=m1911":
+			_set_weapon("m1911")
+		elif argument == "--demo":
+			demo = true
 		elif argument == "--camera=third":
 			_set_camera_mode(true)
 		elif argument.begins_with("--capture="):
@@ -92,6 +103,8 @@ func _ready() -> void:
 			capture_path = "tmp/playtest.png"
 	if not capture_path.is_empty():
 		_capture_playtest_frame(capture_path)
+	if demo:
+		_demo()
 
 
 func _physics_process(delta: float) -> void:
@@ -102,6 +115,8 @@ func _physics_process(delta: float) -> void:
 		_position_inspection_camera()
 	_update_weapon_timers(delta)
 	var pressed := Input.is_action_pressed("fire")
+	if weapon == "m1911":
+		pressed = Input.is_action_just_pressed("fire")
 	if weapon == "m4a1":
 		if Input.is_action_just_pressed("fire") and practice.clips.m4a1 == 0:
 			_reload()
@@ -114,6 +129,8 @@ func _physics_process(delta: float) -> void:
 		_set_weapon("m4a1")
 	if Input.is_action_just_pressed("weapon_knife"):
 		_set_weapon("knife")
+	if Input.is_action_just_pressed("weapon_pistol"):
+		_set_weapon("m1911")
 	if Input.is_action_just_pressed("role_gsg9"):
 		_set_role("gsg9")
 	if Input.is_action_just_pressed("role_anna"):
@@ -145,6 +162,7 @@ func _setup_input() -> void:
 	_bind_key("reload", KEY_R)
 	_bind_key("weapon_m4", KEY_1)
 	_bind_key("weapon_knife", KEY_2)
+	_bind_key("weapon_pistol", KEY_3)
 	_bind_key("role_gsg9", KEY_F1)
 	_bind_key("role_anna", KEY_F2)
 	_bind_key("camera_toggle", KEY_V)
@@ -700,6 +718,12 @@ func _step_up(motion: Vector3) -> void:
 
 
 func _update_weapon_timers(delta: float) -> void:
+	pistol_busy = maxf(0.0, pistol_busy - delta)
+	if pistol_reloading and pistol_busy == 0.0:
+		var take := mini(M1911_CLIP - pistol_clip, pistol_reserve)
+		pistol_clip += take
+		pistol_reserve -= take
+		pistol_reloading = false
 	flash_time = maxf(0.0, flash_time - delta)
 	if is_instance_valid(muzzle_flash):
 		muzzle_flash.visible = flash_time > 0.0
@@ -708,6 +732,11 @@ func _update_weapon_timers(delta: float) -> void:
 
 
 func _sync_practice() -> void:
+	if weapon == "m1911":
+		ammo = pistol_clip
+		reserve_ammo = pistol_reserve
+		reloading = pistol_reloading
+		return
 	ammo = int(practice.clips["m4a1"])
 	reserve_ammo = int(practice.reserve[practice.ammo_type("m4a1")])
 	shot_cooldown = practice.action_time
@@ -716,6 +745,9 @@ func _sync_practice() -> void:
 
 
 func _fire() -> void:
+	if weapon == "m1911":
+		_fire_pistol()
+		return
 	if not practice.attack(): return
 	_sync_practice()
 	if weapon == "knife":
@@ -755,7 +787,31 @@ func _place_impact(hit: Dictionary) -> void:
 	_crosshair_feedback()
 
 
+func _fire_pistol() -> void:
+	if pistol_busy > 0.0 or pistol_reloading:
+		return
+	if pistol_clip == 0:
+		_reload()
+		return
+	pistol_clip -= 1
+	pistol_busy = 0.16
+	recoil_angle = minf(recoil_angle + 1.6, 8.0)
+	_play_viewmodel_animation("shoot")
+	var query := PhysicsRayQueryParameters3D.create(camera.global_position,
+		camera.global_position - camera.global_basis.z * 80.0)
+	query.exclude = [player.get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if not hit.is_empty():
+		_place_impact(hit)
+
+
 func _reload() -> void:
+	if weapon == "m1911":
+		if not pistol_reloading and pistol_busy == 0.0 and pistol_clip < M1911_CLIP and pistol_reserve > 0:
+			pistol_reloading = true
+			pistol_busy = M1911_VIEW.RELOAD_TIME
+			_play_viewmodel_animation("reload")
+		return
 	if weapon == "m4a1" and practice.start_reload():
 		_sync_practice()
 		_play_viewmodel_animation("reload_unsil")
@@ -765,6 +821,11 @@ func _set_weapon(next_weapon: String) -> void:
 	if weapon == next_weapon:
 		return
 	weapon = next_weapon
+	if weapon == "m1911":
+		practice.cancel_action()
+		_sync_practice()
+		_equip_current_weapon("draw")
+		return
 	practice.equip(weapon)
 	_sync_practice()
 	_equip_current_weapon("draw_unsil" if weapon == "m4a1" else "draw")
@@ -793,6 +854,16 @@ func _equip_current_weapon(draw_animation: String, shown_weapon := "") -> void:
 		viewmodel.hide()
 		viewmodel.queue_free()
 	weapon_audio.stop()
+	if visual_weapon == "m1911":
+		viewmodel = M1911_VIEW.new()
+		viewmodel.name = "CurrentWeapon"
+		viewmodel_root.add_child(viewmodel)
+		# 子节点以相机空间建模，抵消视角模型根节点的 Studio 轴向。
+		viewmodel.transform = Transform3D(viewmodel_basis.inverse(), Vector3.ZERO)
+		viewmodel_animation = viewmodel.player
+		viewmodel_animation.animation_finished.connect(_on_viewmodel_animation_finished)
+		_play_viewmodel_animation(draw_animation)
+		return
 	var model_path := _current_model_path()
 	var model_scene := load(model_path) as PackedScene
 	if model_scene == null:
@@ -996,5 +1067,26 @@ func _update_hud() -> void:
 		if zone.has_point(player.position + Vector3.UP * 0.9):
 			in_buy_zone = true
 			break
-	hud.set_weapon_state(ammo, reserve_ammo, weapon == "m4a1", in_buy_zone)
+	hud.set_weapon_state(ammo, reserve_ammo, weapon != "knife", in_buy_zone)
 	crosshair.visible = not third_person_mode
+
+
+# 录屏用：拔枪、待机、三连发、换弹、再开两枪、打空后换弹，然后退出。
+func _demo() -> void:
+	var tree := get_tree()
+	if weapon != "m1911":
+		_set_weapon("m1911")
+	await tree.create_timer(2.0).timeout
+	for i in 3:
+		_fire()
+		await tree.create_timer(0.42).timeout
+	await tree.create_timer(0.7).timeout
+	_reload()
+	await tree.create_timer(2.6).timeout
+	for i in 2:
+		_fire()
+		await tree.create_timer(0.45).timeout
+	await tree.create_timer(0.8).timeout
+	_reload()
+	await tree.create_timer(2.8).timeout
+	tree.quit()
