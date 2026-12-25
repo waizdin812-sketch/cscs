@@ -3,6 +3,7 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/HUD.h"
+#include "RidgeWeather.h"
 #include "Ridge.generated.h"
 
 UCLASS()
@@ -35,22 +36,49 @@ class ARidgePawn : public ACharacter
     GENERATED_BODY()
 public:
     ARidgePawn();
+    FRidgeWeather Atmosphere;
+    UPROPERTY() TObjectPtr<class ARidgeLobby> Lobby;
+    void Deploy();
+    FString OperatorId;
+    UPROPERTY() TObjectPtr<class UTexture2D> Portrait;
+    int Gear=0;
+    bool Night=false;
+    FName Names[6]={TEXT("m4a1"),TEXT("usp"),TEXT("knife"),TEXT("awp"),TEXT("hegrenade"),TEXT("m1911")};
+    int Capacity[6]={30,15,0,5,3,7};
+    float Interval[6]={.098f,.22f,0,1.13f,0,.24f};
+    FString Title() const;
+    void FieldJump(){if(!Lobby)Jump();}
+    int TourEnd=0;
+    void LobbyFrame();
+    TWeakObjectPtr<class ARidgeIsland> Island;
+    void ChangeMap(bool Tide=false);
     virtual void BeginPlay() override;
     virtual void SetupPlayerInputComponent(UInputComponent* Input) override;
     virtual void Tick(float Dt) override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
     int RecordingFrame() const { return Frame; }
+    bool IsScopeVisible() const { return Slot == 3 && Aim >= .8f; }
     void ReceiveRound(int Damage);
     int Health=100;
     float Wound=0;
     int Slot=0, Pending=0;
-    int Ammo[5]={30,15,0,5,3}, Reserve[5]={120,60,0,20,0};
+    int Ammo[6]={30,15,0,5,3,7}, Reserve[6]={120,60,0,20,0,35};
     float SwitchTime=0, Action=0;
     float Aim=0, Kick=0, Reload=0, HitTime=0;
 private:
     UPROPERTY() TObjectPtr<class UCameraComponent> Eye;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Gun;
     UPROPERTY() TObjectPtr<class USkeletalMeshComponent> Patrol;
+    UPROPERTY() TObjectPtr<USkeletalMeshComponent> ViewArms;
+    UPROPERTY() TMap<FName,TObjectPtr<class UAnimSequence>> ViewClips;
+    bool PlayView(FName Key, float Duration=0.f);
+    // The current viewmodel remains the only animation driver.
+    UPROPERTY() TObjectPtr<USkeletalMeshComponent> BareHands;
+    enum EHandStyle : uint8 { Male, Grey, Ember, Bare };
+    EHandStyle HandStyle=Male;
+    void EquipView();
+    void UpdateView(float Stride);
+    bool HasView() const { return !ViewClips.IsEmpty(); }
     bool RigReady=false, Drill=false;
     float ShotAge=1.f, AimBlend=0.f;
     void AnimatePatrol(float Dt);
@@ -77,6 +105,11 @@ private:
     void Three(){Select(2);}
     void Four(){Select(3);}
     void Five(){Select(4);}
+    void Six(){Select(5);}
+    UPROPERTY() TMap<FName,TObjectPtr<USoundBase>> PistolAudio;
+    UPROPERTY() TMap<FName,TObjectPtr<USoundBase>> HeritageAudio;
+    void HeritageCue(FName Id);
+    void PistolCue(FName Key);
     void Sound(int Index);
     void Trace(bool Melee);
     void Throw();
@@ -103,3 +136,9 @@ private:
     void LookX(float V);
     void LookY(float V);
 };
+
+
+
+
+
+

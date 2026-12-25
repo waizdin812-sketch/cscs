@@ -9,6 +9,7 @@ UCLASS()
 class ARidgeSentry : public AActor
 {
     GENERATED_BODY()
+    FVector PatrolAnchor=FVector::ZeroVector;
 public:
     ARidgeSentry();
     virtual void BeginPlay() override;
@@ -30,6 +31,10 @@ private:
     FVector LastSeen=FVector::ZeroVector;
     int Rounds=6, Route=1;
     UPROPERTY() TObjectPtr<class UPoseableMeshComponent> Silhouette;
+    UPROPERTY() TArray<TObjectPtr<class USphereComponent>> Regions;
+    FName Detached;
+    void MakeTargets();
+    void HitEffect(const FDamageEvent& Event,bool Fatal);
     TArray<FTransform> StartPose;
     float BlendAge=0, BlendLength=0;
     float Age=0, Lost=10, Cycle=0, LightTime=0, LastShot=1, Notice=0;

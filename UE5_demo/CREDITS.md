@@ -24,3 +24,9 @@
 
 全身动画使用 [Quaternius Universal Animation Library Standard](https://quaternius.com/packs/universalanimationlibrary.html)，CC0，来源为 [原始 GLB 镜像](https://github.com/WaviestSun/atelier-packs/releases/tag/characters-1)。使用不带根运动的 Idle_Loop、Walk_Loop、Jog_Fwd_Loop、Hit_Chest、Death01。由 sentry.py 核对 SHA-256，采样骨骼坐标并适配角色比例、装备厚度及握持姿势。没有将源人偶放进游戏。
 
+
+CAST 扩展使用 Quaternius [UAL 1](https://quaternius.com/packs/universalanimationlibrary.html) 和 [UAL 2](https://quaternius.com/packs/universalanimationlibrary2.html) 的 Standard 全身动作，经重定向、分层和关键姿势调整。角色专属警戒源自已有 GaspFix 手枪 Stand_Idle_Break 的 v01、v03、v04、v06。简化步枪、刀和手雷由 [cast_equipment.py](Tools/cast_equipment.py) 生成。
+
+CAST 的[两套移动步态](Animations/CAST/README.md#为新角色选择步态)使用 Adobe Mixamo 动作，取自 [Linzhan 整理的素材快照](https://huggingface.co/datasets/Linzhan/Mixamo-Animations-Characters)。项目采样肩髋、手臂与重心，重新计算步幅、膝盖和鞋底接触。Mixamo 的使用说明见 [Adobe FAQ](https://helpx.adobe.com/creative-cloud/faq/mixamo-faq.html)。原始动作库单独保存在任务目录中。
+
+[AnRen 的专属走跑动作](Content/CAST/AnRen/Exclusive/)使用同一份 Mixamo 素材中的 Unarmed_Walk_Forward、Female_Walk、Walking_6、Unarmed_Run_Forward、Slow_Run 和 Run_Forward。项目保留源动作的步频，按 AnRen 的身材和鞋底重新计算关节与接地。每条 UE 动画的 source 和 speed_cm_s 元数据分别记录来源和建议移动速度。

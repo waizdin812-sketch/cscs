@@ -1,4 +1,5 @@
 #include "Sentry.h"
+#include "Components/SphereComponent.h"
 #include "Components/PoseableMeshComponent.h"
 #include "Ridge.h"
 #include "Components/CapsuleComponent.h"
@@ -19,7 +20,7 @@ ARidgeSentry::ARidgeSentry()
     SetRootComponent(Capsule);
     Capsule->InitCapsuleSize(30,90);
     Capsule->SetCollisionProfileName(TEXT("Pawn"));
-    Capsule->SetCollisionResponseToChannel(ECC_Visibility,ECR_Block);
+    Capsule->SetCollisionResponseToChannel(ECC_Visibility,ECR_Ignore);
     Body=CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("Officer"));
     Body->SetupAttachment(Capsule);
     Body->SetRelativeLocation(FVector(0,0,-90));
@@ -48,6 +49,7 @@ ARidgeSentry::ARidgeSentry()
 void ARidgeSentry::BeginPlay()
 {
     Super::BeginPlay();
+    PatrolAnchor=GetActorLocation();
     auto* Skin=LoadObject<USkeletalMesh>(nullptr,TEXT("/Game/Sentry/SK_Sentry.SK_Sentry"));
     auto* Clip=LoadObject<UAnimSequence>(nullptr,TEXT("/Game/Sentry/SK_Sentry_Anim.SK_Sentry_Anim"));
     if(!Skin || !Clip || Clip->GetSkeleton()!=Skin->GetSkeleton())
@@ -56,6 +58,7 @@ void ARidgeSentry::BeginPlay()
         Destroy();return;
     }
     Silhouette->SetSkinnedAssetAndUpdate(Skin);
+    MakeTargets();
     Silhouette->AddTickPrerequisiteActor(this);
     for(USceneComponent* Part : {static_cast<USceneComponent*>(Flash.Get()),static_cast<USceneComponent*>(Flame.Get())})
         Part->AttachToComponent(Silhouette,FAttachmentTransformRules::SnapToTargetNotIncludingScale,TEXT("muzzle"));
@@ -93,7 +96,12 @@ float ARidgeSentry::TakeDamage(float Damage,const FDamageEvent& Event,AControlle
     Health-=Loss;
     if(Causer){LastSeen=Causer->GetActorLocation();Lost=0;}
     Notice=2;
-    if(!Health)Capsule->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    HitEffect(Event,Health==0);
+    if(!Health)
+    {
+        Capsule->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        for(auto Region:Regions)Region->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    }
     Enter(Health?EAction::Hurt:EAction::Fall);
     return Loss;
 }
@@ -154,7 +162,7 @@ void ARidgeSentry::Tick(float Dt)
     {
         case EAction::Patrol:
         {
-            FVector Goal(455,Route>0?-150:-378,0);
+            FVector Goal=PatrolAnchor+FVector(0,Route>0?204:-24,0);
             Cycle=FMath::Fmod(Cycle+Dt,1.f);Key=65+30*Cycle;
             if(FVector::Dist2D(Goal,GetActorLocation())<8 || !StepTo(Goal,88,Dt) || Age>4)
             {Route=-Route;Enter(EAction::Scan);}
@@ -221,6 +229,11 @@ void ARidgeSentry::Tick(float Dt)
     Output=TargetPose;
     if(Alpha<1 && StartPose.Num()==TargetPose.Num())
         for(int i=0;i<Output.Num();++i)Output[i].Blend(StartPose[i],TargetPose[i],Alpha);
+    if(!Detached.IsNone())
+    {
+        int32 Index=Silhouette->GetBoneIndex(Detached);
+        if(Output.IsValidIndex(Index))Output[Index].SetScale3D(FVector::ZeroVector);
+    }
     Silhouette->SetRelativeLocation(Body->GetRelativeLocation());
     Silhouette->MarkRefreshTransformDirty();
     Flame->SetVisibility(LightTime>0);

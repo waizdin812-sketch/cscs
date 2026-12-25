@@ -1,5 +1,16 @@
 #include "Ridge.h"
+#include "RidgeLobby.h"
+#include "RidgeHeritage.h"
+#include "UnrealClient.h"
+#include "Engine/Texture2D.h"
+#include "ImageUtils.h"
+#include "Engine/GameInstance.h"
 #include "Sentry.h"
+#include "RidgeIsland.h"
+#include "RidgeDoor.h"
+#include "Misc/PackageName.h"
+#include "Materials/MaterialInterface.h"
+#include "RidgeActions.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Animation/AnimSequence.h"
 #include "Engine/SkeletalMesh.h"
@@ -28,8 +39,10 @@
 
 namespace
 {
-constexpr int Capacity[]={30,15,0,5,3};
-const TCHAR* Titles[]={TEXT("R-7  AUTO"),TEXT("K-9  SEMI"),TEXT("KNIFE"),TEXT("S-4  BOLT"),TEXT("GRENADE")};
+constexpr int32 ColtSlot=5;
+constexpr float ColtReload=65.f/30.f;
+
+const TCHAR* Titles[]={TEXT("R-7  AUTO"),TEXT("K-9  SEMI"),TEXT("KNIFE"),TEXT("S-4  BOLT"),TEXT("GRENADE"),TEXT("M1911")};
 const TCHAR* Sounds[]={TEXT("Report"),TEXT("Snap"),TEXT("Slash"),TEXT("Crack"),TEXT("Toss"),TEXT("Boom"),TEXT("Thud"),TEXT("DrawGear"),TEXT("Cycle")};
 }
 
@@ -65,6 +78,23 @@ ARidgePawn::ARidgePawn()
     Patrol->SetVisibility(false);
     Patrol->SetAnimationMode(EAnimationMode::AnimationSingleNode);
     Patrol->VisibilityBasedAnimTickOption=EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+    ViewArms=CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("CSCSArms"));
+    ViewArms->SetupAttachment(Eye);
+    ViewArms->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    ViewArms->SetCastShadow(false);
+    // The camera is close to the animation bounds during recoil and melee swings.
+    ViewArms->SetBoundsScale(6.f);
+    ViewArms->SetOnlyOwnerSee(true);
+    ViewArms->SetVisibility(false);
+    BareHands=CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("BareHands"));
+    BareHands->SetupAttachment(ViewArms);
+    BareHands->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    BareHands->SetOnlyOwnerSee(true);
+    BareHands->SetCastShadow(false);
+    BareHands->SetBoundsScale(6.f);
+    BareHands->SetVisibility(false);
+    ViewArms->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+    ViewArms->VisibilityBasedAnimTickOption=EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
     Support=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Glove"));
     Support->SetupAttachment(Gun);
     Accessory=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("MovingPart"));
@@ -129,11 +159,73 @@ void ARidgePawn::BeginPlay()
         if(!Cue)UE_LOG(LogTemp,Error,TEXT("Missing sound %s"),Name);
         Cues.Add(Cue);
     }
+    for(const TCHAR* Label : {TEXT("Report"),TEXT("Out"),TEXT("In"),TEXT("Rack"),TEXT("Latch")})
+    {
+        const FString Path=FString(TEXT("/Game/CSCS/M1911/A1911_"))+Label;
+        if(auto* Cue=LoadObject<USoundBase>(nullptr,*Path)) PistolAudio.Add(FName(Label),Cue);
+        else UE_LOG(LogTemp,Error,TEXT("Missing M1911 sound %s"),Label);
+    }
     Support->SetStaticMesh(Models[12]);
     Spark=Models[13]; Dust=Models[14];
     Muzzle->SetStaticMesh(Models[7]);
+    const TCHAR* Args=FCommandLine::Get();
+    if(FParse::Param(Args,TEXT("EmberHands"))) HandStyle=Ember;
+    else if(FParse::Param(Args,TEXT("GreyHands"))) HandStyle=Grey;
+    else if(FParse::Param(Args,TEXT("BareHands")) || FParse::Param(Args,TEXT("FemaleHands")))
+        HandStyle=FParse::Param(Args,TEXT("OriginalGloves")) ? Grey : Bare;
+    if(FParse::Param(Args,TEXT("M1911"))) Pending=ColtSlot;
+    bool Direct=Drill;
+    for(auto Flag:{TEXT("NoLobby"),TEXT("RidgeReel"),TEXT("RidgeTest"),TEXT("PatrolDemo"),TEXT("SentryDemo"),
+          TEXT("CoastTour"),TEXT("Archipelago"),TEXT("Island"),TEXT("M1911"),TEXT("LegacyArms")})
+        Direct|=FParse::Param(Args,Flag);
+    const bool Outpost=GetWorld()->URL.HasOption(TEXT("Outpost"));
+    if(!Direct && !Outpost && !GetWorld()->URL.HasOption(TEXT("TideEntry")))
+    {
+        Lobby=GetWorld()->SpawnActor<ARidgeLobby>();
+        if(Lobby && Lobby->Open(this))return;
+        UE_LOG(LogTemp,Error,TEXT("Lobby unavailable. Check staged RidgeData/Lobby files"));
+        if(Lobby)Lobby->Destroy();
+        Lobby=nullptr;
+    }
+    Deploy();
+}
+
+FString ARidgePawn::Title() const
+{
+    if(const auto* Variant=FRidgeHeritage::Find(Names[Slot]))return Variant->Weapon.Label;
+    return OperatorId.IsEmpty()?FString(Titles[Slot]):Names[Slot].ToString().ToUpper();
+}
+
+void ARidgePawn::Deploy()
+{
+    auto* Loadout=GetGameInstance()->GetSubsystem<URidgeLoadout>();
+    if(!Loadout->Id.IsEmpty())
+    {
+        OperatorId=Loadout->Id;
+        TArray<uint8> Bytes;
+        FString Bust=FPaths::ProjectContentDir()/TEXT("RidgeData/Lobby")/(TEXT("Bust_")+OperatorId+TEXT(".png"));
+        if(FFileHelper::LoadFileToArray(Bytes,*Bust))Portrait=FImageUtils::ImportBufferAsTexture2D(Bytes);
+        UE_LOG(LogTemp,Display,TEXT("BUST %s %d"),*OperatorId,Portrait?Portrait->GetSizeX():0);
+        HandStyle=Loadout->Hands==TEXT("bare")?Bare:Loadout->Hands==TEXT("ember")?Ember:Loadout->Hands==TEXT("female")?Grey:Male;
+        Gear=Loadout->Gear;
+        Pending=Loadout->Active;
+        for(int I=0;I<6;++I)
+        {
+            const auto& Entry=RidgeArmory()[Loadout->Slots[I]];
+            Names[I]=Entry.Key;
+            Ammo[I]=Capacity[I]=Entry.Rounds;
+            Reserve[I]=I==4?0:Entry.Rounds*(I==5?5:4);
+            Interval[I]=Entry.Interval;
+        }
+        UE_LOG(LogTemp,Display,TEXT("DEPLOY operator=%s hands=%s gear=%d slot=%d"),*OperatorId,*Loadout->Hands,Gear,Pending);
+    }
     Equip();
-    if(Drill){ Frame=-144; Reels=FPaths::ProjectSavedDir()/TEXT("Patrol");
+    if(GetWorld()->URL.HasOption(TEXT("TideEntry")))ChangeMap(true);
+    else if(!GetWorld()->URL.HasOption(TEXT("Outpost")) && !OperatorId.IsEmpty() && Loadout->Map)
+        ChangeMap(Loadout->Map==2);
+    else if((FParse::Param(FCommandLine::Get(),TEXT("Archipelago")) || FParse::Param(FCommandLine::Get(),TEXT("Island")) || FParse::Param(FCommandLine::Get(),TEXT("CoastTour"))) &&
+       !UGameplayStatics::HasOption(GetWorld()->URL.ToString(),TEXT("Outpost")))ChangeMap(FParse::Param(FCommandLine::Get(),TEXT("Archipelago")));
+    else if(Drill){ Frame=-144; Reels=FPaths::ProjectSavedDir()/TEXT("Patrol");
         IFileManager::Get().MakeDirectory(*Reels,true);
         Hook=UGameViewportClient::OnScreenshotCaptured().AddUObject(this,&ARidgePawn::Capture);
     }
@@ -149,11 +241,24 @@ void ARidgePawn::BeginPlay()
         Hook=UGameViewportClient::OnScreenshotCaptured().AddUObject(this,&ARidgePawn::Capture);
         Frame=-144;
     }
-    else if(!FParse::Param(FCommandLine::Get(),TEXT("NoSentry")))
+    else
     {
+        // Keep fixed-coordinate animation and sentry capture fixtures isolated.
+        if(!FParse::Param(FCommandLine::Get(),TEXT("SentryDemo")))
+        {
+            auto* Pass=GetWorld()->SpawnActor<ARidgeIsland>();
+            if(Pass)
+            {
+                Pass->StartOnPass=true;
+                if(Pass->Enter(this,false))Island=Pass;
+                else {Pass->Destroy();UE_LOG(LogTemp,Error,TEXT("Pine world unavailable"));}
+            }
+        }
+        if(FParse::Param(FCommandLine::Get(),TEXT("NoSentry")))return;
+        const FVector Base=Island.IsValid()?ARidgeIsland::PassOrigin():FVector::ZeroVector;
         WatchSentry=FParse::Param(FCommandLine::Get(),TEXT("SentryDemo"));
         FHitResult Ground;
-        if(GetWorld()->LineTraceSingleByChannel(Ground,FVector(455,-354,360),FVector(455,-354,-180),ECC_Visibility,FCollisionQueryParams(NAME_None,true,this)))
+        if(GetWorld()->LineTraceSingleByChannel(Ground,Base+FVector(455,-354,360),Base+FVector(455,-354,-180),ECC_Visibility,FCollisionQueryParams(NAME_None,true,this)))
         {
             Sentry=GetWorld()->SpawnActor<ARidgeSentry>(Ground.ImpactPoint+FVector(0,0,91),FRotator(0,90,0));
             if(Sentry.IsValid())Sentry->Waiting=WatchSentry;
@@ -172,8 +277,33 @@ void ARidgePawn::BeginPlay()
     }
 }
 
+void ARidgePawn::ChangeMap(bool Tide)
+{
+    if(Island.IsValid())
+    {
+        if(!Tide && !Island->IsArchipelago())Island->JumpPass(false);
+        else if(Tide!=Island->IsArchipelago())
+            UGameplayStatics::OpenLevel(this,TEXT("/Game/Ridge"),true,Tide?TEXT("TideEntry"):TEXT("Outpost"));
+        return;
+    }
+    auto* City=GetWorld()->SpawnActor<ARidgeIsland>();
+    if(City && City->Enter(this,Tide))
+    {
+        Island=City;
+        if(Sentry.IsValid())Sentry->Destroy();
+    }
+    else
+    {
+        if(City)City->Destroy();
+        UE_LOG(LogTemp,Error,TEXT("Cannot load Cape map data or materials"));
+    }
+}
+
 void ARidgePawn::ReceiveRound(int Damage)
 {
+    if(Lobby)return;
+    if(Gear&1)Damage=FMath::RoundToInt(Damage*.7f);
+    if(Gear&2)Damage=FMath::RoundToInt(Damage*.85f);
     Health=FMath::Max(0,Health-Damage);Wound=.32f;
     if(!Health)UGameplayStatics::OpenLevel(this,FName(TEXT("/Game/Ridge")));
 }
@@ -204,6 +334,14 @@ void ARidgePawn::Encounter()
     }
     if(Hook.IsValid())FScreenshotRequest::RequestScreenshot(false);
 }
+void ARidgePawn::PistolCue(FName Key)
+{
+    if(auto* Sfx=PistolAudio.FindRef(Key).Get())
+    {
+        UGameplayStatics::PlaySound2D(this,Sfx,.78f);
+        UE_LOG(LogTemp,Display,TEXT("1911_AUDIO %d %s"),Frame,*Key.ToString());
+    }
+}
 void ARidgePawn::Sound(int Id)
 {
     if(Cues[Id])UGameplayStatics::PlaySound2D(this,Cues[Id],.78f);
@@ -211,14 +349,15 @@ void ARidgePawn::Sound(int Id)
 }
 void ARidgePawn::Select(int Index)
 {
-    if(Index==Slot || SwitchTime>0 || Action>0)return;
+    if(Lobby || Index==Slot || SwitchTime>0 || Action>0)return;
     Firing=false;Zoom=false;Reload=0;
     SwitchTime=.42f;Pending=Index;
-    Sound(7);
+    if(!HasView()) Sound(7);
 }
 void ARidgePawn::Equip()
 {
     Slot=Pending;
+    EquipView();
     ShotAge=1.f;
     AimBlend=0;
     const bool UseRig=Slot==0 && RigReady;
@@ -226,16 +365,16 @@ void ARidgePawn::Equip()
     const FName Mount=UseRig?FName(TEXT("muzzle")):NAME_None;
     Flash->AttachToComponent(Parent,FAttachmentTransformRules::SnapToTargetNotIncludingScale,Mount);
     Muzzle->AttachToComponent(Parent,FAttachmentTransformRules::SnapToTargetNotIncludingScale,Mount);
-    Gun->SetStaticMesh(Models[Slot]);
+    Gun->SetStaticMesh(Models[Slot==ColtSlot?1:Slot]);
     Support->SetVisibility(Slot==0 || Slot==3);
     Accessory->SetStaticMesh(Slot==1?Models[5].Get():Slot==4?Models[6].Get():nullptr);
     Accessory->SetRelativeLocation(Slot==4?FVector(-32,0,-6):FVector::ZeroVector);
-    const FVector Socket=UseRig?FVector::ZeroVector:Slot==1?FVector(-52,0,-2.5):Slot==3?FVector(-112,0,-8):FVector(-79,0,-8);
+    const FVector Socket=UseRig?FVector::ZeroVector:(Slot==1 || Slot==ColtSlot)?FVector(-52,0,-2.5):Slot==3?FVector(-112,0,-8):FVector(-79,0,-8);
     Flash->SetRelativeLocation(Socket);
     Muzzle->SetRelativeLocation(Socket);
     FlashTime=Kick=Cooldown=0;
     Released=false;
-    UE_LOG(LogTemp,Display,TEXT("EQUIPPED %d %s"),Frame,Titles[Slot]);
+    UE_LOG(LogTemp,Display,TEXT("EQUIPPED %d %s"),Frame,*Title());
 }
 void ARidgePawn::SetupPlayerInputComponent(UInputComponent* I)
 {
@@ -251,22 +390,31 @@ void ARidgePawn::SetupPlayerInputComponent(UInputComponent* I)
     I->BindKey(EKeys::Three,IE_Pressed,this,&ARidgePawn::Three);
     I->BindKey(EKeys::Four,IE_Pressed,this,&ARidgePawn::Four);
     I->BindKey(EKeys::Five,IE_Pressed,this,&ARidgePawn::Five);
+    I->BindKey(EKeys::Six,IE_Pressed,this,&ARidgePawn::Six);
     I->BindKey(EKeys::R,IE_Pressed,this,&ARidgePawn::Magazine);
-    I->BindKey(EKeys::SpaceBar,IE_Pressed,this,&ACharacter::Jump);
+    I->BindKey(EKeys::SpaceBar,IE_Pressed,this,&ARidgePawn::FieldJump);
     I->BindKey(EKeys::SpaceBar,IE_Released,this,&ACharacter::StopJumping);
 }
-void ARidgePawn::LookX(float V){AddControllerYawInput(V*(.15f-.065f*Aim));}
-void ARidgePawn::LookY(float V){AddControllerPitchInput(-V*(.15f-.065f*Aim));}
-void ARidgePawn::StartFire(){Firing=Slot==0;Fire();}
+void ARidgePawn::LookX(float V){if(!Lobby)AddControllerYawInput(V*(.15f-.065f*Aim));}
+void ARidgePawn::LookY(float V){if(!Lobby)AddControllerPitchInput(-V*(.15f-.065f*Aim));}
+void ARidgePawn::StartFire()
+{
+    if(Lobby){Lobby->Press();return;}
+    const auto* Variant=FRidgeHeritage::Find(Names[Slot]);
+    Firing=Variant ? Variant->Automatic : Slot==0 && Names[0]!=TEXT("m3");
+    Fire();
+}
 void ARidgePawn::StopFire(){Firing=false;}
-void ARidgePawn::Raise(){Zoom=Slot!=2 && Slot!=4 && SwitchTime<=0;}
+void ARidgePawn::Raise(){if(Lobby)return;Zoom=Slot!=2 && Slot!=4 && SwitchTime<=0;}
 void ARidgePawn::Lower(){Zoom=false;}
 void ARidgePawn::Magazine()
 {
+    if(Lobby)return;
     if(SwitchTime<=0 && Reserve[Slot]>0 && Ammo[Slot]<Capacity[Slot] && Reload<=0 && Action<=0)
     {
-        Reload=Slot==0 && RigReady?2.f:1.65f;
-        Sound(8);
+        const auto* Variant=FRidgeHeritage::Find(Names[Slot]);
+        Reload=Variant?Variant->ReloadFrames/30.f:Slot==ColtSlot?ColtReload:Slot==0 && RigReady?2.f:1.65f;
+        if(!PlayView(TEXT("reload"),Reload)) Sound(8);
     }
 }
 
@@ -275,21 +423,32 @@ void ARidgePawn::Fire()
     if(SwitchTime>0 || Action>0 || Cooldown>0 || Reload>0 || !Controller)return;
     if(Slot==2)
     {
-        Action=.64f;BladeHit=false;Sound(2);
+        Action=.64f;BladeHit=false;if(!PlayView(TEXT("shoot"),Action)) Sound(2);
         return;
     }
     if(!Ammo[Slot]){Magazine();return;}
     if(Slot==4)
     {
-        if(Fuse<=0){Released=false; Action=1.18f; Sound(7);}
+        if(Fuse<=0){Released=false; Action=1.18f; if(!PlayView(TEXT("pullpin"),.32f)) Sound(7);}
         return;
     }
     --Ammo[Slot];
     ShotAge=0;
-    Cooldown=Slot==0?.098f:Slot==1?.22f:1.13f;
+    Cooldown=Interval[Slot];
     Kick=1; FlashTime=Slot==3?.091f:.069f;
-    if(Slot==3)Action=1.1f;
-    Sound(Slot);
+    // A scoped self-loader uses the weapon interval instead of the bolt animation lock.
+    if(Slot==3 && Names[Slot]!=TEXT("vssv"))Action=1.1f;
+    if(Slot==ColtSlot)
+    {
+        PlayView(TEXT("shoot"));
+        PistolCue(TEXT("Report"));
+    }
+    else if(const auto* Variant=FRidgeHeritage::Find(Names[Slot]))
+    {
+        PlayView(TEXT("shoot"));
+        HeritageCue(Variant->Report);
+    }
+    else if(!PlayView(TEXT("shoot"))) Sound(Slot);
     Trace(false);
     AddControllerPitchInput(Slot==3?-1.3f:-.36f);
 }
@@ -300,45 +459,60 @@ void ARidgePawn::Trace(bool Melee)
     FRotator View;
     Controller->GetPlayerViewPoint(Origin,View);
     if(WatchSentry){Origin=Eye->GetComponentLocation();View=Controller->GetControlRotation();}
-    FHitResult Hit;
-    if(GetWorld()->LineTraceSingleByChannel(Hit,Origin,Origin+View.Vector()*(Melee?202.f:90000.f),ECC_Visibility,FCollisionQueryParams(NAME_None,true,this)))
+    const auto* Entry=Melee?nullptr:FRidgeHeritage::Find(Names[Slot]);
+    const bool Shotgun=Entry && Entry->Expansion && Entry->Weapon.Group==1;
+    const int Count=Shotgun?8:1;
+    const FRotator Center=View;
+    for(int Pellet=0;Pellet<Count;++Pellet)
     {
-        HitTime=.125f;
-        if(Melee)Sound(6);
-        const bool BodyHit=Sentry.IsValid() && Hit.GetActor()==Sentry.Get();
-        for(int i=0;i<(BodyHit?2:9);i++)Particle(11,Hit.ImpactPoint+Hit.ImpactNormal*3,
-            FMath::VRand()*180+Hit.ImpactNormal*170,.12f+i*.018f,.54f,950);
-        if(!BodyHit)Particle(9,Hit.ImpactPoint+Hit.ImpactNormal*9,FVector(4,0,44),.67f,.48f,0);
-        UGameplayStatics::ApplyPointDamage(Hit.GetActor(),Melee?55:Slot==3?95:25,View.Vector(),Hit,Controller,this,nullptr);
-        if(BodyHit)return;
-        if(Dust)
+        if(Pellet)
         {
-            auto* Puff=GetWorld()->SpawnActor<AStaticMeshActor>(Hit.ImpactPoint+Hit.ImpactNormal*5,FRotator(0,View.Yaw,0));
-            if(Puff)
+            const float Angle=Pellet*(2.f*PI/7.f);
+            const float Spread=FMath::Lerp(2.25f,1.45f,Aim)*FMath::FRandRange(.55f,1.f);
+            View=Center+FRotator(FMath::Sin(Angle)*Spread,FMath::Cos(Angle)*Spread,0.);
+        }
+        FHitResult Hit;
+        if(GetWorld()->LineTraceSingleByChannel(Hit,Origin,Origin+View.Vector()*(Melee?202.f:90000.f),ECC_Visibility,FCollisionQueryParams(NAME_None,true,this)))
+        {
+            HitTime=.125f;
+            if(Melee)Sound(6);
+            const bool BodyHit=Sentry.IsValid() && Hit.GetActor()==Sentry.Get();
+            for(int i=0;i<(BodyHit?0:Shotgun?2:9);i++)Particle(11,Hit.ImpactPoint+Hit.ImpactNormal*3,
+                FMath::VRand()*180+Hit.ImpactNormal*170,.12f+i*.018f,.54f,950);
+            if(!BodyHit)Particle(9,Hit.ImpactPoint+Hit.ImpactNormal*9,FVector(4,0,44),.67f,.48f,0);
+            UGameplayStatics::ApplyPointDamage(Hit.GetActor(),Melee?55:Shotgun?11:Names[Slot]==TEXT("vssv")?40:Slot==3?95:25,View.Vector(),Hit,Controller,this,nullptr);
+            if(BodyHit)continue;
+            if(Hit.Component.IsValid() && Hit.Component->IsSimulatingPhysics())
+                Hit.Component->AddImpulseAtLocation(View.Vector()*(Melee?2500:Shotgun?800:5200),Hit.ImpactPoint);
+            if(Dust && Pellet==0)
             {
-                Puff->SetMobility(EComponentMobility::Movable);
-                Puff->SetActorEnableCollision(false);
-                Puff->GetStaticMeshComponent()->SetStaticMesh(Dust);
-                Puff->GetStaticMeshComponent()->SetCastShadow(false);
-                Puff->SetActorScale3D(FVector(.005));
-                Puff->SetLifeSpan(.39f);
-                Clouds.Add(Puff);
+                auto* Puff=GetWorld()->SpawnActor<AStaticMeshActor>(Hit.ImpactPoint+Hit.ImpactNormal*5,FRotator(0,View.Yaw,0));
+                if(Puff)
+                {
+                    Puff->SetMobility(EComponentMobility::Movable);
+                    Puff->SetActorEnableCollision(false);
+                    Puff->GetStaticMeshComponent()->SetStaticMesh(Dust);
+                    Puff->GetStaticMeshComponent()->SetCastShadow(false);
+                    Puff->SetActorScale3D(FVector(.005));
+                    Puff->SetLifeSpan(.39f);
+                    Clouds.Add(Puff);
+                }
+            }
+            if(Spark)
+            {
+                auto* Mark=GetWorld()->SpawnActor<AStaticMeshActor>(Hit.ImpactPoint+Hit.ImpactNormal*.35,Hit.ImpactNormal.Rotation());
+                if(Mark)
+                {
+                    Mark->SetMobility(EComponentMobility::Movable);
+                    Mark->SetActorEnableCollision(false);
+                    Mark->GetStaticMeshComponent()->SetStaticMesh(Spark);
+                    Mark->SetLifeSpan(15);
+                }
             }
         }
-        if(Spark)
-        {
-            auto* Mark=GetWorld()->SpawnActor<AStaticMeshActor>(Hit.ImpactPoint+Hit.ImpactNormal*.35,Hit.ImpactNormal.Rotation());
-            if(Mark)
-            {
-                Mark->SetMobility(EComponentMobility::Movable);
-                Mark->SetActorEnableCollision(false);
-                Mark->GetStaticMeshComponent()->SetStaticMesh(Spark);
-                Mark->SetLifeSpan(15);
-            }
-        }
-    }
 
-    UE_LOG(LogTemp,Display,TEXT("IMPACT %d slot=%d hit=%s range=%.1f"),Frame,Slot,*GetNameSafe(Hit.GetActor()),Hit.Distance);
+        UE_LOG(LogTemp,Display,TEXT("IMPACT %d slot=%d hit=%s range=%.1f"),Frame,Slot,*GetNameSafe(Hit.GetActor()),Hit.Distance);
+    }
 }
 
 AStaticMeshActor* ARidgePawn::Prop(int Id,const FVector& Point)
@@ -460,8 +634,47 @@ void ARidgePawn::Tick(float Dt)
     Super::Tick(Dt);
     auto* PC=Cast<APlayerController>(Controller);
     if(!PC)return;
-    AddMovementInput(GetActorForwardVector(),int(PC->IsInputKeyDown(EKeys::W))-int(PC->IsInputKeyDown(EKeys::S)));
+    if(Lobby){Lobby->Advance(PC,Dt);return;}
+    if(TourEnd)
+    {
+        ++TourEnd;
+        if(Hook.IsValid())LobbyFrame();
+        else if(TourEnd==66)FScreenshotRequest::RequestScreenshot(TEXT("Field.png"),false,false);
+    }
+    if(TourEnd==77){UE_LOG(LogTemp,Display,TEXT("LOBBY_END %s shots=%d"),*Title(),Written);FPlatformMisc::RequestExit(false);}
+    if(!Island.IsValid())Atmosphere.Advance(*this,*PC,Dt,false,0);
+    if(PC->WasInputKeyJustPressed(EKeys::F2))
+    {
+        UGameplayStatics::OpenLevel(this,TEXT("/Game/Ridge"));return;
+    }
+    if((Gear&4) && PC->WasInputKeyJustPressed(EKeys::N))
+    {
+        Night=!Night;
+        auto& Post=Eye->PostProcessSettings;
+        Post.bOverride_AutoExposureBias=Night;Post.AutoExposureBias=3;
+        Post.bOverride_SceneColorTint=Night;Post.SceneColorTint=FLinearColor(.25f,1,.48f);
+        Post.bOverride_ColorSaturation=Night;Post.ColorSaturation=FVector4(.18,.18,.18,1.);
+    }
+    if(PC->WasInputKeyJustPressed(EKeys::F6))ChangeMap();
+    else if(PC->WasInputKeyJustPressed(EKeys::F10))ChangeMap(true);
+    if(PC->WasInputKeyJustPressed(EKeys::F))
+    {
+        if(auto* Door=ARidgeDoor::Focus(PC))Door->Toggle();
+    }
+    AddMovementInput(Island.IsValid() && GetCharacterMovement()->IsFlying()?PC->GetControlRotation().Vector():GetActorForwardVector(),int(PC->IsInputKeyDown(EKeys::W))-int(PC->IsInputKeyDown(EKeys::S)));
     AddMovementInput(GetActorRightVector(),int(PC->IsInputKeyDown(EKeys::D))-int(PC->IsInputKeyDown(EKeys::A)));
+    if(const auto* Variant=FRidgeHeritage::Find(Names[Slot]))
+    {
+        // Cross markers even when the renderer misses a frame. Slot changes clear Reload.
+        auto Dispatch=[&](const TArray<FRidgeCuePoint>& Points,float Seconds)
+        {
+            for(const auto& Point:Points)
+                if(Seconds*30.f<Point.Frame && (Seconds+Dt)*30.f>=Point.Frame)
+                    HeritageCue(Point.Sound);
+        };
+        if(Reload>0)Dispatch(Variant->Magazine,Variant->ReloadFrames/30.f-Reload);
+        else if(ShotAge<1)Dispatch(Variant->Cycle,ShotAge);
+    }
     ShotAge+=Dt;
     Wound=FMath::Max(0.f,Wound-Dt);
     if(WatchSentry)Encounter();
@@ -479,9 +692,10 @@ void ARidgePawn::Tick(float Dt)
         float Last=Action;
         Action=FMath::Max(0.f,Action-Dt);
         if(Slot==2 && !BladeHit && Action<.39f){BladeHit=true;Trace(true);}
+        if(Slot==4 && Last>.86f && Action<=.86f)PlayView(TEXT("shoot"),.86f);
         if(Slot==4 && !Released && Action<.76f)Throw();
         if(Slot==4 && Action==0 && Ammo[4]>0)Released=false;
-        if(Slot==3 && Last>.69f && Action<=.69f)Sound(8);
+        if(!HasView() && Slot==3 && Last>.69f && Action<=.69f)Sound(8);
     }
     for(int32 i=Clouds.Num()-1;i>=0;--i)
     {
@@ -496,7 +710,20 @@ void ARidgePawn::Tick(float Dt)
     Cooldown-=Dt;
     Kick=FMath::FInterpTo(Kick,0,Dt,12);
     FlashTime-=Dt;
-    if(Reload>0 && Slot==0 && RigReady && Reload>.60f && Reload-Dt<=.60f)Sound(8);
+    if(!HasView() && Reload>0 && Slot==0 && RigReady && Reload>.60f && Reload-Dt<=.60f)Sound(8);
+    if(Slot==ColtSlot && Reload>0)
+    {
+        // Crossing a marker works at variable frame rates. Switching away clears Reload.
+        auto Marker=[&](float At, FName Key)
+        {
+            const float Elapsed=ColtReload-Reload;
+            if(Elapsed<At && Elapsed+Dt>=At) PistolCue(Key);
+        };
+        Marker(9.5f/30.f,TEXT("Out"));
+        Marker(29.5f/30.f,TEXT("In"));
+        Marker(43.5f/30.f,TEXT("Rack"));
+        Marker(51.5f/30.f,TEXT("Latch"));
+    }
     if(Reload>0 && (Reload-=Dt)<=0)
     {
         int32 Extra=FMath::Min(Reserve[Slot],Capacity[Slot]-Ammo[Slot]);
@@ -562,12 +789,13 @@ void ARidgePawn::Tick(float Dt)
     const bool Skinned=Slot==0 && RigReady;
     Patrol->SetVisibility(Skinned);
     if(Skinned)AnimatePatrol(Dt);
-    Gun->SetVisibility(!Skinned && (Slot!=3 || Aim<.8f));
-    Support->SetVisibility(!Skinned && (Slot==0 || (Slot==3 && Aim<.8f)));
+    Gun->SetVisibility(!Skinned && !IsScopeVisible());
+    Support->SetVisibility(!Skinned && (Slot==0 || (Slot==3 && !IsScopeVisible())));
     Flash->SetIntensity(FlashTime>0?1700.f*Strength:0);
     Muzzle->SetVisibility(FlashTime>0);
     Muzzle->SetRelativeRotation(FRotator(0,0,Clock*650));
     Muzzle->SetRelativeScale3D(FVector(.23f*Strength*FMath::Clamp(FlashTime*20,0.f,1.f)));
+    UpdateView(Stride);
 }
 
 void ARidgePawn::AnimatePatrol(float Dt)
@@ -604,6 +832,13 @@ void ARidgePawn::RifleDrill()
     FScreenshotRequest::RequestScreenshot(false);
 }
 
+void ARidgePawn::LobbyFrame()
+{
+    if(!Hook.IsValid())
+        Hook=UGameViewportClient::OnScreenshotCaptured().AddUObject(this,&ARidgePawn::Capture);
+    FScreenshotRequest::RequestScreenshot(false);
+}
+
 void ARidgePawn::EndPlay(const EEndPlayReason::Type Reason)
 {
     if(Hook.IsValid())UGameViewportClient::OnScreenshotCaptured().Remove(Hook);
@@ -612,7 +847,7 @@ void ARidgePawn::EndPlay(const EEndPlayReason::Type Reason)
 
 void ARidgePawn::Capture(int32 W,int32 H,const TArray<FColor>& Pixels)
 {
-    FString File=Reels/FString::Printf(TEXT("%05d.bgra"),Written);
+    FString File=(Reels.IsEmpty()?FPaths::ScreenShotDir():Reels)/FString::Printf(TEXT("%05d.bgra"),Written);
     if(!FFileHelper::SaveArrayToFile(TArrayView<const uint8>(reinterpret_cast<const uint8*>(Pixels.GetData()),Pixels.Num()*4),*File))
     {
         UE_LOG(LogTemp,Error,TEXT("Capture write failed"));
@@ -662,20 +897,15 @@ void ARidgeHUD::DrawHUD()
     Super::DrawHUD();
     auto* P=Cast<ARidgePawn>(GetOwningPawn());
     if(!P || !Canvas || P->IsHidden())return;
+    if(P->Lobby){P->Lobby->Paint(Canvas);return;}
     float X=Canvas->SizeX*.5f,Y=Canvas->SizeY*.5f,S=Canvas->SizeY/1080.f;
     FLinearColor White(.92,.95,.89), Amber(1,.63,.2), Panel(.009,.016,.02,.67);
     auto Box=[&](float x,float y,float w,float h){DrawRect(Panel,x,y,w*S,h*S);};
     auto Label=[&](FString Text,float x,float y,float Scale,FLinearColor C){DrawText(Text,C,x,y,nullptr,Scale*S);};
-    if(P->Health<100)
-    {
-        Box(36*S,2*Y-126*S,161,31);
-        Label(FString::Printf(TEXT("+   %03d"),P->Health),47*S,2*Y-121*S,1.35f,White);
-        DrawRect(Amber,112*S,2*Y-113*S,P->Health*.74*S,4*S);
-    }
     if(P->Wound>0)DrawRect(FLinearColor(.58,.02,.006,P->Wound*.4),0,0,2*X,2*Y);
-    if(P->Slot==3 && P->Aim>=.8f)
+    if(P->IsScopeVisible())
     {
-        float R=Y*.925f;
+        const float R=FMath::Min(X,Y)*.925f;
         for(int i=0;i<int(Canvas->SizeY);i+=2)
         {
             float Dx=FMath::Sqrt(FMath::Max(0.f,R*R-(i-Y)*(i-Y)));
@@ -714,12 +944,247 @@ void ARidgeHUD::DrawHUD()
     Box(X-155*S,19*S,310,33);
     for(int i=-6;i<=6;i++)DrawRect(White,X+i*23*S,21*S,S,(i%3?4:9)*S);
     Label(FString::Printf(TEXT("%03d"),Bearing),X-14*S,30*S,1.2f,Amber);
-    Box(36*S,2*Y-85*S,193,46);
-    Label(TEXT("01   /   PINE RIDGE"),49*S,2*Y-74*S,1.35f,White);
+    const auto& Air=P->Atmosphere;
+    if(Air.Visible && Air.Ready && !P->IsScopeVisible())
+    {
+        const float L=2*X-351*S;
+        Box(L,24*S,321,68);
+        DrawRect(Air.Temperature<1.f?FLinearColor(.3f,.72f,1):Amber,L,24*S,3*S,68*S);
+        Label(FString::Printf(TEXT("%s   %+.1f C   %s"),*Air.Name(),Air.Temperature,Air.Covered?TEXT("COVER"):TEXT("")),L+15*S,33*S,1.18f,White);
+        Label(FString::Printf(TEXT("%s   %s%s"),*Air.WindText(),Air.Auto?TEXT("AUTO"):TEXT("HOLD"),Air.WindOverride>=0?TEXT("  WIND LOCK"):TEXT("")),L+15*S,62*S,1.f,Amber);
+    }
+    const bool Profile=P->Portrait!=nullptr;
+    const float Left=Profile?219.f:36.f;
+    if(Profile)
+    {
+        const float Scale=S*FMath::Min(203.f/P->Portrait->GetSizeX(),193.f/P->Portrait->GetSizeY());
+        const FVector2D D(P->Portrait->GetSizeX()*Scale,P->Portrait->GetSizeY()*Scale);
+        DrawRect(FLinearColor(.008,.017,.029,.7),26*S,2*Y-141*S,193*S,102*S);
+        Canvas->K2_DrawTexture(P->Portrait,FVector2D(122*S-D.X*.5,2*Y-39*S-D.Y),D,FVector2D::ZeroVector,
+            FVector2D(1,1),FLinearColor::White);
+        DrawRect(Amber,26*S,2*Y-40*S,193*S,2*S);
+        DrawRect(FLinearColor(.006,.015,.024,.76),Left*S,2*Y-141*S,312*S,102*S);
+        DrawRect(Amber,Left*S,2*Y-141*S,3*S,102*S);
+        Label(P->OperatorId.ToUpper(),(Left+16)*S,2*Y-133*S,1.48f,White);
+        FString State=FString::Printf(TEXT("HP  %03d"),P->Health);
+        if(P->Gear&1)State+=TEXT("   ARMOR");
+        if(P->Gear&2)State+=TEXT("   HELMET");
+        if(P->Gear&4)State+=P->Night?TEXT("   NV ON"):TEXT("   NV [N]");
+        Label(State,(Left+16)*S,2*Y-105*S,1.05f,Amber);
+    }
+    else
+    {
+        Box(36*S,2*Y-85*S,P->Island.IsValid()?312:193,46);
+        if(P->Health<100)Label(FString::Printf(TEXT("+   %03d"),P->Health),47*S,2*Y-121*S,1.35f,White);
+    }
+    Label(P->Island.IsValid()?P->Island->Status():FString(TEXT("01   /   PINE RIDGE")),(Left+16)*S,2*Y-74*S,1.27f,White);
     Box(2*X-286*S,2*Y-98*S,250,60);
     DrawRect(Amber,2*X-286*S,2*Y-98*S,3*S,60*S);
-    Label(P->Reload>0?TEXT("RELOAD"):Titles[P->Slot],2*X-270*S,2*Y-77*S,1.2f,White);
+    Label(P->Reload>0?TEXT("RELOAD"):P->Title(),2*X-270*S,2*Y-77*S,1.2f,White);
     if(P->Slot==2){Label(TEXT("MELEE"),2*X-133*S,2*Y-77*S,1.2f,Amber);return;}
     Label(FString::Printf(TEXT("%02d"),P->Ammo[P->Slot]),2*X-153*S,2*Y-89*S,2.3f,P->Ammo[P->Slot]<=2?Amber:White);
     if(P->Slot!=4)Label(FString::Printf(TEXT("/ %03d"),P->Reserve[P->Slot]),2*X-99*S,2*Y-74*S,1.1f,White);
 }
+
+bool ARidgePawn::PlayView(FName Key, float Duration)
+{
+    UAnimSequence* Clip=ViewClips.FindRef(Key);
+    if (!Clip) return false;
+    ViewArms->PlayAnimation(Clip, Key==TEXT("idle"));
+    ViewArms->SetPlayRate(Duration>0.f ? Clip->GetPlayLength()/Duration : 1.f);
+    return true;
+}
+
+void ARidgePawn::HeritageCue(FName Id)
+{
+    if(auto* Wave=HeritageAudio.FindRef(Id).Get())
+    {
+        UGameplayStatics::PlaySound2D(this,Wave,.78f);
+        UE_LOG(LogTemp,Verbose,TEXT("HERITAGE_CUE %s %s"),*Names[Slot].ToString(),*Id.ToString());
+    }
+}
+
+void ARidgePawn::EquipView()
+{
+    BareHands->SetVisibility(false);
+    BareHands->SetLeaderPoseComponent(nullptr);
+    BareHands->SetSkeletalMesh(nullptr);
+    ViewClips.Reset();
+    ViewArms->Stop();
+    ViewArms->SetVisibility(false);
+    if (FParse::Param(FCommandLine::Get(),TEXT("LegacyArms"))) return;
+
+    const bool Female=HandStyle!=Male;
+    const bool HD=!FParse::Param(FCommandLine::Get(),TEXT("StandardHands"));
+    const auto* Variant=FRidgeHeritage::Find(Names[Slot]);
+    HeritageAudio.Reset();
+    if(Variant)
+    {
+        auto LoadCue=[&](FName Id)
+        {
+            if(HeritageAudio.Contains(Id))return;
+            const FString Path=Variant->Directory()+TEXT("W_")+Id.ToString().ToLower();
+            if(auto* Wave=LoadObject<USoundBase>(nullptr,*Path))HeritageAudio.Add(Id,Wave);
+            else UE_LOG(LogTemp,Error,TEXT("Missing heritage sound %s"),*Path);
+        };
+        LoadCue(Variant->Report);
+        for(const auto& Point:Variant->Magazine)LoadCue(Point.Sound);
+        for(const auto& Point:Variant->Cycle)LoadCue(Point.Sound);
+    }
+    const FString Colt=Variant?Variant->Asset(Female):FString::Printf(TEXT("/Game/CSCS/M1911/SK_M1911_%d"),int(Female));
+    USkeletalMesh* Mesh=(Variant || Slot==ColtSlot) ? LoadObject<USkeletalMesh>(nullptr,*Colt) :
+        URidgeActions::WeaponMesh(Names[Slot],Female,HD);
+    if (!Mesh) return;
+    for (FName Key : {FName("idle"),FName("draw"),FName("shoot"),FName("reload"),FName("pullpin")})
+    {
+        UAnimSequence* Seq=nullptr;
+        if(Variant || Slot==ColtSlot)
+        {
+            if(Key==TEXT("pullpin")) continue;
+            const TCHAR* Take=Key==TEXT("idle")?TEXT("Hold"):Key==TEXT("draw")?TEXT("Present"):
+                Key==TEXT("shoot")?TEXT("Fire"):TEXT("Replace");
+            Seq=LoadObject<UAnimSequence>(nullptr,*(Colt+TEXT("_Anim_RootRig_")+Take));
+        }
+        else Seq=URidgeActions::WeaponAction(Names[Slot],Female,HD,Key);
+        if (Seq && Seq->GetSkeleton()==Mesh->GetSkeleton()) ViewClips.Add(Key,Seq);
+    }
+    if (!ViewClips.Contains(TEXT("idle")) || !ViewClips.Contains(TEXT("shoot")) ||
+        (Capacity[Slot] && Slot!=4 && !ViewClips.Contains(TEXT("reload"))))
+    {
+        UE_LOG(LogTemp,Warning,TEXT("Incomplete CSCS set for %s"),*Names[Slot].ToString());
+        ViewClips.Reset();
+        return;
+    }
+    ViewArms->EmptyOverrideMaterials();
+    ViewArms->SetSkeletalMesh(Mesh);
+    if (!FParse::Param(FCommandLine::Get(),TEXT("OriginalGloves")))
+    {
+        int32 Index=0;
+        for (const auto& SlotMaterial:Mesh->GetMaterials())
+        {
+            if (auto* Source=SlotMaterial.MaterialInterface.Get())
+            {
+                const FString Name=Source->GetName();
+                FString Path=TEXT("/Game/Coast/M_H_")+Name.Mid(2);
+                if(HandStyle==Ember)
+                {
+                    const FString EmberPath=TEXT("/Game/Cape/M_Ember_")+Name.Mid(2);
+                    if(FPackageName::DoesPackageExist(EmberPath))Path=EmberPath;
+                }
+                if (Name.StartsWith(TEXT("M_")) && FPackageName::DoesPackageExist(Path))
+                    if(auto* Updated=LoadObject<UMaterialInterface>(nullptr,*Path))
+                    {
+                        ViewArms->SetMaterial(Index,Updated);
+                        UE_LOG(LogTemp,Display,TEXT("HAND_FINISH %s %s"),*Mesh->GetName(),*Updated->GetName());
+                    }
+            }
+            ++Index;
+        }
+    }
+    if (HandStyle==Bare)
+    {
+        // The HD rifle has a distinct skeleton. All other slots keep their standard skeleton.
+        const FString Id=Variant ? Variant->Rig.ToString().ToLower() : Slot==ColtSlot ? TEXT("usp") : Slot==0 && HD && Names[0]==TEXT("m4a1") ? FString(TEXT("m4a1_hd")) : Names[Slot].ToString().ToLower();
+        FString Path=TEXT("/Game/CSCS/BareHands/SK_Bare_")+Id;
+        if(!FPackageName::DoesPackageExist(Path))Path=TEXT("/Game/CSCS/Lobby/SK_Bare_")+Id;
+        auto* Skin=LoadObject<USkeletalMesh>(nullptr,*Path);
+        auto* Mask=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/CSCS/BareHands/M_GloveOff"));
+        int32 GloveIndex=INDEX_NONE;
+        for(int32 I=0; I<Mesh->GetMaterials().Num(); ++I)
+        {
+            if(auto* Material=Mesh->GetMaterials()[I].MaterialInterface.Get())
+            {
+                // Original female hand slots, standard and higher-density rifle respectively.
+                const FName Name=Material->GetFName();
+                if(Name==TEXT("M_70c6f22ebaf4b92530") || Name==TEXT("M_377dbfaeaf9266ce7f") || (Id==TEXT("mg3") && Name==TEXT("M_3c6e17794383aed688")))
+                {
+                    GloveIndex=I;
+                    break;
+                }
+            }
+        }
+        if(Skin && Mask && GloveIndex!=INDEX_NONE && Skin->GetSkeleton()==Mesh->GetSkeleton())
+        {
+            BareHands->SetSkeletalMesh(Skin);
+            BareHands->SetLeaderPoseComponent(ViewArms,true);
+            ViewArms->SetMaterial(GloveIndex,Mask);
+            BareHands->SetVisibility(true);
+            UE_LOG(LogTemp,Display,TEXT("BARE_HANDS %s slot=%d"),*Skin->GetName(),GloveIndex);
+        }
+        else UE_LOG(LogTemp,Warning,TEXT("Bare hand binding unavailable for %s"),*Mesh->GetName());
+    }
+    // The exported rig uses -X forward. The knife already has right-handed lateral placement.
+    ViewArms->SetRelativeScale3D(FVector(-1,Slot==2 ? -1 : 1,1));
+    ViewArms->SetRelativeLocation(FVector(0,0,-2.54));
+    ViewArms->SetVisibility(true);
+    if (!PlayView(TEXT("draw"))) PlayView(TEXT("idle"));
+    UE_LOG(LogTemp,Display,TEXT("CSCS_VIEW %s clips=%d"),*Mesh->GetName(),ViewClips.Num());
+}
+
+void ARidgePawn::UpdateView(float Stride)
+{
+    if (!HasView()) return;
+    const bool Hidden = IsScopeVisible() || (Slot==4 && !Ammo[4] && Action<=0);
+    ViewArms->SetVisibility(!Hidden);
+    BareHands->SetVisibility(!Hidden && BareHands->GetSkeletalMeshAsset()!=nullptr);
+    if (!ViewArms->IsPlaying() && !Hidden) PlayView(TEXT("idle"));
+    // Iron sights use camera-space landmarks in cm on the mirrored idle mesh.
+    // Align both posts to the optical axis and remove roll using the gun's
+    // own right vector. A new mesh only needs its own reference points.
+    struct FIronSight
+    {
+        FQuat Rotation;
+        FVector Offset;
+
+        FIronSight(const FVector& Rear, const FVector& Front, const FVector& Right, double EyeRelief)
+        {
+            Rotation = FRotationMatrix::MakeFromXY(Front-Rear,Right).ToQuat().Inverse();
+            Offset = FVector(EyeRelief,0,0) - Rotation.RotateVector(Rear);
+        }
+    };
+    static const FVector RifleRight(.026432,.988582,-.148347);
+    static const FVector RifleUp(.003449,.148305,.988936);
+    static const FVector RifleForward = FVector::CrossProduct(RifleRight, RifleUp).GetSafeNormal();
+    static const FIronSight M4A1(
+        19.94*RifleForward + 18.222*RifleRight - 2.16*RifleUp,
+        47.31*RifleForward + 18.158*RifleRight - 3.117*RifleUp, RifleRight, 30.);
+    static const FIronSight USP(
+        FVector(24.76,11.989,-6.04), FVector(39.71,11.987,-5.69), FVector::RightVector, 29.);
+    static const FIronSight Colt(FVector(24.78,11.989,-6.11),FVector(40.4,11.989,-6.04),FVector::RightVector,28.);
+    FIronSight Custom=M4A1;
+    const FIronSight* Sight = Slot==0 ? &M4A1 : Slot==1 ? &USP : Slot==ColtSlot ? &Colt : nullptr;
+    const auto* Variant=FRidgeHeritage::Find(Names[Slot]);
+    if(Variant && Slot!=3)
+    {
+        Custom.Rotation=FQuat::Identity;
+        Custom.Offset=FVector(Slot==1?4.:Variant->Rig==TEXT("mg3")?17.:10.,-Variant->Tip.Y+((Names[Slot]==TEXT("zb26") || Names[Slot]==TEXT("bren1"))?2.31:0.),-Variant->SightHeight);
+        Sight=&Custom;
+    }
+    else if((Slot==0 || Slot==1) && Names[Slot]!=TEXT("m4a1") && Names[Slot]!=TEXT("usp")
+        && ARidgeLobby::Sight(Names[Slot],Custom.Offset,Custom.Rotation)) Sight=&Custom;
+    const double Blend = Sight ? Aim : 0.;
+    const double Sway = Stride * (1.-Blend);
+    const FVector Hip(0, Sway*FMath::Sin(Step)*.8, -2.54+Sway*FMath::Cos(2*Step)*.6);
+    ViewArms->SetRelativeLocationAndRotation(
+        Sight ? FMath::Lerp(Hip,Sight->Offset,Blend) : Hip,
+        Sight ? FQuat::Slerp(FQuat::Identity,Sight->Rotation,Blend) : FQuat::Identity);
+    Gun->SetVisibility(false);
+    Patrol->SetVisibility(false);
+    Support->SetVisibility(false);
+    Accessory->SetVisibility(false);
+    Muzzle->SetVisibility(false);
+    if((Variant || Slot==ColtSlot) && !Hidden && FlashTime>0)
+    {
+        const FVector Tip=ViewArms->GetComponentTransform().TransformPosition(Variant?FVector(-Variant->Tip.X,Variant->Tip.Y,Variant->Tip.Z):FVector(-42.35,11.989,-7.25));
+        Flash->SetWorldLocation(Tip);
+        Muzzle->SetWorldLocation(Tip);
+        Muzzle->SetVisibility(true);
+    }
+}
+
+
+
+
+
+
+

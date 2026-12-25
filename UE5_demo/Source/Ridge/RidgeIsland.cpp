@@ -1,0 +1,851 @@
+#include "RidgeIsland.h"
+#include "Ridge.h"
+#include "RidgeActions.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/Texture2D.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Animation/AnimSequence.h"
+#include "Serialization/MemoryReader.h"
+#include "ImageUtils.h"
+#include "RidgeDoor.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "ProceduralMeshComponent.h"
+#include "EngineUtils.h"
+#include "Engine/StaticMeshActor.h"
+#include "Engine/DirectionalLight.h"
+#include "Engine/SkyLight.h"
+#include "Engine/ExponentialHeightFog.h"
+#include "Components/AudioComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Components/SkyLightComponent.h"
+#include "Components/ExponentialHeightFogComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Kismet/GameplayStatics.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Compression.h"
+#include "Sound/SoundBase.h"
+#include "UnrealClient.h"
+
+namespace Coast
+{
+struct FStop { const TCHAR* Name; float X,Y,Height,Yaw,Pitch,Hour; int Weather; };
+static const FStop TideRoute[]={
+    {TEXT("Tenements"),1684.0430f,108.2853f,0.9150f,171.8074f,8.5881f,13.3000f,0},
+    {TEXT("Aurora"),2444.0000f,737.0000f,73.0000f,180.0000f,-2.0000f,11.3200f,0},
+    {TEXT("Highway"),1778.0000f,-112.1700f,0.1600f,179.9637f,-1.9420f,15.6000f,0},
+    {TEXT("CENTRAL"),1931.8874f,270.2648f,0.4850f,173.0144f,7.6663f,15.0000f,0},
+    {TEXT("ARCADE"),2018.8567f,912.2069f,0.0750f,171.1209f,2.9547f,17.9700f,0},
+    {TEXT("Lodge"),-248.6807f,1434.7061f,1.1450f,173.5441f,3.5242f,14.6400f,0},
+    {TEXT("Smithy"),-153.4259f,1902.2915f,0.3350f,-77.0133f,12.7496f,13.1800f,0},
+    {TEXT("COMMUNITY"),2640.6922f,2561.7856f,23.8462f,-149.6714f,-26.1210f,16.8500f,0},
+    {TEXT("Sound"),950.0000f,-155.0000f,54.5200f,36.5525f,0.0000f,17.5300f,0},
+    {TEXT("Wharf"),915.0000f,1988.0000f,1.1825f,107.0205f,1.5314f,16.3900f,0},
+    {TEXT("Harp"),-171.3912f,1896.8200f,0.8050f,35.2513f,8.7372f,15.0000f,0},
+    {TEXT("Chalet"),509.4092f,1265.8121f,0.6550f,142.8552f,6.4524f,16.3400f,0},
+    {TEXT("MEDICALCENTER"),1920.9628f,542.8115f,14.4450f,166.7449f,2.7136f,13.6000f,0},
+    {TEXT("Emergency"),1895.1499f,503.6874f,22.4450f,114.8294f,-7.1374f,15.0000f,0},
+    {TEXT("Terminal"),2665.0129f,2731.7789f,7.4450f,-122.9389f,-1.8802f,18.0600f,0},
+    {TEXT("Chandelier"),2483.0447f,983.2668f,0.3450f,116.7758f,11.8353f,16.5000f,0},
+    {TEXT("Delta"),2408.0000f,1080.0000f,87.0000f,175.0000f,6.0000f,11.4800f,0},
+    {TEXT("Atrium"),2354.0000f,914.0000f,6.6000f,186.0000f,7.9000f,16.7600f,0},
+    {TEXT("Wonderland"),437.0453f,-519.2466f,0.4450f,179.1335f,9.9455f,14.0000f,0},
+    {TEXT("GrandHotel"),2493.8099f,799.9704f,3.0250f,147.4052f,8.2469f,17.4800f,0},
+    {TEXT("Subway"),1975.2122f,798.0494f,0.1027f,-163.0114f,2.4987f,16.5000f,0},
+    {TEXT("WOODSHED"),-282.0924f,813.2581f,0.3850f,-170.8885f,3.9326f,15.8300f,0},
+    {TEXT("LOFT"),2336.0575f,1277.1303f,0.4850f,158.6904f,7.6663f,15.0000f,0},
+    {TEXT("Fountain"),17.6691f,35.3574f,1.4450f,131.1385f,2.6836f,15.0000f,0},
+    {TEXT("Gate"),-185.1491f,-66.3467f,0.1750f,-131.3656f,3.1231f,15.0000f,0},
+    {TEXT("HEALTH"),2030.2231f,1222.4794f,1.5950f,-137.8996f,1.7184f,15.0000f,0},
+    {TEXT("SOLANA"),2440.9267f,919.5874f,0.4850f,174.4467f,7.6663f,15.0000f,0},
+    {TEXT("History"),-91.3943f,2011.4510f,1.0550f,-167.4119f,7.5950f,13.7000f,0},
+    {TEXT("POLICE"),2081.5750f,248.7483f,1.5950f,-159.6720f,5.9287f,15.0000f,0},
+    {TEXT("BAYCOFFEE"),808.8574f,2005.4693f,0.3850f,-148.3161f,2.0538f,14.7300f,0},
+    {TEXT("Broadway"),2149.9131f,795.3788f,0.5450f,-176.6131f,6.2610f,15.0000f,0},
+    {TEXT("MERCURY"),2234.3945f,777.5124f,10.7102f,-156.3511f,12.2453f,16.6200f,0},
+    {TEXT("GalleryRail"),2437.3407f,912.8375f,4.0550f,142.2573f,-2.4047f,16.0000f,0},
+    {TEXT("Court"),2495.6555f,820.8891f,0.8050f,-163.6714f,6.8113f,18.0400f,0},
+    {TEXT("Splice"),2239.2874f,989.2538f,5.6710f,-143.6947f,18.0169f,15.5800f,0},
+    {TEXT("Meadow"),408.6132f,617.2768f,0.5416f,-174.6344f,0.5125f,15.2800f,0},
+    {TEXT("Pool"),81.0884f,226.4717f,4.4450f,177.3609f,-10.4634f,14.0000f,0},
+    {TEXT("Piazza"),13.7415f,49.9716f,0.7850f,-174.3992f,12.3307f,13.5200f,0},
+    {TEXT("Crescent"),-512.1661f,2681.6827f,91.6672f,-158.1309f,-37.1953f,16.0000f,0},
+    {TEXT("PINECONE"),-79.6369f,951.4322f,0.3150f,160.9742f,-1.2045f,16.0000f,0},
+    {TEXT("Arena"),2116.5123f,539.6142f,3.6938f,-127.7990f,7.6931f,15.0000f,0},
+    {TEXT("BATHHOUSE"),1848.7193f,1123.0283f,4.0446f,176.8282f,5.9258f,17.3400f,0},
+    {TEXT("PINNACLE"),2256.0000f,1059.0000f,7.0000f,167.0000f,25.7000f,15.6500f,0},
+    {TEXT("Lofts"),2088.9487f,792.6651f,1.2550f,-144.4864f,23.9750f,14.0000f,0},
+    {TEXT("Neon"),2043.5690f,917.3350f,0.3109f,-167.8676f,3.7478f,19.2000f,0},
+    {TEXT("Florist"),2060.8039f,1069.5127f,0.2450f,-136.2993f,7.7877f,15.0000f,0},
+    {TEXT("Viaduct"),436.0000f,939.0000f,82.2878f,127.4054f,-23.1330f,15.2100f,0},
+    {TEXT("Port"),932.0000f,1815.0000f,62.7211f,129.9279f,-25.8015f,16.6600f,0},
+    {TEXT("Sycamore"),2085.2576f,788.2942f,0.2850f,28.6006f,10.2403f,16.4200f,0},
+    {TEXT("READINGROOM"),1936.4517f,1162.4529f,0.1450f,-139.9953f,3.1292f,14.7300f,0},
+    {TEXT("Stop"),2155.1528f,836.6369f,0.2450f,-131.0762f,-0.3190f,15.0000f,0},
+    {TEXT("COMMONS"),1633.5655f,2129.8935f,5.7450f,-155.7642f,-7.1968f,14.8000f,0},
+    {TEXT("Lumina"),2400.3070f,1196.3933f,2.5450f,-168.4581f,12.9882f,18.3700f,0},
+    {TEXT("GuildLane"),-143.8814f,1896.3590f,0.2050f,168.3734f,13.6728f,14.6800f,0},
+    {TEXT("Services"),2637.8272f,2548.1550f,9.8462f,-173.4352f,-3.1189f,15.6100f,0},
+    {TEXT("Outpost"),2648.4881f,2306.1261f,8.4450f,-176.7000f,-1.4457f,16.9000f,0},
+    {TEXT("Corner"),2088.5651f,797.9111f,0.4450f,-33.1214f,11.1426f,16.0000f,0},
+    {TEXT("Abbey"),-182.2585f,-73.0284f,0.7850f,-174.3992f,12.3307f,13.5200f,0},
+    {TEXT("ELEVATOR"),831.7640f,2080.3719f,0.4850f,170.2639f,16.0210f,15.0000f,0},
+    {TEXT("Switchback"),-362.0000f,911.0000f,32.0000f,23.0000f,-29.0000f,10.2000f,0},
+    {TEXT("PALMS"),2489.4500f,984.8361f,0.4850f,152.3879f,7.6663f,15.0000f,0},
+    {TEXT("Apothecary"),-193.5039f,1909.1499f,0.2450f,155.0474f,9.8511f,16.1800f,0},
+    {TEXT("GRANDLIFT"),-653.1909f,2471.2203f,0.4850f,-177.1310f,16.0210f,15.0000f,0},
+    {TEXT("GrandStair"),-651.9415f,2474.0641f,0.1850f,-160.2553f,15.7578f,15.0000f,0},
+    {TEXT("Necropolis"),-507.9116f,1504.4717f,0.4450f,177.3609f,7.0536f,14.0000f,2},
+    {TEXT("Majestic"),2078.5188f,798.1791f,0.4450f,-99.0579f,12.9005f,17.3100f,0},
+    {TEXT("Belvedere"),-521.8398f,2615.0163f,74.5481f,166.9502f,-34.8966f,12.5900f,0},
+    {TEXT("Oculus"),2439.1301f,922.0589f,0.2650f,-167.7674f,19.7372f,14.0000f,0},
+    {TEXT("Precinct"),2080.8547f,205.7427f,9.4450f,141.3238f,-4.8438f,15.0000f,0},
+    {TEXT("Clockmaker"),-219.7170f,1921.9121f,0.2450f,162.0676f,12.1157f,14.0000f,0},
+    {TEXT("BISTRO"),2057.6004f,877.6957f,0.1350f,160.0244f,2.8247f,14.7300f,0},
+    {TEXT("Interchange"),1960.4290f,156.9630f,91.9735f,-165.1031f,-32.9223f,16.2400f,0},
+    {TEXT("BOTANICA"),2441.8077f,1077.7508f,0.4850f,170.7225f,7.6663f,15.0000f,0},
+    {TEXT("Deli"),1671.7368f,112.5932f,0.5450f,-127.3495f,9.1064f,15.0000f,0},
+    {TEXT("Design"),2168.9299f,595.4687f,0.3650f,133.0328f,6.8279f,15.0000f,0},
+    {TEXT("Chestnut"),2060.3832f,1064.4310f,0.2750f,161.5712f,7.9043f,15.0000f,0},
+    {TEXT("Oaks"),2065.3329f,1067.1698f,0.5450f,166.7274f,6.6164f,16.5000f,0},
+    {TEXT("Derelict"),-676.5908f,393.8121f,0.6550f,142.8552f,6.4524f,15.0000f,2},
+    {TEXT("FoundryLane"),1696.9904f,114.3980f,2.3450f,-152.2011f,7.6673f,15.0000f,0},
+    {TEXT("Refectory"),-16.9969f,45.9530f,0.2250f,-178.8917f,10.2859f,16.8400f,0},
+    {TEXT("Hollow"),614.5193f,1572.0222f,0.7850f,174.7241f,12.0429f,13.5200f,2},
+    {TEXT("Crossing"),2081.0240f,791.3436f,0.2450f,-175.8174f,8.1301f,16.7800f,0},
+    {TEXT("Rooflight"),2444.8687f,1084.6205f,7.9850f,-164.5097f,-4.8011f,15.0000f,0},
+    {TEXT("Apron"),2676.3462f,2661.8535f,1.8950f,-158.1328f,5.3892f,15.0000f,0},
+    {TEXT("Elysian"),2343.6210f,529.5702f,64.2448f,-156.2963f,-24.6936f,14.0600f,0},
+    {TEXT("Westminster"),-322.2585f,625.9716f,0.7850f,-174.3992f,12.3307f,13.5200f,2},
+    {TEXT("Birch"),-498.5908f,1025.8121f,0.6550f,142.8552f,-0.1836f,16.3400f,0},
+    {TEXT("Mason"),2091.2891f,788.0836f,1.4450f,52.9967f,15.7599f,15.0000f,0},
+    {TEXT("OLDQUAY"),1400.9914f,1166.2317f,0.2250f,-155.1883f,2.5731f,14.7300f,0},
+    {TEXT("Atrium"),2354,914,6.6f,186,7.9f,16.54f,0},
+    {TEXT("Arrival"),2307,910,0,162,4,16.94f,0},
+    {TEXT("Boulevard"),2333,914,0,197,9.5f,16.62f,0},
+    {TEXT("Arcade"),2299.6f,913.8f,0,174,0,14,0},
+    {TEXT("Stairs"),2293.42f,914.97f,0,162,2,13,0},
+    {TEXT("Skywalk"),2306.5f,929.5f,15.3f,191,0,16,0},
+    {TEXT("Studio"),2296,915.91f,19.13f,104,-7,16,0},
+    {TEXT("Terrace"),2301.4f,913,15.6f,-13,-14,16,0},
+    {TEXT("Diagonal"),2377,981,85,222,-38,15,0},
+    {TEXT("BlueHour"),2349,914,7.35f,187,8.4f,18.4f,0},
+    {TEXT("Galleria"),2349,914,7.35f,187,8.4f,16.94f,0},
+    {TEXT("Flight"),2283.8f,916,1.99f,-18,1,14,0},
+    {TEXT("Aurora"),2444,737,73,180,-2,11.32f,0},
+    {TEXT("Delta"),2408,1080,87,175,6,11.48f,0},
+    {TEXT("Needle"),2328,765,0,180,52,16.15f,0},
+    {TEXT("WestLobby"),2302,765,0,180,3,14,0},
+    {TEXT("Gallery"),2285.6f,1097,114.22f,268,0,15,0},
+    {TEXT("Skyline"),2510,1060,173,210,-31,15,0},
+    {TEXT("Archipelago"),1024,1024,4020,-90,-89,12,0},
+    {TEXT("Pass"),192,220,0,-52,-3,9,0},
+    {TEXT("West"),-320,520,515,-86,-50,9,0},
+    {TEXT("Estuary"),160,2320,380,-95,-37,16,0},
+    {TEXT("East"),2288,944,620,-107,-53,10,0},
+    {TEXT("Gulf"),1374,1178,270,151,-30,16,0},
+    {TEXT("South"),1840,2274,365,23,-32,9,0},
+    {TEXT("Bend"),-338,920,0,24,-2,9,0}
+};
+static const FStop Route[]={
+    {TEXT("Slum"),700,1518,0,-142,13,10,0},
+    {TEXT("Twin"),1010,1177,42,-90,13,9,0},
+    {TEXT("Parkway"),-30,838,0,-90,0,10,0},
+    {TEXT("Canopy"),240,490,0,-90,18,11,0},
+    {TEXT("Arcade"),313,480,0,-46,3,12,0},
+    {TEXT("Forest"),473,934,0,-101,8,9.7f,0},
+    {TEXT("Gables"),400,1663,0,-80,10,9,0},
+    {TEXT("Gallery"),827,911,6,-127,-6,16.62f,0},
+    {TEXT("Strait"),322,1423,28,-141,0,17.4f,0},
+    {TEXT("Wharf"),848,2037,0,-19,7,9,0},
+    {TEXT("Inn"),608,1521,0,-64,10,17.7f,0},
+    {TEXT("Loft"),237,1672,0,-50,7,9,0},
+    {TEXT("Hospital"),617,1851,8,-47,6,10,0},
+    {TEXT("Emergency"),664,1845,0,-135,18,11,0},
+    {TEXT("Terminal"),1112,2238,0,-63,7,16,0},
+    {TEXT("Atrium"),392,483,0,-52,5,10,0},
+    {TEXT("Crossing"),1010,1164,36,-90,20,11,0},
+    {TEXT("Plaza"),933,935,6,-38,7,10,0},
+    {TEXT("Park"),277,1876,0,-77,14,9.6f,0},
+    {TEXT("Resort"),1111,1089,0,-60,21,17.32f,0},
+    {TEXT("Subway"),785,1519,0,-98,4,10,0},
+    {TEXT("Workshop"),474,484,0,-69,8,9,0},
+    {TEXT("Courtyard"),554,486,0,-64,7,10,0},
+    {TEXT("Piazza"),394,1787,0,-60,4,10,0},
+    {TEXT("Garden"),267,1768,0,-66,3,10,0},
+    {TEXT("Clinic"),1292,1331,18,-49,-12,10,0},
+    {TEXT("Mall"),640,492,4,-90,6,11,0},
+    {TEXT("Memorial"),769,1853,0,-53,11,10,0},
+    {TEXT("Police"),911,1844,0,-61,11,9.5f,0},
+    {TEXT("Cafe"),235,568,0,-58,4,11,0},
+    {TEXT("Western"),581,1601,0,-16,4,15,0},
+    {TEXT("Office"),1200,1094,0,-55,26,10,0},
+    {TEXT("Balcony"),645,575,6,-107,-7,10,0},
+    {TEXT("Hotel"),1121,1088,0,-66,7,17.35f,0},
+    {TEXT("Fin"),1261,937,0,-59,23,10,0},
+    {TEXT("Barn"),382,1885,0,-45,2,11,0},
+    {TEXT("Pool"),474,578,7,-64,-26,11,0},
+    {TEXT("Cathedral"),420,1780,0,-90,10,8.6f,0},
+    {TEXT("Ring"),402,705,129,-90,-54,10,0},
+    {TEXT("Lounge"),559,572,0,-75,1,10,0},
+    {TEXT("Centre"),1307,1841,0,-130,10,10,0},
+    {TEXT("Portico"),1348,1333,18,-56,-10,16.7f,0},
+    {TEXT("Summit"),1210,1006,0,-90,40,10,0},
+    {TEXT("Brick"),665,1523,0,-51,19,10,0},
+    {TEXT("Neon"),723,1599,0,39,9,17.95f,0},
+    {TEXT("Mercer"),581,1515,0,-21,5,10,0},
+    {TEXT("Cable"),725,982,76,-102,-22,9,0},
+    {TEXT("Container"),1339,2012,62,-136,-27,10,0},
+    {TEXT("Crosswalk"),641,1520,0,-10,7,9,0},
+    {TEXT("Studio"),233,663,0,-55,1,10,0},
+    {TEXT("Bus"),835,1520,0,-76,0,10,0},
+    {TEXT("Commons"),726,1330,18,-53,-11,10,0},
+    {TEXT("Cinema"),1060,1854,0,-48,11,17.9f,0},
+    {TEXT("Lane"),557,1638,0,2,10,10,0},
+    {TEXT("Hall"),790,1330,16,-57,-8,10,0},
+    {TEXT("Battle"),311,1871,0,-59,4,11,0},
+    {TEXT("Corner"),739,1520,0,-46,12,10,0},
+    {TEXT("Chapel"),404,1776,0,-57,13,10,0},
+    {TEXT("Elevator"),321,663,0,-88,17,10,0},
+    {TEXT("Bends"),543,891,74,-67,-64,10,0},
+    {TEXT("Skylight"),632,576,0,-65,17,10,0},
+    {TEXT("Passage"),609,1636,0,177,12,14,0},
+    {TEXT("Lift"),474,664,0,-62,14,9,0},
+    {TEXT("LiftWest"),486,664,0,-118,15,10,0},
+    {TEXT("Rubble"),342,1868,0,-79,3,9,0},
+    {TEXT("Marquee"),1080,1839,0,-90,15,17.65f,0},
+    {TEXT("Radial"),399,643,78,-90,-46,9,0},
+    {TEXT("Galleria"),636,489,0,-79,10,10,0},
+    {TEXT("Precinct"),944,1846,0,-133,8,11,0},
+    {TEXT("Alley"),591,1638,0,-178,13,9,0},
+    {TEXT("Bistro"),554,660,0,-64,1,10,0},
+    {TEXT("Loops"),63,1007,108,-142,-37,10,0},
+    {TEXT("Escalator"),638,664,0,-88,7,10,0},
+    {TEXT("Tenements"),723,1521,0,-129,12,9,0},
+    {TEXT("Desk"),232,752,0,-54,2,10,0},
+    {TEXT("Residential"),803,1600,0,-8,8,10,0},
+    {TEXT("ResidentialEast"),816,1601,0,-10,9,9,0},
+    {TEXT("Derelict"),319,1666,0,-71,5,10,0},
+    {TEXT("Backyard"),623,1639,6,-166,6,10,0},
+    {TEXT("Nave"),320,761,0,-90,10,10,0},
+    {TEXT("Ruin"),480,760,0,-89,10,9,0},
+    {TEXT("Broadway"),879,1520,0,-6,5,11,0},
+    {TEXT("Vault"),240,482,0,-90,32,9,0},
+    {TEXT("Airport"),1152,2235,0,-122,7,10,0},
+    {TEXT("Terraces"),921,919,32,-135,-26,9,0},
+    {TEXT("Abbey"),480,751,0,-80,17,12,0},
+    {TEXT("Villa"),521,1666,0,-50,3,16.91f,0},
+    {TEXT("Facades"),658,1518,0,64,14,10,0},
+    {TEXT("Taproom"),634,753,0,-53,0,9,0},
+    {TEXT("Carpark"),1154,1079,0,-90,-14,10,0},
+    {TEXT("Basement"),1154,1039,-4.2f,177,1,10,0},
+    {TEXT("Marina"),1288,1349,18,-174,-12,9,0},
+    {TEXT("Beach"),1413,1552,0,-70,0,9,0},
+    {TEXT("Rain"),584,1518,0,-17,5,13,1},
+    {TEXT("Mist"),465,935,0,-75,8,9,2},
+    {TEXT("Dusk"),469,932,0,-85,7,17.9f,0},
+    {TEXT("Station"),966,1764,0,-58,11,10,0},
+    {TEXT("Platform"),1017,1731,0,-176,4,9,0},
+    {TEXT("Apron"),1045,2192,4,-50,2,9,0},
+    {TEXT("Pine Ridge"),320,157.32f,0,0,-5,9.4f,0},
+    {TEXT("Mill Street"),507,141,0,-3,3,10,0},
+    {TEXT("Pine Square"),582,138,0,-156,2,16,0},
+    {TEXT("Cooper Lane"),671,199,0,-179,2,15,0},
+    {TEXT("East Gate"),680,400,0,90,0,12,0},
+    {TEXT("Pine Valley"),615,296,144,-123,-39,11,0},
+    {TEXT("West Pass"),200,242,0,-85,2,10,0}
+};
+struct FRecord { int32 Model,Finish; float Scale,R,G,B,V[16]; };
+struct FPoint { float X,Y,Z,NX,NY,NZ,R,G,B,U,V; };
+static_assert(sizeof(FRecord)==88 && sizeof(FPoint)==44);
+static UProceduralMeshComponent* Surface(AActor* Who,bool Solid)
+{
+    auto* M=NewObject<UProceduralMeshComponent>(Who);
+    M->SetupAttachment(Who->GetRootComponent());
+    M->SetMobility(EComponentMobility::Movable);
+    M->bUseComplexAsSimpleCollision=true;
+    M->SetCollisionObjectType(ECC_WorldStatic);
+    M->SetCollisionEnabled(Solid?ECollisionEnabled::QueryAndPhysics:ECollisionEnabled::NoCollision);
+    M->SetGenerateOverlapEvents(false);
+    M->RegisterComponent();
+    return M;
+}
+}
+using namespace Coast;
+#include "Pine.inl"
+ARidgeIsland::ARidgeIsland()
+{
+    PrimaryActorTick.bCanEverTick=true;
+    SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Island")));
+}
+int32 ARidgeIsland::Stops() const
+{
+    return Tide?UE_ARRAY_COUNT(TideRoute):UE_ARRAY_COUNT(Route);
+}
+bool ARidgeIsland::Decode()
+{
+    // Split compressed tiles keep individual staged files well below 100 MiB.
+    int32 Written=0;
+    for(int32 Part=0;Part<16;Part++)
+    {
+        const FString File=FPaths::ProjectContentDir()/FString::Printf(TEXT("RidgeData/%s%02d.rdg"),Tide?TEXT("Harbor"):TEXT("Pine"),Part);
+        TArray<uint8> Block;
+        if(!FFileHelper::LoadFileToArray(Block,*File)||Block.Num()<9)return false;
+        int32 Total,Size;
+        FMemory::Memcpy(&Total,Block.GetData(),4);
+        FMemory::Memcpy(&Size,Block.GetData()+4,4);
+        if(Total<16 || Total>1024*1024*1024 || Size<=0 || Size>64*1024*1024 || Size>Total-Written)return false;
+        if(Part==0)Bytes.Reserve(Total+4096*1024);
+        Bytes.AddUninitialized(Size);
+        if(!FCompression::UncompressMemory(NAME_Zlib,Bytes.GetData()+Written,Size,Block.GetData()+8,Block.Num()-8))return false;
+        Written+=Size;
+        if(Written==Total)break;
+    }
+    int64 Cursor=0;
+    auto Read=[&]()->int32{
+        int32 V=-1;
+        if(Cursor+4<=Bytes.Num()){ FMemory::Memcpy(&V,Bytes.GetData()+Cursor,4); Cursor+=4; }
+        return V;
+    };
+    if(Read()!=6505)return false;
+    const int32 N=Read(),T=Read(),L=Read();
+    if(N<1 || N>50000 || T<1 || T>60000 || L<0 || L>100000)return false;
+    Cursor+=2049*2049*4;
+    if(Cursor+L*12>Bytes.Num())return false;
+    for(int i=0;i<L;i++)
+    {
+        FVector3f V;FMemory::Memcpy(&V,Bytes.GetData()+Cursor,12);Cursor+=12;
+        Lamps.Emplace(V.X*100,V.Z*100,V.Y*100);
+    }
+    for(int i=0;i<N;i++)
+    {
+        int32 V=Read(),I=Read();
+        if(V<0 || I<0 || I%3)return false;
+        Models.Add({V,I,int32(Cursor)});
+        Cursor+=int64(V)*sizeof(FPoint)+int64(I)*4;
+        if(Cursor>Bytes.Num())return false;
+    }
+    for(int i=0;i<T;i++)
+    {
+        FTile Page;
+        Page.Kind=Read();Page.X=Read();Page.Y=Read();Page.Count=Read();Page.Offset=Cursor;
+        if(Page.Count<0 || Page.Kind<0 || Page.Kind>(Tide?13:8))return false;
+        Cursor+=int64(Page.Count)*sizeof(FRecord);
+        if(Cursor>Bytes.Num())return false;
+        Tiles.Add(MoveTemp(Page));
+    }
+    UE_LOG(LogTemp,Display,TEXT("CAPE models=%d pages=%d lamps=%d"),N,T,L);
+    if(Cursor!=Bytes.Num())return false;
+    if(Tide)return true; // Height-field collision. Buildings use their own authored collision.
+    TArray<uint8> Solids;
+    if(!FFileHelper::LoadFileToArray(Solids,*(FPaths::ProjectContentDir()/TEXT("RidgeData/Pine.hulls"))))return false;
+    Bytes.Append(Solids);
+    if(Read()!=6511)return false;
+    int32 Groups=Read();if(Groups<1 || Groups>65536)return false;
+    for(int i=0;i<Groups;i++)
+    {
+        FTile Page;
+        Page.Kind=9;Page.X=Read();Page.Y=Read();Page.Count=Read();Page.Offset=Cursor;
+        if(Page.Count<0)return false;
+        Cursor+=int64(Page.Count)*36;
+        if(Cursor>Bytes.Num())return false;
+        Tiles.Add(MoveTemp(Page));
+    }
+    return Cursor==Bytes.Num();
+}
+float ARidgeIsland::Elevation(float X,float Y) const
+{
+    auto* H=reinterpret_cast<const float*>(Bytes.GetData()+16);
+    X=FMath::Clamp((X+1024)*.5f,0.f,2047.999f);Y=FMath::Clamp((Y+1024)*.5f,0.f,2047.999f);
+    int32 K=int32(Y)*2049+int32(X);
+    return FMath::Lerp(FMath::Lerp(H[K],H[K+1],FMath::Frac(X)),FMath::Lerp(H[K+2049],H[K+2050],FMath::Frac(X)),FMath::Frac(Y));
+}
+void ARidgeIsland::Load(FTile& Page,bool Collision)
+{
+    // The source stores separate oriented solids for doors, stairs and furniture.
+    // Batch them into a single invisible collision surface per 32 m tile.
+    if(Page.Kind==9)
+    {
+        const auto* Raw=reinterpret_cast<const float*>(Bytes.GetData()+Page.Offset);
+        TArray<FVector> Points;
+        TArray<int32> Faces;
+        static constexpr int32 Quads[]={0,1,3,2, 4,6,7,5, 0,4,5,1, 2,3,7,6, 0,2,6,4, 1,5,7,3};
+        for(int j=0;j<Page.Count;j++)
+        {
+            const auto* D=Raw+9*j;
+            const FVector O(D[0]*100,D[2]*100,D[1]*100);
+            const FVector X=FVector(D[6],-D[7],0)*(D[3]*50);
+            const FVector Y=FVector(D[7]*D[5],D[6]*D[5],D[8]*D[5])*50;
+            const FVector Z=(X^Y).GetSafeNormal()*(D[4]*50);
+            int32 Base=Points.Num();
+            for(int k=0;k<8;k++)Points.Add(O+((k&1)?X:-X)+((k&2)?Y:-Y)+((k&4)?Z:-Z));
+            for(int k=0;k<24;k+=4)
+            {
+                const int32* Q=Quads+k;
+                Faces.Append({Base+Q[0],Base+Q[1],Base+Q[2],Base+Q[0],Base+Q[2],Base+Q[3]});
+            }
+        }
+        auto* M=Surface(this,true);M->SetVisibility(false);M->SetCastShadow(false);
+        M->CreateMeshSection_LinearColor(0,Points,Faces,{},{},{},{},true,false);
+        Page.Parts.Add(M);Page.Loaded=true;return;
+    }
+    auto* Rec=reinterpret_cast<const FRecord*>(Bytes.GetData()+Page.Offset);
+    TMap<int32,FProcMeshSection> Batches;
+    TMap<int32,TArray<FTransform>> Plants;
+    ARidgeDoor* Hinge=nullptr;
+    if(Page.Kind==12 && Page.Count>1)
+    {
+        // Separate render geometry and a simple movable collision body at the hinge.
+        const float* V=Rec->V;
+        const FTransform Pose(FRotator(0,FMath::RadiansToDegrees(FMath::Atan2(V[8],V[0])),0),FVector(V[3],V[11],V[7])*100.);
+        Hinge=GetWorld()->SpawnActorDeferred<ARidgeDoor>(ARidgeDoor::StaticClass(),Pose,this,nullptr,ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+        if(!Hinge)return;
+        Hinge->Leaf->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube")));
+        Hinge->Leaf->SetVisibility(false);
+        Hinge->Leaf->SetCastShadow(false);
+        Hinge->Leaf->SetRelativeScale3D(FVector(.078,1.47,2.48));
+        Hinge->Leaf->SetRelativeLocation(FVector(0,74,125));
+        Hinge->OpenDegrees=-102;
+        Hinge->FinishSpawning(Pose);
+    }
+    for(int32 j=Hinge?1:0;j<Page.Count;j++)
+    {
+        const auto& R=Rec[j];
+        const float* V=R.V;
+        const FVector O(V[3],V[11],V[7]);
+        if(R.Model<0)
+        {
+            int32 Id=-R.Model-1;if(!Trees.IsValidIndex(Id))continue;
+            float S=FMath::Clamp(FMath::Abs(V[5]),.17f,1.68f);
+            Plants.FindOrAdd(Id).Emplace(FRotator(0,FMath::RadiansToDegrees(FMath::Atan2(V[8],V[0])),0),
+                O*100-FVector(0,0,Id==4?2.:6.),FVector(S));
+            continue;
+        }
+        if(!Models.IsValidIndex(R.Model)||!Surfaces.IsValidIndex(R.Finish))continue;
+        const auto& Model=Models[R.Model];
+        const auto* Points=reinterpret_cast<const FPoint*>(Bytes.GetData()+Model.Offset);
+        const auto* Indices=reinterpret_cast<const uint32*>(Points+Model.Count);
+        auto& Section=Batches.FindOrAdd(R.Finish);
+        auto& Vert=Section.ProcVertexBuffer;
+        const int32 Base=Vert.AddUninitialized(Model.Count);
+        FVector A(V[0],V[8],V[4]),B(V[1],V[9],V[5]),C(V[2],V[10],V[6]);
+        const bool Mirror=FVector::DotProduct(A^B,C)>0;
+        FVector NA=A/FMath::Max(A.SizeSquared(),.000001),NB=B/FMath::Max(B.SizeSquared(),.000001),NC=C/FMath::Max(C.SizeSquared(),.000001);
+        for(int32 k=0;k<Model.Count;k++)
+        {
+            const auto& P=Points[k];
+            const FVector Pos=O+A*P.X+B*P.Y+C*P.Z;
+            const FVector Normal=(NA*P.NX+NB*P.NY+NC*P.NZ).GetSafeNormal(UE_SMALL_NUMBER,FVector::UpVector);
+            FProcMeshVertex& W=Vert[Base+k];
+            W.Position=Pos*100;W.Normal=Normal;
+            const bool Flat=FMath::Abs(Normal.Z)>.68;
+            const bool FacingX=FMath::Abs(Normal.X)>FMath::Abs(Normal.Y);
+            FVector U=Flat||!FacingX?FVector::ForwardVector:FVector::RightVector;
+            W.Tangent=FProcMeshTangent((U-Normal*(U|Normal)).GetSafeNormal(),!Flat);
+            W.UV0=FVector2D(P.U,P.V);
+            W.UV1=FVector2D((Pos.X+1024)/4096,(Pos.Y+1024)/4096);
+            W.UV2=W.UV3=FVector2D::ZeroVector;
+            FLinearColor Tint(P.R*R.R*V[12],P.G*R.G*V[13],P.B*R.B*V[14]);
+            if(R.Finish==11)
+            {
+                const float Variation=.79f+.21f*FMath::Cos(O.X*3.3+O.Z*.72+O.Y);
+                Tint*=Variation;
+            }
+            if(R.Finish==16)
+            {
+                W.UV0=FVector2D(Pos.X+.88*FMath::Sin(Pos.Y*.26+Pos.X*.09),Pos.Y+1.13*FMath::Cos(Pos.X*.187-Pos.Y*.12))/4.35;
+                W.UV2=FVector2D(.76*Pos.X-.65*Pos.Y+2.41*FMath::Cos(Pos.Y*.21),.65*Pos.X+.76*Pos.Y+2.18*FMath::Sin(Pos.X*.15))/9.67;
+                if(!Tide)Tint*=.84f+.14f*FMath::Sin(.14f*P.X)*FMath::Cos(.09f*P.Z);
+            }
+            W.Color=Tint.ToFColor(false);
+            Section.SectionLocalBox+=W.Position;
+        }
+        auto& Buf=Section.ProcIndexBuffer;
+        const int32 Offset=Buf.AddUninitialized(Model.Indices);
+        for(int k=0;k<Model.Indices;k+=3)
+        {
+            Buf[Offset+k]=Base+Indices[k];Buf[Offset+k+1]=Base+Indices[k+(Mirror?2:1)];
+            Buf[Offset+k+2]=Base+Indices[k+(Mirror?1:2)];
+        }
+    }
+    if(Batches.Num())
+    {
+        auto* Part=Surface(Hinge?static_cast<AActor*>(Hinge):this,Collision);
+        Page.Parts.Add(Part);
+        int32 Index=0;
+        for(auto& Batch:Batches)
+        {
+            Batch.Value.bEnableCollision=Collision && Batch.Key!=15;
+            Part->SetMaterial(Index,Surfaces[Batch.Key]);
+            Part->SetProcMeshSection(Index++,Batch.Value);
+        }
+    }
+    for(auto& Batch:Plants)
+    {
+        auto* M=NewObject<UInstancedStaticMeshComponent>(this);
+        M->SetupAttachment(RootComponent);M->SetStaticMesh(Trees[Batch.Key]);
+        for(int32 Slot=0;Slot<M->GetNumMaterials();Slot++)
+        {
+            auto* Original=M->GetMaterial(Slot);if(!Original)continue;
+            const FString Path=TEXT("/Game/Coast/")+Original->GetName();
+            if(auto* Mat=LoadObject<UMaterialInterface>(nullptr,*Path))M->SetMaterial(Slot,Mat);
+        }
+        M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        M->RegisterComponent();M->AddInstances(Batch.Value,false,false,false);
+        Page.Parts.Add(M);
+    }
+    Page.Loaded=true;
+}
+void ARidgeIsland::Stream(bool Force)
+{
+    FVector Here=Walker->GetActorLocation()/100;
+    if(!Force && FVector::DistSquared(Here,LastPage)<(Tide?6.25:64))return;
+    LastPage=Here;
+    const bool High=Here.Z>85;
+    const double Range[]={High?1640.:1050.,169,64,High?123.:88.,High?631.:437.,228,High?(Tide?5500.:3300.):2010.,73,High?1320.:760.,(Tour && Location!=89 && Location!=90)?0.:98.,422.,422.,10000.,54.};
+    TArray<int32> Add;
+    for(int32 i=0;i<Tiles.Num();i++)
+    {
+        auto& P=Tiles[i];
+        double D=FMath::Square(Here.X-P.X)+FMath::Square(Here.Y-P.Y);
+        bool Want=D<FMath::Square(Range[P.Kind]);
+        if(P.Kind==8 && D<FMath::Square(Range[3]))Want=false;
+        if(P.Kind==6 && D<FMath::Square(Range[5]))Want=false;
+        if(P.Kind==13 && P.Count)
+        {
+            const auto* R=reinterpret_cast<const FRecord*>(Bytes.GetData()+P.Offset);
+            Want &= FMath::Abs(Here.Z-R->V[7])<8.8;
+        }
+        const bool Solid=((P.Kind==10 && D<255.*255.) || P.Kind==13) || ((!Tour || Tide || Location==89 || Location==90) && (P.Kind==9 || (P.Kind==5 && D<FMath::Square(129.)) ));
+        const bool Detailed=Solid && !(Tour && Tide && TideRoute[Location].Height>0);
+        if(P.Loaded && (!Want || P.Solid!=Detailed))
+        {
+            for(auto Part:P.Parts)if(Part.IsValid())Part->DestroyComponent();
+            P.Parts.Reset();P.Loaded=false;
+        }
+        if(Want && !P.Loaded){P.Solid=Detailed;Add.Add(i);}
+    }
+    for(auto Index:Add)Load(Tiles[Index],Tiles[Index].Solid);
+}
+bool ARidgeIsland::Enter(ARidgePawn* Player,bool UseTide)
+{
+    Tide=UseTide;
+    if(!Decode())return false;
+    Walker=Player;
+    Player->SetBase(nullptr);
+    Tour=FParse::Param(FCommandLine::Get(),TEXT("CoastTour"));
+    for(const TCHAR* N:{TEXT("Masonry"),TEXT("Brick"),TEXT("Heart"),TEXT("Plaster"),TEXT("Timber"),TEXT("Tile"),
+        TEXT("Oak"),TEXT("Setts"),TEXT("Tar"),TEXT("Metal"),TEXT("Rock"),TEXT("Glass"),TEXT("Lantern"),
+        TEXT("Green"),TEXT("Shore"),TEXT("Swell"),TEXT("Way"),TEXT("RainFX")})
+    {
+        if(Tide && FCString::Strcmp(N,TEXT("Way"))==0)N=TEXT("Tide");
+        const bool Shared=FCString::Strcmp(N,TEXT("RainFX"))==0 || FCString::Strcmp(N,TEXT("Swell"))==0;
+        auto* Source=LoadObject<UMaterialInterface>(nullptr,*FString::Printf(TEXT("/Game/%s/M_%s.M_%s"),Shared?TEXT("Coast"):TEXT("Cape"),N,N));
+        if(!Source)return false;
+        Surfaces.Add(UMaterialInstanceDynamic::Create(Source,this));
+    }
+    if(Tide)
+    {
+        for(const TCHAR* N:{TEXT("HarborGlass"),TEXT("HarborPane"),TEXT("Satin"),TEXT("Cove"),TEXT("Porcelain"),TEXT("Linen"),TEXT("Laurel"),TEXT("Cascade"),TEXT("Graphite")})
+        {
+            auto* Source=LoadObject<UMaterialInterface>(nullptr,*FString::Printf(TEXT("/Game/Cape/M_%s.M_%s"),N,N));
+            if(!Source)return false;
+            Surfaces.Add(UMaterialInstanceDynamic::Create(Source,this));
+        }
+    }
+    else
+    {
+        for(const TCHAR* N:{TEXT("Soil"),TEXT("Roadbed")})
+        {
+            auto* Mat=LoadObject<UMaterialInterface>(nullptr,*FString::Printf(TEXT("/Game/Field/M_%s.M_%s"),N,N));
+            if(!Mat)return false;
+            Surfaces.Add(UMaterialInstanceDynamic::Create(Mat,this));
+        }
+    }
+    for(const TCHAR* N:{TEXT("Spruce0"),TEXT("Spruce1"),TEXT("Brush"),TEXT("Spruce2"),TEXT("Tuft")})
+        Trees.Add(LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Field/%s.%s"),N,N)));
+    for(TActorIterator<AStaticMeshActor> It(GetWorld());It;++It)
+    {
+        auto* Mesh=It->GetStaticMeshComponent();
+        const FVector Local=It->GetActorLocation();
+        const UStaticMesh* Asset=Mesh->GetStaticMesh();
+        // Keep the authored convoy, asphalt, utilities and close vegetation. The
+        // old 1 km valley and distant tree line are replaced by Cape terrain.
+        if(!Tide && Asset && Asset->GetPathName().StartsWith(TEXT("/Game/Field/")) &&
+           Asset->GetFName()!=TEXT("Valley") && Local.SizeSquared2D()<10000.*10000. && Local.X>-7300)
+        {
+            Mesh->SetMobility(EComponentMobility::Movable);
+            It->SetActorLocation(Local+PassOrigin(),false,nullptr,ETeleportType::TeleportPhysics);
+            Mesh->SetMobility(EComponentMobility::Static);
+            // Moving a baked mesh can recreate its physics state. Match the
+            // authored collision list so grass cards and smoke never block a lane.
+            static const TSet<FName> Colliders={TEXT("Road"),TEXT("Carrier"),TEXT("Stone"),
+                TEXT("Hedgehog"),TEXT("Sack"),TEXT("Case"),TEXT("Freight"),TEXT("Depot"),TEXT("Tower")};
+            if(!Colliders.Contains(Asset->GetFName()))
+            {
+                Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+                It->SetActorEnableCollision(false);
+            }
+        }
+        else {It->SetActorHiddenInGame(true);It->SetActorEnableCollision(false);}
+    }
+    for(TActorIterator<ADirectionalLight> It(GetWorld());It;++It)Sun=It->FindComponentByClass<UDirectionalLightComponent>();
+    for(TActorIterator<ASkyLight> It(GetWorld());It;++It)Sky=It->FindComponentByClass<USkyLightComponent>();
+    for(TActorIterator<AExponentialHeightFog> It(GetWorld());It;++It)Fog=It->FindComponentByClass<UExponentialHeightFogComponent>();
+    if(Fog)Fog->SetMobility(EComponentMobility::Movable);
+    for(int i=0;i<(Tide?14:26);i++)
+    {
+        auto* Lamp=NewObject<UPointLightComponent>(this);
+        Lamp->SetupAttachment(RootComponent);Lamp->SetCastShadows(false);
+        Lamp->SetAttenuationRadius(1150);Lamp->SetLightColor(FLinearColor(1,.58,.31));
+        Lamp->SetIntensity(0);Lamp->RegisterComponent();LocalLights.Add(Lamp);
+    }
+    for(const TCHAR* N:{TEXT("Breeze"),TEXT("Town"),TEXT("Surf"),TEXT("Rain")})
+    {
+        auto* Audio=NewObject<UAudioComponent>(this);
+        Audio->SetupAttachment(RootComponent);Audio->bAutoActivate=false;
+        Audio->SetSound(LoadObject<USoundBase>(nullptr,*FString::Printf(TEXT("/Game/Coast/%s.%s"),N,N)));
+        Audio->SetVolumeMultiplier(.001f);Audio->RegisterComponent();Audio->Play();
+        Loops.Add(Audio);
+    }
+    Footfall=LoadObject<USoundBase>(nullptr,TEXT("/Game/Coast/Step.Step"));
+    Drops=Surface(this,false);Drops->SetCastShadow(false);Drops->SetMaterial(0,Surfaces[17]);
+    auto* Water=Surface(this,false);
+    Water->SetCastShadow(false);Water->SetMaterial(0,Surfaces[15]);
+    TArray<FVector> V,N;TArray<int32> I;TArray<FVector2D> UV;TArray<FLinearColor> Colors;
+    for(int y=0;y<=96;y++)for(int x=0;x<=96;x++)
+    {
+        V.Emplace((x-48)*8400.,(y-48)*8400.,-6);
+        N.Add(FVector::UpVector);if(Tide)UV.Emplace(x*2.37+FMath::Sin(y*.49)*.84+FMath::Cos(x*.21+y*.27)*1.36,y*2.51+FMath::Sin(x*.35+y*.63)*.73);
+        else UV.Emplace(x*5.17+y*1.53+FMath::Sin(y*.26)*.16,y*6.35-x*1.67+FMath::Cos(x*.71)*.21);
+        Colors.Emplace(.009,.073,.099);
+        int j=y*97+x;if(x&&y)I.Append({j,j-97,j-1,j-1,j-97,j-98});
+    }
+    Water->CreateMeshSection_LinearColor(0,V,I,N,UV,Colors,{},false,false);
+    if(Tour)Walker->SetActorHiddenInGame(true);
+    int32 Start=Tour?0:(Tide?90:(StartOnPass?int32(UE_ARRAY_COUNT(Route))-7:5));FParse::Value(FCommandLine::Get(),TEXT("CoastStart="),Start);Warp(Start);
+    return true;
+}
+void ARidgeIsland::JumpPass(bool ToPass)
+{
+    if(!Tide && Walker.IsValid())Warp(ToPass || Location==5?UE_ARRAY_COUNT(Route)-7:5);
+}
+void ARidgeIsland::Warp(int Index)
+{
+    Location=((Index%Stops())+Stops())%Stops();
+    const auto& Stop=(Tide?TideRoute:Route)[Location];
+    auto* Move=Walker->GetCharacterMovement();
+    Move->StopMovementImmediately();
+    Move->SetMovementMode((Tour || Stop.Height>0)?MOVE_Flying:MOVE_Walking);
+    Move->MaxFlySpeed=3750;
+    if(Tide && Age==0)Hour=Stop.Hour;
+    if(Tour){ Hour=Stop.Hour;Weather=Stop.Weather;Rain=Weather==1;Mist=Weather==2; }
+    float Floor=Elevation(Stop.X,Stop.Y);
+    FVector Pos(Stop.X*100,Stop.Y*100,(Floor+Stop.Height)*100+94);
+    Walker->SetActorLocation(Pos,false,nullptr,ETeleportType::TeleportPhysics);
+    if(Walker->GetController())Walker->GetController()->SetControlRotation(FRotator(Stop.Pitch,Stop.Yaw,0));
+    Stream(true);
+    if((!Tour || Tide) && Stop.Height==0)
+    {
+        FHitResult Hit;
+        if(GetWorld()->LineTraceSingleByChannel(Hit,Pos+FVector(0,0,65),Pos-FVector(0,0,265),ECC_Visibility,FCollisionQueryParams(NAME_None,true,Walker.Get())))
+        {
+            Walker->SetActorLocation(Hit.ImpactPoint+FVector(0,0,91));
+            if(Tide)UE_LOG(LogTemp,Display,TEXT("ISLAND_GROUND %s %.2f"),Stop.Name,Hit.ImpactPoint.Z);
+        }
+    }
+    Climate(0);Surroundings();
+    UE_LOG(LogTemp,Display,TEXT("COAST_ARRIVAL %s floor=%.2f"),Stop.Name,Floor);
+}
+void ARidgeIsland::Surroundings()
+{
+    const FVector Here=Walker->GetActorLocation();
+    TArray<FVector> Near;
+    for(const auto& L:Lamps)if(FVector::DistSquared(Here,L)<1.6e7)Near.Add(L);
+    Near.Sort([Here](const FVector& A,const FVector& B){return FVector::DistSquared(Here,A)<FVector::DistSquared(Here,B);});
+    for(int i=0;i<LocalLights.Num();i++)
+    {
+        if(!Tide && Near.IsValidIndex(i) && Near[i].X>48000 && Near[i].X<71000 && Near[i].Y<23300)
+        {
+            auto* Light=LocalLights[i].Get();
+            const bool Street=Near[i].Z>5500;
+            const float Darkness=1-FMath::SmoothStep(-.09f,.21f,FMath::Sin((Hour-6)*PI/12));
+            Light->SetWorldLocation(Near[i]);
+            Light->SetAttenuationRadius(Street?1570:635);
+            Light->SetLightColor(Street?FLinearColor(1,.69,.42):FLinearColor(1,.79,.61));
+            Light->SetIntensity(Street?Darkness*14500:2400+Darkness*2450);
+            continue;
+        }
+        if(i>=14){LocalLights[i]->SetIntensity(0);continue;}
+        LocalLights[i]->SetAttenuationRadius(1150);
+        if(Near.IsValidIndex(i))LocalLights[i]->SetWorldLocation(Near[i]);
+        const bool Indoor=Tide || (Here.Z>4900 && Here.Z<6450 && Here.X>19700 && Here.X<68100 && Here.Y>41000 && Here.Y<80000);
+        const bool Underground=Here.Z<1660 && Here.X>110000 && Here.Y<107500;
+        LocalLights[i]->SetLightColor(Indoor && Here.X>30200 && Here.X<34000 && Here.Y<49500 ? FLinearColor(.27f,.3f,1.f) : FLinearColor(1,.68,.43));
+        LocalLights[i]->SetIntensity(Near.IsValidIndex(i)?(Indoor?3800:((Hour>17.2 || Hour<6.6 || Underground)?1220:340)):0);
+    }
+    float Water=0;
+    for(int i=0;i<16;i++)
+    {
+        float Angle=i*PI/8;
+        for(float R:{12.f,32.f,69.f,130.f})
+            if(Elevation(Here.X*.01+R*FMath::Cos(Angle),Here.Y*.01+R*FMath::Sin(Angle))<.1)
+                Water=FMath::Max(Water,1-R/145.f);
+    }
+    Loops[0]->SetVolumeMultiplier((.07f+.022f*Walker->Atmosphere.Speed+.035f*Mist)*(Walker->Atmosphere.Covered?.3f:1.f));
+    Loops[1]->SetVolumeMultiplier(.002f+.16f*FMath::Min(1.f,Near.Num()*.11f));
+    Loops[2]->SetVolumeMultiplier(.002f+.47f*Water);
+    Loops[3]->SetVolumeMultiplier(.002f+(Walker->Atmosphere.Covered?.12f:.46f)*Rain);
+}
+void ARidgeIsland::Climate(float Delta)
+{
+    Hour=FMath::Fmod(Hour+Delta/100.f,24.f);
+    if(!Tour)
+    {
+        Rain=Walker->Atmosphere.Rain;
+        Mist=Walker->Atmosphere.Fog;
+    }
+    else
+    {
+    WeatherTime+=Delta;
+    if(WeatherTime>210){WeatherTime=0;Weather=(Weather+1)%3;}
+    Rain=FMath::FInterpConstantTo(Rain,Weather==1?1.f:0.f,Delta,.19f);
+    Mist=FMath::FInterpConstantTo(Mist,Weather==2?1.f:0.f,Delta,.16f);
+    }
+    const float Overcast=Tour?(.76f*Rain+.43f*Mist):(.91f*Walker->Atmosphere.Cloud);
+    float Arc=FMath::Sin((Hour-6)*PI/12);
+    float Day=FMath::SmoothStep(-.11f,.24f,Arc);
+    const float Azimuth=Tide?(12+(Hour-17.4f)*14):(-44+(Hour-9)*14);
+    if(Sun)
+    {
+        Sun->SetWorldRotation(FRotator(-FMath::Max(Arc*50.f,4.f+(1-Day)*24.f),Azimuth,0));
+        if(Tide)for(int32 K:{18,19,25})
+        {
+            Surfaces[K]->SetScalarParameterValue(TEXT("DayVal"),Day*(1.f-.5f*Rain));
+            Surfaces[K]->SetVectorParameterValue(TEXT("SunVec"),FLinearColor(-Sun->GetForwardVector().X,-Sun->GetForwardVector().Y,-Sun->GetForwardVector().Z,1.f));
+        }
+        Sun->SetLightColor(FMath::Lerp(FLinearColor(.19,.32,.62),FLinearColor::LerpUsingHSV(FLinearColor(1,.47,.23),FLinearColor(1,.895,.766),FMath::SmoothStep(.02f,.52f,Arc)),Day));
+        Sun->SetIntensity((Day*6.05f+(1-Day)*.36f)*(1-Overcast));
+    }
+    if(Sky)Sky->SetIntensity(.42f+Day*(1.04f+.28f*Rain));
+    if(Fog)Fog->SetFogDensity(Tour?.034f+Rain*.085f+Mist*.53f:.034f+Walker->Atmosphere.Precip*.05f+Mist*.37f+.51f*FMath::Square(Walker->Atmosphere.Snow)+.09f*Rain*Rain);
+    Surfaces[11]->SetScalarParameterValue(TEXT("Glow"),.091f+(1-Day)*.27f);
+    Surfaces[12]->SetScalarParameterValue(TEXT("Glow"),1.25f+(1-Day)*3.3);
+    for(int i:{0,1,2,3,4,5,6,7,8,9,10,13,14,16})
+        Surfaces[i]->SetScalarParameterValue(TEXT("Dry"),(i==16?.8f:1.f)*(1-.62f*(Tour?Rain:Walker->Atmosphere.Wet)));
+}
+void ARidgeIsland::Rainfall(FVector Camera)
+{
+    if(Rain<.02f){Drops->SetVisibility(false);return;}
+    FHitResult Ceiling;
+    if(GetWorld()->LineTraceSingleByChannel(Ceiling,Camera,Camera+FVector(0,0,8000),ECC_Visibility,
+        FCollisionQueryParams(NAME_None,true,Walker.Get()))){Drops->SetVisibility(false);return;}
+    Drops->SetVisibility(true);
+    TArray<FVector> V,N;TArray<int32> I;TArray<FLinearColor> Colors;
+    FRandomStream Rand(821);
+    for(int j=0;j<2610*Rain;j++)
+    {
+        FVector A(Rand.FRandRange(-710.f,710.f),Rand.FRandRange(-710.f,710.f),
+            FMath::Fmod(Rand.FRand()*1000+Age*945,1000.)-500);
+        A.Z=-A.Z;
+        FVector Q=FVector(-A.Y,A.X,0).GetSafeNormal()*.59;
+        int First=V.Num();
+        V.Append({A-Q,A+Q,A+FVector(4,1,-23)});
+        for(int i=0;i<3;i++){N.Add(FVector::UpVector);Colors.Emplace(.61,.74,.88);}
+        I.Append({First,First+1,First+2});
+    }
+    Drops->SetWorldLocation(Camera);
+    Drops->CreateMeshSection_LinearColor(0,V,I,N,{},Colors,{},false,false);
+}
+FString ARidgeIsland::Status() const
+{
+    if(!ServiceHint.IsEmpty())return ServiceHint;
+    if(!Tour && !Tide && Walker.IsValid())
+    {
+        const FVector P=Walker->GetActorLocation()*.01;
+        const TCHAR* Region=Route[Location].Name;
+        if(P.Y<420 && P.X>135 && P.X<730)
+            Region=P.X>487 && P.Y<231?TEXT("Pine Town"):TEXT("Pine Ridge");
+        else if(Location>=Stops()-7)Region=TEXT("Cape Oriole");
+        return FString::Printf(TEXT("%s   %02d:%02d"),Region,int(Hour),int(Hour*60)%60);
+    }
+    if(!Tour)return FString::Printf(TEXT("%s   %02d:%02d"),(Tide?TideRoute:Route)[Location].Name,int(Hour),int(Hour*60)%60);
+    return FString::Printf(TEXT("%s   %02d:%02d   %s"),(Tide?TideRoute:Route)[Location].Name,int(Hour),int(Hour*60)%60,Weather==1?TEXT("Rain"):Weather==2?TEXT("Fog"):TEXT("Clear"));
+}
+void ARidgeIsland::Tick(float Delta)
+{
+    Super::Tick(Delta);
+    if(!Walker.IsValid())return;
+    auto* PC=Cast<APlayerController>(Walker->GetController());
+    if(!PC)return;
+    Age+=Delta;
+    PineLife(PC);
+    auto* Move=Walker->GetCharacterMovement();
+    if(PC->WasInputKeyJustPressed(EKeys::F7))Warp(Location-1);
+    if(PC->WasInputKeyJustPressed(EKeys::F8))Warp(Location+1);
+    if(PC->WasInputKeyJustPressed(EKeys::F9))Move->SetMovementMode(Move->IsFlying()?MOVE_Falling:MOVE_Flying);
+    if(PC->WasInputKeyJustPressed(EKeys::T))Hour=FMath::Fmod(Hour+3,24.f);
+    if(!Tour)Walker->Atmosphere.Advance(*Walker.Get(),*PC,Delta,true,Hour);
+    Stream(false);
+    const FVector Here=Walker->GetActorLocation();
+    if(!Tour && (Here.Z<-80 || Here.X<-102400 || Here.Y<-102400 || Here.X>307200 || Here.Y>307200))Warp(Location);
+    if(!Tour)
+    {
+        // Ground friction is updated by the shared weather simulation.
+        Move->BrakingDecelerationWalking=2048.f-830.f*Rain;
+        if(Walker->GetVelocity().Z<-570)LandingSpeed=-Walker->GetVelocity().Z;
+        if(Move->IsMovingOnGround() && LandingSpeed>0)
+        {
+            UGameplayStatics::PlaySound2D(this,Footfall,FMath::Clamp(LandingSpeed/930.f,.5f,1.2f),.58f);
+            LandingSpeed=0;
+        }
+    }
+    Climate(Tour?0:Delta);
+    if((AmbientTime-=Delta)<=0){Surroundings();AmbientTime=.45f;}
+    if(Move->IsMovingOnGround() && Move->Velocity.Size2D()>50 && FVector::DistSquared2D(Here,LastStep)>14200)
+    {
+        LastStep=Here;UGameplayStatics::PlaySound2D(this,Footfall,.24f,FMath::FRandRange(.84f,1.08f));
+    }
+    if(Tour)Rainfall(Here+FVector(0,0,73));
+    if(!Tour)return;
+    ++TourFrame;
+    if(TourFrame==(Tide?(Location==0?95:14):(Location==0?168:24)))
+    {
+        if(!Tide && (Location==89 || Location==90))
+        {
+            for(int J=0;J<=8;J++){
+                FHitResult Hit;
+                const float Y=(1078-J*4)*100.f;
+                const bool Ok=GetWorld()->LineTraceSingleByChannel(Hit,FVector(115400,Y,1850),FVector(115400,Y,1200),ECC_Visibility,FCollisionQueryParams(NAME_None,true,Walker.Get()));
+                UE_LOG(LogTemp,Display,TEXT("GARAGE_FLOOR y=%.0f hit=%d z=%.1f"),Y,Ok,Hit.ImpactPoint.Z);
+            }
+        }
+        const FString File=FString::Printf(TEXT("%02d_%s.png"),Location+1,(Tide?TideRoute:Route)[Location].Name);
+        FScreenshotRequest::RequestScreenshot(FPaths::ScreenShotDir()/File,false,false);
+        UE_LOG(LogTemp,Display,TEXT("COAST_CAPTURE %s"),*File);
+    }
+    if(TourFrame>=(Tide?(Location==0?99:18):(Location==0?172:28)))
+    {
+        int32 End=Stops();FParse::Value(FCommandLine::Get(),TEXT("CoastEnd="),End);
+        int32 Next=Location+1;
+        if(Next>=FMath::Min<int32>(End,Stops()))
+        {
+            UE_LOG(LogTemp,Display,TEXT("COAST_END"));
+            FPlatformMisc::RequestExit(false);
+        }
+        else {Warp(Next);TourFrame=0;}
+    }
+}
+
+
+
+
+
+
+
+
+
+
