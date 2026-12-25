@@ -1,5 +1,5 @@
 """30 Hz review edit. Source ranges are inclusive. Each shot has its own route."""
-import json,csv,math
+import json,csv,math,os
 from pathlib import Path
 from mathutils import Vector as V, Matrix, Quaternion
 from math import sin,cos,radians
@@ -11,9 +11,9 @@ def road(x,y):
     edge=700*sin(a*.039)-20*a+1300*sin(a*.012)**2
     return 150*sin(a*.045)+70*sin(a*.023)+7.4-.007*abs(y-edge)
 def timeline(art, pistol_only=False):
-    raw={} if pistol_only else json.load(open('samples.json'))
+    library_only=not pistol_only and (os.getenv('CAST_LIBRARY_ONLY')=='1' or os.getenv('CAST_CLIP'))
+    raw={} if pistol_only or (library_only and not Path('samples.json').exists()) else json.load(open('samples.json'))
     raw.update(json.load(open('ual.json')))
-    native={} if pistol_only else json.load(open('native.json'))
     shots=[];rows=[];timeline=[];index=[]
     def shot(label,mode,x,angle,cam,height=92,prop=0):
         nonlocal seq,source
@@ -21,20 +21,14 @@ def timeline(art, pistol_only=False):
         source=mode
         shots.append((label,mode,x,angle,cam,height,prop,seq))
     def take(n,title,a,b,blend=5,turn=0):
-        if pistol_only and not (source=='UAL' and n.startswith('Pistol_')):
+        if library_only or pistol_only and not (source=='UAL' and n.startswith('Pistol_')):
             return
         key=source+'/'+n if source in ('Pistol','Rifle') else n
-        clip=(native if source=='Gign' else raw)[key]
+        clip=raw[key]
         b=len(clip)-1 if b<0 else b
         assert 0<=a<=b<len(clip),(n,a,b,len(clip))
         seq.append((key,title,a,b,blend,turn,clip))
     seq=source=None
-    shot('01 现场交流','Gign',80,0,(354,-166,126),91,1)
-    take('idle','待机',0,23)
-    take('wave','挥手示意',0,-1)
-    take('sit_down','坐下',0,-1)
-    take('sit_idle','坐姿休息',0,37)
-    take('stand_up','起身',0,-1)
     shot('02 步枪警戒','Rifle',40,0,(345,-208,118),88)
     take('Stand_Idle_Loop','步枪警戒',0,26)
     take('Stand_Turn_090_R','右转九十度',0,38)
@@ -118,7 +112,7 @@ def timeline(art, pistol_only=False):
             index.append([label,title,mode,name,a,b,offset,offset+b-a])
             rot=Matrix.Rotation(radians(turn),3,'Z')
             def delta(i):
-                return V(clip[i]['root']) if mode!='Gign' else V((0,0,0))
+                return V(clip[i]['root'])
             for i in range(a,b+1):
                 frame=clip[i]
                 if i>a or a:
@@ -126,27 +120,25 @@ def timeline(art, pistol_only=False):
                     xy+=mat@V((v.x,-v.y,0))*1.025
                 if 'Hurdle' in name and i==23:box=xy.copy()
                 local={}
-                if mode!='Gign':
-                    root=delta(i);root.z=0
-                    for k,value in frame.items():
-                        if k.startswith('rot_'):
-                            local[k]=rot.to_quaternion()@Quaternion(value)
-                        elif k not in ('quat','face','root','world_turn'):
-                            v=rot@(V(value)-root)
-                            local[k]=V((v.y,-v.x,v.z))*1.025
-                    if previous and mode in ('Rifle','Pistol') and i-a<blend and label[:2] in ('03','04','05','06','07','08'):
-                        prior,last=previous
-                        if last+1+i-a<len(prior)-1:
-                            old=prior[last+1+i-a]
-                            for k in ('thigh_l','thigh_r','calf_l','calf_r','foot_l','foot_r','ball_l','ball_r'):
-                                v=V(old[k])-V(old['root'])
-                                local[k]=(V((v.y,-v.x,v.z))*1.025).lerp(local[k],smooth((i-a+1)/blend))
-                            for k in ('rot_foot_l','rot_foot_r','rot_ball_l','rot_ball_r'):
-                                if k in local:
-                                    local[k]=Quaternion(old[k]).slerp(local[k],smooth((i-a+1)/blend))
-                    if 'quat' in frame:
-                        local['q']=Quaternion(frame['quat'])@Quaternion(raw['Pistol_Aim_Neutral'][0]['quat']).inverted()
-                else:local=frame
+                root=delta(i);root.z=0
+                for k,value in frame.items():
+                    if k.startswith('rot_'):
+                        local[k]=rot.to_quaternion()@Quaternion(value)
+                    elif k not in ('quat','face','root','world_turn'):
+                        v=rot@(V(value)-root)
+                        local[k]=V((v.y,-v.x,v.z))*1.025
+                if previous and mode in ('Rifle','Pistol') and i-a<blend and label[:2] in ('03','04','05','06','07','08'):
+                    prior,last=previous
+                    if last+1+i-a<len(prior)-1:
+                        old=prior[last+1+i-a]
+                        for k in ('thigh_l','thigh_r','calf_l','calf_r','foot_l','foot_r','ball_l','ball_r'):
+                            v=V(old[k])-V(old['root'])
+                            local[k]=(V((v.y,-v.x,v.z))*1.025).lerp(local[k],smooth((i-a+1)/blend))
+                        for k in ('rot_foot_l','rot_foot_r','rot_ball_l','rot_ball_r'):
+                            if k in local:
+                                local[k]=Quaternion(old[k]).slerp(local[k],smooth((i-a+1)/blend))
+                if 'quat' in frame:
+                    local['q']=Quaternion(frame['quat'])@Quaternion(raw['Pistol_Aim_Neutral'][0]['quat']).inverted()
                 timeline.append((mode,name,i,local,offset,blend if offset!=base else 0))
                 z=road(xy.x,xy.y)
                 rows.append([xy.x,xy.y,z,angle])
@@ -161,6 +153,9 @@ def timeline(art, pistol_only=False):
             eye=V((cx+cam[0],cy+cam[1],road(cx,cy)+cam[2]))
             rows[j]+=[*focus,*eye,prop,box.x,box.y,road(box.x,box.y),int(j==base)]
         print(label,base,len(rows)-1,round(xy.x),round(xy.y))
+    if not pistol_only:
+        from cast_library import append_library
+        append_library(art,raw,rows,timeline,index,road)
     with (art/'route.csv').open('w',newline='') as f:
         csv.writer(f).writerows([[round(i,4) for i in r] for r in rows])
     with (art/'takes.csv').open('w',encoding='utf-8-sig',newline='') as f:

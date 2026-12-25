@@ -66,10 +66,15 @@ if sys.argv[1]=='check':
 else:
     k,m=map(int,sys.argv[1:])
     order=list(range(len(route)))
-    if os.getenv('CAST_TURNS_ONLY'):
-        order=[i for i in order if 250<=i<=345 or 995<=i<=1040]
-    if os.getenv('CAST_DUAL'):
-        order.sort(key=lambda i: not (996<=i<=1040 or 257<=i<=332))
+    if os.getenv('CAST_TURNS_ONLY') or os.getenv('CAST_DUAL'):
+        import csv
+        with (art/'takes.csv').open(encoding='utf-8-sig') as stream:
+            turns={i for row in csv.reader(stream) if '_Turn_' in row[3]
+                   for i in range(int(row[6]),int(row[7])+1)}
+        if os.getenv('CAST_TURNS_ONLY'):
+            order=[i for i in order if i in turns]
+        else:
+            order.sort(key=lambda i:i not in turns)
     for i in order[k::m]:
         if os.getenv('CAST_DUAL'):
             for folder in ('studio','reverse'):

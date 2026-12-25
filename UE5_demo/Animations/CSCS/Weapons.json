@@ -1,0 +1,4157 @@
+[
+ {
+  "id": "glock18",
+  "name": "Glock 18",
+  "category": "pistol",
+  "slot": "secondary",
+  "base": "glock18",
+  "animations": {
+   "idle": "idle1",
+   "shoot": "shoot3",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2",
+   "shoot_empty": "shoot_empty",
+   "burst_shoot": "shoot"
+  },
+  "animation_times": {
+   "add_silencer": 1.3,
+   "draw": 1.08889,
+   "idle1": 0.625,
+   "reload": 2.14286,
+   "shoot": 0.75,
+   "shoot2": 0.75,
+   "shoot_empty": 0.57143,
+   "shoot3": 0.5
+  },
+  "clip": 20,
+  "reserve": 120,
+  "reload_time": 2.14286,
+  "held": "/Game/CSCS/Held/glock18/SK_glock18.SK_glock18",
+  "world": "/Game/CSCS/World/glock18/SK_glock18.SK_glock18",
+  "view": {
+   "0": "/Game/CSCS/View/glock18_0/SK_glock18_0.SK_glock18_0",
+   "1": "/Game/CSCS/View/glock18_1/SK_glock18_1.SK_glock18_1"
+  }
+ },
+ {
+  "id": "usp",
+  "name": "USP",
+  "category": "pistol",
+  "slot": "secondary",
+  "base": "usp",
+  "animations": {
+   "idle": "idle_unsil",
+   "shoot": "shoot1_unsil",
+   "reload": "reload_unsil",
+   "draw": "draw_unsil",
+   "secondary": "add_silencer",
+   "shoot_alt": "shoot2_unsil",
+   "shoot_empty": "shootlast_unsil",
+   "silenced_idle": "idle",
+   "silenced_shoot": "shoot1",
+   "silenced_reload": "reload",
+   "silenced_draw": "draw",
+   "unsilence": "detach_silencer"
+  },
+  "animation_times": {
+   "add_silencer": 3.10811,
+   "detach_silencer": 3.10811,
+   "draw": 1.0,
+   "draw_unsil": 1.0,
+   "idle": 0.625,
+   "idle_unsil": 1.875,
+   "reload": 2.7027,
+   "reload_unsil": 2.7027,
+   "shoot1": 1.0,
+   "shoot1_unsil": 1.0,
+   "shoot2_unsil": 1.0,
+   "shootlast_unsil": 0.9375
+  },
+  "clip": 12,
+  "reserve": 100,
+  "reload_time": 2.7027,
+  "held": "/Game/CSCS/Held/usp/SK_usp.SK_usp",
+  "world": "/Game/CSCS/World/usp/SK_usp.SK_usp",
+  "view": {
+   "0": "/Game/CSCS/View/usp_0/SK_usp_0.SK_usp_0",
+   "1": "/Game/CSCS/View/usp_1/SK_usp_1.SK_usp_1"
+  }
+ },
+ {
+  "id": "p228",
+  "name": "P228",
+  "category": "pistol",
+  "slot": "secondary",
+  "base": "p228",
+  "animations": {
+   "idle": "idle1",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2",
+   "shoot_empty": "shoot_empty"
+  },
+  "animation_times": {
+   "draw": 1.0,
+   "idle1": 0.625,
+   "reload": 2.71429,
+   "shoot1": 0.73529,
+   "shoot2": 0.73529,
+   "shoot_empty": 0.73529
+  },
+  "clip": 13,
+  "reserve": 52,
+  "reload_time": 2.71429,
+  "held": "/Game/CSCS/Held/p228/SK_p228.SK_p228",
+  "world": "/Game/CSCS/World/p228/SK_p228.SK_p228",
+  "view": {
+   "0": "/Game/CSCS/View/p228_0/SK_p228_0.SK_p228_0",
+   "1": "/Game/CSCS/View/p228_1/SK_p228_1.SK_p228_1"
+  }
+ },
+ {
+  "id": "deagle",
+  "name": "Desert Eagle",
+  "category": "pistol",
+  "slot": "secondary",
+  "base": "deagle",
+  "animations": {
+   "idle": "idle1",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2",
+   "shoot_empty": "shoot_empty"
+  },
+  "animation_times": {
+   "draw": 1.0,
+   "idle1": 0.0625,
+   "reload": 2.16667,
+   "shoot1": 0.575,
+   "shoot2": 0.575,
+   "shoot_empty": 0.575
+  },
+  "clip": 7,
+  "reserve": 35,
+  "reload_time": 2.16667,
+  "held": "/Game/CSCS/Held/deagle/SK_deagle.SK_deagle",
+  "world": "/Game/CSCS/World/deagle/SK_deagle.SK_deagle",
+  "view": {
+   "0": "/Game/CSCS/View/deagle_0/SK_deagle_0.SK_deagle_0",
+   "1": "/Game/CSCS/View/deagle_1/SK_deagle_1.SK_deagle_1"
+  }
+ },
+ {
+  "id": "fiveseven",
+  "name": "Five-SeveN",
+  "category": "pistol",
+  "slot": "secondary",
+  "base": "fiveseven",
+  "animations": {
+   "idle": "idle1",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2",
+   "shoot_empty": "shoot_empty"
+  },
+  "animation_times": {
+   "draw": 1.0,
+   "idle1": 0.125,
+   "reload": 3.2,
+   "shoot1": 0.63889,
+   "shoot2": 0.63889,
+   "shoot_empty": 0.63889
+  },
+  "clip": 20,
+  "reserve": 100,
+  "reload_time": 3.2,
+  "held": "/Game/CSCS/Held/fiveseven/SK_fiveseven.SK_fiveseven",
+  "world": "/Game/CSCS/World/fiveseven/SK_fiveseven.SK_fiveseven",
+  "view": {
+   "0": "/Game/CSCS/View/fiveseven_0/SK_fiveseven_0.SK_fiveseven_0",
+   "1": "/Game/CSCS/View/fiveseven_1/SK_fiveseven_1.SK_fiveseven_1"
+  }
+ },
+ {
+  "id": "elite",
+  "name": "Dual Elites",
+  "category": "pistol",
+  "slot": "secondary",
+  "base": "elite",
+  "animations": {
+   "idle": "idle",
+   "shoot": "shoot_left1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot_right1",
+   "shoot_empty": "shoot_leftlast"
+  },
+  "animation_times": {
+   "draw": 1.06667,
+   "idle": 0.5,
+   "reload": 4.56667,
+   "shoot_left1": 1.0,
+   "shoot_leftlast": 1.0,
+   "shoot_right1": 1.0
+  },
+  "clip": 30,
+  "reserve": 120,
+  "reload_time": 4.56667,
+  "held": "/Game/CSCS/Held/elite/SK_elite.SK_elite",
+  "world": "/Game/CSCS/World/elite/SK_elite.SK_elite",
+  "view": {
+   "0": "/Game/CSCS/View/elite_0/SK_elite_0.SK_elite_0",
+   "1": "/Game/CSCS/View/elite_1/SK_elite_1.SK_elite_1"
+  }
+ },
+ {
+  "id": "tmp",
+  "name": "TMP",
+  "category": "smg",
+  "slot": "primary",
+  "base": "tmp",
+  "animations": {
+   "idle": "idle1",
+   "shoot": "shoot_1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot_2"
+  },
+  "animation_times": {
+   "draw": 0.88889,
+   "idle1": 0.66667,
+   "reload": 2.12,
+   "shoot_1": 0.8,
+   "shoot_2": 0.8
+  },
+  "clip": 30,
+  "reserve": 120,
+  "reload_time": 2.12,
+  "held": "/Game/CSCS/Held/tmp/SK_tmp.SK_tmp",
+  "world": "/Game/CSCS/World/tmp/SK_tmp.SK_tmp",
+  "view": {
+   "0": "/Game/CSCS/View/tmp_0/SK_tmp_0.SK_tmp_0",
+   "1": "/Game/CSCS/View/tmp_1/SK_tmp_1.SK_tmp_1"
+  }
+ },
+ {
+  "id": "mac10",
+  "name": "MAC-10",
+  "category": "smg",
+  "slot": "primary",
+  "base": "mac10",
+  "animations": {
+   "idle": "idle1",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2"
+  },
+  "animation_times": {
+   "draw": 0.90909,
+   "idle1": 0.66667,
+   "reload": 3.14286,
+   "shoot1": 0.92593,
+   "shoot2": 0.92593
+  },
+  "clip": 30,
+  "reserve": 100,
+  "reload_time": 3.14286,
+  "held": "/Game/CSCS/Held/mac10/SK_mac10.SK_mac10",
+  "world": "/Game/CSCS/World/mac10/SK_mac10.SK_mac10",
+  "view": {
+   "0": "/Game/CSCS/View/mac10_0/SK_mac10_0.SK_mac10_0",
+   "1": "/Game/CSCS/View/mac10_1/SK_mac10_1.SK_mac10_1"
+  }
+ },
+ {
+  "id": "mp5navy",
+  "name": "MP5",
+  "category": "smg",
+  "slot": "primary",
+  "base": "mp5navy",
+  "animations": {
+   "idle": "idle1",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2"
+  },
+  "animation_times": {
+   "draw": 0.85714,
+   "idle1": 0.66667,
+   "reload": 2.63158,
+   "shoot1": 0.66667,
+   "shoot2": 0.66667
+  },
+  "clip": 30,
+  "reserve": 120,
+  "reload_time": 2.63158,
+  "held": "/Game/CSCS/Held/mp5navy/SK_mp5navy.SK_mp5navy",
+  "world": "/Game/CSCS/World/mp5navy/SK_mp5navy.SK_mp5navy",
+  "view": {
+   "0": "/Game/CSCS/View/mp5navy_0/SK_mp5navy_0.SK_mp5navy_0",
+   "1": "/Game/CSCS/View/mp5navy_1/SK_mp5navy_1.SK_mp5navy_1"
+  }
+ },
+ {
+  "id": "ump45",
+  "name": "UMP45",
+  "category": "smg",
+  "slot": "primary",
+  "base": "ump45",
+  "animations": {
+   "idle": "idle1",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2"
+  },
+  "animation_times": {
+   "draw": 1.0,
+   "idle1": 0.16667,
+   "reload": 3.48485,
+   "shoot1": 0.4375,
+   "shoot2": 0.4375
+  },
+  "clip": 25,
+  "reserve": 100,
+  "reload_time": 3.48485,
+  "held": "/Game/CSCS/Held/ump45/SK_ump45.SK_ump45",
+  "world": "/Game/CSCS/World/ump45/SK_ump45.SK_ump45",
+  "view": {
+   "0": "/Game/CSCS/View/ump45_0/SK_ump45_0.SK_ump45_0",
+   "1": "/Game/CSCS/View/ump45_1/SK_ump45_1.SK_ump45_1"
+  }
+ },
+ {
+  "id": "p90",
+  "name": "P90",
+  "category": "smg",
+  "slot": "primary",
+  "base": "p90",
+  "animations": {
+   "idle": "idle",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2"
+  },
+  "animation_times": {
+   "draw": 1.03333,
+   "idle": 0.26667,
+   "reload": 3.375,
+   "shoot1": 0.4,
+   "shoot2": 0.46667
+  },
+  "clip": 50,
+  "reserve": 100,
+  "reload_time": 3.375,
+  "held": "/Game/CSCS/Held/p90/SK_p90.SK_p90",
+  "world": "/Game/CSCS/World/p90/SK_p90.SK_p90",
+  "view": {
+   "0": "/Game/CSCS/View/p90_0/SK_p90_0.SK_p90_0",
+   "1": "/Game/CSCS/View/p90_1/SK_p90_1.SK_p90_1"
+  }
+ },
+ {
+  "id": "m3",
+  "name": "M3",
+  "category": "shotgun",
+  "slot": "primary",
+  "base": "m3",
+  "animations": {
+   "idle": "idle",
+   "shoot": "shoot1",
+   "reload": "insert",
+   "draw": "draw",
+   "shoot_alt": "shoot2",
+   "reload_start": "start_reload",
+   "reload_end": "after_reload"
+  },
+  "animation_times": {
+   "after_reload": 0.86842,
+   "draw": 1.0,
+   "idle": 0.83333,
+   "insert": 0.41538,
+   "shoot1": 1.15625,
+   "shoot2": 1.0,
+   "start_reload": 0.5
+  },
+  "clip": 8,
+  "reserve": 32,
+  "reload_time": 0.41538,
+  "held": "/Game/CSCS/Held/m3/SK_m3.SK_m3",
+  "world": "/Game/CSCS/World/m3/SK_m3.SK_m3",
+  "view": {
+   "0": "/Game/CSCS/View/m3_0/SK_m3_0.SK_m3_0",
+   "1": "/Game/CSCS/View/m3_1/SK_m3_1.SK_m3_1"
+  }
+ },
+ {
+  "id": "xm1014",
+  "name": "XM1014",
+  "category": "shotgun",
+  "slot": "primary",
+  "base": "xm1014",
+  "animations": {
+   "idle": "idle",
+   "shoot": "shoot1",
+   "reload": "insert",
+   "draw": "draw",
+   "shoot_alt": "shoot2",
+   "reload_start": "start_reload",
+   "reload_end": "after_reload"
+  },
+  "animation_times": {
+   "after_reload": 0.4,
+   "draw": 1.0,
+   "idle": 0.66667,
+   "insert": 0.38889,
+   "shoot1": 0.5,
+   "shoot2": 0.5,
+   "start_reload": 0.66667
+  },
+  "clip": 7,
+  "reserve": 32,
+  "reload_time": 0.38889,
+  "held": "/Game/CSCS/Held/xm1014/SK_xm1014.SK_xm1014",
+  "world": "/Game/CSCS/World/xm1014/SK_xm1014.SK_xm1014",
+  "view": {
+   "0": "/Game/CSCS/View/xm1014_0/SK_xm1014_0.SK_xm1014_0",
+   "1": "/Game/CSCS/View/xm1014_1/SK_xm1014_1.SK_xm1014_1"
+  }
+ },
+ {
+  "id": "galil",
+  "name": "Galil",
+  "category": "rifle",
+  "slot": "primary",
+  "base": "galil",
+  "animations": {
+   "idle": "idle",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2"
+  },
+  "animation_times": {
+   "draw": 1.0,
+   "idle": 0.03333,
+   "reload": 2.57143,
+   "shoot1": 0.85714,
+   "shoot2": 0.85714
+  },
+  "clip": 35,
+  "reserve": 90,
+  "reload_time": 2.57143,
+  "held": "/Game/CSCS/Held/galil/SK_galil.SK_galil",
+  "world": "/Game/CSCS/World/galil/SK_galil.SK_galil",
+  "view": {
+   "0": "/Game/CSCS/View/galil_0/SK_galil_0.SK_galil_0",
+   "1": "/Game/CSCS/View/galil_1/SK_galil_1.SK_galil_1"
+  }
+ },
+ {
+  "id": "famas",
+  "name": "FAMAS",
+  "category": "rifle",
+  "slot": "primary",
+  "base": "famas",
+  "animations": {
+   "idle": "idle",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2"
+  },
+  "animation_times": {
+   "draw": 0.85714,
+   "idle": 0.03333,
+   "reload": 3.0,
+   "shoot1": 0.85714,
+   "shoot2": 0.85714
+  },
+  "clip": 25,
+  "reserve": 90,
+  "reload_time": 3.0,
+  "held": "/Game/CSCS/Held/famas/SK_famas.SK_famas",
+  "world": "/Game/CSCS/World/famas/SK_famas.SK_famas",
+  "view": {
+   "0": "/Game/CSCS/View/famas_0/SK_famas_0.SK_famas_0",
+   "1": "/Game/CSCS/View/famas_1/SK_famas_1.SK_famas_1"
+  }
+ },
+ {
+  "id": "ak47",
+  "name": "AK-47",
+  "category": "rifle",
+  "slot": "primary",
+  "base": "ak47",
+  "animations": {
+   "idle": "idle1",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2"
+  },
+  "animation_times": {
+   "draw": 1.0,
+   "idle1": 0.53333,
+   "reload": 2.43243,
+   "shoot1": 0.8,
+   "shoot2": 0.8
+  },
+  "clip": 30,
+  "reserve": 90,
+  "reload_time": 2.43243,
+  "held": "/Game/CSCS/Held/ak47/SK_ak47.SK_ak47",
+  "world": "/Game/CSCS/World/ak47/SK_ak47.SK_ak47",
+  "view": {
+   "0": "/Game/CSCS/View/ak47_0/SK_ak47_0.SK_ak47_0",
+   "1": "/Game/CSCS/View/ak47_1/SK_ak47_1.SK_ak47_1"
+  }
+ },
+ {
+  "id": "m4a1",
+  "name": "M4A1",
+  "category": "rifle",
+  "slot": "primary",
+  "base": "m4a1",
+  "animations": {
+   "idle": "idle_unsil",
+   "shoot": "shoot1_unsil",
+   "reload": "reload_unsil",
+   "draw": "draw_unsil",
+   "secondary": "add_silencer",
+   "shoot_alt": "shoot2_unsil",
+   "silenced_idle": "idle",
+   "silenced_shoot": "shoot1",
+   "silenced_reload": "reload",
+   "silenced_draw": "draw",
+   "unsilence": "detach_silencer"
+  },
+  "animation_times": {
+   "add_silencer": 2.0,
+   "detach_silencer": 2.0,
+   "draw": 1.0,
+   "draw_unsil": 1.0,
+   "idle": 0.0625,
+   "idle_unsil": 0.0625,
+   "reload": 3.05405,
+   "reload_unsil": 3.05405,
+   "shoot1": 1.5,
+   "shoot1_unsil": 1.5,
+   "shoot2_unsil": 1.5
+  },
+  "clip": 30,
+  "reserve": 90,
+  "reload_time": 3.05405,
+  "held": "/Game/CSCS/Held/m4a1/SK_m4a1.SK_m4a1",
+  "world": "/Game/CSCS/World/m4a1/SK_m4a1.SK_m4a1",
+  "view": {
+   "0": "/Game/CSCS/View/m4a1_0/SK_m4a1_0.SK_m4a1_0",
+   "1": "/Game/CSCS/View/m4a1_1/SK_m4a1_1.SK_m4a1_1"
+  }
+ },
+ {
+  "id": "aug",
+  "name": "AUG",
+  "category": "rifle",
+  "slot": "primary",
+  "base": "aug",
+  "animations": {
+   "idle": "idle",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2"
+  },
+  "animation_times": {
+   "draw": 0.85714,
+   "idle": 0.26667,
+   "reload": 3.3,
+   "shoot1": 0.85714,
+   "shoot2": 0.85714
+  },
+  "clip": 30,
+  "reserve": 90,
+  "reload_time": 3.3,
+  "held": "/Game/CSCS/Held/aug/SK_aug.SK_aug",
+  "world": "/Game/CSCS/World/aug/SK_aug.SK_aug",
+  "view": {
+   "0": "/Game/CSCS/View/aug_0/SK_aug_0.SK_aug_0",
+   "1": "/Game/CSCS/View/aug_1/SK_aug_1.SK_aug_1"
+  }
+ },
+ {
+  "id": "sg552",
+  "name": "SG552",
+  "category": "rifle",
+  "slot": "primary",
+  "base": "sg552",
+  "animations": {
+   "idle": "idle",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2"
+  },
+  "animation_times": {
+   "draw": 1.0,
+   "idle": 0.26667,
+   "reload": 3.18919,
+   "shoot1": 0.85714,
+   "shoot2": 0.85714
+  },
+  "clip": 30,
+  "reserve": 90,
+  "reload_time": 3.18919,
+  "held": "/Game/CSCS/Held/sg552/SK_sg552.SK_sg552",
+  "world": "/Game/CSCS/World/sg552/SK_sg552.SK_sg552",
+  "view": {
+   "0": "/Game/CSCS/View/sg552_0/SK_sg552_0.SK_sg552_0",
+   "1": "/Game/CSCS/View/sg552_1/SK_sg552_1.SK_sg552_1"
+  }
+ },
+ {
+  "id": "scout",
+  "name": "Scout",
+  "category": "sniper",
+  "slot": "primary",
+  "base": "scout",
+  "animations": {
+   "idle": "idle1",
+   "shoot": "shoot_1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot_2"
+  },
+  "animation_times": {
+   "draw": 1.0,
+   "idle1": 0.625,
+   "reload": 2.0,
+   "shoot_1": 1.28571,
+   "shoot_2": 1.28571
+  },
+  "clip": 10,
+  "reserve": 90,
+  "reload_time": 2.0,
+  "held": "/Game/CSCS/Held/scout/SK_scout.SK_scout",
+  "world": "/Game/CSCS/World/scout/SK_scout.SK_scout",
+  "view": {
+   "0": "/Game/CSCS/View/scout_0/SK_scout_0.SK_scout_0",
+   "1": "/Game/CSCS/View/scout_1/SK_scout_1.SK_scout_1"
+  }
+ },
+ {
+  "id": "awp",
+  "name": "AWP",
+  "category": "sniper",
+  "slot": "primary",
+  "base": "awp",
+  "animations": {
+   "idle": "idle1",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2"
+  },
+  "animation_times": {
+   "draw": 1.0,
+   "idle1": 0.5,
+   "reload": 2.9,
+   "shoot1": 1.17143,
+   "shoot2": 1.17143
+  },
+  "clip": 10,
+  "reserve": 30,
+  "reload_time": 2.9,
+  "held": "/Game/CSCS/Held/awp/SK_awp.SK_awp",
+  "world": "/Game/CSCS/World/awp/SK_awp.SK_awp",
+  "view": {
+   "0": "/Game/CSCS/View/awp_0/SK_awp_0.SK_awp_0",
+   "1": "/Game/CSCS/View/awp_1/SK_awp_1.SK_awp_1"
+  }
+ },
+ {
+  "id": "g3sg1",
+  "name": "G3SG1",
+  "category": "sniper",
+  "slot": "primary",
+  "base": "g3sg1",
+  "animations": {
+   "idle": "idle1",
+   "shoot": "shoot",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2"
+  },
+  "animation_times": {
+   "draw": 1.0,
+   "idle1": 0.625,
+   "reload": 3.5,
+   "shoot": 0.5,
+   "shoot2": 0.5
+  },
+  "clip": 20,
+  "reserve": 90,
+  "reload_time": 3.5,
+  "held": "/Game/CSCS/Held/g3sg1/SK_g3sg1.SK_g3sg1",
+  "world": "/Game/CSCS/World/g3sg1/SK_g3sg1.SK_g3sg1",
+  "view": {
+   "0": "/Game/CSCS/View/g3sg1_0/SK_g3sg1_0.SK_g3sg1_0",
+   "1": "/Game/CSCS/View/g3sg1_1/SK_g3sg1_1.SK_g3sg1_1"
+  }
+ },
+ {
+  "id": "sg550",
+  "name": "SG550",
+  "category": "sniper",
+  "slot": "primary",
+  "base": "sg550",
+  "animations": {
+   "idle": "idle1",
+   "shoot": "shoot",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2"
+  },
+  "animation_times": {
+   "draw": 1.0,
+   "idle1": 0.125,
+   "reload": 3.78571,
+   "shoot": 1.0,
+   "shoot2": 1.0
+  },
+  "clip": 30,
+  "reserve": 90,
+  "reload_time": 3.78571,
+  "held": "/Game/CSCS/Held/sg550/SK_sg550.SK_sg550",
+  "world": "/Game/CSCS/World/sg550/SK_sg550.SK_sg550",
+  "view": {
+   "0": "/Game/CSCS/View/sg550_0/SK_sg550_0.SK_sg550_0",
+   "1": "/Game/CSCS/View/sg550_1/SK_sg550_1.SK_sg550_1"
+  }
+ },
+ {
+  "id": "m249",
+  "name": "M249",
+  "category": "machinegun",
+  "slot": "primary",
+  "base": "m249",
+  "animations": {
+   "idle": "idle1",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2"
+  },
+  "animation_times": {
+   "draw": 1.0,
+   "idle1": 0.0625,
+   "reload": 4.66667,
+   "shoot1": 0.5,
+   "shoot2": 0.5
+  },
+  "clip": 100,
+  "reserve": 200,
+  "reload_time": 4.66667,
+  "held": "/Game/CSCS/Held/m249/SK_m249.SK_m249",
+  "world": "/Game/CSCS/World/m249/SK_m249.SK_m249",
+  "view": {
+   "0": "/Game/CSCS/View/m249_0/SK_m249_0.SK_m249_0",
+   "1": "/Game/CSCS/View/m249_1/SK_m249_1.SK_m249_1"
+  }
+ },
+ {
+  "id": "knife",
+  "name": "默认刀",
+  "category": "melee",
+  "slot": "melee",
+  "base": "knife",
+  "animations": {
+   "idle": "idle",
+   "shoot": "midslash1",
+   "draw": "draw",
+   "secondary": "stab",
+   "shoot_alt": "midslash2"
+  },
+  "animation_times": {
+   "draw": 1.0,
+   "idle": 12.5,
+   "midslash1": 1.18182,
+   "midslash2": 1.18182,
+   "stab": 1.31429
+  },
+  "clip": 0,
+  "reserve": 0,
+  "reload_time": 0,
+  "held": "/Game/CSCS/Held/knife/SK_knife.SK_knife",
+  "world": "/Game/CSCS/World/knife/SK_knife.SK_knife",
+  "view": {
+   "0": "/Game/CSCS/View/knife_0/SK_knife_0.SK_knife_0",
+   "1": "/Game/CSCS/View/knife_1/SK_knife_1.SK_knife_1"
+  }
+ },
+ {
+  "id": "hegrenade",
+  "name": "高爆手雷",
+  "category": "grenade",
+  "slot": "grenade",
+  "base": "hegrenade",
+  "animations": {
+   "idle": "idle",
+   "shoot": "throw",
+   "draw": "deploy",
+   "throw": "throw",
+   "pullpin": "pullpin"
+  },
+  "animation_times": {
+   "deploy": 0.66667,
+   "idle": 0.33333,
+   "pullpin": 0.97561,
+   "throw": 0.76667
+  },
+  "clip": 1,
+  "reserve": 0,
+  "reload_time": 0,
+  "held": "/Game/CSCS/Held/hegrenade/SK_hegrenade.SK_hegrenade",
+  "world": "/Game/CSCS/World/hegrenade/SK_hegrenade.SK_hegrenade",
+  "view": {
+   "0": "/Game/CSCS/View/hegrenade_0/SK_hegrenade_0.SK_hegrenade_0",
+   "1": "/Game/CSCS/View/hegrenade_1/SK_hegrenade_1.SK_hegrenade_1"
+  }
+ },
+ {
+  "id": "flashbang",
+  "name": "闪光弹",
+  "category": "grenade",
+  "slot": "grenade",
+  "base": "flashbang",
+  "animations": {
+   "idle": "idle",
+   "shoot": "throw",
+   "draw": "deploy",
+   "throw": "throw",
+   "pullpin": "pullpin"
+  },
+  "animation_times": {
+   "deploy": 0.66667,
+   "idle": 0.33333,
+   "pullpin": 0.97561,
+   "throw": 0.76667
+  },
+  "clip": 1,
+  "reserve": 0,
+  "reload_time": 0,
+  "held": "/Game/CSCS/Held/flashbang/SK_flashbang.SK_flashbang",
+  "world": "/Game/CSCS/World/flashbang/SK_flashbang.SK_flashbang",
+  "view": {
+   "0": "/Game/CSCS/View/flashbang_0/SK_flashbang_0.SK_flashbang_0",
+   "1": "/Game/CSCS/View/flashbang_1/SK_flashbang_1.SK_flashbang_1"
+  }
+ },
+ {
+  "id": "smokegrenade",
+  "name": "烟雾弹",
+  "category": "grenade",
+  "slot": "grenade",
+  "base": "smokegrenade",
+  "animations": {
+   "idle": "idle",
+   "shoot": "throw",
+   "draw": "deploy",
+   "throw": "throw",
+   "pullpin": "pullpin"
+  },
+  "animation_times": {
+   "deploy": 0.66667,
+   "idle": 0.33333,
+   "pullpin": 0.97561,
+   "throw": 0.76667
+  },
+  "clip": 1,
+  "reserve": 0,
+  "reload_time": 0,
+  "held": "/Game/CSCS/Held/smokegrenade/SK_smokegrenade.SK_smokegrenade",
+  "world": "/Game/CSCS/World/smokegrenade/SK_smokegrenade.SK_smokegrenade",
+  "view": {
+   "0": "/Game/CSCS/View/smokegrenade_0/SK_smokegrenade_0.SK_smokegrenade_0",
+   "1": "/Game/CSCS/View/smokegrenade_1/SK_smokegrenade_1.SK_smokegrenade_1"
+  }
+ },
+ {
+  "id": "c4",
+  "name": "C4",
+  "category": "objective",
+  "slot": "objective",
+  "base": "c4",
+  "animations": {
+   "idle": "idle1",
+   "shoot": "pressbutton",
+   "draw": "draw",
+   "plant": "pressbutton"
+  },
+  "animation_times": {
+   "draw": 0.5,
+   "idle1": 2.33333,
+   "pressbutton": 3.0303
+  },
+  "clip": 1,
+  "reserve": 0,
+  "reload_time": 0,
+  "held": "/Game/CSCS/Held/c4/SK_c4.SK_c4",
+  "world": "/Game/CSCS/World/c4/SK_c4.SK_c4",
+  "view": {
+   "0": "/Game/CSCS/View/c4_0/SK_c4_0.SK_c4_0",
+   "1": "/Game/CSCS/View/c4_1/SK_c4_1.SK_c4_1"
+  }
+ },
+ {
+  "id": "ak47gold",
+  "name": "雅金AK47",
+  "category": "rifle",
+  "slot": "primary",
+  "base": "ak47",
+  "animations": {
+   "idle": "idle1",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2"
+  },
+  "animation_times": {
+   "draw": 1.0,
+   "idle1": 0.03333,
+   "reload": 2.43243,
+   "shoot1": 0.8,
+   "shoot2": 0.8
+  },
+  "clip": 30,
+  "reserve": 90,
+  "reload_time": 2.43243,
+  "held": "/Game/CSCS/Held/ak47gold/SK_ak47gold.SK_ak47gold",
+  "world": "/Game/CSCS/World/ak47gold/SK_ak47gold.SK_ak47gold",
+  "view": {
+   "0": "/Game/CSCS/View/ak47gold_0/SK_ak47gold_0.SK_ak47gold_0",
+   "1": "/Game/CSCS/View/ak47gold_1/SK_ak47gold_1.SK_ak47gold_1"
+  }
+ },
+ {
+  "id": "m4a1gold",
+  "name": "炫金M4A1",
+  "category": "rifle",
+  "slot": "primary",
+  "base": "m4a1",
+  "animations": {
+   "idle": "idle_unsil",
+   "shoot": "shoot1_unsil",
+   "reload": "reload_unsil",
+   "draw": "draw_unsil",
+   "secondary": "add_silencer",
+   "shoot_alt": "shoot2_unsil",
+   "silenced_idle": "idle",
+   "silenced_shoot": "shoot1",
+   "silenced_reload": "reload",
+   "silenced_draw": "draw",
+   "unsilence": "detach_silencer"
+  },
+  "animation_times": {
+   "add_silencer": 2.0,
+   "detach_silencer": 2.0,
+   "draw": 1.0,
+   "draw_unsil": 1.0,
+   "idle": 2.5,
+   "idle_unsil": 2.5,
+   "reload": 3.05405,
+   "reload_unsil": 3.05405,
+   "shoot1": 1.5,
+   "shoot1_unsil": 1.5,
+   "shoot2_unsil": 1.5
+  },
+  "clip": 30,
+  "reserve": 90,
+  "reload_time": 3.05405,
+  "held": "/Game/CSCS/Held/m4a1gold/SK_m4a1gold.SK_m4a1gold",
+  "world": "/Game/CSCS/World/m4a1gold/SK_m4a1gold.SK_m4a1gold",
+  "view": {
+   "0": "/Game/CSCS/View/m4a1gold_0/SK_m4a1gold_0.SK_m4a1gold_0",
+   "1": "/Game/CSCS/View/m4a1gold_1/SK_m4a1gold_1.SK_m4a1gold_1"
+  }
+ },
+ {
+  "id": "ak47dragon",
+  "name": "AK47·赤龙",
+  "category": "rifle",
+  "slot": "primary",
+  "base": "ak47",
+  "animations": {
+   "idle": "idle1",
+   "shoot": "shoot1",
+   "reload": "reloadD",
+   "draw": "draw",
+   "shoot_alt": "shoot2"
+  },
+  "animation_times": {
+   "draw": 1.0,
+   "idle1": 0.53333,
+   "reloadD": 2.30435,
+   "shoot1": 0.8,
+   "shoot2": 0.8
+  },
+  "clip": 30,
+  "reserve": 90,
+  "reload_time": 2.30435,
+  "held": "/Game/CSCS/Held/ak47dragon/SK_ak47dragon.SK_ak47dragon",
+  "world": "/Game/CSCS/World/ak47dragon/SK_ak47dragon.SK_ak47dragon",
+  "view": {
+   "0": "/Game/CSCS/View/ak47dragon_0/SK_ak47dragon_0.SK_ak47dragon_0",
+   "1": "/Game/CSCS/View/ak47dragon_1/SK_ak47dragon_1.SK_ak47dragon_1"
+  }
+ },
+ {
+  "id": "m4a1dragon",
+  "name": "M4A1·青龙",
+  "category": "rifle",
+  "slot": "primary",
+  "base": "m4a1",
+  "animations": {
+   "idle": "idle_unsil",
+   "shoot": "shoot1_unsil",
+   "reload": "reloadD_unsil",
+   "draw": "draw_unsil",
+   "secondary": "add_silencer",
+   "shoot_alt": "shoot2_unsil",
+   "silenced_idle": "idle",
+   "silenced_shoot": "shoot1",
+   "silenced_reload": "reloadD",
+   "silenced_draw": "draw",
+   "unsilence": "detach_silencer"
+  },
+  "animation_times": {
+   "add_silencer": 2.0,
+   "detach_silencer": 2.0,
+   "draw": 1.0,
+   "draw_unsil": 1.0,
+   "idle": 0.0625,
+   "idle_unsil": 0.0625,
+   "reloadD": 2.95652,
+   "reloadD_unsil": 2.95652,
+   "shoot1": 1.5,
+   "shoot1_unsil": 1.5,
+   "shoot2_unsil": 1.5
+  },
+  "clip": 30,
+  "reserve": 90,
+  "reload_time": 2.95652,
+  "held": "/Game/CSCS/Held/m4a1dragon/SK_m4a1dragon.SK_m4a1dragon",
+  "world": "/Game/CSCS/World/m4a1dragon/SK_m4a1dragon.SK_m4a1dragon",
+  "view": {
+   "0": "/Game/CSCS/View/m4a1dragon_0/SK_m4a1dragon_0.SK_m4a1dragon_0",
+   "1": "/Game/CSCS/View/m4a1dragon_1/SK_m4a1dragon_1.SK_m4a1dragon_1"
+  }
+ },
+ {
+  "id": "guitar",
+  "name": "战乐灵弦",
+  "category": "rifle",
+  "slot": "primary",
+  "base": "galil",
+  "animations": {
+   "idle": "idle",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2"
+  },
+  "animation_times": {
+   "draw": 1.07143,
+   "idle": 2.0,
+   "reload": 2.57895,
+   "shoot1": 1.0,
+   "shoot2": 1.0
+  },
+  "clip": 30,
+  "reserve": 90,
+  "reload_time": 2.57895,
+  "held": "/Game/CSCS/Held/guitar/SK_guitar.SK_guitar",
+  "world": "/Game/CSCS/World/guitar/SK_guitar.SK_guitar",
+  "view": {
+   "0": "/Game/CSCS/View/guitar_0/SK_guitar_0.SK_guitar_0",
+   "1": "/Game/CSCS/View/guitar_1/SK_guitar_1.SK_guitar_1"
+  }
+ },
+ {
+  "id": "m4a1scope",
+  "name": "焕彩M4A1",
+  "category": "rifle",
+  "slot": "primary",
+  "base": "aug",
+  "animations": {
+   "idle": "idle",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2"
+  },
+  "animation_times": {
+   "draw": 1.0,
+   "idle": 0.0625,
+   "reload": 3.05405,
+   "shoot1": 1.5,
+   "shoot2": 1.5
+  },
+  "clip": 30,
+  "reserve": 90,
+  "reload_time": 3.05405,
+  "held": "/Game/CSCS/Held/m4a1scope/SK_m4a1scope.SK_m4a1scope",
+  "world": "/Game/CSCS/World/m4a1scope/SK_m4a1scope.SK_m4a1scope",
+  "view": {
+   "0": "/Game/CSCS/View/m4a1scope_0/SK_m4a1scope_0.SK_m4a1scope_0",
+   "1": "/Game/CSCS/View/m4a1scope_1/SK_m4a1scope_1.SK_m4a1scope_1"
+  }
+ },
+ {
+  "id": "ak47knife",
+  "name": "AK47军刺",
+  "category": "rifle",
+  "slot": "primary",
+  "base": "ak47",
+  "animations": {
+   "idle": "idle1",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "secondary": "attack_knife",
+   "shoot_alt": "shoot2"
+  },
+  "animation_times": {
+   "attack_knife": 1.29167,
+   "draw": 1.0,
+   "idle1": 0.03333,
+   "reload": 2.43243,
+   "shoot1": 0.8,
+   "shoot2": 0.8
+  },
+  "clip": 30,
+  "reserve": 90,
+  "reload_time": 2.43243,
+  "held": "/Game/CSCS/Held/ak47knife/SK_ak47knife.SK_ak47knife",
+  "world": "/Game/CSCS/World/ak47knife/SK_ak47knife.SK_ak47knife",
+  "view": {
+   "0": "/Game/CSCS/View/ak47knife_0/SK_ak47knife_0.SK_ak47knife_0",
+   "1": "/Game/CSCS/View/ak47knife_1/SK_ak47knife_1.SK_ak47knife_1"
+  }
+ },
+ {
+  "id": "f2000",
+  "name": "F2000",
+  "category": "rifle",
+  "slot": "primary",
+  "base": "sg552",
+  "animations": {
+   "idle": "idle",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2"
+  },
+  "animation_times": {
+   "draw": 0.85714,
+   "idle": 0.03333,
+   "reload": 3.3,
+   "shoot1": 0.85714,
+   "shoot2": 0.85714
+  },
+  "clip": 30,
+  "reserve": 90,
+  "reload_time": 3.3,
+  "held": "/Game/CSCS/Held/f2000/SK_f2000.SK_f2000",
+  "world": "/Game/CSCS/World/f2000/SK_f2000.SK_f2000",
+  "view": {
+   "0": "/Game/CSCS/View/f2000_0/SK_f2000_0.SK_f2000_0",
+   "1": "/Game/CSCS/View/f2000_1/SK_f2000_1.SK_f2000_1"
+  }
+ },
+ {
+  "id": "tar21",
+  "name": "塔沃尔TAR-21",
+  "category": "rifle",
+  "slot": "primary",
+  "base": "aug",
+  "animations": {
+   "idle": "idle",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "secondary": "sight_begin",
+   "shoot_alt": "shoot2",
+   "sight_end": "sight_end"
+  },
+  "animation_times": {
+   "draw": 1.0,
+   "idle": 11.9,
+   "reload": 3.1,
+   "shoot1": 0.7,
+   "shoot2": 0.7,
+   "sight_begin": 0.33333,
+   "sight_end": 0.33333
+  },
+  "clip": 30,
+  "reserve": 90,
+  "reload_time": 2.8,
+  "held": "/Game/CSCS/Held/tar21/SK_tar21.SK_tar21",
+  "world": "/Game/CSCS/World/tar21/SK_tar21.SK_tar21",
+  "view": {
+   "0": "/Game/CSCS/View/tar21_0/SK_tar21_0.SK_tar21_0",
+   "1": "/Game/CSCS/View/tar21_1/SK_tar21_1.SK_tar21_1"
+  }
+ },
+ {
+  "id": "cartblue",
+  "name": "皮蛋突击步枪",
+  "category": "smg",
+  "slot": "primary",
+  "base": "p90",
+  "animations": {
+   "idle": "L_Cartblue_idle",
+   "shoot": "L_Cartblue_Shoot1",
+   "reload": "L_Cartblue_reload",
+   "draw": "L_Cartblue_draw",
+   "secondary": "change_Cartblue_H",
+   "shoot_alt": "L_Cartblue_Shoot2",
+   "change": "change_Cartblue_H"
+  },
+  "animation_times": {
+   "L_Cartblue_Shoot1": 0.83333,
+   "L_Cartblue_Shoot2": 0.83333,
+   "L_Cartblue_draw": 0.96667,
+   "L_Cartblue_idle": 5.33333,
+   "L_Cartblue_reload": 3.43333,
+   "change_Cartblue_H": 4.8
+  },
+  "clip": 30,
+  "reserve": 90,
+  "reload_time": 3.43333,
+  "held": "/Game/CSCS/Held/cartblue/SK_cartblue.SK_cartblue",
+  "world": "/Game/CSCS/World/cartblue/SK_cartblue.SK_cartblue",
+  "view": {
+   "0": "/Game/CSCS/View/cartblue_0/SK_cartblue_0.SK_cartblue_0",
+   "1": "/Game/CSCS/View/cartblue_1/SK_cartblue_1.SK_cartblue_1"
+  }
+ },
+ {
+  "id": "cartred",
+  "name": "宝宝突击步枪",
+  "category": "smg",
+  "slot": "primary",
+  "base": "p90",
+  "animations": {
+   "idle": "cso_bazzi_mg_idle",
+   "shoot": "cso_bazzi_mg_Shoot1",
+   "reload": "cso_bazzi_mg_reload",
+   "draw": "cso_bazzi_mg_draw",
+   "secondary": "change_bazzi_rifle",
+   "shoot_alt": "cso_bazzi_mg_Shoot2",
+   "change": "change_bazzi_rifle"
+  },
+  "animation_times": {
+   "change_bazzi_rifle": 4.0,
+   "cso_bazzi_mg_Shoot1": 1.0,
+   "cso_bazzi_mg_Shoot2": 1.0,
+   "cso_bazzi_mg_draw": 1.0,
+   "cso_bazzi_mg_idle": 1.25,
+   "cso_bazzi_mg_reload": 3.46667
+  },
+  "clip": 30,
+  "reserve": 90,
+  "reload_time": 3.46667,
+  "held": "/Game/CSCS/Held/cartred/SK_cartred.SK_cartred",
+  "world": "/Game/CSCS/World/cartred/SK_cartred.SK_cartred",
+  "view": {
+   "0": "/Game/CSCS/View/cartred_0/SK_cartred_0.SK_cartred_0",
+   "1": "/Game/CSCS/View/cartred_1/SK_cartred_1.SK_cartred_1"
+  }
+ },
+ {
+  "id": "m24",
+  "name": "狂蟒之吻(M24)",
+  "category": "sniper",
+  "slot": "primary",
+  "base": "scout",
+  "animations": {
+   "idle": "idle1",
+   "shoot": "shoot_1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot_2"
+  },
+  "animation_times": {
+   "draw": 1.0,
+   "idle1": 0.0625,
+   "reload": 2.0,
+   "shoot_1": 1.28571,
+   "shoot_2": 1.28571
+  },
+  "clip": 10,
+  "reserve": 60,
+  "reload_time": 2.0,
+  "held": "/Game/CSCS/Held/m24/SK_m24.SK_m24",
+  "world": "/Game/CSCS/World/m24/SK_m24.SK_m24",
+  "view": {
+   "0": "/Game/CSCS/View/m24_0/SK_m24_0.SK_m24_0",
+   "1": "/Game/CSCS/View/m24_1/SK_m24_1.SK_m24_1"
+  }
+ },
+ {
+  "id": "awpcamo",
+  "name": "迷彩AWP",
+  "category": "sniper",
+  "slot": "primary",
+  "base": "awp",
+  "animations": {
+   "idle": "idle1",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2"
+  },
+  "animation_times": {
+   "draw": 1.0,
+   "idle1": 0.5,
+   "reload": 2.9,
+   "shoot1": 1.17143,
+   "shoot2": 1.17143
+  },
+  "clip": 10,
+  "reserve": 60,
+  "reload_time": 2.9,
+  "held": "/Game/CSCS/Held/awpcamo/SK_awpcamo.SK_awpcamo",
+  "world": "/Game/CSCS/World/awpcamo/SK_awpcamo.SK_awpcamo",
+  "view": {
+   "0": "/Game/CSCS/View/awpcamo_0/SK_awpcamo_0.SK_awpcamo_0",
+   "1": "/Game/CSCS/View/awpcamo_1/SK_awpcamo_1.SK_awpcamo_1"
+  }
+ },
+ {
+  "id": "trg42g",
+  "name": "芬兰之星(白金典藏)",
+  "category": "sniper",
+  "slot": "primary",
+  "base": "awp",
+  "animations": {
+   "idle": "idle1",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2"
+  },
+  "animation_times": {
+   "draw": 1.0,
+   "idle1": 2.125,
+   "reload": 2.9,
+   "shoot1": 1.17143,
+   "shoot2": 1.17143
+  },
+  "clip": 10,
+  "reserve": 60,
+  "reload_time": 2.9,
+  "held": "/Game/CSCS/Held/trg42g/SK_trg42g.SK_trg42g",
+  "world": "/Game/CSCS/World/trg42g/SK_trg42g.SK_trg42g",
+  "view": {
+   "0": "/Game/CSCS/View/trg42g_0/SK_trg42g_0.SK_trg42g_0",
+   "1": "/Game/CSCS/View/trg42g_1/SK_trg42g_1.SK_trg42g_1"
+  }
+ },
+ {
+  "id": "m400",
+  "name": "死神M200",
+  "category": "sniper",
+  "slot": "primary",
+  "base": "awp",
+  "animations": {
+   "idle": "idle1",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2"
+  },
+  "animation_times": {
+   "draw": 1.0,
+   "idle1": 0.0625,
+   "reload": 2.9,
+   "shoot1": 1.17143,
+   "shoot2": 1.17143
+  },
+  "clip": 10,
+  "reserve": 60,
+  "reload_time": 2.9,
+  "held": "/Game/CSCS/Held/m400/SK_m400.SK_m400",
+  "world": "/Game/CSCS/World/m400/SK_m400.SK_m400",
+  "view": {
+   "0": "/Game/CSCS/View/m400_0/SK_m400_0.SK_m400_0",
+   "1": "/Game/CSCS/View/m400_1/SK_m400_1.SK_m400_1"
+  }
+ },
+ {
+  "id": "m95",
+  "name": "巴雷特M95",
+  "category": "sniper",
+  "slot": "primary",
+  "base": "awp",
+  "animations": {
+   "idle": "idle1",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2"
+  },
+  "animation_times": {
+   "draw": 1.0,
+   "idle1": 4.0,
+   "reload": 3.83333,
+   "shoot1": 2.0,
+   "shoot2": 2.0
+  },
+  "clip": 5,
+  "reserve": 30,
+  "reload_time": 3.6,
+  "held": "/Game/CSCS/Held/m95/SK_m95.SK_m95",
+  "world": "/Game/CSCS/World/m95/SK_m95.SK_m95",
+  "view": {
+   "0": "/Game/CSCS/View/m95_0/SK_m95_0.SK_m95_0",
+   "1": "/Game/CSCS/View/m95_1/SK_m95_1.SK_m95_1"
+  }
+ },
+ {
+  "id": "dualkriss",
+  "name": "致命双刺",
+  "category": "smg",
+  "slot": "primary",
+  "base": "p90",
+  "animations": {
+   "idle": "idle",
+   "shoot": "shoot_left1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot_right1"
+  },
+  "animation_times": {
+   "draw": 1.33333,
+   "idle": 4.0,
+   "reload": 3.33333,
+   "shoot_left1": 0.66667,
+   "shoot_right1": 0.66667
+  },
+  "clip": 50,
+  "reserve": 100,
+  "reload_time": 3.2,
+  "held": "/Game/CSCS/Held/dualkriss/SK_dualkriss.SK_dualkriss",
+  "world": "/Game/CSCS/World/dualkriss/SK_dualkriss.SK_dualkriss",
+  "view": {
+   "0": "/Game/CSCS/View/dualkriss_0/SK_dualkriss_0.SK_dualkriss_0",
+   "1": "/Game/CSCS/View/dualkriss_1/SK_dualkriss_1.SK_dualkriss_1"
+  }
+ },
+ {
+  "id": "m14",
+  "name": "咆哮怒焰(M14 EBR)",
+  "category": "rifle",
+  "slot": "primary",
+  "base": "galil",
+  "animations": {
+   "idle": "idle1",
+   "shoot": "shoot1_1",
+   "reload": "reload",
+   "draw": "draw"
+  },
+  "animation_times": {
+   "draw": 1.5,
+   "idle1": 1.5,
+   "reload": 3.0,
+   "shoot1_1": 1.0
+  },
+  "clip": 20,
+  "reserve": 180,
+  "reload_time": 3.0,
+  "held": "/Game/CSCS/Held/m14/SK_m14.SK_m14",
+  "world": "/Game/CSCS/World/m14/SK_m14.SK_m14",
+  "view": {
+   "0": "/Game/CSCS/View/m14_0/SK_m14_0.SK_m14_0",
+   "1": "/Game/CSCS/View/m14_1/SK_m14_1.SK_m14_1"
+  }
+ },
+ {
+  "id": "mp5tiger",
+  "name": "MP5·白虎",
+  "category": "smg",
+  "slot": "primary",
+  "base": "mp5navy",
+  "animations": {
+   "idle": "idle1",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2"
+  },
+  "animation_times": {
+   "draw": 0.85714,
+   "idle1": 0.66667,
+   "reload": 2.63158,
+   "shoot1": 0.66667,
+   "shoot2": 0.66667
+  },
+  "clip": 30,
+  "reserve": 180,
+  "reload_time": 2.63158,
+  "held": "/Game/CSCS/Held/mp5tiger/SK_mp5tiger.SK_mp5tiger",
+  "world": "/Game/CSCS/World/mp5tiger/SK_mp5tiger.SK_mp5tiger",
+  "view": {
+   "0": "/Game/CSCS/View/mp5tiger_0/SK_mp5tiger_0.SK_mp5tiger_0",
+   "1": "/Game/CSCS/View/mp5tiger_1/SK_mp5tiger_1.SK_mp5tiger_1"
+  }
+ },
+ {
+  "id": "k1ase",
+  "name": "K1A SE",
+  "category": "rifle",
+  "slot": "primary",
+  "base": "galil",
+  "animations": {
+   "idle": "idle",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2"
+  },
+  "animation_times": {
+   "draw": 1.23333,
+   "idle": 0.0625,
+   "reload": 2.96667,
+   "shoot1": 0.48,
+   "shoot2": 0.48
+  },
+  "clip": 30,
+  "reserve": 180,
+  "reload_time": 2.96667,
+  "held": "/Game/CSCS/Held/k1ase/SK_k1ase.SK_k1ase",
+  "world": "/Game/CSCS/World/k1ase/SK_k1ase.SK_k1ase",
+  "view": {
+   "0": "/Game/CSCS/View/k1ase_0/SK_k1ase_0.SK_k1ase_0",
+   "1": "/Game/CSCS/View/k1ase_1/SK_k1ase_1.SK_k1ase_1"
+  }
+ },
+ {
+  "id": "watergun",
+  "name": "高压水冲",
+  "category": "smg",
+  "slot": "primary",
+  "base": "p90",
+  "animations": {
+   "idle": "idle1",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2"
+  },
+  "animation_times": {
+   "draw": 0.85714,
+   "idle1": 0.03333,
+   "reload": 3.0,
+   "shoot1": 0.66667,
+   "shoot2": 0.66667
+  },
+  "clip": 40,
+  "reserve": 200,
+  "reload_time": 3.0,
+  "held": "/Game/CSCS/Held/watergun/SK_watergun.SK_watergun",
+  "world": "/Game/CSCS/World/watergun/SK_watergun.SK_watergun",
+  "view": {
+   "0": "/Game/CSCS/View/watergun_0/SK_watergun_0.SK_watergun_0",
+   "1": "/Game/CSCS/View/watergun_1/SK_watergun_1.SK_watergun_1"
+  }
+ },
+ {
+  "id": "wa2000",
+  "name": "狂怒骑士(W2000)",
+  "category": "sniper",
+  "slot": "primary",
+  "base": "g3sg1",
+  "animations": {
+   "idle": "idle1",
+   "shoot": "shoot",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2"
+  },
+  "animation_times": {
+   "draw": 1.0,
+   "idle1": 7.5,
+   "reload": 3.0,
+   "shoot": 0.66667,
+   "shoot2": 1.0
+  },
+  "clip": 12,
+  "reserve": 84,
+  "reload_time": 2.5,
+  "held": "/Game/CSCS/Held/wa2000/SK_wa2000.SK_wa2000",
+  "world": "/Game/CSCS/World/wa2000/SK_wa2000.SK_wa2000",
+  "view": {
+   "0": "/Game/CSCS/View/wa2000_0/SK_wa2000_0.SK_wa2000_0",
+   "1": "/Game/CSCS/View/wa2000_1/SK_wa2000_1.SK_wa2000_1"
+  }
+ },
+ {
+  "id": "crossbow",
+  "name": "追月连弩",
+  "category": "sniper",
+  "slot": "primary",
+  "base": "sg550",
+  "animations": {
+   "idle": "idle1",
+   "shoot": "shoot",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2"
+  },
+  "animation_times": {
+   "draw": 1.0,
+   "idle1": 1.875,
+   "reload": 3.66667,
+   "shoot": 1.0,
+   "shoot2": 1.0
+  },
+  "clip": 50,
+  "reserve": 200,
+  "reload_time": 3.66667,
+  "held": "/Game/CSCS/Held/crossbow/SK_crossbow.SK_crossbow",
+  "world": "/Game/CSCS/World/crossbow/SK_crossbow.SK_crossbow",
+  "view": {
+   "0": "/Game/CSCS/View/crossbow_0/SK_crossbow_0.SK_crossbow_0",
+   "1": "/Game/CSCS/View/crossbow_1/SK_crossbow_1.SK_crossbow_1"
+  }
+ },
+ {
+  "id": "sl8g",
+  "name": "猎魂金骑(装弹强化)",
+  "category": "sniper",
+  "slot": "primary",
+  "base": "sg550",
+  "animations": {
+   "idle": "idle1",
+   "shoot": "shoot",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2"
+  },
+  "animation_times": {
+   "draw": 1.0,
+   "idle1": 0.0625,
+   "reload": 3.4,
+   "shoot": 1.0,
+   "shoot2": 1.0
+  },
+  "clip": 25,
+  "reserve": 180,
+  "reload_time": 3.4,
+  "held": "/Game/CSCS/Held/sl8g/SK_sl8g.SK_sl8g",
+  "world": "/Game/CSCS/World/sl8g/SK_sl8g.SK_sl8g",
+  "view": {
+   "0": "/Game/CSCS/View/sl8g_0/SK_sl8g_0.SK_sl8g_0",
+   "1": "/Game/CSCS/View/sl8g_1/SK_sl8g_1.SK_sl8g_1"
+  }
+ },
+ {
+  "id": "waterpistol",
+  "name": "巨目水蜥",
+  "category": "pistol",
+  "slot": "secondary",
+  "base": "glock18",
+  "animations": {
+   "idle": "idle1_1",
+   "shoot": "shoot1",
+   "reload": "reload_1",
+   "draw": "draw_1",
+   "shoot_alt": "shoot2",
+   "shoot_empty": "shoot_empty"
+  },
+  "animation_times": {
+   "draw_1": 1.6,
+   "idle1_1": 3.33333,
+   "reload_1": 2.2,
+   "shoot1": 1.0,
+   "shoot2": 1.0,
+   "shoot_empty": 1.0
+  },
+  "clip": 40,
+  "reserve": 120,
+  "reload_time": 2.2,
+  "held": "/Game/CSCS/Held/waterpistol/SK_waterpistol.SK_waterpistol",
+  "world": "/Game/CSCS/World/waterpistol/SK_waterpistol.SK_waterpistol",
+  "view": {
+   "0": "/Game/CSCS/View/waterpistol_0/SK_waterpistol_0.SK_waterpistol_0",
+   "1": "/Game/CSCS/View/waterpistol_1/SK_waterpistol_1.SK_waterpistol_1"
+  }
+ },
+ {
+  "id": "lugerg",
+  "name": "至尊鲁格",
+  "category": "pistol",
+  "slot": "secondary",
+  "base": "fiveseven",
+  "animations": {
+   "idle": "idle1",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2",
+   "shoot_empty": "shoot_empty"
+  },
+  "animation_times": {
+   "draw": 1.0,
+   "idle1": 7.5,
+   "reload": 3.0,
+   "shoot1": 0.61111,
+   "shoot2": 0.61111,
+   "shoot_empty": 0.61111
+  },
+  "clip": 8,
+  "reserve": 120,
+  "reload_time": 3.0,
+  "held": "/Game/CSCS/Held/lugerg/SK_lugerg.SK_lugerg",
+  "world": "/Game/CSCS/World/lugerg/SK_lugerg.SK_lugerg",
+  "view": {
+   "0": "/Game/CSCS/View/lugerg_0/SK_lugerg_0.SK_lugerg_0",
+   "1": "/Game/CSCS/View/lugerg_1/SK_lugerg_1.SK_lugerg_1"
+  }
+ },
+ {
+  "id": "deaglegold",
+  "name": "荒漠金鹰",
+  "category": "pistol",
+  "slot": "secondary",
+  "base": "deagle",
+  "animations": {
+   "idle": "idle1",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2",
+   "shoot_empty": "shoot_empty"
+  },
+  "animation_times": {
+   "draw": 1.0,
+   "idle1": 0.0625,
+   "reload": 2.16667,
+   "shoot1": 0.575,
+   "shoot2": 0.575,
+   "shoot_empty": 0.575
+  },
+  "clip": 7,
+  "reserve": 91,
+  "reload_time": 2.16667,
+  "held": "/Game/CSCS/Held/deaglegold/SK_deaglegold.SK_deaglegold",
+  "world": "/Game/CSCS/World/deaglegold/SK_deaglegold.SK_deaglegold",
+  "view": {
+   "0": "/Game/CSCS/View/deaglegold_0/SK_deaglegold_0.SK_deaglegold_0",
+   "1": "/Game/CSCS/View/deaglegold_1/SK_deaglegold_1.SK_deaglegold_1"
+  }
+ },
+ {
+  "id": "infinityex2",
+  "name": "金红双蝎",
+  "category": "pistol",
+  "slot": "secondary",
+  "base": "elite",
+  "animations": {
+   "idle": "idle",
+   "shoot": "shoot_left1",
+   "reload": "reload",
+   "draw": "draw",
+   "secondary": "change",
+   "shoot_alt": "shoot_right1",
+   "shoot_empty": "shoot_leftlast",
+   "change": "change"
+  },
+  "animation_times": {
+   "change": 1.2,
+   "draw": 1.2,
+   "idle": 0.0625,
+   "reload": 4.0,
+   "shoot_left1": 1.0,
+   "shoot_leftlast": 1.0,
+   "shoot_right1": 1.0
+  },
+  "clip": 40,
+  "reserve": 200,
+  "reload_time": 4.0,
+  "held": "/Game/CSCS/Held/infinityex2/SK_infinityex2.SK_infinityex2",
+  "world": "/Game/CSCS/World/infinityex2/SK_infinityex2.SK_infinityex2",
+  "view": {
+   "0": "/Game/CSCS/View/infinityex2_0/SK_infinityex2_0.SK_infinityex2_0",
+   "1": "/Game/CSCS/View/infinityex2_1/SK_infinityex2_1.SK_infinityex2_1"
+  }
+ },
+ {
+  "id": "knifedragon",
+  "name": "龙吻",
+  "category": "melee",
+  "slot": "melee",
+  "base": "knife",
+  "animations": {
+   "idle": "idle",
+   "shoot": "midslash1",
+   "draw": "draw",
+   "secondary": "stab",
+   "shoot_alt": "midslash2"
+  },
+  "animation_times": {
+   "draw": 1.0,
+   "idle": 12.5,
+   "midslash1": 1.18182,
+   "midslash2": 1.18182,
+   "stab": 1.31429
+  },
+  "clip": 0,
+  "reserve": 0,
+  "reload_time": 0,
+  "held": "/Game/CSCS/Held/knifedragon/SK_knifedragon.SK_knifedragon",
+  "world": null,
+  "view": {
+   "0": "/Game/CSCS/View/knifedragon_0/SK_knifedragon_0.SK_knifedragon_0",
+   "1": "/Game/CSCS/View/knifedragon_1/SK_knifedragon_1.SK_knifedragon_1"
+  }
+ },
+ {
+  "id": "katana",
+  "name": "狂花乱舞",
+  "category": "melee",
+  "slot": "melee",
+  "base": "knife",
+  "animations": {
+   "idle": "idle",
+   "shoot": "midslash1",
+   "draw": "draw",
+   "secondary": "stab",
+   "shoot_alt": "midslash2"
+  },
+  "animation_times": {
+   "draw": 1.5,
+   "idle": 7.93333,
+   "midslash1": 1.16667,
+   "midslash2": 1.16667,
+   "stab": 1.6
+  },
+  "clip": 0,
+  "reserve": 0,
+  "reload_time": 0,
+  "held": "/Game/CSCS/Held/katana/SK_katana.SK_katana",
+  "world": null,
+  "view": {
+   "0": "/Game/CSCS/View/katana_0/SK_katana_0.SK_katana_0",
+   "1": "/Game/CSCS/View/katana_1/SK_katana_1.SK_katana_1"
+  }
+ },
+ {
+  "id": "mastercombat",
+  "name": "灭灵军刺·锯刃",
+  "category": "melee",
+  "slot": "melee",
+  "base": "knife",
+  "animations": {
+   "idle": "idle",
+   "shoot": "midslash1",
+   "draw": "draw",
+   "secondary": "stab",
+   "shoot_alt": "midslash2"
+  },
+  "animation_times": {
+   "draw": 1.33333,
+   "idle": 3.75,
+   "midslash1": 1.2,
+   "midslash2": 1.2,
+   "stab": 1.33333
+  },
+  "clip": 0,
+  "reserve": 0,
+  "reload_time": 0,
+  "held": "/Game/CSCS/Held/mastercombat/SK_mastercombat.SK_mastercombat",
+  "world": null,
+  "view": {
+   "0": "/Game/CSCS/View/mastercombat_0/SK_mastercombat_0.SK_mastercombat_0",
+   "1": "/Game/CSCS/View/mastercombat_1/SK_mastercombat_1.SK_mastercombat_1"
+  }
+ },
+ {
+  "id": "strong_knife",
+  "name": "背刺银刃",
+  "category": "melee",
+  "slot": "melee",
+  "base": "knife",
+  "animations": {
+   "idle": "idle",
+   "shoot": "midslash1",
+   "draw": "draw",
+   "secondary": "stab",
+   "shoot_alt": "midslash2"
+  },
+  "animation_times": {
+   "draw": 1.0,
+   "idle": 9.0,
+   "midslash1": 1.18182,
+   "midslash2": 1.18182,
+   "stab": 1.94286
+  },
+  "clip": 0,
+  "reserve": 0,
+  "reload_time": 0,
+  "held": "/Game/CSCS/Held/strong_knife/SK_strong_knife.SK_strong_knife",
+  "world": null,
+  "view": {
+   "0": "/Game/CSCS/View/strong_knife_0/SK_strong_knife_0.SK_strong_knife_0",
+   "1": "/Game/CSCS/View/strong_knife_1/SK_strong_knife_1.SK_strong_knife_1"
+  }
+ },
+ {
+  "id": "cartfrag",
+  "name": "皮蛋爆雷",
+  "category": "grenade",
+  "slot": "grenade",
+  "base": "hegrenade",
+  "animations": {
+   "idle": "idle",
+   "shoot": "throw",
+   "draw": "depoly",
+   "throw": "throw",
+   "pullpin": "pullpin"
+  },
+  "animation_times": {
+   "depoly": 0.66667,
+   "idle": 0.26667,
+   "pullpin": 12.0,
+   "throw": 0.76667
+  },
+  "clip": 1,
+  "reserve": 0,
+  "reload_time": 0,
+  "held": "/Game/CSCS/Held/cartfrag/SK_cartfrag.SK_cartfrag",
+  "world": "/Game/CSCS/World/cartfrag/SK_cartfrag.SK_cartfrag",
+  "view": {
+   "0": "/Game/CSCS/View/cartfrag_0/SK_cartfrag_0.SK_cartfrag_0",
+   "1": "/Game/CSCS/View/cartfrag_1/SK_cartfrag_1.SK_cartfrag_1"
+  }
+ },
+ {
+  "id": "fgrenade",
+  "name": "火焰高爆雷",
+  "category": "grenade",
+  "slot": "grenade",
+  "base": "hegrenade",
+  "animations": {
+   "idle": "idle",
+   "shoot": "throw",
+   "draw": "deploy",
+   "throw": "throw",
+   "pullpin": "pullpin"
+  },
+  "animation_times": {
+   "deploy": 1.0,
+   "idle": 0.03333,
+   "pullpin": 0.97561,
+   "throw": 0.76667
+  },
+  "clip": 1,
+  "reserve": 0,
+  "reload_time": 0,
+  "held": "/Game/CSCS/Held/fgrenade/SK_fgrenade.SK_fgrenade",
+  "world": "/Game/CSCS/World/fgrenade/SK_fgrenade.SK_fgrenade",
+  "view": {
+   "0": "/Game/CSCS/View/fgrenade_0/SK_fgrenade_0.SK_fgrenade_0",
+   "1": "/Game/CSCS/View/fgrenade_1/SK_fgrenade_1.SK_fgrenade_1"
+  }
+ },
+ {
+  "id": "acrb",
+  "name": "ACR突击步枪",
+  "category": "rifle",
+  "slot": "primary",
+  "base": "m4a1",
+  "animations": {
+   "idle": "ACRB_idle",
+   "shoot": "ACRB_Shoot1",
+   "reload": "ACRB_reroad",
+   "draw": "ACRB_draw",
+   "secondary": "sight_begin",
+   "shoot_alt": "ACRB_Shoot2",
+   "sight_end": "sight_end"
+  },
+  "animation_times": {
+   "ACRB_Shoot1": 0.8,
+   "ACRB_Shoot2": 0.8,
+   "ACRB_draw": 1.2,
+   "ACRB_idle": 0.1875,
+   "ACRB_reroad": 3.6,
+   "sight_begin": 0.26,
+   "sight_end": 0.375
+  },
+  "clip": 30,
+  "reserve": 90,
+  "reload_time": 3.6,
+  "held": "/Game/CSCS/Held/acrb/SK_acrb.SK_acrb",
+  "world": "/Game/CSCS/World/acrb/SK_acrb.SK_acrb",
+  "view": {
+   "0": "/Game/CSCS/View/acrb_0/SK_acrb_0.SK_acrb_0",
+   "1": "/Game/CSCS/View/acrb_1/SK_acrb_1.SK_acrb_1"
+  }
+ },
+ {
+  "id": "hk416",
+  "name": "HK416",
+  "category": "rifle",
+  "slot": "primary",
+  "base": "m4a1",
+  "animations": {
+   "idle": "idle_unsil",
+   "shoot": "shoot1_unsil",
+   "reload": "reload_unsil",
+   "draw": "draw_unsil",
+   "secondary": "add_silencer",
+   "shoot_alt": "shoot2_unsil",
+   "silenced_idle": "idle",
+   "silenced_shoot": "shoot1",
+   "silenced_reload": "reload",
+   "silenced_draw": "draw",
+   "unsilence": "detach_silencer"
+  },
+  "animation_times": {
+   "add_silencer": 2.0,
+   "detach_silencer": 2.0,
+   "draw": 1.0,
+   "draw_unsil": 1.0,
+   "idle": 0.0625,
+   "idle_unsil": 0.0625,
+   "reload": 3.05405,
+   "reload_unsil": 3.05405,
+   "shoot1": 1.5,
+   "shoot1_unsil": 1.5,
+   "shoot2_unsil": 1.5
+  },
+  "clip": 30,
+  "reserve": 90,
+  "reload_time": 3.05405,
+  "held": "/Game/CSCS/Held/hk416/SK_hk416.SK_hk416",
+  "world": "/Game/CSCS/World/hk416/SK_hk416.SK_hk416",
+  "view": {
+   "0": "/Game/CSCS/View/hk416_0/SK_hk416_0.SK_hk416_0",
+   "1": "/Game/CSCS/View/hk416_1/SK_hk416_1.SK_hk416_1"
+  }
+ },
+ {
+  "id": "scar",
+  "name": "SCAR(强化版)",
+  "category": "rifle",
+  "slot": "primary",
+  "base": "m4a1",
+  "animations": {
+   "idle": "L_Scar_idle",
+   "shoot": "L_Scar_Shoot1",
+   "reload": "L_Scar_reroad",
+   "draw": "L_Scar_draw",
+   "secondary": "change_Scar_H",
+   "shoot_alt": "L_Scar_Shoot2",
+   "change": "change_Scar_H"
+  },
+  "animation_times": {
+   "L_Scar_Shoot1": 0.75,
+   "L_Scar_Shoot2": 0.75,
+   "L_Scar_draw": 1.06667,
+   "L_Scar_idle": 0.0625,
+   "L_Scar_reroad": 2.88889,
+   "change_Scar_H": 5.66667
+  },
+  "clip": 30,
+  "reserve": 90,
+  "reload_time": 2.88889,
+  "held": "/Game/CSCS/Held/scar/SK_scar.SK_scar",
+  "world": "/Game/CSCS/World/scar/SK_scar.SK_scar",
+  "view": {
+   "0": "/Game/CSCS/View/scar_0/SK_scar_0.SK_scar_0",
+   "1": "/Game/CSCS/View/scar_1/SK_scar_1.SK_scar_1"
+  }
+ },
+ {
+  "id": "xm8",
+  "name": "XM8(强化版)",
+  "category": "rifle",
+  "slot": "primary",
+  "base": "m4a1",
+  "animations": {
+   "idle": "Carbine_xm8_idle",
+   "shoot": "Carbine_xm8_shoot1",
+   "reload": "Carbine_xm8_reload",
+   "draw": "Carbine_xm8_draw",
+   "secondary": "change_sharpshooter_xm8",
+   "shoot_alt": "Carbine_xm8_shoot2",
+   "change": "change_sharpshooter_xm8"
+  },
+  "animation_times": {
+   "Carbine_xm8_draw": 1.23333,
+   "Carbine_xm8_idle": 0.06667,
+   "Carbine_xm8_reload": 3.46667,
+   "Carbine_xm8_shoot1": 1.875,
+   "Carbine_xm8_shoot2": 1.875,
+   "change_sharpshooter_xm8": 6.0
+  },
+  "clip": 30,
+  "reserve": 120,
+  "reload_time": 3.46667,
+  "held": "/Game/CSCS/Held/xm8/SK_xm8.SK_xm8",
+  "world": "/Game/CSCS/World/xm8/SK_xm8.SK_xm8",
+  "view": {
+   "0": "/Game/CSCS/View/xm8_0/SK_xm8_0.SK_xm8_0",
+   "1": "/Game/CSCS/View/xm8_1/SK_xm8_1.SK_xm8_1"
+  }
+ },
+ {
+  "id": "xm8xm320",
+  "name": "XM8 XM320",
+  "category": "rifle",
+  "slot": "primary",
+  "base": "m4a1",
+  "animations": {
+   "idle": "idle",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2",
+   "change": "chane1"
+  },
+  "animation_times": {
+   "chane1": 2.0,
+   "draw": 1.3,
+   "idle": 0.06667,
+   "reload": 3.5,
+   "shoot1": 0.86667,
+   "shoot2": 0.86667
+  },
+  "clip": 30,
+  "reserve": 90,
+  "reload_time": 3.5,
+  "held": "/Game/CSCS/Held/xm8xm320/SK_xm8xm320.SK_xm8xm320",
+  "world": "/Game/CSCS/World/xm8xm320/SK_xm8xm320.SK_xm8xm320",
+  "view": {
+   "0": "/Game/CSCS/View/xm8xm320_0/SK_xm8xm320_0.SK_xm8xm320_0",
+   "1": "/Game/CSCS/View/xm8xm320_1/SK_xm8xm320_1.SK_xm8xm320_1"
+  }
+ },
+ {
+  "id": "m4a1_m203",
+  "name": "M4A1 + M203",
+  "category": "rifle",
+  "slot": "primary",
+  "base": "m4a1",
+  "animations": {
+   "idle": "idle_unsil",
+   "shoot": "shoot1_unsil",
+   "reload": "reload_unsil",
+   "draw": "draw_unsil",
+   "secondary": "add_silencer",
+   "shoot_alt": "shoot2_unsil",
+   "silenced_idle": "idle",
+   "silenced_shoot": "shoot1",
+   "silenced_reload": "reload",
+   "silenced_draw": "draw",
+   "unsilence": "detach_silencer"
+  },
+  "animation_times": {
+   "add_silencer": 2.0,
+   "detach_silencer": 2.0,
+   "draw": 1.0,
+   "draw_unsil": 1.0,
+   "idle": 0.0625,
+   "idle_unsil": 0.0625,
+   "reload": 3.05405,
+   "reload_unsil": 3.05405,
+   "shoot1": 1.5,
+   "shoot1_unsil": 1.5,
+   "shoot2_unsil": 1.5
+  },
+  "clip": 30,
+  "reserve": 90,
+  "reload_time": 3.05405,
+  "held": "/Game/CSCS/Held/m4a1_m203/SK_m4a1_m203.SK_m4a1_m203",
+  "world": "/Game/CSCS/World/m4a1_m203/SK_m4a1_m203.SK_m4a1_m203",
+  "view": {
+   "0": "/Game/CSCS/View/m4a1_m203_0/SK_m4a1_m203_0.SK_m4a1_m203_0",
+   "1": "/Game/CSCS/View/m4a1_m203_1/SK_m4a1_m203_1.SK_m4a1_m203_1"
+  }
+ },
+ {
+  "id": "ak47black",
+  "name": "AK47BLACK",
+  "category": "rifle",
+  "slot": "primary",
+  "base": "ak47",
+  "animations": {
+   "idle": "idle1",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2"
+  },
+  "animation_times": {
+   "draw": 1.0,
+   "idle1": 0.03333,
+   "reload": 2.43243,
+   "shoot1": 0.8,
+   "shoot2": 0.8
+  },
+  "clip": 30,
+  "reserve": 90,
+  "reload_time": 2.43243,
+  "held": "/Game/CSCS/Held/ak47black/SK_ak47black.SK_ak47black",
+  "world": "/Game/CSCS/World/ak47black/SK_ak47black.SK_ak47black",
+  "view": {
+   "0": "/Game/CSCS/View/ak47black_0/SK_ak47black_0.SK_ak47black_0",
+   "1": "/Game/CSCS/View/ak47black_1/SK_ak47black_1.SK_ak47black_1"
+  }
+ },
+ {
+  "id": "ak47laucher",
+  "name": "AK47-Laucher",
+  "category": "rifle",
+  "slot": "primary",
+  "base": "ak47",
+  "animations": {
+   "idle": "carbine_idle",
+   "shoot": "carbine_shoot1",
+   "reload": "carbine_reload",
+   "draw": "carbine_draw",
+   "shoot_alt": "carbine_shoot2",
+   "change": "move_grenade"
+  },
+  "animation_times": {
+   "carbine_draw": 1.0,
+   "carbine_idle": 0.0625,
+   "carbine_reload": 2.85,
+   "carbine_shoot1": 1.0,
+   "carbine_shoot2": 1.0,
+   "move_grenade": 1.5
+  },
+  "clip": 20,
+  "reserve": 180,
+  "reload_time": 2.85,
+  "held": "/Game/CSCS/Held/ak47laucher/SK_ak47laucher.SK_ak47laucher",
+  "world": "/Game/CSCS/World/ak47laucher/SK_ak47laucher.SK_ak47laucher",
+  "view": {
+   "0": "/Game/CSCS/View/ak47laucher_0/SK_ak47laucher_0.SK_ak47laucher_0",
+   "1": "/Game/CSCS/View/ak47laucher_1/SK_ak47laucher_1.SK_ak47laucher_1"
+  }
+ },
+ {
+  "id": "cv47",
+  "name": "CV47",
+  "category": "rifle",
+  "slot": "primary",
+  "base": "ak47",
+  "animations": {
+   "idle": "idle1",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2"
+  },
+  "animation_times": {
+   "draw": 1.0,
+   "idle1": 0.53333,
+   "reload": 2.43243,
+   "shoot1": 0.8,
+   "shoot2": 0.8
+  },
+  "clip": 30,
+  "reserve": 90,
+  "reload_time": 2.43243,
+  "held": "/Game/CSCS/Held/cv47/SK_cv47.SK_cv47",
+  "world": "/Game/CSCS/World/cv47/SK_cv47.SK_cv47",
+  "view": {
+   "0": "/Game/CSCS/View/cv47_0/SK_cv47_0.SK_cv47_0",
+   "1": "/Game/CSCS/View/cv47_1/SK_cv47_1.SK_cv47_1"
+  }
+ },
+ {
+  "id": "golden_ak47",
+  "name": "Golden AK47",
+  "category": "rifle",
+  "slot": "primary",
+  "base": "ak47",
+  "animations": {
+   "idle": "idle1",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2"
+  },
+  "animation_times": {
+   "draw": 1.0,
+   "idle1": 0.53333,
+   "reload": 2.43243,
+   "shoot1": 0.8,
+   "shoot2": 0.8
+  },
+  "clip": 30,
+  "reserve": 90,
+  "reload_time": 2.43243,
+  "held": "/Game/CSCS/Held/golden_ak47/SK_golden_ak47.SK_golden_ak47",
+  "world": "/Game/CSCS/World/golden_ak47/SK_golden_ak47.SK_golden_ak47",
+  "view": {
+   "0": "/Game/CSCS/View/golden_ak47_0/SK_golden_ak47_0.SK_golden_ak47_0",
+   "1": "/Game/CSCS/View/golden_ak47_1/SK_golden_ak47_1.SK_golden_ak47_1"
+  }
+ },
+ {
+  "id": "fnc",
+  "name": "FNC",
+  "category": "rifle",
+  "slot": "primary",
+  "base": "galil",
+  "animations": {
+   "idle": "idle",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2"
+  },
+  "animation_times": {
+   "draw": 0.83333,
+   "idle": 0.0625,
+   "reload": 2.5,
+   "shoot1": 0.85714,
+   "shoot2": 0.85714
+  },
+  "clip": 35,
+  "reserve": 90,
+  "reload_time": 2.5,
+  "held": "/Game/CSCS/Held/fnc/SK_fnc.SK_fnc",
+  "world": "/Game/CSCS/World/fnc/SK_fnc.SK_fnc",
+  "view": {
+   "0": "/Game/CSCS/View/fnc_0/SK_fnc_0.SK_fnc_0",
+   "1": "/Game/CSCS/View/fnc_1/SK_fnc_1.SK_fnc_1"
+  }
+ },
+ {
+  "id": "k1a",
+  "name": "K1A",
+  "category": "rifle",
+  "slot": "primary",
+  "base": "galil",
+  "animations": {
+   "idle": "idle",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2"
+  },
+  "animation_times": {
+   "draw": 1.23333,
+   "idle": 0.0625,
+   "reload": 2.96667,
+   "shoot1": 0.48,
+   "shoot2": 0.48
+  },
+  "clip": 30,
+  "reserve": 120,
+  "reload_time": 2.96667,
+  "held": "/Game/CSCS/Held/k1a/SK_k1a.SK_k1a",
+  "world": "/Game/CSCS/World/k1a/SK_k1a.SK_k1a",
+  "view": {
+   "0": "/Game/CSCS/View/k1a_0/SK_k1a_0.SK_k1a_0",
+   "1": "/Game/CSCS/View/k1a_1/SK_k1a_1.SK_k1a_1"
+  }
+ },
+ {
+  "id": "k1ases",
+  "name": "K1A SES",
+  "category": "rifle",
+  "slot": "primary",
+  "base": "galil",
+  "animations": {
+   "idle": "idle",
+   "shoot": "shoot1",
+   "reload": "k1a_reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2"
+  },
+  "animation_times": {
+   "draw": 1.16667,
+   "idle": 1.8125,
+   "k1a_reload": 2.54286,
+   "shoot1": 1.16,
+   "shoot2": 1.16
+  },
+  "clip": 35,
+  "reserve": 90,
+  "reload_time": 2.54286,
+  "held": "/Game/CSCS/Held/k1ases/SK_k1ases.SK_k1ases",
+  "world": "/Game/CSCS/World/k1ases/SK_k1ases.SK_k1ases",
+  "view": {
+   "0": "/Game/CSCS/View/k1ases_0/SK_k1ases_0.SK_k1ases_0",
+   "1": "/Game/CSCS/View/k1ases_1/SK_k1ases_1.SK_k1ases_1"
+  }
+ },
+ {
+  "id": "l85",
+  "name": "L85",
+  "category": "rifle",
+  "slot": "primary",
+  "base": "aug",
+  "animations": {
+   "idle": "idle",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2"
+  },
+  "animation_times": {
+   "draw": 0.85714,
+   "idle": 0.86667,
+   "reload": 3.46154,
+   "shoot1": 0.85714,
+   "shoot2": 0.85714
+  },
+  "clip": 30,
+  "reserve": 90,
+  "reload_time": 3.46154,
+  "held": "/Game/CSCS/Held/l85/SK_l85.SK_l85",
+  "world": "/Game/CSCS/World/l85/SK_l85.SK_l85",
+  "view": {
+   "0": "/Game/CSCS/View/l85_0/SK_l85_0.SK_l85_0",
+   "1": "/Game/CSCS/View/l85_1/SK_l85_1.SK_l85_1"
+  }
+ },
+ {
+  "id": "l85a2",
+  "name": "L85A2",
+  "category": "rifle",
+  "slot": "primary",
+  "base": "aug",
+  "animations": {
+   "idle": "idle",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2"
+  },
+  "animation_times": {
+   "draw": 0.85714,
+   "idle": 0.86667,
+   "reload": 3.46154,
+   "shoot1": 0.85714,
+   "shoot2": 0.85714
+  },
+  "clip": 30,
+  "reserve": 90,
+  "reload_time": 3.46154,
+  "held": "/Game/CSCS/Held/l85a2/SK_l85a2.SK_l85a2",
+  "world": "/Game/CSCS/World/l85a2/SK_l85a2.SK_l85a2",
+  "view": {
+   "0": "/Game/CSCS/View/l85a2_0/SK_l85a2_0.SK_l85a2_0",
+   "1": "/Game/CSCS/View/l85a2_1/SK_l85a2_1.SK_l85a2_1"
+  }
+ },
+ {
+  "id": "anaconda",
+  "name": "左轮军魂",
+  "category": "pistol",
+  "slot": "secondary",
+  "base": "deagle",
+  "animations": {
+   "idle": "idle1",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2",
+   "shoot_empty": "shoot_empty"
+  },
+  "animation_times": {
+   "draw": 1.0,
+   "idle1": 0.0625,
+   "reload": 2.3,
+   "shoot1": 1.0,
+   "shoot2": 1.0,
+   "shoot_empty": 0.575
+  },
+  "clip": 7,
+  "reserve": 35,
+  "reload_time": 2.3,
+  "held": "/Game/CSCS/Held/anaconda/SK_anaconda.SK_anaconda",
+  "world": "/Game/CSCS/World/anaconda/SK_anaconda.SK_anaconda",
+  "view": {
+   "0": "/Game/CSCS/View/anaconda_0/SK_anaconda_0.SK_anaconda_0",
+   "1": "/Game/CSCS/View/anaconda_1/SK_anaconda_1.SK_anaconda_1"
+  }
+ },
+ {
+  "id": "infinitysb",
+  "name": "INFINITYSB",
+  "category": "pistol",
+  "slot": "secondary",
+  "base": "deagle",
+  "animations": {
+   "idle": "idle1",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2",
+   "shoot_empty": "shoot_empty"
+  },
+  "animation_times": {
+   "draw": 1.0,
+   "idle1": 2.0,
+   "reload": 2.0,
+   "shoot1": 2.1,
+   "shoot2": 2.1,
+   "shoot_empty": 1.0
+  },
+  "clip": 7,
+  "reserve": 35,
+  "reload_time": 2.0,
+  "held": "/Game/CSCS/Held/infinitysb/SK_infinitysb.SK_infinitysb",
+  "world": "/Game/CSCS/World/infinitysb/SK_infinitysb.SK_infinitysb",
+  "view": {
+   "0": "/Game/CSCS/View/infinitysb_0/SK_infinitysb_0.SK_infinitysb_0",
+   "1": "/Game/CSCS/View/infinitysb_1/SK_infinitysb_1.SK_infinitysb_1"
+  }
+ },
+ {
+  "id": "infinitysr",
+  "name": "INFINITYSR",
+  "category": "pistol",
+  "slot": "secondary",
+  "base": "deagle",
+  "animations": {
+   "idle": "idle1",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2",
+   "shoot_empty": "shoot_empty"
+  },
+  "animation_times": {
+   "draw": 1.0,
+   "idle1": 2.0,
+   "reload": 2.0,
+   "shoot1": 2.1,
+   "shoot2": 2.1,
+   "shoot_empty": 1.0
+  },
+  "clip": 7,
+  "reserve": 35,
+  "reload_time": 2.0,
+  "held": "/Game/CSCS/Held/infinitysr/SK_infinitysr.SK_infinitysr",
+  "world": "/Game/CSCS/World/infinitysr/SK_infinitysr.SK_infinitysr",
+  "view": {
+   "0": "/Game/CSCS/View/infinitysr_0/SK_infinitysr_0.SK_infinitysr_0",
+   "1": "/Game/CSCS/View/infinitysr_1/SK_infinitysr_1.SK_infinitysr_1"
+  }
+ },
+ {
+  "id": "infinityss",
+  "name": "恒宇银星",
+  "category": "pistol",
+  "slot": "secondary",
+  "base": "deagle",
+  "animations": {
+   "idle": "idle1",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw"
+  },
+  "animation_times": {
+   "draw": 0.66667,
+   "idle1": 2.0,
+   "reload": 2.0,
+   "shoot1": 2.1
+  },
+  "clip": 8,
+  "reserve": 40,
+  "reload_time": 2.0,
+  "held": "/Game/CSCS/Held/infinityss/SK_infinityss.SK_infinityss",
+  "world": "/Game/CSCS/World/infinityss/SK_infinityss.SK_infinityss",
+  "view": {
+   "0": "/Game/CSCS/View/infinityss_0/SK_infinityss_0.SK_infinityss_0",
+   "1": "/Game/CSCS/View/infinityss_1/SK_infinityss_1.SK_infinityss_1"
+  }
+ },
+ {
+  "id": "m79",
+  "name": "爆焰旋风",
+  "category": "pistol",
+  "slot": "secondary",
+  "base": "deagle",
+  "animations": {
+   "idle": "idle",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2",
+   "shoot_empty": "shoot_empty",
+   "change": "move_grenade",
+   "launcher": "grenade_shoot"
+  },
+  "animation_times": {
+   "draw": 1.0,
+   "grenade_shoot": 2.8,
+   "idle": 0.0625,
+   "move_grenade": 1.0,
+   "reload": 0.0625,
+   "shoot1": 2.8,
+   "shoot2": 2.8,
+   "shoot_empty": 1.0
+  },
+  "clip": 1,
+  "reserve": 9,
+  "reload_time": 0.0625,
+  "held": "/Game/CSCS/Held/m79/SK_m79.SK_m79",
+  "world": "/Game/CSCS/World/m79/SK_m79.SK_m79",
+  "view": {
+   "0": "/Game/CSCS/View/m79_0/SK_m79_0.SK_m79_0",
+   "1": "/Game/CSCS/View/m79_1/SK_m79_1.SK_m79_1"
+  }
+ },
+ {
+  "id": "ddeagle",
+  "name": "双持沙漠之鹰",
+  "category": "pistol",
+  "slot": "secondary",
+  "base": "elite",
+  "animations": {
+   "idle": "idle",
+   "shoot": "shoot_left1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot_right1",
+   "shoot_empty": "shoot_leftlast"
+  },
+  "animation_times": {
+   "draw": 1.06667,
+   "idle": 0.0625,
+   "reload": 4.56667,
+   "shoot_left1": 0.575,
+   "shoot_leftlast": 0.575,
+   "shoot_right1": 0.575
+  },
+  "clip": 30,
+  "reserve": 120,
+  "reload_time": 4.56667,
+  "held": "/Game/CSCS/Held/ddeagle/SK_ddeagle.SK_ddeagle",
+  "world": "/Game/CSCS/World/ddeagle/SK_ddeagle.SK_ddeagle",
+  "view": {
+   "0": "/Game/CSCS/View/ddeagle_0/SK_ddeagle_0.SK_ddeagle_0",
+   "1": "/Game/CSCS/View/ddeagle_1/SK_ddeagle_1.SK_ddeagle_1"
+  }
+ },
+ {
+  "id": "infinity",
+  "name": "恒宇双星",
+  "category": "pistol",
+  "slot": "secondary",
+  "base": "elite",
+  "animations": {
+   "idle": "idle",
+   "shoot": "shoot_left1",
+   "reload": "reload",
+   "draw": "draw_1",
+   "shoot_alt": "shoot_right1",
+   "shoot_empty": "shoot_leftlast"
+  },
+  "animation_times": {
+   "draw_1": 1.2,
+   "idle": 0.0625,
+   "reload": 4.0,
+   "shoot_left1": 1.0,
+   "shoot_leftlast": 1.0,
+   "shoot_right1": 1.0
+  },
+  "clip": 20,
+  "reserve": 12,
+  "reload_time": 4.0,
+  "held": "/Game/CSCS/Held/infinity/SK_infinity.SK_infinity",
+  "world": "/Game/CSCS/World/infinity/SK_infinity.SK_infinity",
+  "view": {
+   "0": "/Game/CSCS/View/infinity_0/SK_infinity_0.SK_infinity_0",
+   "1": "/Game/CSCS/View/infinity_1/SK_infinity_1.SK_infinity_1"
+  }
+ },
+ {
+  "id": "infinityex1",
+  "name": "INFINITYEX1",
+  "category": "pistol",
+  "slot": "secondary",
+  "base": "elite",
+  "animations": {
+   "idle": "idle",
+   "shoot": "shoot_left1",
+   "reload": "reload",
+   "draw": "draw_1",
+   "shoot_alt": "shoot_right1",
+   "shoot_empty": "shoot_leftlast"
+  },
+  "animation_times": {
+   "draw_1": 1.2,
+   "idle": 0.0625,
+   "reload": 4.0,
+   "shoot_left1": 1.0,
+   "shoot_leftlast": 1.0,
+   "shoot_right1": 1.0
+  },
+  "clip": 35,
+  "reserve": 120,
+  "reload_time": 4.0,
+  "held": "/Game/CSCS/Held/infinityex1/SK_infinityex1.SK_infinityex1",
+  "world": "/Game/CSCS/World/infinityex1/SK_infinityex1.SK_infinityex1",
+  "view": {
+   "0": "/Game/CSCS/View/infinityex1_0/SK_infinityex1_0.SK_infinityex1_0",
+   "1": "/Game/CSCS/View/infinityex1_1/SK_infinityex1_1.SK_infinityex1_1"
+  }
+ },
+ {
+  "id": "kriss",
+  "name": "致命蝎刺Kriss",
+  "category": "smg",
+  "slot": "primary",
+  "base": "ump45",
+  "animations": {
+   "idle": "idle",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2",
+   "change": "silencer_add"
+  },
+  "animation_times": {
+   "draw": 1.53333,
+   "idle": 6.25,
+   "reload": 3.66667,
+   "shoot1": 0.66667,
+   "shoot2": 1.0,
+   "silencer_add": 2.5
+  },
+  "clip": 30,
+  "reserve": 120,
+  "reload_time": 3.66667,
+  "held": "/Game/CSCS/Held/kriss/SK_kriss.SK_kriss",
+  "world": "/Game/CSCS/World/kriss/SK_kriss.SK_kriss",
+  "view": {
+   "0": "/Game/CSCS/View/kriss_0/SK_kriss_0.SK_kriss_0",
+   "1": "/Game/CSCS/View/kriss_1/SK_kriss_1.SK_kriss_1"
+  }
+ },
+ {
+  "id": "thompson_gold",
+  "name": "靓金汤姆逊",
+  "category": "smg",
+  "slot": "primary",
+  "base": "ump45",
+  "animations": {
+   "idle": "idle1",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2"
+  },
+  "animation_times": {
+   "draw": 1.0,
+   "idle1": 0.14286,
+   "reload": 3.14286,
+   "shoot1": 1.0,
+   "shoot2": 1.0
+  },
+  "clip": 50,
+  "reserve": 100,
+  "reload_time": 3.14286,
+  "held": "/Game/CSCS/Held/thompson_gold/SK_thompson_gold.SK_thompson_gold",
+  "world": "/Game/CSCS/World/thompson_gold/SK_thompson_gold.SK_thompson_gold",
+  "view": {
+   "0": "/Game/CSCS/View/thompson_gold_0/SK_thompson_gold_0.SK_thompson_gold_0",
+   "1": "/Game/CSCS/View/thompson_gold_1/SK_thompson_gold_1.SK_thompson_gold_1"
+  }
+ },
+ {
+  "id": "dmp7a1",
+  "name": "双持 MP7A1",
+  "category": "smg",
+  "slot": "primary",
+  "base": "mp5navy",
+  "animations": {
+   "idle": "idle",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2"
+  },
+  "animation_times": {
+   "draw": 1.26667,
+   "idle": 0.0625,
+   "reload": 2.525,
+   "shoot1": 0.76667,
+   "shoot2": 0.76667
+  },
+  "clip": 30,
+  "reserve": 120,
+  "reload_time": 2.525,
+  "held": "/Game/CSCS/Held/dmp7a1/SK_dmp7a1.SK_dmp7a1",
+  "world": "/Game/CSCS/World/dmp7a1/SK_dmp7a1.SK_dmp7a1",
+  "view": {
+   "0": "/Game/CSCS/View/dmp7a1_0/SK_dmp7a1_0.SK_dmp7a1_0",
+   "1": "/Game/CSCS/View/dmp7a1_1/SK_dmp7a1_1.SK_dmp7a1_1"
+  }
+ },
+ {
+  "id": "mp7a1",
+  "name": "MP7A1",
+  "category": "smg",
+  "slot": "primary",
+  "base": "mp5navy",
+  "animations": {
+   "idle": "mp7a1_pistol_idle",
+   "shoot": "mp7a1_pistol_shoot1",
+   "reload": "mp7a1_pistol_reload",
+   "draw": "mp7a1_pistol_draw",
+   "secondary": "change_mp7a1_carbine",
+   "shoot_alt": "mp7a1_pistol_shoot2",
+   "change": "change_mp7a1_carbine"
+  },
+  "animation_times": {
+   "change_mp7a1_carbine": 4.96667,
+   "mp7a1_pistol_draw": 0.71111,
+   "mp7a1_pistol_idle": 0.0625,
+   "mp7a1_pistol_reload": 2.44444,
+   "mp7a1_pistol_shoot1": 0.4,
+   "mp7a1_pistol_shoot2": 0.4
+  },
+  "clip": 40,
+  "reserve": 120,
+  "reload_time": 2.44444,
+  "held": "/Game/CSCS/Held/mp7a1/SK_mp7a1.SK_mp7a1",
+  "world": "/Game/CSCS/World/mp7a1/SK_mp7a1.SK_mp7a1",
+  "view": {
+   "0": "/Game/CSCS/View/mp7a1_0/SK_mp7a1_0.SK_mp7a1_0",
+   "1": "/Game/CSCS/View/mp7a1_1/SK_mp7a1_1.SK_mp7a1_1"
+  }
+ },
+ {
+  "id": "mp7a160r",
+  "name": "MP7A1(强化版)",
+  "category": "smg",
+  "slot": "primary",
+  "base": "mp5navy",
+  "animations": {
+   "idle": "mp7a1_pistol_idle",
+   "shoot": "mp7a1_pistol_shoot1",
+   "reload": "mp7a1_pistol_reload",
+   "draw": "mp7a1_pistol_draw",
+   "secondary": "change_mp7a1_carbine",
+   "shoot_alt": "mp7a1_pistol_shoot2",
+   "change": "change_mp7a1_carbine"
+  },
+  "animation_times": {
+   "change_mp7a1_carbine": 4.96667,
+   "mp7a1_pistol_draw": 0.71111,
+   "mp7a1_pistol_idle": 0.0625,
+   "mp7a1_pistol_reload": 2.44444,
+   "mp7a1_pistol_shoot1": 0.4,
+   "mp7a1_pistol_shoot2": 0.4
+  },
+  "clip": 60,
+  "reserve": 120,
+  "reload_time": 2.44444,
+  "held": "/Game/CSCS/Held/mp7a160r/SK_mp7a160r.SK_mp7a160r",
+  "world": "/Game/CSCS/World/mp7a160r/SK_mp7a160r.SK_mp7a160r",
+  "view": {
+   "0": "/Game/CSCS/View/mp7a160r_0/SK_mp7a160r_0.SK_mp7a160r_0",
+   "1": "/Game/CSCS/View/mp7a160r_1/SK_mp7a160r_1.SK_mp7a160r_1"
+  }
+ },
+ {
+  "id": "mp5_m203",
+  "name": "MP5 + M203",
+  "category": "smg",
+  "slot": "primary",
+  "base": "mp5navy",
+  "animations": {
+   "idle": "idle1",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2"
+  },
+  "animation_times": {
+   "draw": 0.85714,
+   "idle1": 0.66667,
+   "reload": 2.63158,
+   "shoot1": 0.66667,
+   "shoot2": 0.66667
+  },
+  "clip": 30,
+  "reserve": 120,
+  "reload_time": 2.63158,
+  "held": "/Game/CSCS/Held/mp5_m203/SK_mp5_m203.SK_mp5_m203",
+  "world": "/Game/CSCS/World/mp5_m203/SK_mp5_m203.SK_mp5_m203",
+  "view": {
+   "0": "/Game/CSCS/View/mp5_m203_0/SK_mp5_m203_0.SK_mp5_m203_0",
+   "1": "/Game/CSCS/View/mp5_m203_1/SK_mp5_m203_1.SK_mp5_m203_1"
+  }
+ },
+ {
+  "id": "awpns",
+  "name": "AWP-NS",
+  "category": "sniper",
+  "slot": "primary",
+  "base": "awp",
+  "animations": {
+   "idle": "idle1",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2"
+  },
+  "animation_times": {
+   "draw": 1.0,
+   "idle1": 0.5,
+   "reload": 2.9,
+   "shoot1": 1.17143,
+   "shoot2": 1.17143
+  },
+  "clip": 10,
+  "reserve": 30,
+  "reload_time": 2.9,
+  "held": "/Game/CSCS/Held/awpns/SK_awpns.SK_awpns",
+  "world": "/Game/CSCS/World/awpns/SK_awpns.SK_awpns",
+  "view": {
+   "0": "/Game/CSCS/View/awpns_0/SK_awpns_0.SK_awpns_0",
+   "1": "/Game/CSCS/View/awpns_1/SK_awpns_1.SK_awpns_1"
+  }
+ },
+ {
+  "id": "aw50",
+  "name": "AW50",
+  "category": "sniper",
+  "slot": "primary",
+  "base": "awp",
+  "animations": {
+   "idle": "idle1",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2"
+  },
+  "animation_times": {
+   "draw": 1.1,
+   "idle1": 0.0625,
+   "reload": 2.9,
+   "shoot1": 1.17143,
+   "shoot2": 1.17143
+  },
+  "clip": 10,
+  "reserve": 30,
+  "reload_time": 2.9,
+  "held": "/Game/CSCS/Held/aw50/SK_aw50.SK_aw50",
+  "world": "/Game/CSCS/World/aw50/SK_aw50.SK_aw50",
+  "view": {
+   "0": "/Game/CSCS/View/aw50_0/SK_aw50_0.SK_aw50_0",
+   "1": "/Game/CSCS/View/aw50_1/SK_aw50_1.SK_aw50_1"
+  }
+ },
+ {
+  "id": "awp_xmas",
+  "name": "AWP XMAS",
+  "category": "sniper",
+  "slot": "primary",
+  "base": "awp",
+  "animations": {
+   "idle": "idle1",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2"
+  },
+  "animation_times": {
+   "draw": 1.0,
+   "idle1": 0.5,
+   "reload": 2.9,
+   "shoot1": 1.17143,
+   "shoot2": 1.17143
+  },
+  "clip": 10,
+  "reserve": 30,
+  "reload_time": 2.9,
+  "held": "/Game/CSCS/Held/awp_xmas/SK_awp_xmas.SK_awp_xmas",
+  "world": "/Game/CSCS/World/awp_xmas/SK_awp_xmas.SK_awp_xmas",
+  "view": {
+   "0": "/Game/CSCS/View/awp_xmas_0/SK_awp_xmas_0.SK_awp_xmas_0",
+   "1": "/Game/CSCS/View/awp_xmas_1/SK_awp_xmas_1.SK_awp_xmas_1"
+  }
+ },
+ {
+  "id": "r93",
+  "name": "R93",
+  "category": "sniper",
+  "slot": "primary",
+  "base": "awp",
+  "animations": {
+   "idle": "idle1",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2"
+  },
+  "animation_times": {
+   "draw": 1.0,
+   "idle1": 0.0625,
+   "reload": 2.9,
+   "shoot1": 1.17143,
+   "shoot2": 1.17143
+  },
+  "clip": 10,
+  "reserve": 30,
+  "reload_time": 2.9,
+  "held": "/Game/CSCS/Held/r93/SK_r93.SK_r93",
+  "world": "/Game/CSCS/World/r93/SK_r93.SK_r93",
+  "view": {
+   "0": "/Game/CSCS/View/r93_0/SK_r93_0.SK_r93_0",
+   "1": "/Game/CSCS/View/r93_1/SK_r93_1.SK_r93_1"
+  }
+ },
+ {
+  "id": "trg42",
+  "name": "芬兰之星TRG-42",
+  "category": "sniper",
+  "slot": "primary",
+  "base": "awp",
+  "animations": {
+   "idle": "idle1",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2"
+  },
+  "animation_times": {
+   "draw": 1.0,
+   "idle1": 2.125,
+   "reload": 2.9,
+   "shoot1": 1.17143,
+   "shoot2": 1.17143
+  },
+  "clip": 10,
+  "reserve": 60,
+  "reload_time": 2.9,
+  "held": "/Game/CSCS/Held/trg42/SK_trg42.SK_trg42",
+  "world": "/Game/CSCS/World/trg42/SK_trg42.SK_trg42",
+  "view": {
+   "0": "/Game/CSCS/View/trg42_0/SK_trg42_0.SK_trg42_0",
+   "1": "/Game/CSCS/View/trg42_1/SK_trg42_1.SK_trg42_1"
+  }
+ },
+ {
+  "id": "nagant",
+  "name": "MOSIN-NAGANT M28/30",
+  "category": "sniper",
+  "slot": "primary",
+  "base": "scout",
+  "animations": {
+   "idle": "idle",
+   "shoot": "shoot1",
+   "reload": "insert",
+   "draw": "draw",
+   "shoot_alt": "shoot2",
+   "reload_start": "start_reload",
+   "reload_end": "after_reload"
+  },
+  "animation_times": {
+   "after_reload": 1.05333,
+   "draw": 1.35714,
+   "idle": 1.0,
+   "insert": 0.59483,
+   "shoot1": 1.76923,
+   "shoot2": 1.76923,
+   "start_reload": 1.08889
+  },
+  "clip": 5,
+  "reserve": 90,
+  "reload_time": 0.59483,
+  "held": "/Game/CSCS/Held/nagant/SK_nagant.SK_nagant",
+  "world": "/Game/CSCS/World/nagant/SK_nagant.SK_nagant",
+  "view": {
+   "0": "/Game/CSCS/View/nagant_0/SK_nagant_0.SK_nagant_0",
+   "1": "/Game/CSCS/View/nagant_1/SK_nagant_1.SK_nagant_1"
+  }
+ },
+ {
+  "id": "svd",
+  "name": "SVD",
+  "category": "sniper",
+  "slot": "primary",
+  "base": "g3sg1",
+  "animations": {
+   "idle": "idle1",
+   "shoot": "shoot",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2"
+  },
+  "animation_times": {
+   "draw": 1.3,
+   "idle1": 0.0625,
+   "reload": 3.66667,
+   "shoot": 0.82609,
+   "shoot2": 0.82609
+  },
+  "clip": 10,
+  "reserve": 90,
+  "reload_time": 3.66667,
+  "held": "/Game/CSCS/Held/svd/SK_svd.SK_svd",
+  "world": "/Game/CSCS/World/svd/SK_svd.SK_svd",
+  "view": {
+   "0": "/Game/CSCS/View/svd_0/SK_svd_0.SK_svd_0",
+   "1": "/Game/CSCS/View/svd_1/SK_svd_1.SK_svd_1"
+  }
+ },
+ {
+  "id": "svdex",
+  "name": "SVDEX-Laucher",
+  "category": "sniper",
+  "slot": "primary",
+  "base": "g3sg1",
+  "animations": {
+   "idle": "carbine_idle",
+   "shoot": "carbine_shoot_1",
+   "reload": "carbine_reload",
+   "draw": "carbine_draw",
+   "shoot_alt": "carbine_shoot_2",
+   "change": "move_grenade"
+  },
+  "animation_times": {
+   "carbine_draw": 1.0,
+   "carbine_idle": 0.0625,
+   "carbine_reload": 2.85,
+   "carbine_shoot_1": 1.0,
+   "carbine_shoot_2": 1.0,
+   "move_grenade": 1.5
+  },
+  "clip": 20,
+  "reserve": 180,
+  "reload_time": 2.85,
+  "held": "/Game/CSCS/Held/svdex/SK_svdex.SK_svdex",
+  "world": "/Game/CSCS/World/svdex/SK_svdex.SK_svdex",
+  "view": {
+   "0": "/Game/CSCS/View/svdex_0/SK_svdex_0.SK_svdex_0",
+   "1": "/Game/CSCS/View/svdex_1/SK_svdex_1.SK_svdex_1"
+  }
+ },
+ {
+  "id": "sl8",
+  "name": "猎魂骑士",
+  "category": "sniper",
+  "slot": "primary",
+  "base": "g3sg1",
+  "animations": {
+   "idle": "idle1",
+   "shoot": "shoot",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2"
+  },
+  "animation_times": {
+   "draw": 1.0,
+   "idle1": 0.0625,
+   "reload": 3.4,
+   "shoot": 1.0,
+   "shoot2": 1.0
+  },
+  "clip": 20,
+  "reserve": 90,
+  "reload_time": 3.4,
+  "held": "/Game/CSCS/Held/sl8/SK_sl8.SK_sl8",
+  "world": "/Game/CSCS/World/sl8/SK_sl8.SK_sl8",
+  "view": {
+   "0": "/Game/CSCS/View/sl8_0/SK_sl8_0.SK_sl8_0",
+   "1": "/Game/CSCS/View/sl8_1/SK_sl8_1.SK_sl8_1"
+  }
+ },
+ {
+  "id": "vsk94",
+  "name": "VSK94",
+  "category": "sniper",
+  "slot": "primary",
+  "base": "g3sg1",
+  "animations": {
+   "idle": "idle",
+   "shoot": "shoot",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2"
+  },
+  "animation_times": {
+   "draw": 0.83333,
+   "idle": 0.0625,
+   "reload": 3.3,
+   "shoot": 0.8125,
+   "shoot2": 0.8125
+  },
+  "clip": 20,
+  "reserve": 120,
+  "reload_time": 3.3,
+  "held": "/Game/CSCS/Held/vsk94/SK_vsk94.SK_vsk94",
+  "world": "/Game/CSCS/World/vsk94/SK_vsk94.SK_vsk94",
+  "view": {
+   "0": "/Game/CSCS/View/vsk94_0/SK_vsk94_0.SK_vsk94_0",
+   "1": "/Game/CSCS/View/vsk94_1/SK_vsk94_1.SK_vsk94_1"
+  }
+ },
+ {
+  "id": "hk23",
+  "name": "追击者HK23",
+  "category": "machinegun",
+  "slot": "primary",
+  "base": "m249",
+  "animations": {
+   "idle": "idle1",
+   "shoot": "shoot01",
+   "reload": "reload",
+   "draw": "draw"
+  },
+  "animation_times": {
+   "draw": 1.0,
+   "idle1": 1.0,
+   "reload": 4.6,
+   "shoot01": 1.0
+  },
+  "clip": 100,
+  "reserve": 200,
+  "reload_time": 4.6,
+  "held": "/Game/CSCS/Held/hk23/SK_hk23.SK_hk23",
+  "world": "/Game/CSCS/World/hk23/SK_hk23.SK_hk23",
+  "view": {
+   "0": "/Game/CSCS/View/hk23_0/SK_hk23_0.SK_hk23_0",
+   "1": "/Game/CSCS/View/hk23_1/SK_hk23_1.SK_hk23_1"
+  }
+ },
+ {
+  "id": "m134",
+  "name": "终结者M134",
+  "category": "machinegun",
+  "slot": "primary",
+  "base": "m249",
+  "animations": {
+   "idle": "idle",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "secondary": "idle_change",
+   "shoot_alt": "shoot2",
+   "change": "idle_change",
+   "spin": "fire_ready"
+  },
+  "animation_times": {
+   "draw": 1.0,
+   "fire_ready": 2.0,
+   "idle": 0.03333,
+   "idle_change": 1.33333,
+   "reload": 5.0,
+   "shoot1": 1.0,
+   "shoot2": 1.0
+  },
+  "clip": 200,
+  "reserve": 200,
+  "reload_time": 5.0,
+  "held": "/Game/CSCS/Held/m134/SK_m134.SK_m134",
+  "world": "/Game/CSCS/World/m134/SK_m134.SK_m134",
+  "view": {
+   "0": "/Game/CSCS/View/m134_0/SK_m134_0.SK_m134_0",
+   "1": "/Game/CSCS/View/m134_1/SK_m134_1.SK_m134_1"
+  }
+ },
+ {
+  "id": "m134_xmas",
+  "name": "M134圣诞特别版",
+  "category": "machinegun",
+  "slot": "primary",
+  "base": "m249",
+  "animations": {
+   "idle": "idle",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "secondary": "idle_change",
+   "shoot_alt": "shoot2",
+   "change": "idle_change",
+   "spin": "fire_ready"
+  },
+  "animation_times": {
+   "draw": 1.0,
+   "fire_ready": 2.0,
+   "idle": 0.03333,
+   "idle_change": 1.33333,
+   "reload": 5.0,
+   "shoot1": 1.0,
+   "shoot2": 1.0
+  },
+  "clip": 200,
+  "reserve": 200,
+  "reload_time": 5.0,
+  "held": "/Game/CSCS/Held/m134_xmas/SK_m134_xmas.SK_m134_xmas",
+  "world": "/Game/CSCS/World/m134_xmas/SK_m134_xmas.SK_m134_xmas",
+  "view": {
+   "0": "/Game/CSCS/View/m134_xmas_0/SK_m134_xmas_0.SK_m134_xmas_0",
+   "1": "/Game/CSCS/View/m134_xmas_1/SK_m134_xmas_1.SK_m134_xmas_1"
+  }
+ },
+ {
+  "id": "m249_xmas",
+  "name": "M249 XMAS",
+  "category": "machinegun",
+  "slot": "primary",
+  "base": "m249",
+  "animations": {
+   "idle": "idle1",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2"
+  },
+  "animation_times": {
+   "draw": 1.0,
+   "idle1": 0.0625,
+   "reload": 4.66667,
+   "shoot1": 0.5,
+   "shoot2": 0.5
+  },
+  "clip": 100,
+  "reserve": 200,
+  "reload_time": 4.66667,
+  "held": "/Game/CSCS/Held/m249_xmas/SK_m249_xmas.SK_m249_xmas",
+  "world": "/Game/CSCS/World/m249_xmas/SK_m249_xmas.SK_m249_xmas",
+  "view": {
+   "0": "/Game/CSCS/View/m249_xmas_0/SK_m249_xmas_0.SK_m249_xmas_0",
+   "1": "/Game/CSCS/View/m249_xmas_1/SK_m249_xmas_1.SK_m249_xmas_1"
+  }
+ },
+ {
+  "id": "m249ex",
+  "name": "碎魂者(Skull-7)",
+  "category": "machinegun",
+  "slot": "primary",
+  "base": "m249",
+  "animations": {
+   "idle": "idle1",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2"
+  },
+  "animation_times": {
+   "draw": 1.0,
+   "idle1": 0.0625,
+   "reload": 4.0,
+   "shoot1": 0.5,
+   "shoot2": 0.5
+  },
+  "clip": 120,
+  "reserve": 200,
+  "reload_time": 4.0,
+  "held": "/Game/CSCS/Held/m249ex/SK_m249ex.SK_m249ex",
+  "world": "/Game/CSCS/World/m249ex/SK_m249ex.SK_m249ex",
+  "view": {
+   "0": "/Game/CSCS/View/m249ex_0/SK_m249ex_0.SK_m249ex_0",
+   "1": "/Game/CSCS/View/m249ex_1/SK_m249ex_1.SK_m249ex_1"
+  }
+ },
+ {
+  "id": "mg3",
+  "name": "毁灭者MG3",
+  "category": "machinegun",
+  "slot": "primary",
+  "base": "m249",
+  "animations": {
+   "idle": "idle1",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2"
+  },
+  "animation_times": {
+   "draw": 1.0,
+   "idle1": 1.96667,
+   "reload": 4.66667,
+   "shoot1": 0.5,
+   "shoot2": 0.5
+  },
+  "clip": 200,
+  "reserve": 200,
+  "reload_time": 4.66667,
+  "held": "/Game/CSCS/Held/mg3/SK_mg3.SK_mg3",
+  "world": "/Game/CSCS/World/mg3/SK_mg3.SK_mg3",
+  "view": {
+   "0": "/Game/CSCS/View/mg3_0/SK_mg3_0.SK_mg3_0",
+   "1": "/Game/CSCS/View/mg3_1/SK_mg3_1.SK_mg3_1"
+  }
+ },
+ {
+  "id": "mg3_xmas",
+  "name": "MG3圣诞特别版",
+  "category": "machinegun",
+  "slot": "primary",
+  "base": "m249",
+  "animations": {
+   "idle": "idle1",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2"
+  },
+  "animation_times": {
+   "draw": 1.0,
+   "idle1": 1.96667,
+   "reload": 4.66667,
+   "shoot1": 0.5,
+   "shoot2": 0.5
+  },
+  "clip": 200,
+  "reserve": 200,
+  "reload_time": 4.66667,
+  "held": "/Game/CSCS/Held/mg3_xmas/SK_mg3_xmas.SK_mg3_xmas",
+  "world": "/Game/CSCS/World/mg3_xmas/SK_mg3_xmas.SK_mg3_xmas",
+  "view": {
+   "0": "/Game/CSCS/View/mg3_xmas_0/SK_mg3_xmas_0.SK_mg3_xmas_0",
+   "1": "/Game/CSCS/View/mg3_xmas_1/SK_mg3_xmas_1.SK_mg3_xmas_1"
+  }
+ },
+ {
+  "id": "qbb95",
+  "name": "QBB95",
+  "category": "machinegun",
+  "slot": "primary",
+  "base": "m249",
+  "animations": {
+   "idle": "idle",
+   "shoot": "shoot1",
+   "reload": "reload",
+   "draw": "draw",
+   "shoot_alt": "shoot2"
+  },
+  "animation_times": {
+   "draw": 0.96667,
+   "idle": 0.0625,
+   "reload": 3.8,
+   "shoot1": 0.60714,
+   "shoot2": 0.60714
+  },
+  "clip": 100,
+  "reserve": 200,
+  "reload_time": 3.8,
+  "held": "/Game/CSCS/Held/qbb95/SK_qbb95.SK_qbb95",
+  "world": "/Game/CSCS/World/qbb95/SK_qbb95.SK_qbb95",
+  "view": {
+   "0": "/Game/CSCS/View/qbb95_0/SK_qbb95_0.SK_qbb95_0",
+   "1": "/Game/CSCS/View/qbb95_1/SK_qbb95_1.SK_qbb95_1"
+  }
+ },
+ {
+  "id": "qbb95ex",
+  "name": "QBB95·暴龙",
+  "category": "machinegun",
+  "slot": "primary",
+  "base": "m249",
+  "animations": {
+   "idle": "qbb95_idle",
+   "shoot": "qbb95_shoot1",
+   "reload": "qbb95_reload",
+   "draw": "qbb95_draw",
+   "shoot_alt": "qbb95_shoot2"
+  },
+  "animation_times": {
+   "qbb95_draw": 0.96667,
+   "qbb95_idle": 0.0625,
+   "qbb95_reload": 3.8,
+   "qbb95_shoot1": 0.60714,
+   "qbb95_shoot2": 0.60714
+  },
+  "clip": 80,
+  "reserve": 150,
+  "reload_time": 3.8,
+  "held": "/Game/CSCS/Held/qbb95ex/SK_qbb95ex.SK_qbb95ex",
+  "world": "/Game/CSCS/World/qbb95ex/SK_qbb95ex.SK_qbb95ex",
+  "view": {
+   "0": "/Game/CSCS/View/qbb95ex_0/SK_qbb95ex_0.SK_qbb95ex_0",
+   "1": "/Game/CSCS/View/qbb95ex_1/SK_qbb95ex_1.SK_qbb95ex_1"
+  }
+ },
+ {
+  "id": "spas",
+  "name": "SPAS",
+  "category": "shotgun",
+  "slot": "primary",
+  "base": "m3",
+  "animations": {
+   "idle": "idle",
+   "shoot": "shoot1",
+   "reload": "insert",
+   "draw": "draw",
+   "shoot_alt": "shoot2",
+   "reload_start": "start_reload",
+   "reload_end": "after_reload"
+  },
+  "animation_times": {
+   "after_reload": 0.86842,
+   "draw": 1.0,
+   "idle": 0.83333,
+   "insert": 0.41538,
+   "shoot1": 1.15625,
+   "shoot2": 1.0,
+   "start_reload": 0.5
+  },
+  "clip": 8,
+  "reserve": 32,
+  "reload_time": 0.41538,
+  "held": "/Game/CSCS/Held/spas/SK_spas.SK_spas",
+  "world": "/Game/CSCS/World/spas/SK_spas.SK_spas",
+  "view": {
+   "0": "/Game/CSCS/View/spas_0/SK_spas_0.SK_spas_0",
+   "1": "/Game/CSCS/View/spas_1/SK_spas_1.SK_spas_1"
+  }
+ },
+ {
+  "id": "dbarrel",
+  "name": "破碎炙炎",
+  "category": "shotgun",
+  "slot": "primary",
+  "base": "m3",
+  "animations": {
+   "idle": "idle",
+   "shoot": "shoot1",
+   "reload": "insert",
+   "draw": "draw",
+   "shoot_alt": "shoot2",
+   "reload_start": "start_reload",
+   "reload_end": "after_reload"
+  },
+  "animation_times": {
+   "after_reload": 1.38889,
+   "draw": 1.06667,
+   "idle": 0.33333,
+   "insert": 0.0,
+   "shoot1": 3.5,
+   "shoot2": 3.5,
+   "start_reload": 0.26667
+  },
+  "clip": 2,
+  "reserve": 32,
+  "reload_time": 0.0,
+  "held": "/Game/CSCS/Held/dbarrel/SK_dbarrel.SK_dbarrel",
+  "world": "/Game/CSCS/World/dbarrel/SK_dbarrel.SK_dbarrel",
+  "view": {
+   "0": "/Game/CSCS/View/dbarrel_0/SK_dbarrel_0.SK_dbarrel_0",
+   "1": "/Game/CSCS/View/dbarrel_1/SK_dbarrel_1.SK_dbarrel_1"
+  }
+ },
+ {
+  "id": "m1887",
+  "name": "退魔圣焰",
+  "category": "shotgun",
+  "slot": "primary",
+  "base": "m3",
+  "animations": {
+   "idle": "idle",
+   "shoot": "shoot1",
+   "reload": "insert",
+   "draw": "draw",
+   "shoot_alt": "shoot2",
+   "reload_start": "start_reload",
+   "reload_end": "after_reload"
+  },
+  "animation_times": {
+   "after_reload": 0.93333,
+   "draw": 1.0,
+   "idle": 0.08333,
+   "insert": 0.43333,
+   "shoot1": 0.73333,
+   "shoot2": 0.73333,
+   "start_reload": 0.5
+  },
+  "clip": 8,
+  "reserve": 32,
+  "reload_time": 0.43333,
+  "held": "/Game/CSCS/Held/m1887/SK_m1887.SK_m1887",
+  "world": "/Game/CSCS/World/m1887/SK_m1887.SK_m1887",
+  "view": {
+   "0": "/Game/CSCS/View/m1887_0/SK_m1887_0.SK_m1887_0",
+   "1": "/Game/CSCS/View/m1887_1/SK_m1887_1.SK_m1887_1"
+  }
+ },
+ {
+  "id": "m1887g",
+  "name": "退魔金焰",
+  "category": "shotgun",
+  "slot": "primary",
+  "base": "m3",
+  "animations": {
+   "idle": "idle",
+   "shoot": "shoot1",
+   "reload": "insert",
+   "draw": "draw",
+   "shoot_alt": "shoot2",
+   "reload_start": "start_reload",
+   "reload_end": "after_reload"
+  },
+  "animation_times": {
+   "after_reload": 0.93333,
+   "draw": 1.0,
+   "idle": 0.08333,
+   "insert": 0.43333,
+   "shoot1": 0.73333,
+   "shoot2": 0.73333,
+   "start_reload": 0.5
+  },
+  "clip": 10,
+  "reserve": 50,
+  "reload_time": 0.43333,
+  "held": "/Game/CSCS/Held/m1887g/SK_m1887g.SK_m1887g",
+  "world": "/Game/CSCS/World/m1887g/SK_m1887g.SK_m1887g",
+  "view": {
+   "0": "/Game/CSCS/View/m1887g_0/SK_m1887g_0.SK_m1887g_0",
+   "1": "/Game/CSCS/View/m1887g_1/SK_m1887g_1.SK_m1887g_1"
+  }
+ },
+ {
+  "id": "usas",
+  "name": "Usas12",
+  "category": "shotgun",
+  "slot": "primary",
+  "base": "xm1014",
+  "animations": {
+   "idle": "usas_idle",
+   "shoot": "usas_shoot1",
+   "reload": "usas_reload_1",
+   "draw": "usas_draw",
+   "shoot_alt": "usas_shoot2"
+  },
+  "animation_times": {
+   "usas_draw": 1.3,
+   "usas_idle": 0.0625,
+   "usas_reload_1": 4.5,
+   "usas_shoot1": 1.1875,
+   "usas_shoot2": 1.1875
+  },
+  "clip": 20,
+  "reserve": 80,
+  "reload_time": 4.5,
+  "held": "/Game/CSCS/Held/usas/SK_usas.SK_usas",
+  "world": "/Game/CSCS/World/usas/SK_usas.SK_usas",
+  "view": {
+   "0": "/Game/CSCS/View/usas_0/SK_usas_0.SK_usas_0",
+   "1": "/Game/CSCS/View/usas_1/SK_usas_1.SK_usas_1"
+  }
+ },
+ {
+  "id": "usas12camo",
+  "name": "迷彩Usas12",
+  "category": "shotgun",
+  "slot": "primary",
+  "base": "xm1014",
+  "animations": {
+   "idle": "usas_idle",
+   "shoot": "usas_shoot1",
+   "reload": "usas_reload_1",
+   "draw": "usas_draw",
+   "shoot_alt": "usas_shoot2"
+  },
+  "animation_times": {
+   "usas_draw": 1.3,
+   "usas_idle": 0.0625,
+   "usas_reload_1": 4.5,
+   "usas_shoot1": 1.1875,
+   "usas_shoot2": 1.1875
+  },
+  "clip": 20,
+  "reserve": 80,
+  "reload_time": 4.5,
+  "held": "/Game/CSCS/Held/usas12camo/SK_usas12camo.SK_usas12camo",
+  "world": "/Game/CSCS/World/usas12camo/SK_usas12camo.SK_usas12camo",
+  "view": {
+   "0": "/Game/CSCS/View/usas12camo_0/SK_usas12camo_0.SK_usas12camo_0",
+   "1": "/Game/CSCS/View/usas12camo_1/SK_usas12camo_1.SK_usas12camo_1"
+  }
+ },
+ {
+  "id": "axe",
+  "name": "暴龙魔爪",
+  "category": "melee",
+  "slot": "melee",
+  "base": "knife",
+  "animations": {
+   "idle": "idle",
+   "shoot": "midslash1",
+   "draw": "draw",
+   "secondary": "stab",
+   "shoot_alt": "midslash2"
+  },
+  "animation_times": {
+   "draw": 1.0,
+   "idle": 0.03333,
+   "midslash1": 1.85714,
+   "midslash2": 1.85714,
+   "stab": 1.53333
+  },
+  "clip": 0,
+  "reserve": 0,
+  "reload_time": 0,
+  "held": "/Game/CSCS/Held/axe/SK_axe.SK_axe",
+  "world": null,
+  "view": {
+   "0": "/Game/CSCS/View/axe_0/SK_axe_0.SK_axe_0",
+   "1": "/Game/CSCS/View/axe_1/SK_axe_1.SK_axe_1"
+  }
+ },
+ {
+  "id": "combatknife",
+  "name": "灭灵军刺",
+  "category": "melee",
+  "slot": "melee",
+  "base": "knife",
+  "animations": {
+   "idle": "idle",
+   "shoot": "midslash1",
+   "draw": "draw",
+   "secondary": "stab",
+   "shoot_alt": "midslash2"
+  },
+  "animation_times": {
+   "draw": 1.25,
+   "idle": 0.0625,
+   "midslash1": 1.18182,
+   "midslash2": 1.18182,
+   "stab": 1.31429
+  },
+  "clip": 0,
+  "reserve": 0,
+  "reload_time": 0,
+  "held": "/Game/CSCS/Held/combatknife/SK_combatknife.SK_combatknife",
+  "world": null,
+  "view": {
+   "0": "/Game/CSCS/View/combatknife_0/SK_combatknife_0.SK_combatknife_0",
+   "1": "/Game/CSCS/View/combatknife_1/SK_combatknife_1.SK_combatknife_1"
+  }
+ },
+ {
+  "id": "hdagger",
+  "name": "兽王铜匕",
+  "category": "melee",
+  "slot": "melee",
+  "base": "knife",
+  "animations": {
+   "idle": "idle",
+   "shoot": "midslash1",
+   "draw": "draw",
+   "secondary": "stab",
+   "shoot_alt": "midslash2"
+  },
+  "animation_times": {
+   "draw": 1.5,
+   "idle": 6.7,
+   "midslash1": 0.82857,
+   "midslash2": 0.82857,
+   "stab": 1.225
+  },
+  "clip": 0,
+  "reserve": 0,
+  "reload_time": 0,
+  "held": "/Game/CSCS/Held/hdagger/SK_hdagger.SK_hdagger",
+  "world": null,
+  "view": {
+   "0": "/Game/CSCS/View/hdagger_0/SK_hdagger_0.SK_hdagger_0",
+   "1": "/Game/CSCS/View/hdagger_1/SK_hdagger_1.SK_hdagger_1"
+  }
+ },
+ {
+  "id": "jknife",
+  "name": "星芒蝶翼",
+  "category": "melee",
+  "slot": "melee",
+  "base": "knife",
+  "animations": {
+   "idle": "idle",
+   "shoot": "midslash1",
+   "draw": "draw",
+   "secondary": "stab",
+   "shoot_alt": "midslash2"
+  },
+  "animation_times": {
+   "draw": 1.06667,
+   "idle": 1.875,
+   "midslash1": 2.1,
+   "midslash2": 0.9,
+   "stab": 0.69697
+  },
+  "clip": 0,
+  "reserve": 0,
+  "reload_time": 0,
+  "held": "/Game/CSCS/Held/jknife/SK_jknife.SK_jknife",
+  "world": null,
+  "view": {
+   "0": "/Game/CSCS/View/jknife_0/SK_jknife_0.SK_jknife_0",
+   "1": "/Game/CSCS/View/jknife_1/SK_jknife_1.SK_jknife_1"
+  }
+ },
+ {
+  "id": "hammer",
+  "name": "铁锤",
+  "category": "melee",
+  "slot": "melee",
+  "base": "knife",
+  "animations": {
+   "idle": "idle",
+   "shoot": "midslash1",
+   "draw": "draw",
+   "secondary": "stab",
+   "shoot_alt": "midslash2"
+  },
+  "animation_times": {
+   "draw": 1.5,
+   "idle": 4.0,
+   "midslash1": 1.09091,
+   "midslash2": 1.09091,
+   "stab": 2.03333
+  },
+  "clip": 0,
+  "reserve": 0,
+  "reload_time": 0,
+  "held": "/Game/CSCS/Held/hammer/SK_hammer.SK_hammer",
+  "world": null,
+  "view": {
+   "0": "/Game/CSCS/View/hammer_0/SK_hammer_0.SK_hammer_0",
+   "1": "/Game/CSCS/View/hammer_1/SK_hammer_1.SK_hammer_1"
+  }
+ },
+ {
+  "id": "cake",
+  "name": "蛋糕手雷",
+  "category": "grenade",
+  "slot": "grenade",
+  "base": "hegrenade",
+  "animations": {
+   "idle": "idle",
+   "shoot": "throw",
+   "draw": "deploy",
+   "throw": "throw",
+   "pullpin": "pullpin"
+  },
+  "animation_times": {
+   "deploy": 1.0,
+   "idle": 0.23333,
+   "pullpin": 1.5,
+   "throw": 0.76667
+  },
+  "clip": 1,
+  "reserve": 0,
+  "reload_time": 0,
+  "held": "/Game/CSCS/Held/cake/SK_cake.SK_cake",
+  "world": "/Game/CSCS/World/cake/SK_cake.SK_cake",
+  "view": {
+   "0": "/Game/CSCS/View/cake_0/SK_cake_0.SK_cake_0",
+   "1": "/Game/CSCS/View/cake_1/SK_cake_1.SK_cake_1"
+  }
+ },
+ {
+  "id": "fgrenade2",
+  "name": "破片高爆雷",
+  "category": "grenade",
+  "slot": "grenade",
+  "base": "hegrenade",
+  "animations": {
+   "idle": "idle",
+   "shoot": "throw",
+   "draw": "deploy",
+   "throw": "throw",
+   "pullpin": "pullpin"
+  },
+  "animation_times": {
+   "deploy": 1.0,
+   "idle": 0.03333,
+   "pullpin": 0.97561,
+   "throw": 0.76667
+  },
+  "clip": 1,
+  "reserve": 0,
+  "reload_time": 0,
+  "held": "/Game/CSCS/Held/fgrenade2/SK_fgrenade2.SK_fgrenade2",
+  "world": "/Game/CSCS/World/fgrenade2/SK_fgrenade2.SK_fgrenade2",
+  "view": {
+   "0": "/Game/CSCS/View/fgrenade2_0/SK_fgrenade2_0.SK_fgrenade2_0",
+   "1": "/Game/CSCS/View/fgrenade2_1/SK_fgrenade2_1.SK_fgrenade2_1"
+  }
+ },
+ {
+  "id": "heartbomb",
+  "name": "心形手雷",
+  "category": "grenade",
+  "slot": "grenade",
+  "base": "hegrenade",
+  "animations": {
+   "idle": "idle",
+   "shoot": "throw",
+   "draw": "deploy",
+   "throw": "throw",
+   "pullpin": "pullpin"
+  },
+  "animation_times": {
+   "deploy": 0.66667,
+   "idle": 2.0,
+   "pullpin": 1.14286,
+   "throw": 0.76667
+  },
+  "clip": 1,
+  "reserve": 0,
+  "reload_time": 0,
+  "held": "/Game/CSCS/Held/heartbomb/SK_heartbomb.SK_heartbomb",
+  "world": "/Game/CSCS/World/heartbomb/SK_heartbomb.SK_heartbomb",
+  "view": {
+   "0": "/Game/CSCS/View/heartbomb_0/SK_heartbomb_0.SK_heartbomb_0",
+   "1": "/Game/CSCS/View/heartbomb_1/SK_heartbomb_1.SK_heartbomb_1"
+  }
+ },
+ {
+  "id": "m24grenade",
+  "name": "M24柄式手雷",
+  "category": "grenade",
+  "slot": "grenade",
+  "base": "hegrenade",
+  "animations": {
+   "idle": "idle",
+   "shoot": "throw",
+   "draw": "deploy",
+   "throw": "throw",
+   "pullpin": "pullpin"
+  },
+  "animation_times": {
+   "deploy": 1.0,
+   "idle": 0.03333,
+   "pullpin": 0.97561,
+   "throw": 0.76667
+  },
+  "clip": 1,
+  "reserve": 0,
+  "reload_time": 0,
+  "held": "/Game/CSCS/Held/m24grenade/SK_m24grenade.SK_m24grenade",
+  "world": "/Game/CSCS/World/m24grenade/SK_m24grenade.SK_m24grenade",
+  "view": {
+   "0": "/Game/CSCS/View/m24grenade_0/SK_m24grenade_0.SK_m24grenade_0",
+   "1": "/Game/CSCS/View/m24grenade_1/SK_m24grenade_1.SK_m24grenade_1"
+  }
+ },
+ {
+  "id": "mooncake",
+  "name": "雷陷月饼",
+  "category": "grenade",
+  "slot": "grenade",
+  "base": "hegrenade",
+  "animations": {
+   "idle": "idle",
+   "shoot": "throw",
+   "draw": "deploy",
+   "throw": "throw",
+   "pullpin": "pullpin"
+  },
+  "animation_times": {
+   "deploy": 1.0,
+   "idle": 0.03333,
+   "pullpin": 1.4,
+   "throw": 0.8
+  },
+  "clip": 1,
+  "reserve": 0,
+  "reload_time": 0,
+  "held": "/Game/CSCS/Held/mooncake/SK_mooncake.SK_mooncake",
+  "world": "/Game/CSCS/World/mooncake/SK_mooncake.SK_mooncake",
+  "view": {
+   "0": "/Game/CSCS/View/mooncake_0/SK_mooncake_0.SK_mooncake_0",
+   "1": "/Game/CSCS/View/mooncake_1/SK_mooncake_1.SK_mooncake_1"
+  }
+ },
+ {
+  "id": "pumpkin",
+  "name": "南瓜手雷",
+  "category": "grenade",
+  "slot": "grenade",
+  "base": "hegrenade",
+  "animations": {
+   "idle": "idle",
+   "shoot": "throw",
+   "draw": "deploy",
+   "throw": "throw",
+   "pullpin": "pullpin"
+  },
+  "animation_times": {
+   "deploy": 0.66667,
+   "idle": 0.03333,
+   "pullpin": 0.97561,
+   "throw": 0.76667
+  },
+  "clip": 1,
+  "reserve": 0,
+  "reload_time": 0,
+  "held": "/Game/CSCS/Held/pumpkin/SK_pumpkin.SK_pumpkin",
+  "world": "/Game/CSCS/World/pumpkin/SK_pumpkin.SK_pumpkin",
+  "view": {
+   "0": "/Game/CSCS/View/pumpkin_0/SK_pumpkin_0.SK_pumpkin_0",
+   "1": "/Game/CSCS/View/pumpkin_1/SK_pumpkin_1.SK_pumpkin_1"
+  }
+ },
+ {
+  "id": "grenade_fire",
+  "name": "燃烧手雷",
+  "category": "grenade",
+  "slot": "grenade",
+  "base": "hegrenade",
+  "animations": {
+   "idle": "idle",
+   "shoot": "throw",
+   "draw": "deploy",
+   "throw": "throw",
+   "pullpin": "pullpin"
+  },
+  "animation_times": {
+   "deploy": 0.66667,
+   "idle": 0.33333,
+   "pullpin": 0.97561,
+   "throw": 0.76667
+  },
+  "clip": 1,
+  "reserve": 0,
+  "reload_time": 0,
+  "held": "/Game/CSCS/Held/grenade_fire/SK_grenade_fire.SK_grenade_fire",
+  "world": "/Game/CSCS/World/grenade_fire/SK_grenade_fire.SK_grenade_fire",
+  "view": {
+   "0": "/Game/CSCS/View/grenade_fire_0/SK_grenade_fire_0.SK_grenade_fire_0",
+   "1": "/Game/CSCS/View/grenade_fire_1/SK_grenade_fire_1.SK_grenade_fire_1"
+  }
+ },
+ {
+  "id": "grenade_infect",
+  "name": "感染手雷",
+  "category": "grenade",
+  "slot": "grenade",
+  "base": "hegrenade",
+  "animations": {
+   "idle": "idle",
+   "shoot": "throw",
+   "draw": "deploy",
+   "throw": "throw",
+   "pullpin": "pullpin"
+  },
+  "animation_times": {
+   "deploy": 1.66667,
+   "idle": 1.26667,
+   "pullpin": 1.70732,
+   "throw": 1.53333
+  },
+  "clip": 1,
+  "reserve": 0,
+  "reload_time": 0,
+  "held": "/Game/CSCS/Held/grenade_infect/SK_grenade_infect.SK_grenade_infect",
+  "world": "/Game/CSCS/World/grenade_infect/SK_grenade_infect.SK_grenade_infect",
+  "view": {
+   "0": "/Game/CSCS/View/grenade_infect_0/SK_grenade_infect_0.SK_grenade_infect_0",
+   "1": "/Game/CSCS/View/grenade_infect_1/SK_grenade_infect_1.SK_grenade_infect_1"
+  }
+ },
+ {
+  "id": "zombibomb",
+  "name": "僵尸手雷",
+  "category": "grenade",
+  "slot": "grenade",
+  "base": "hegrenade",
+  "animations": {
+   "idle": "idle",
+   "shoot": "throw",
+   "draw": "deploy",
+   "throw": "throw",
+   "pullpin": "pullpin"
+  },
+  "animation_times": {
+   "deploy": 1.2,
+   "idle": 6.0,
+   "pullpin": 1.33333,
+   "throw": 0.76667
+  },
+  "clip": 1,
+  "reserve": 0,
+  "reload_time": 0,
+  "held": "/Game/CSCS/Held/zombibomb/SK_zombibomb.SK_zombibomb",
+  "world": "/Game/CSCS/World/zombibomb/SK_zombibomb.SK_zombibomb",
+  "view": {
+   "0": "/Game/CSCS/View/zombibomb_0/SK_zombibomb_0.SK_zombibomb_0",
+   "1": "/Game/CSCS/View/zombibomb_1/SK_zombibomb_1.SK_zombibomb_1"
+  }
+ },
+ {
+  "id": "grenade_frost",
+  "name": "冰冻手雷",
+  "category": "grenade",
+  "slot": "grenade",
+  "base": "flashbang",
+  "animations": {
+   "idle": "idle",
+   "shoot": "throw",
+   "draw": "deploy",
+   "throw": "throw",
+   "pullpin": "pullpin"
+  },
+  "animation_times": {
+   "deploy": 0.66667,
+   "idle": 0.33333,
+   "pullpin": 0.97561,
+   "throw": 0.76667
+  },
+  "clip": 1,
+  "reserve": 0,
+  "reload_time": 0,
+  "held": "/Game/CSCS/Held/grenade_frost/SK_grenade_frost.SK_grenade_frost",
+  "world": "/Game/CSCS/World/grenade_frost/SK_grenade_frost.SK_grenade_frost",
+  "view": {
+   "0": "/Game/CSCS/View/grenade_frost_0/SK_grenade_frost_0.SK_grenade_frost_0",
+   "1": "/Game/CSCS/View/grenade_frost_1/SK_grenade_frost_1.SK_grenade_frost_1"
+  }
+ },
+ {
+  "id": "grenade_flare",
+  "name": "照明手雷",
+  "category": "grenade",
+  "slot": "grenade",
+  "base": "smokegrenade",
+  "animations": {
+   "idle": "idle",
+   "shoot": "throw",
+   "draw": "deploy",
+   "throw": "throw",
+   "pullpin": "pullpin"
+  },
+  "animation_times": {
+   "deploy": 0.66667,
+   "idle": 0.26667,
+   "pullpin": 0.97561,
+   "throw": 0.53333
+  },
+  "clip": 1,
+  "reserve": 0,
+  "reload_time": 0,
+  "held": "/Game/CSCS/Held/grenade_flare/SK_grenade_flare.SK_grenade_flare",
+  "world": "/Game/CSCS/World/grenade_flare/SK_grenade_flare.SK_grenade_flare",
+  "view": {
+   "0": "/Game/CSCS/View/grenade_flare_0/SK_grenade_flare_0.SK_grenade_flare_0",
+   "1": "/Game/CSCS/View/grenade_flare_1/SK_grenade_flare_1.SK_grenade_flare_1"
+  }
+ }
+]

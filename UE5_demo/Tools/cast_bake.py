@@ -52,7 +52,7 @@ body.data.materials[0].name='Gign'
 bpy.context.view_layer.objects.active=r
 bpy.ops.object.mode_set(mode='EDIT')
 bones=r.data.edit_bones
-for n in ['Origin','Carbine','Sidearm','Magazine','muzzle']:
+for n in ['Origin','Carbine','Sidearm','Magazine','muzzle']+([] if pistol_only else ['Blade','Grenade']):
     b=bones.new(n);b.head=(0,0,0);b.tail=(0,0,10)
     if n!='Origin':b.parent=bones['Origin']
 bones['Pelvis'].parent=bones['Origin']
@@ -70,7 +70,8 @@ def bind(o,tag,material):
     selection.append(o)
 selection=[r,body]
 bpy.ops.object.select_all(action='DESELECT')
-if not pistol_only:
+standin=not Path('model.gltf').exists()
+if not pistol_only and not standin:
     bpy.ops.import_scene.gltf(filepath=str(Path('model.gltf').resolve()))
     for ob in list(bpy.context.selected_objects):
         if ob.type=='MESH':
@@ -101,6 +102,13 @@ for s in [-1,1]:
     for i in range(8):box('Sidearm',(2.08*s,-3-i*.59,8),(.21,.28,3),'Black',-.18)
     box('Sidearm',(1.23*s,-3,10),(.85,2,1),'Black')
 box('Sidearm',(0,-21,10),(.8,1,1),'Black')
+if not pistol_only:
+    import cast_equipment, cast_gait
+    from cast_library import EVENTS
+    cast_equipment.equipment(box,bind,standin)
+    soles=cast_equipment.soles(body,r,J)
+    shoes={s:cast_gait.measure(pts) for s,pts in soles.items()}
+
 def pistol_shoulder(m,s,goal):
     """Move the shoulder socket before arm IK, preserving clavicle length."""
     key='Clavicle'+s
@@ -142,11 +150,15 @@ def pistol_shoulder(m,s,goal):
 def solve(mode,name,i,c):
     off=T((0,0,-160))
     m={'Origin':I,'Sidearm':off,'Magazine':off,'Carbine':off,'muzzle':off}
-    if mode=='Gign':
-        return {k:T(V(p))@Q(q).to_matrix().to_4x4() for k,(p,q) in c.items()}|{k:rest[k].inverted()@v@rest[k] for k,v in m.items() if k!='Origin'}
-    rifle=mode=='Rifle'
-    pistol=mode=='Pistol' or name.startswith('Pistol_')
+    if not pistol_only:
+        m.update(Blade=off,Grenade=off)
+    library=mode=='Library'
+    firing=library and name.endswith('_Fire')
+    rifle=mode=='Rifle' or firing and name.startswith('Rifle_')
+    pistol=mode=='Pistol' or name.startswith(('Pistol_','Stand_Idle_Break_'))
+    handheld=name.startswith('Knife_') or name=='Grenade_Throw'
     dead=name=='Death01'
+    floor_pose=library and (name.startswith(('Death_','Lie_')) or name=='LayToIdle')
     hips=(c['thigh_l']+c['thigh_r'])*.5
     hips.z+=4.5-(3*smooth((i-25)/12) if dead else 0)
     line=c['head']-c['pelvis']
@@ -154,6 +166,26 @@ def solve(mode,name,i,c):
     hipaxis=c['thigh_l']-c['thigh_r']
     chest=frame(shoulders,line)
     hipsR=frame(hipaxis,line if dead else Z.lerp(line.normalized(),.26))
+    stepping=library and 'step' in c
+    if stepping:
+        hips=c['pelvis'].copy()
+        contacts=cast_gait.legs(c,shoes,hips,hipsR,J)
+    elif library and name in ('Relaxed','Squat_Down','Squat_Hold','Squat_Up'):
+        contacts=cast_gait.stance(name,i,c,shoes,hips,hipsR,J)
+    elif library:
+        prone=smooth((52-hips.z)/34) if floor_pose else 0
+        hipsR=hipsR.lerp(frame(hipaxis,line),prone)
+        contacts={}
+        for side in 'LR':
+            foot,tilt=cast_equipment.shoe(soles[side],c,side,hipsR,prone)
+            contacts[side]=foot,tilt
+            # Keep stance contacts within reach without stretching a leg.
+            a,b,h=[J[k+side] for k in ('Thigh','Knee','Ankle')]
+            hip=hips+hipsR@(a-J['Pelvis'])
+            reach=(b-a).length+(h-b).length-.2
+            if not floor_pose and foot.z<16:
+                height=sqrt(max(0,reach**2-(hip.xy-foot.xy).length_squared))
+                hips.z-=max(0,hip.z-foot.z-height)
     m['Pelvis']=pivot(J['Pelvis'],hips,hipsR)
     prev='Pelvis'
     for key,w in [('Spine',.35),('SpineMid',.73),('Chest',1.)]:
@@ -161,13 +193,15 @@ def solve(mode,name,i,c):
         prev=key
     # Preserve a stable gaze even with the forward lean in the sprint clips.
     headrot=chest if dead else frame(shoulders.lerp(hipaxis*2,.28),Z.lerp(line.normalized(),.45))
+    if floor_pose:
+        headrot=headrot.lerp(chest,prone)
     for key in ['Neck','Head']:
         m[key]=pivot(J[key],m[prev]@J[key],headrot)
         prev=key
     for s in 'LR':
         def j(k):return c[k+'_'+s.lower()]
         a,b,h=[J[k+s] for k in ('Thigh','Knee','Ankle')]
-        foot=j('foot').copy()
+        foot=None if stepping else j('foot').copy()
         toe_rot=None
         if mode in ('Rifle','Pistol'):
             # Source rotations are world deltas from the donor's bind pose.
@@ -180,6 +214,8 @@ def solve(mode,name,i,c):
             mid=tilt@t+toe_rot@V((0,0,-2.2))
             floor=-min(heel.z,mid.z,fore.z)
             foot.z=max(floor,foot.z+3.3)
+        elif library:
+            foot,tilt=contacts[s]
         elif dead:tilt=chest
         else:
             toe=j('ball')-foot
@@ -189,15 +225,23 @@ def solve(mode,name,i,c):
             foot.z+=3.8
             # Contact constraint uses both the heel and the toe.
             foot.z=max(foot.z,12.6*cos(pitch)+max(14*sin(pitch),-6*sin(pitch)))
-        pole=j('calf')-(j('thigh')+j('foot'))*.5
+        if stepping:
+            outward=.27 if c['step'][0]=='Crouch' else .065
+            pole=V((outward if s=='L' else -outward,-1,0))
+        else:
+            pole=j('calf')-(j('thigh')+j('foot'))*.5
         m['Thigh'+s],m['Knee'+s],end=chain(a,b,h,m['Pelvis']@a,foot,pole,
             c.get('rot_thigh_'+s.lower()),c.get('rot_calf_'+s.lower()))
+        if stepping and (end-foot).length>.05:
+            raise ValueError(f'Unreachable gait target {name} {i} {s}')
         m['Ankle'+s]=pivot(h,end,tilt)
         if toe_rot is not None:
             tip=J['Toe'+s]
             m['Toe'+s]=pivot(tip,m['Ankle'+s]@tip,toe_rot)
     right=c['hand_r'].copy();left=c['hand_l'].copy()
-    if rifle:
+    if firing:
+        grip=c['q'].to_matrix().to_4x4()
+    elif rifle:
         diff=left-right
         # The supplied rifle has its axis along -Y.
         yaw=atan2(diff.x,-diff.y)-.37
@@ -214,7 +258,7 @@ def solve(mode,name,i,c):
             target=endR+grip@V((7.0,-23,5.8) if rifle else (7,-1.4,-2.1))
             release=smooth((i-2)/4)*smooth((46-i)/8) if name=='Pistol_Reload' else 0
             goal=target.lerp(goal,release)
-        start=pistol_shoulder(m,s,goal) if pistol else m['Chest']@a
+        start=pistol_shoulder(m,s,goal) if pistol or firing or handheld else m['Chest']@a
         pole=j('lowerarm')-(j('upperarm')+j('hand'))*.5
         m['Arm'+s],m['Elbow'+s],end=chain(a,b,h,start,goal,pole,
             c.get('rot_upperarm_'+s.lower()),c.get('rot_lowerarm_'+s.lower()))
@@ -227,17 +271,28 @@ def solve(mode,name,i,c):
                 m['Magazine']=m['Sidearm']@T((0,0,-shift))
         v=J['Middle'+s]-h
         direction=grip@V((0,-9,1 if s=='L' else 0)) if rifle or pistol else end-(m['Elbow'+s]@b)
+        if library and not (pistol or rifle):
+            direction=j('middle_01')-j('hand')
+        if stepping and not firing:
+            forearm=end-(m['Elbow'+s]@b)
+            direction=forearm.normalized().lerp(direction.normalized(),.36)
+        if handheld and s=='R':
+            cast_equipment.attach(m,name,i,end,direction)
+        if firing and s=='R':
+            m['muzzle']=m['Carbine']@T((0,-58,9)) if rifle else m['Sidearm']@T((0,-23,8))
         m['Wrist'+s]=pivot(h,end,v.rotation_difference(direction).to_matrix().to_4x4())
-        if rifle or pistol or 'Punch' in name or 'Hook' in name:
+        if stepping or rifle or pistol or (handheld and s=='R' and (name!='Grenade_Throw' or i<=EVENTS[name][0][0])) or 'Punch' in name or 'Hook' in name:
             for digit in ['Middle','Little','Ring','Index']:
                 k=digit+s
                 pr=m['Wrist'+s]
                 sign=1 if s=='L' else -1
                 trigger=digit=='Index' and s=='R' and (rifle or pistol)
-                curl=M.Rotation(sign*(.56 if trigger else 1.37),4,'Y')
+                relaxed=stepping and not firing
+                flex=.68 if relaxed and c['step'][0] in ('Run','Sprint') else .26
+                curl=M.Rotation(sign*(flex if relaxed else .56 if trigger else 1.37),4,'Y')
                 m[k]=pr@T(J[k])@curl@T(-J[k])
                 tip=digit+'Tip'+s
-                m[tip]=m[k]@T(J[tip])@M.Rotation(sign*(.46 if trigger else 1.04),4,'Y')@T(-J[tip])
+                m[tip]=m[k]@T(J[tip])@M.Rotation(sign*(flex if relaxed else .46 if trigger else 1.04),4,'Y')@T(-J[tip])
     # Convert the world transforms into Blender bone-local basis matrices.
     local={}
     for bone in r.data.bones:
@@ -264,10 +319,12 @@ for f,(mode,name,i,c,start,blend) in enumerate(seq):
     if f-start<blend:
         w=smooth((f-start+1)/blend)
         for k in pose:
-            if mode in ('Rifle','Pistol') and k.startswith(('Knee','Ankle','Thigh')) and (426<=f<1001 or 1041<=f<1265):
+            if mode in ('Rifle','Pistol') and k.startswith(('Knee','Ankle','Thigh')) and name.split('/')[-1].startswith(('Crouch_Start','Crouch_Loop_F','Crouch_Stop','Walk_','Transition_Walk','Transition_Run','Sprint_','Run_','Traversal_','Jump_')):
                 continue
             pose[k]=poses[start-1].get(k,I).lerp(pose[k],w)
     poses.append(pose)
+if not pistol_only:
+    cast_equipment.release(seq,poses,rest,EVENTS)
 # Apply contact after clip transitions so blending cannot pull the feet loose.
 route=ground_pistol(art,seq,poses,r,body,chain)
 if orbit_take:
@@ -293,6 +350,8 @@ for b in r.pose.bones:
         curve.keyframe_points.foreach_set('co',[v for pair in enumerate(channel) for v in pair])
         for key in curve.keyframe_points:key.interpolation='LINEAR'
         curve.update()
+if not pistol_only:
+    cast_equipment.settle(sc,r,body,seq,act)
 sc.frame_set(0)
 bpy.ops.object.select_all(action='DESELECT')
 for ob in selection:ob.select_set(True)
@@ -308,3 +367,27 @@ bpy.ops.export_scene.fbx(filepath=str((art/'SK_Sentry.fbx').resolve()),use_selec
     axis_forward='-Y',axis_up='Z',use_space_transform=False,mesh_smooth_type='FACE',
     bake_anim=True,bake_anim_use_all_actions=False,bake_anim_use_nla_strips=False,
     bake_anim_simplify_factor=0,bake_anim_step=1)
+
+# Standalone animation-only clips for an already imported CAST skeleton.
+# Keep global motion in route.csv, just as in the skinned review take.
+if os.getenv('CAST_SPLIT')=='1':
+    import csv
+    clips=art/'Clips'
+    clips.mkdir()
+    bpy.ops.object.select_all(action='DESELECT')
+    r.select_set(True)
+    bpy.context.view_layer.objects.active=r
+    for ob in selection:
+        if ob!=r:ob.hide_set(True)
+    with (art/'takes.csv').open(encoding='utf-8-sig') as stream:
+        takes=list(csv.reader(stream))[1:]
+    for row in takes:
+        if row[2]!='Library':continue
+        sc.frame_end=int(row[7])
+        sc.frame_start=int(row[6])
+        sc.frame_set(sc.frame_start)
+        bpy.ops.export_scene.fbx(filepath=str((clips/(row[3]+'.fbx')).resolve()),
+            use_selection=True,object_types={'ARMATURE'},add_leaf_bones=False,
+            axis_forward='-Y',axis_up='Z',use_space_transform=False,
+            bake_anim=True,bake_anim_use_all_actions=False,bake_anim_use_nla_strips=False,
+            bake_anim_simplify_factor=0,bake_anim_step=1)

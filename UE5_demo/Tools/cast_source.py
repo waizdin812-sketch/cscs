@@ -1,4 +1,4 @@
-"""Extract local native poses and world-space UAL joint observations for review."""
+"""Sample shared UAL joints and prepare the selected character texture."""
 from pathlib import Path
 import json,bpy,os
 from PIL import Image
@@ -17,11 +17,11 @@ def sample(rig,sc,action):
 names=['pelvis','Head','neck_01']+[k+'_'+s for s in 'lr' for k in ('thigh','calf','foot','ball','upperarm','lowerarm','hand','middle_01')]
 data={}
 actor=os.environ.get('CAST_ACTOR','Gign')
-for version in (() if os.environ.get('CAST_NATIVE_ONLY') else (1,2)):
+for version in (1,2):
     rig,sc=load(f'UAL{version}_Standard.glb')
     for action in bpy.data.actions:
         n=action.name.removesuffix('_Armature')
-        if not n.startswith(('Pistol_','Punch_','Hit_','Death','Overhand','Melee_','Idle_Loop','Roll')):continue
+        if n == "A_TPose":continue
         frames=[]
         for i in sample(rig,sc,action):
             d={}
@@ -35,12 +35,7 @@ for version in (() if os.environ.get('CAST_NATIVE_ONLY') else (1,2)):
         data[n]=frames
 print('UAL',list(data))
 if data:Path('ual.json').write_text(json.dumps(data))
-rig,sc=load(actor+'.glb')
-native={}
-for a in bpy.data.actions:
-    if a.name.startswith(('idle_','wave_','sit_','stand_','mx_agree','mx_headShake')):
-        native[a.name.rsplit('_',1)[0]]=[{b.name:[list(b.location*100),list(b.matrix_basis.to_quaternion())] for b in rig.pose.bones} for i in sample(rig,sc,a)]
-Path('native.json').write_text(json.dumps(native))
-print('native',list(native))
+if os.environ.get('CAST_SAMPLES_ONLY')=='1':
+    raise SystemExit
 im=Image.open(actor+'_Albedo8K.png').convert('RGB')
 im.resize((4096,4096),Image.Resampling.LANCZOS).save('scene/Ridge/Art/GignColor.png',compress_level=1)

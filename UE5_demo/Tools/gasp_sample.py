@@ -6,6 +6,7 @@ wanted={
  'Rifle':"""Stand_Idle_Loop Stand_Turn_090_R Stand_Turn_090_L Walk_Start_F_Lfoot Walk_Loop_F Walk_Stop_F_Lfoot Walk_Stop_F_Rfoot Crouch_Idle_Loop Crouch_Start_F_Lfoot Crouch_Loop_F Crouch_Stop_F_Lfoot Crouch_Stop_F_Rfoot Run_Start_F_Lfoot Run_Loop_F Run_Stop_F_Lfoot Run_Stop_F_Rfoot Sprint_Start_F Sprint_Loop_F Sprint_Stop_F Transition_Run_to_Sprint Transition_Walk_to_Run Jump_F_Start_Stand_Lfoot Jump_F_Land_Stand_Heavy_Lfoot Traversal_Vault_1_0_run_F Traversal_Hurdle_1_0_run_F""",
  'Pistol':"""Stand_Idle_Loop Stand_Turn_180_L Walk_Start_LL_Lfoot Walk_Loop_LL Walk_Stop_LL_Rfoot Walk_Stop_LL_Lfoot Run_Start_F_Rfoot Run_Loop_F Run_Pivot_F_B_Rfoot Run_Pivot_F_B_Lfoot Run_Loop_B Run_Stop_B_Rfoot Run_Stop_B_Lfoot Crouch_Start_RR_Rfoot Crouch_Loop_RR Crouch_Stop_RR_Rfoot Crouch_Stop_RR_Lfoot Jump_F_Land_Roll_Lfoot Jump_F_Start_Run_Lfoot Jump_F_Land_Run_Light_Rfoot"""}
 if '--cast' in sys.argv:
+    wanted['Pistol']+=' '+' '.join(f'Stand_Idle_Break_v{i:02d}' for i in range(1,7))
     for weapon in wanted:
         wanted[weapon]+=' Transition_Stand_to_Crouch Transition_Crouch_to_Stand Stand_Turn_045_L Stand_Turn_045_R'
 keys=['pelvis','head','neck_01','spine_05']+[b+'_'+s for s in 'lr' for b in ('thigh','calf','foot','ball','upperarm','lowerarm','hand','weapon','middle_01')]

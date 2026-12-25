@@ -6,7 +6,7 @@ import numpy as np
 t=Path(sys.argv[1]);ff=os.environ['FF']
 studio='--studio' in sys.argv
 rows=list(csv.reader((t/'takes.csv').open(encoding='utf-8-sig')))[1:]
-assert int(rows[-1][-1])==1680
+assert rows and int(rows[0][6])==0
 assert all(int(a[7])+1==int(b[6]) for a,b in zip(rows,rows[1:]))
 print('takes',len(rows),'unique',len({r[3] for r in rows}))
 print('by source',{s:len({r[3] for r in rows if r[2]==s}) for s in {r[2] for r in rows}})
@@ -18,7 +18,7 @@ def badge(row):
     d=ImageDraw.Draw(img)
     d.rounded_rectangle((0,0,405,95),radius=8,fill=(8,18,21,205))
     d.rectangle((0,0,5,95),fill=(206,239,121,255))
-    family={'Gign':'GIGN   /   NATIVE','Pistol':'GASP   /   PISTOL','Rifle':'GASP   /   RIFLE','UAL':'QUATERNIUS   /   UAL'}[source]
+    family={'Library':'CAST   /   LIBRARY','Pistol':'GASP   /   PISTOL','Rifle':'GASP   /   RIFLE','UAL':'QUATERNIUS   /   UAL'}[source]
     d.text((22,12),seq[:2]+'   •   '+family,font=en,fill='#cef18e')
     d.text((21,43),title,font=zh,fill='white',stroke_width=1)
     a=np.asarray(img)
@@ -34,7 +34,7 @@ def data(i):
     return (Path(f'shot{cam}/Ridge/Saved/Encounter')/f'{k:05d}.bgra').read_bytes()
 def timecode(n):
     s,ms=divmod(round(n/30*1000),1000)
-    return f'00:{s//60:02}:{s%60:02},{ms:03}'
+    return f'{s//3600:02}:{s//60%60:02}:{s%60:02},{ms:03}'
 subs=[];marks=[';FFMETADATA1']
 for r in rows:
     subs.append(f'{len(subs)+1}\n{timecode(int(r[6]))} --> {timecode(int(r[7])+1)}\n{r[0]}  ·  {r[1]}\n')
@@ -50,7 +50,7 @@ args=[ff,'-loglevel','error','-f','rawvideo','-pix_fmt','bgra','-s','1920x1080',
 distinct=set();j=0
 if studio:args[-1]='Studio.mp4'
 with subprocess.Popen(args,stdin=subprocess.PIPE) as p:
-    for i in range(1681):
+    for i in range(int(rows[-1][7])+1):
         buf=data(i)
         assert len(buf)==1920*1080*4,i
         distinct.add(hashlib.md5(buf).digest())
