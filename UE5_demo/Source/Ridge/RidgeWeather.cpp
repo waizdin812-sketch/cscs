@@ -109,6 +109,8 @@ void FRidgeWeather::Advance(ARidgePawn& Pawn,APlayerController& PC,float Dt,bool
 {
     Hour=Coast?LocalHour:FMath::Fmod(8.f+Clock/100.f,24.f);
     if(!Ready)Start(Pawn,Coast);
+    if(!Pawn.Lan.Playing)
+    {
     if(PC.WasInputKeyJustPressed(EKeys::Y)){Auto=false;Select((Front+1)%Count);}
     if(PC.WasInputKeyJustPressed(EKeys::U))WindOverride=(WindOverride+2)%(WindCount+1)-1;
     if(PC.WasInputKeyJustPressed(EKeys::I))
@@ -119,6 +121,7 @@ void FRidgeWeather::Advance(ARidgePawn& Pawn,APlayerController& PC,float Dt,bool
     if(PC.WasInputKeyJustPressed(EKeys::O))Visible=!Visible;
     if(PC.WasInputKeyJustPressed(EKeys::K))Offset=FMath::Max(-30.f,Offset-2.f);
     if(PC.WasInputKeyJustPressed(EKeys::L))Offset=FMath::Min(30.f,Offset+2.f);
+    }
     FVector Eye;FRotator View;Pawn.GetActorEyesViewPoint(Eye,View);
     Simulate(Dt,Eye.Z*.01f);
     if(!Coast)

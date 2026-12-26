@@ -23,7 +23,7 @@ class URidgeLoadout : public UGameInstanceSubsystem
 public:
     FString Id, Hands;
     int Gear=0, Map=0, Active=0;
-    int Slots[6]={0,1,2,3,4,5};
+    int Slots[5]={0,1,2,3,4};
 };
 
 struct FRidgeProfile
@@ -46,6 +46,8 @@ private:
     UPROPERTY() TObjectPtr<ARidgePawn> Player;
     UPROPERTY() TObjectPtr<URidgeLoadout> Kit;
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> Body;
+    UPROPERTY() TObjectPtr<class UProceduralMeshComponent> UniMesh;
+    TSharedPtr<struct FUniView> Uni;
     UPROPERTY() TObjectPtr<class USkeletalMeshComponent> Item;
     UPROPERTY() TObjectPtr<class USceneCaptureComponent2D> Lens;
     UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> Matte;

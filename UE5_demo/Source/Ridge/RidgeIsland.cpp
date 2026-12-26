@@ -702,7 +702,7 @@ void ARidgeIsland::Surroundings()
 }
 void ARidgeIsland::Climate(float Delta)
 {
-    Hour=FMath::Fmod(Hour+Delta/100.f,24.f);
+    Hour=Walker->Lan.Playing?float(FMath::Fmod(Walker->Lan.World.Time,86400.)/3600.):FMath::Fmod(Hour+Delta/100.f,24.f);
     if(!Tour)
     {
         Rain=Walker->Atmosphere.Rain;
@@ -784,10 +784,13 @@ void ARidgeIsland::Tick(float Delta)
     Age+=Delta;
     PineLife(PC);
     auto* Move=Walker->GetCharacterMovement();
+    if(!Walker->Lan.Playing)
+    {
     if(PC->WasInputKeyJustPressed(EKeys::F7))Warp(Location-1);
     if(PC->WasInputKeyJustPressed(EKeys::F8))Warp(Location+1);
     if(PC->WasInputKeyJustPressed(EKeys::F9))Move->SetMovementMode(Move->IsFlying()?MOVE_Falling:MOVE_Flying);
     if(PC->WasInputKeyJustPressed(EKeys::T))Hour=FMath::Fmod(Hour+3,24.f);
+    }
     if(!Tour)Walker->Atmosphere.Advance(*Walker.Get(),*PC,Delta,true,Hour);
     Stream(false);
     const FVector Here=Walker->GetActorLocation();

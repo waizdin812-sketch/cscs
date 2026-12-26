@@ -12,6 +12,7 @@ class ARidgeIsland : public AActor
 {
     GENERATED_BODY()
 public:
+    friend struct FLanwan;
     ARidgeIsland();
     bool Enter(ARidgePawn* Player,bool UseTide);
     virtual void Tick(float Delta) override;

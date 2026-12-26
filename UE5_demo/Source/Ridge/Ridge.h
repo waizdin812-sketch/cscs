@@ -4,6 +4,7 @@
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/HUD.h"
 #include "RidgeWeather.h"
+#include "Lanwan.h"
 #include "Ridge.generated.h"
 
 UCLASS()
@@ -37,17 +38,21 @@ class ARidgePawn : public ACharacter
 public:
     ARidgePawn();
     FRidgeWeather Atmosphere;
+    friend struct FLanwan;
+    FLanwan Lan;
+    UPROPERTY() TObjectPtr<class UTexture2D> LanAtlas;
+    bool SurvivalLaunch=false;
     UPROPERTY() TObjectPtr<class ARidgeLobby> Lobby;
     void Deploy();
     FString OperatorId;
     UPROPERTY() TObjectPtr<class UTexture2D> Portrait;
     int Gear=0;
     bool Night=false;
-    FName Names[6]={TEXT("m4a1"),TEXT("usp"),TEXT("knife"),TEXT("awp"),TEXT("hegrenade"),TEXT("m1911")};
+    FName Names[6]={TEXT("m4a1"),TEXT("usp"),TEXT("knife"),TEXT("awp"),TEXT("hegrenade"),NAME_None};
     int Capacity[6]={30,15,0,5,3,7};
     float Interval[6]={.098f,.22f,0,1.13f,0,.24f};
     FString Title() const;
-    void FieldJump(){if(!Lobby)Jump();}
+    void FieldJump(){if(!Lobby && (!Lan.Playing || (Lan.World.Driver!=Lan.Id && !Lan.Panel && Health>0 && Lan.World.People.FindChecked(Lan.Id).Energy>12)))Jump();}
     int TourEnd=0;
     void LobbyFrame();
     TWeakObjectPtr<class ARidgeIsland> Island;
@@ -59,6 +64,8 @@ public:
     int RecordingFrame() const { return Frame; }
     bool IsScopeVisible() const { return Slot == 3 && Aim >= .8f; }
     void ReceiveRound(int Damage);
+    bool IsMosin() const { return Names[Slot]==TEXT("uni_mosin"); }
+    UPROPERTY() TObjectPtr<class UTexture2D> MosinScope;
     int Health=100;
     float Wound=0;
     int Slot=0, Pending=0;
@@ -69,6 +76,11 @@ private:
     UPROPERTY() TObjectPtr<class UCameraComponent> Eye;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Gun;
     UPROPERTY() TObjectPtr<class USkeletalMeshComponent> Patrol;
+    UPROPERTY() TObjectPtr<class UProceduralMeshComponent> UniMesh;
+    TSharedPtr<struct FUniView> Uni;
+    float DrawAge=0;
+    int32 InsertCount=0,Inserted=0;
+    float ReloadDuration=0;
     UPROPERTY() TObjectPtr<USkeletalMeshComponent> ViewArms;
     UPROPERTY() TMap<FName,TObjectPtr<class UAnimSequence>> ViewClips;
     bool PlayView(FName Key, float Duration=0.f);
@@ -78,7 +90,7 @@ private:
     EHandStyle HandStyle=Male;
     void EquipView();
     void UpdateView(float Stride);
-    bool HasView() const { return !ViewClips.IsEmpty(); }
+    bool HasView() const { return Uni.IsValid() || !ViewClips.IsEmpty(); }
     bool RigReady=false, Drill=false;
     float ShotAge=1.f, AimBlend=0.f;
     void AnimatePatrol(float Dt);
@@ -105,7 +117,6 @@ private:
     void Three(){Select(2);}
     void Four(){Select(3);}
     void Five(){Select(4);}
-    void Six(){Select(5);}
     UPROPERTY() TMap<FName,TObjectPtr<USoundBase>> PistolAudio;
     UPROPERTY() TMap<FName,TObjectPtr<USoundBase>> HeritageAudio;
     void HeritageCue(FName Id);

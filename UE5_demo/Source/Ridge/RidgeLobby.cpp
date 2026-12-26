@@ -1,5 +1,6 @@
 #include "RidgeLobby.h"
 #include "RidgeHeritage.h"
+#include "UniView.h"
 #include "Ridge.h"
 #include "RidgeActions.h"
 #include "Camera/CameraComponent.h"
@@ -30,7 +31,6 @@ const TArray<FRidgeWeapon>& RidgeArmory()
         {TEXT("knife"),7,2,0,0,{0,0,0},TEXT("KNIFE")},
         {TEXT("awp"),4,3,10,1.45f,{19,15.4,-12},TEXT("AWP")},
         {TEXT("hegrenade"),6,4,3,0,{0,0,0},TEXT("HE GRENADE")},
-        {TEXT("m1911"),0,5,7,.24f,{27,12,-14},TEXT("M1911")},
         {TEXT("deagle"),0,1,7,.225f,{21,12,-12},TEXT("DESERT EAGLE")},
         {TEXT("glock18"),0,1,20,.15f,{26,12,-14},TEXT("GLOCK 18")},
         {TEXT("m3"),1,0,8,.875f,{10,12.7,-12},TEXT("M3")},
@@ -43,7 +43,7 @@ const TArray<FRidgeWeapon>& RidgeArmory()
         {TEXT("m249"),5,0,100,.08f,{12,13.86,-14},TEXT("M249")},
         {TEXT("mg3"),5,0,200,.07f,{7,12,-17},TEXT("MG3")}
     };
-    for(const auto& Spec:FRidgeHeritage::All())Items.Add(Spec.Weapon);
+    for(const auto& Entry:FRidgeHeritage::All())Items.Add(Entry.Weapon);
     return Items;
     }();
     return Arms;
@@ -172,9 +172,10 @@ ARidgeLobby::ARidgeLobby()
 {
     RootComponent=CreateDefaultSubobject<USceneComponent>(TEXT("Stage"));
     Body=CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Operator"));
+    UniMesh=CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("UniEquipment"));
     Item=CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("Equipment"));
     Lens=CreateDefaultSubobject<USceneCaptureComponent2D>(TEXT("Portrait"));
-    for(UPrimitiveComponent* Part:{static_cast<UPrimitiveComponent*>(Body.Get()),static_cast<UPrimitiveComponent*>(Item.Get())})
+    for(UPrimitiveComponent* Part:{static_cast<UPrimitiveComponent*>(Body.Get()),static_cast<UPrimitiveComponent*>(UniMesh.Get()),static_cast<UPrimitiveComponent*>(Item.Get())})
     {
         Part->SetupAttachment(RootComponent);
         Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -252,6 +253,7 @@ bool ARidgeLobby::Open(ARidgePawn* OwnerPawn)
     Lens->TextureTarget=Screen;
     Lens->ShowOnlyComponent(Body);
     Lens->ShowOnlyComponent(Item);
+    Lens->ShowOnlyComponent(UniMesh);
     auto* Base=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/CSCS/Lobby/M_Live"));
     if(!Base)return false;
     Matte=UMaterialInstanceDynamic::Create(Base,this);
@@ -330,16 +332,20 @@ void ARidgeLobby::Arm(int Id)
     const auto& Gun=RidgeArmory()[Id];
     USkeletalMesh* Mesh=nullptr;
     UAnimSequence* Anim=nullptr;
-    if(const auto* Spec=FRidgeHeritage::Find(Gun.Key))
+    Uni.Reset();
+    UniMesh->ClearAllMeshSections();
+    UniMesh->EmptyOverrideMaterials();
+    const auto* Old=FRidgeHeritage::Find(Gun.Key);
+    if(Old && Old->IsRevival())
     {
-        const FString Asset=Spec->Asset(true);
-        Mesh=LoadObject<USkeletalMesh>(nullptr,*Asset);
-        Anim=LoadObject<UAnimSequence>(nullptr,*(Asset+TEXT("_Anim_RootRig_Hold")));
+        const FString Path=Old->Asset(true);
+        Mesh=LoadObject<USkeletalMesh>(nullptr,*Path);
+        Anim=LoadObject<UAnimSequence>(nullptr,*(Path+TEXT("_Anim_RootRig_Hold")));
     }
-    else if(Gun.Slot==5)
+    else if(Old)
     {
-        Mesh=LoadObject<USkeletalMesh>(nullptr,TEXT("/Game/CSCS/M1911/SK_M1911_1"));
-        Anim=LoadObject<UAnimSequence>(nullptr,TEXT("/Game/CSCS/M1911/SK_M1911_1_Anim_RootRig_Hold"));
+        Uni=MakeShared<FUniView>();
+        if(!Uni->Load(UniMesh,Gun.Key,0)){Uni.Reset();return;}
     }
     else if(Gun.Group>=6)
         Mesh=LoadObject<USkeletalMesh>(nullptr,*FString::Printf(TEXT("/Game/CSCS/Held/%s/SK_%s"),*Gun.Key.ToString(),*Gun.Key.ToString()));
@@ -348,9 +354,10 @@ void ARidgeLobby::Arm(int Id)
         Mesh=URidgeActions::WeaponMesh(Gun.Key,true,true);
         Anim=URidgeActions::WeaponAction(Gun.Key,true,true,TEXT("idle"));
     }
-    if(!Mesh || (!Anim && Gun.Group<6)){UE_LOG(LogTemp,Error,TEXT("Missing lobby weapon %s"),*Gun.Key.ToString());return;}
+    if(!Uni && (!Mesh || (!Anim && Gun.Group<6))){UE_LOG(LogTemp,Error,TEXT("Missing lobby weapon %s"),*Gun.Key.ToString());return;}
     Kit->Slots[Gun.Slot]=Id;Kit->Active=Gun.Slot;Group=Gun.Group;
     WeaponPage=InGroup(Group).Find(Id)/4;
+    Item->SetVisibility(!Uni);UniMesh->SetVisibility(Uni.IsValid());
     if(Item->GetSkeletalMeshAsset())
         for(FName Bone:{FName(TEXT("Bone56")),FName(TEXT("Bone54"))})
             if(Item->GetBoneIndex(Bone)>=0 && Item->IsBoneHiddenByName(Bone))Item->UnHideBoneByName(Bone);
@@ -377,7 +384,7 @@ void ARidgeLobby::Arm(int Id)
     Item->SetRelativeScale3D(Anim?FVector(-1,1,1):FVector::OneVector);
     const auto* View=Axes(Gun.Key);
     Basis=View?View->Align:FQuat::Identity;
-    UE_LOG(LogTemp,Display,TEXT("PREVIEW %s %s"),*Gun.Label,*Mesh->GetName());
+    UE_LOG(LogTemp,Display,TEXT("PREVIEW %s %s"),*Gun.Label,*GetNameSafe(Mesh));
     Pose(false);
 }
 
@@ -434,13 +441,15 @@ void ARidgeLobby::Pose(bool Init)
     Body->SetRelativeRotation(Spin);
     FQuat R=Spin*FRotationMatrix::MakeFromXY(Col(0),Col(1)).ToQuat();
     FVector Pivot=Gun.Grip;
-    if(Gun.Group>=6)
+    if(Uni && Gun.Group>=6)Pivot=UniMesh->CalcBounds(FTransform::Identity).Origin;
+    else if(Gun.Group>=6)
     {
         FBoxSphereBounds Box=Item->GetSkeletalMeshAsset()->GetBounds();
         Pivot=Box.Origin;
         if(Gun.Group==7)Pivot+=FVector(0,11,0);
     }
-    Item->SetRelativeLocationAndRotation(Spin.RotateVector(Col(3))-R.RotateVector(Pivot),R*Basis);
+    if(Uni)UniMesh->SetRelativeLocationAndRotation(Spin.RotateVector(Col(3))-R.RotateVector(Pivot),R);
+    else Item->SetRelativeLocationAndRotation(Spin.RotateVector(Col(3))-R.RotateVector(Pivot),R*Basis);
     Lens->CaptureSceneDeferred();
 }
 
@@ -478,7 +487,7 @@ FVector2D ARidgeLobby::Pointer() const
 void ARidgeLobby::Press(){Click(Pointer());}
 void ARidgeLobby::Click(FVector2D P)
 {
-    if(!Started)return;
+    if(!Started||Player->Lan.Panel)return;
     auto In=[&](int X,int Y,int W,int H){return P.X>=X && P.X<X+W && P.Y>=Y && P.Y<Y+H;};
     if(In(1490,959,350,83)){Enter();return;}
     if(In(80,959,520,83)){Kit->Map=(Kit->Map+1)%3;return;}
@@ -527,6 +536,9 @@ void ARidgeLobby::Advance(APlayerController* PC,float Delta)
     Age+=Delta;
     if(Tour>=0){TourFrame();if(!Player->Lobby)return;}
     auto Key=[&](const FKey& K){return PC->WasInputKeyJustPressed(K);};
+    Player->Lan.Update(*Player,*PC,Delta);
+    if(Player->Lan.Panel)return;
+    if(Key(EKeys::F5)&&Ready&&!Player->Lan.Blocked){Player->SurvivalLaunch=true;Enter();return;}
     if(Key(EKeys::Enter)){Enter();return;}
     if(Key(EKeys::Tab))Panel=(Panel+1)%3;
     if(Key(EKeys::MouseScrollDown)||Key(EKeys::PageDown)||Key(EKeys::Right))Page(1);
@@ -601,7 +613,7 @@ void ARidgeLobby::TourFrame()
     if(F==210){Page(-15);Click({291,257});}
     if(F==229)Snap(TEXT("Last"));
     if(F==232){Page(1);Click({200,721});Click({810,57});}
-    if(F>=237 && F<237+17*15)
+    if(F>=237 && F<237+RidgeArmory().Num()*15)
     {
         int I=(F-237)/15;
         if((F-237)%15==0)Arm(I);

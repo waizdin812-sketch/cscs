@@ -20,9 +20,13 @@ struct FRidgeHeritage
     TArray<FRidgeCuePoint> Magazine, Cycle;
 
     bool Expansion=false;
+    TArray<FRidgeCuePoint> Draw;
+
+    bool IsRevival() const { return Weapon.Key==TEXT("type38") || Weapon.Key==TEXT("zb26"); }
 
     FString Directory() const
     {
+        if(IsRevival())return TEXT("/Game/CSCS/Revival/");
         return Expansion ? TEXT("/Game/CSCS/Expansion/") : TEXT("/Game/CSCS/Heritage/");
     }
 
