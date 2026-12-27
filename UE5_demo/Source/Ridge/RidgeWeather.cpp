@@ -161,15 +161,24 @@ void FRidgeWeather::DrawPrecipitation(ARidgePawn& Pawn,const FVector& Eye,const 
     for(int32 Type=0;Type<2;++Type)
     {
         const bool Flake=Type==1;
-        const int32 CountHere=FMath::RoundToInt((Flake?Snow:Rain)*(Flake?6100:5700));
+        const int32 CountHere=FMath::RoundToInt(FMath::Clamp(Flake?Snow:Rain,0.f,1.f)*(Flake?6100:5700));
         if(!CountHere){Mesh->ClearMeshSection(Type);continue;}
-        TArray<FVector> V,N;TArray<int32> Tri;TArray<FLinearColor> Colors;
+        auto& V=Vertices;auto& N=Normals;auto& Tri=Indices;auto& Colors=Shades;
+        V.Reset();N.Reset();Tri.Reset();Colors.Reset();
         V.Reserve(CountHere*2);N.Reserve(CountHere*2);Colors.Reserve(CountHere*2);Tri.Reserve(CountHere*6);
-        FRandomStream R(Flake?152:821);
+        auto& Pool=Samples[Type];
+        if(Pool.IsEmpty())
+        {
+            FRandomStream R(Flake?152:821);
+            Pool.SetNumUninitialized(Flake?6100:5700);
+            for(auto& Sample:Pool)
+                Sample={R.FRand()*6.28,R.FRand(),R.FRand()*1800,R.FRand()*1800,R.FRand()*1200};
+        }
         for(int32 J=0;J<CountHere;++J)
         {
-            const double Seed=R.FRand()*6.28,Size=R.FRand();
-            const double X=R.FRand()*1800,Y=R.FRand()*1800,Z=R.FRand()*1200;
+            const auto& Sample=Pool[J];
+            const double Seed=Sample.Phase,Size=Sample.Scale;
+            const double X=Sample.X,Y=Sample.Y,Z=Sample.Z;
             const double Fall=Flake?87+Size*117:1070+Size*370;
             const double Motion=Flake?FMath::Sin(Clock*2.7+Seed)*19:0;
             const FVector P(Wrap(X+Travel.X+Motion-Eye.X,1800),Wrap(Y+Travel.Y+Motion*.57-Eye.Y,1800),Wrap(Z-Clock*Fall-Eye.Z,1200));

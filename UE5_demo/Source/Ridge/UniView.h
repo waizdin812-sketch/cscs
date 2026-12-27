@@ -46,10 +46,11 @@ struct FUniView
         T.Samples=MoveTemp(Sequence);
         T.Frames=77+16*Count;
     }
-    void Advance(float Dt,bool Init=false)
+    void Advance(float Dt,bool Init=false,bool Hidden=false)
     {
         Time+=Dt*Rate;
         if(Time>=Tracks[Active].Frames)Play(TEXT("idle"));
+        if(Hidden&&!Init)return;
         auto& T=Tracks[Active];
         const int A=int(Time),B=FMath::Min(A+1,T.Frames-1);
         for(int i=0;i<Pose.Num();++i)

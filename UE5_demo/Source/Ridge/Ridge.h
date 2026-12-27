@@ -5,6 +5,7 @@
 #include "GameFramework/HUD.h"
 #include "RidgeWeather.h"
 #include "Lanwan.h"
+#include "RidgeBallistics.h"
 #include "Ridge.generated.h"
 
 UCLASS()
@@ -40,6 +41,11 @@ public:
     FRidgeWeather Atmosphere;
     friend struct FLanwan;
     FLanwan Lan;
+    UPROPERTY() TArray<TObjectPtr<class UTexture2D>> LanArms;
+    UPROPERTY() TObjectPtr<class UTexture2D> LanIcons;
+    UPROPERTY() TObjectPtr<class UTexture2D> LanStudio;
+    UPROPERTY() TObjectPtr<class UTexture2D> LanChart;
+    UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> LanFigure;
     UPROPERTY() TObjectPtr<class UTexture2D> LanAtlas;
     bool SurvivalLaunch=false;
     UPROPERTY() TObjectPtr<class ARidgeLobby> Lobby;
@@ -52,7 +58,13 @@ public:
     int Capacity[6]={30,15,0,5,3,7};
     float Interval[6]={.098f,.22f,0,1.13f,0,.24f};
     FString Title() const;
-    void FieldJump(){if(!Lobby && (!Lan.Playing || (Lan.World.Driver!=Lan.Id && !Lan.Panel && Health>0 && Lan.World.People.FindChecked(Lan.Id).Energy>12)))Jump();}
+    virtual void CalcCamera(float Dt,FMinimalViewInfo& Out) override;
+    void InspectView(bool Enable);
+    void EmptyView(float Dt);
+    float OrbitYaw=0,OrbitPitch=0,OrbitDistance=372,PalmTime=0,PalmWeight=0;
+    UPROPERTY() TObjectPtr<class USkeletalMeshComponent> EmptyRig;
+    UPROPERTY() TObjectPtr<class USkeletalMeshComponent> Palms;
+    void FieldJump(){if(!Lan.Inspect&&!Lobby && (!Lan.Playing || (Lan.World.Driver!=Lan.Id && !Lan.Panel && Health>0 && Lan.World.People.FindChecked(Lan.Id).Energy>12)))Jump();}
     int TourEnd=0;
     void LobbyFrame();
     TWeakObjectPtr<class ARidgeIsland> Island;
@@ -72,7 +84,23 @@ public:
     int Ammo[6]={30,15,0,5,3,7}, Reserve[6]={120,60,0,20,0,35};
     float SwitchTime=0, Action=0;
     float Aim=0, Kick=0, Reload=0, HitTime=0;
+    float CrossGap() const;
+    bool HeadHit=false,KillHit=false;
 private:
+    bool ConfirmedThisShot=false;
+    FRidgeBallistics Ballistics;
+    float Pressure=0,Recoil=0,PendingKick=0;
+    float TurnLag=0,PitchLag=0;
+    float Cone() const;
+    float WeaponSpeed() const {return Ballistics.Speed*2.54f;}
+    void Confirm(FVector Point,FVector Direction,bool Head,bool Fatal,bool Spray);
+    void Flinch(int Damage);
+    void CycleFire(float Dt);
+    void Eject();
+    void Strike(const FHitResult& Hit,bool Melee,bool Shotgun,int Pellet);
+    static constexpr float HipFov=90.f;
+    static constexpr float RunSpeed=230.f*2.54f; // CSCS units/s to cm/s
+    float LookScale() const;
     UPROPERTY() TObjectPtr<class UCameraComponent> Eye;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Gun;
     UPROPERTY() TObjectPtr<class USkeletalMeshComponent> Patrol;
@@ -89,6 +117,11 @@ private:
     enum EHandStyle : uint8 { Male, Grey, Ember, Bare };
     EHandStyle HandStyle=Male;
     void EquipView();
+    bool UsesManualFeed() const
+    {
+        static const TSet<FName> Rifles={TEXT("type38"),TEXT("kar98k"),TEXT("m1903"),TEXT("enfield4"),TEXT("cn53"),TEXT("m700"),TEXT("zhongzheng"),TEXT("type97"),TEXT("mosiniron")};
+        return Rifles.Contains(Names[Slot]);
+    }
     void UpdateView(float Stride);
     bool HasView() const { return Uni.IsValid() || !ViewClips.IsEmpty(); }
     bool RigReady=false, Drill=false;
@@ -137,6 +170,7 @@ private:
     UPROPERTY() TObjectPtr<UStaticMesh> Dust;
     TArray<TWeakObjectPtr<class AStaticMeshActor>> Clouds;
     float Clock=0, Step=0, Cooldown=0, FlashTime=0;
+    uint8 ScopeStep=0;
     bool Firing=false, Zoom=false;
     void Fire();
     void StartFire();

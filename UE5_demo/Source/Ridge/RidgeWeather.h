@@ -24,6 +24,11 @@ struct FRidgeWeather
     void Select(int32 Index);
     void Simulate(float Dt,float Altitude,bool Snap=false);
 private:
+    struct FParticleSeed { double Phase,Scale,X,Y,Z; };
+    TArray<FParticleSeed> Samples[2];
+    TArray<FVector> Vertices,Normals;
+    TArray<int32> Indices;
+    TArray<FLinearColor> Shades;
     TWeakObjectPtr<UProceduralMeshComponent> Particles;
     TWeakObjectPtr<UDirectionalLightComponent> Sun;
     TWeakObjectPtr<USkyLightComponent> Sky;

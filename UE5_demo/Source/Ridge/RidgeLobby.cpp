@@ -44,6 +44,7 @@ const TArray<FRidgeWeapon>& RidgeArmory()
         {TEXT("mg3"),5,0,200,.07f,{7,12,-17},TEXT("MG3")}
     };
     for(const auto& Entry:FRidgeHeritage::All())Items.Add(Entry.Weapon);
+#include "Classic.inl"
     return Items;
     }();
     return Arms;
@@ -262,9 +263,13 @@ bool ARidgeLobby::Open(ARidgePawn* OwnerPawn)
     for(const auto& Gun:RidgeArmory())
         if(Gun.Group>0 && Gun.Group<6 && !SupportTemplate.Contains(FRidgeHeritage::GripKey(Gun.Key)))
             UE_LOG(LogTemp,Warning,TEXT("Missing AnRen support pose for %s; using local grip"),*Gun.Key.ToString());
+    Player->Lan.Open(*Player);
+    Player->Lan.Stand=this;
+    if(Player->Lan.World.InRaid())Kit->Id=Player->Lan.World.Owner;
+    Selected=FMath::Max(0,Roster.IndexOfByPredicate([&](auto& R){return R.Id==Kit->Id&&Player->Lan.IsOpen(R.Id);}));
     FilterBy(0);
     Choose(Selected);
-    Arm(Kit->Slots[Kit->Active]);
+    ShowLoadout(-1);
     if(FParse::Param(FCommandLine::Get(),TEXT("LobbyTour")))Tour=0;
     UE_LOG(LogTemp,Display,TEXT("ROSTER %d operators"),Roster.Num());
     return true;
@@ -272,7 +277,7 @@ bool ARidgeLobby::Open(ARidgePawn* OwnerPawn)
 
 void ARidgeLobby::Choose(int Id)
 {
-    if(!Roster.IsValidIndex(Id))return;
+    if(!Roster.IsValidIndex(Id)||(!Player->Lan.IsOpen(Roster[Id].Id)&&Tour<0))return;
     Ready=false;
     Selected=Id;
     const auto& Profile=Roster[Id];
@@ -336,10 +341,11 @@ void ARidgeLobby::Arm(int Id)
     UniMesh->ClearAllMeshSections();
     UniMesh->EmptyOverrideMaterials();
     const auto* Old=FRidgeHeritage::Find(Gun.Key);
-    if(Old && Old->IsRevival())
+    if(Old && (Old->IsRevival() || Old->IsFrontier()))
     {
-        const FString Path=Old->Asset(true);
-        Mesh=LoadObject<USkeletalMesh>(nullptr,*Path);
+        const FString Path=Old->Asset(!Old->IsFrontier());
+        const FString Preview=Old->IsFrontier()?Old->Directory()+TEXT("TP_")+Gun.Key.ToString().ToLower():Path;
+        Mesh=LoadObject<USkeletalMesh>(nullptr,*Preview);
         Anim=LoadObject<UAnimSequence>(nullptr,*(Path+TEXT("_Anim_RootRig_Hold")));
     }
     else if(Old)
@@ -391,13 +397,27 @@ void ARidgeLobby::Arm(int Id)
 void ARidgeLobby::Pose(bool Init)
 {
     if(!Ready)return;
-    const FRidgeWeapon& Gun=RidgeArmory()[Kit->Slots[Kit->Active]];
-    const int Stance=Gun.Group>=6?1:Gun.Group==0?0:2+Contacts.IndexOfByKey(FRidgeHeritage::GripKey(Gun.Key).ToString().ToLower());
+    const FRidgeWeapon& Gun=RidgeArmory()[Observing&&ObserveGun>=0?ObserveGun:Kit->Slots[Kit->Active]];
+    const int Stance=EmptyPose?0:Gun.Group>=6?1:Gun.Group==0?0:2+Contacts.IndexOfByKey(FRidgeHeritage::GripKey(Gun.Key).ToString().ToLower());
     const float* Bones=Loop.GetData()+(Stance*180+int(Age*30)%180)*64*12;
     // The hand-weapon contacts are rigid in chest space. Compose with the
     // breathing loop once per joint, before skinning the original vertices.
     float Posed[64*12];
-    if(const auto* Fit=GripPoses.Find(FRidgeHeritage::GripKey(Gun.Key)))
+    float Rest[64*12];
+    if(EmptyPose)
+    {
+        // Reflect the free arm in the chest plane. Preserve each mesh's skin weights.
+        FMemory::Memcpy(Rest,Bones,sizeof(Rest));
+        auto Mirror=[&](int To,int From){
+            for(int R=0;R<3;++R)for(int C=0;C<4;++C)
+                Rest[To*12+R*4+C]=Bones[From*12+R*4+C]*((R==0)!=(C==0)?-1.f:1.f);
+        };
+        for(int I=5;I<=8;++I)Mirror(I+8,I);
+        Mirror(30,21);
+        for(int I=42;I<=51;++I)Mirror(I+11,I);
+        Bones=Rest;
+    }
+    else if(const auto* Fit=GripPoses.Find(FRidgeHeritage::GripKey(Gun.Key)))
     {
         const float* Chest=Bones+12;
         FMemory::Memcpy(Posed,Bones,sizeof(Posed));
@@ -450,7 +470,7 @@ void ARidgeLobby::Pose(bool Init)
     }
     if(Uni)UniMesh->SetRelativeLocationAndRotation(Spin.RotateVector(Col(3))-R.RotateVector(Pivot),R);
     else Item->SetRelativeLocationAndRotation(Spin.RotateVector(Col(3))-R.RotateVector(Pivot),R*Basis);
-    Lens->CaptureSceneDeferred();
+    if(!Observing)Lens->CaptureSceneDeferred();
 }
 
 
@@ -458,7 +478,7 @@ void ARidgeLobby::FilterBy(int Mode)
 {
     Filter=Mode;Choices.Reset();
     for(int I=0;I<Roster.Num();++I)
-        if(!Mode || (Roster[I].Hands==TEXT("male"))==(Mode==2))Choices.Add(I);
+        if(Player->Lan.IsOpen(Roster[I].Id)&&(!Mode || (Roster[I].Hands==TEXT("male"))==(Mode==2)))Choices.Add(I);
     First=FMath::Max(0,Choices.Find(Selected))/4*4;
 }
 void ARidgeLobby::Page(int Offset)
@@ -489,10 +509,29 @@ void ARidgeLobby::Click(FVector2D P)
 {
     if(!Started||Player->Lan.Panel)return;
     auto In=[&](int X,int Y,int W,int H){return P.X>=X && P.X<X+W && P.Y>=Y && P.Y<Y+H;};
-    if(In(1490,959,350,83)){Enter();return;}
-    if(In(80,959,520,83)){Kit->Map=(Kit->Map+1)%3;return;}
+    if(In(1490,959,350,83)){if(auto* PC=Cast<APlayerController>(Player->GetController()))PC->ConsoleCommand(TEXT("quit"));return;}
+    if(In(1260,959,206,84)||In(960,22,229,79)){Player->Lan.Panel=6;return;}
+    if(Player->Lan.World.InRaid())
+    {
+        if(In(890,959,342,84)&&Ready&&!Player->Lan.Blocked){Player->SurvivalLaunch=true;Enter();}
+        return;
+    }
+    if(In(1565,734,66,54)||In(1791,734,66,54))
+    {
+        auto& W=Player->Lan.World;
+        W.Agents=FMath::Clamp(W.Agents+(P.X<1700?-5:5),5,60);
+        W.Save();return;
+    }
+    if(In(635,959,228,84)){Player->Lan.Panel=4;Player->Lan.Cursor=0;return;}
+    if(In(890,959,342,84)&&Ready&&!Player->Lan.Blocked){Player->SurvivalLaunch=true;Enter();return;}
+
     for(int I=0;I<3;++I)if(In(500+I*230,22,229,79))
     {
+        if(I==1&&!Player->Lan.Blocked)
+        {
+            Player->Lan.Panel=7;Player->Lan.Locker=false;
+            Player->Lan.Offer=Player->Lan.FilterShop=Player->Lan.PageShop=0;return;
+        }
         Panel=I;
         if(Panel==1)
         {
@@ -536,11 +575,13 @@ void ARidgeLobby::Advance(APlayerController* PC,float Delta)
     Age+=Delta;
     if(Tour>=0){TourFrame();if(!Player->Lobby)return;}
     auto Key=[&](const FKey& K){return PC->WasInputKeyJustPressed(K);};
+    bool Overlay=Player->Lan.Panel!=0;
     Player->Lan.Update(*Player,*PC,Delta);
+    if(Overlay)return;
     if(Player->Lan.Panel)return;
-    if(Key(EKeys::F5)&&Ready&&!Player->Lan.Blocked){Player->SurvivalLaunch=true;Enter();return;}
     if(Key(EKeys::Enter)){Enter();return;}
-    if(Key(EKeys::Tab))Panel=(Panel+1)%3;
+    if(Key(EKeys::Tab)&&!Player->Lan.World.InRaid()&&!Player->Lan.Blocked)
+    {Player->Lan.Panel=7;Player->Lan.Locker=false;Player->Lan.Offer=Player->Lan.FilterShop=Player->Lan.PageShop=0;return;}
     if(Key(EKeys::MouseScrollDown)||Key(EKeys::PageDown)||Key(EKeys::Right))Page(1);
     if(Key(EKeys::MouseScrollUp)||Key(EKeys::PageUp)||Key(EKeys::Left))Page(-1);
     if(Key(EKeys::RightMouseButton))Turn=-10;
@@ -568,17 +609,43 @@ void ARidgeLobby::Advance(APlayerController* PC,float Delta)
     SincePose+=Delta;
     if(SincePose>=1.f/30 || Drag){Pose(false);SincePose=0;}
 }
+void ARidgeLobby::ShowLoadout(int Index)
+{
+    if(!Ready||!Kit||!Lens||!Lens->TextureTarget)return;
+    const int Previous=Kit->Active;
+    int Saved[5];
+    FMemory::Memcpy(Saved,Kit->Slots,sizeof(Saved));
+    EmptyPose=Index<0;
+    Arm(Index<0?1:Index);
+    if(Index<0){Item->SetVisibility(false);UniMesh->SetVisibility(false);}
+    Kit->Active=Previous;
+    FMemory::Memcpy(Kit->Slots,Saved,sizeof(Saved));
+    if(!Observing)Lens->CaptureSceneDeferred();
+}
+
 void ARidgeLobby::Enter()
 {
-    if(!Ready)return;
+    if(!Ready||!Player->Lan.IsOpen(Kit->Id))return;
+    if(Player->Lan.Blocked)return;
+    Player->SurvivalLaunch=true;
     auto* PC=Cast<APlayerController>(Player->GetController());
     if(!PC)return;
     PC->bShowMouseCursor=false;
     PC->SetInputMode(FInputModeGameOnly());
+    if(Player->SurvivalLaunch)
+    {
+        Player->LanFigure=Matte;
+        Player->LanStudio=Image(TEXT("Studio.jpg"));
+        Player->Lan.Stand=this;
+        Body->SetVisibleInSceneCaptureOnly(true);
+        Item->SetVisibleInSceneCaptureOnly(true);
+        UniMesh->SetVisibleInSceneCaptureOnly(true);
+        Turn=-10;
+    }
     Player->Lobby=nullptr;
     Player->TourEnd=Tour>=0?1:0;
     Player->Deploy();
-    Destroy();
+    if(!Player->Lan.Playing)Destroy();
 }
 void ARidgeLobby::TourFrame()
 {
@@ -698,7 +765,7 @@ void ARidgeLobby::Paint(UCanvas* C)
         bool On=Panel==I;
         if(On || Hot(X,22,229,79))Rect(X,0,229,106,FLinearColor(.92,.65,.20,On?.09f:.045f));
         Txt(Num(I+1),X+29,44,16,On?Gold:Ash,1,1);
-        Txt(Tabs[I],X+70,36,27,On?Gold:White,On,4);
+        if(I==0)Txt(Tabs[I],X+70,36,27,On?Gold:White,On,4);
         if(On)Rect(X,103,229,4,Gold);
     }
     Rect(1598,49,8,8,Blue);
@@ -739,7 +806,7 @@ void ARidgeLobby::Paint(UCanvas* C)
             Arrow(X+(I?60:52),870,I?1:-1,White);
         }
         Txt(Num(First/4+1)+TEXT("   /   ")+Num(FMath::DivideAndRoundUp(Choices.Num(),4)),357,856,22,White,1,2,245,.5);
-        Txt(TEXT("滚轮翻页    /    A-Z 首字母跳转"),357,909,15,Ash,0,1,544,.5);
+
     }
     if(Panel==1)
     {
@@ -803,28 +870,12 @@ void ARidgeLobby::Paint(UCanvas* C)
     Txt(Who.Team,1576,410,18,Ash,0,1,260);
     Rect(1576,466,264,1,Line);
     Txt(TEXT("LOADOUT"),1576,500,16,Gold,1,3);
-    Txt(Gun.Label,1576,539,28,White,1,1,268);
-    Pic(TEXT("Icon_")+Gun.Key.ToString().ToLower()+TEXT(".png"),1576,586,248,66,White);
+    if(Panel==1){Txt(Gun.Label,1576,539,28,White,1,1,268);
+    Pic(TEXT("Icon_")+Gun.Key.ToString().ToLower()+TEXT(".png"),1576,586,248,66,White);}
+    else Txt(TEXT("UNARMED"),1576,539,24,Ash,1,2,268);
     Txt(Who.Hands==TEXT("male")?TEXT("默认男式手套"):Who.Hands==TEXT("bare")?TEXT("专属裸手"):Who.Hands==TEXT("ember")?TEXT("专属红黑手套"):TEXT("默认女式手套"),1576,686,19,Ash,0,1);
-    const TCHAR* Gear[]={TEXT("防弹衣"),TEXT("头盔"),TEXT("夜视仪")};
-    for(int I=0;I<3;++I)
-    {
-        int X=1576+I*89;bool Has=Kit->Gear&(1<<I);
-        Rect(X,742,83,39,Has?Gold:Slate);
-        Txt(Gear[I],X+42,751,16,Has?Ink:Ash,1,0,80,.5);
-    }
-    Txt(TEXT("拖动旋转   /   右键重置"),1192,913,16,Ash,0,1,385,.5);
     Rect(0,944,1920,136,FLinearColor(.003,.008,.013,.88));Rect(0,944,1920,1,Line);
-    if(Hot(80,959,520,83))Rect(80,959,520,83,Slate);
-    Txt(TEXT("行动地点"),92,976,17,Gold,1,3);
-    const TCHAR* Maps[]={TEXT("松岭公路    /    PINE RIDGE"),TEXT("海岛城市    /    CAPE"),TEXT("群岛    /    ARCHIPELAGO")};
-    Txt(Maps[Kit->Map],91,1006,22,White,1,1);
-    Arrow(569,1006,1,Gold);
-    Txt(TEXT("TAB    /    切换"),1300,993,17,Ash,0,1);
-    Rect(1490,959,350,83,Hot(1490,959,350,83)?White:Gold);
-    Txt(TEXT("进入战场"),1523,982,29,Ink,1,4);
-    Txt(TEXT("ENTER"),1716,993,14,Ink,1,2);
-    Arrow(1810,1001,1,Ink);
+
 }
 
 
@@ -832,3 +883,42 @@ void ARidgeLobby::Paint(UCanvas* C)
 
 
 
+
+void ARidgeLobby::Observe(bool Active,float Dt,int WeaponIndex)
+{
+    if(!Active)
+    {
+        SetActorTransform(StudioTransform);
+        Turn=StudioTurn;
+        for(UPrimitiveComponent* Part:{static_cast<UPrimitiveComponent*>(Body.Get()),static_cast<UPrimitiveComponent*>(Item.Get()),static_cast<UPrimitiveComponent*>(UniMesh.Get())})
+        {
+            Part->SetVisibleInSceneCaptureOnly(true);
+            Part->SetLightingChannels(false,true,false);
+        }
+        Player->Lan.DisplaySlot=-2;
+        Observing=false;
+        return;
+    }
+    if(!Observing)
+    {
+        StudioTransform=GetActorTransform();StudioTurn=Turn;Turn=0;
+        Observing=true;ObserveGun=WeaponIndex;
+        ShowLoadout(WeaponIndex);
+        for(UPrimitiveComponent* Part:{static_cast<UPrimitiveComponent*>(Body.Get()),static_cast<UPrimitiveComponent*>(Item.Get()),static_cast<UPrimitiveComponent*>(UniMesh.Get())})
+        {
+            Part->SetVisibleInSceneCaptureOnly(false);
+            Part->SetLightingChannels(true,false,false);
+        }
+        SincePose=1;
+    }
+    Age+=Dt;SincePose+=Dt;
+    if(SincePose>=1.f/30)
+    {
+        Pose(false);SincePose=0;
+        float Bottom=1000;
+        for(const auto& V:Points)Bottom=FMath::Min(Bottom,float(V.Z));
+        FVector Feet=Player->GetActorLocation();
+        Feet.Z-=Player->GetSimpleCollisionHalfHeight()+Bottom+2.;
+        SetActorLocationAndRotation(Feet,FRotator(0,Player->GetActorRotation().Yaw-90,0));
+    }
+}

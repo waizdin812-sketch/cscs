@@ -129,10 +129,19 @@ void ARidgeSentry::Fire(ARidgePawn* Target)
     --Rounds;LastShot=0;LightTime=.07f;
     if(Report)UGameplayStatics::PlaySoundAtLocation(this,Report,GetActorLocation(),.48f);
     const FVector Start=Body->GetSocketLocation(TEXT("muzzle"));
-    const FVector End=Target->GetActorLocation()+FVector(0,0,35);
+    const bool Head=Target->Lan.Playing && Rounds==3;
+    const FVector End=Target->GetActorLocation()+FVector(0,0,Head?71:35);
     FHitResult Hit;
     const bool Clear=!GetWorld()->LineTraceSingleByChannel(Hit,Start,End,ECC_Visibility,FCollisionQueryParams(NAME_None,true,this)) || Hit.GetActor()==Target;
-    if(Clear && Rounds%3!=2)Target->ReceiveRound(8);
+    if(Clear && Rounds%3!=2)
+    {
+        if(Head)
+        {
+            FVector Source=(Start-Target->GetActorLocation()).GetSafeNormal2D();
+            Target->Lan.Hurt(*Target,18,true,FVector::DotProduct(Source,Target->GetActorForwardVector())>.57);
+        }
+        else Target->ReceiveRound(8);
+    }
     UE_LOG(LogTemp,Display,TEXT("SENTRY fire %d clear=%d muzzle=%s player=%d"),Rounds,int(Clear),*Start.ToString(),Target->Health);
 }
 

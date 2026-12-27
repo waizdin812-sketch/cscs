@@ -1,0 +1,108 @@
+bool FLanwan::AtHome(int J)const
+{
+    if(!Rooms.IsValidIndex(J)||Rooms[J].Role!=0||World.Injuries.FindRef(20000+J)>=100)return false;
+    int Day=int(World.Time/86400),Hour=int(World.Time/3600)%24;
+    if((J+Day*7)%13==0)return false;
+    if(Day%7>=5)return Hour<11||Hour>=15||J%3;
+    switch(J%5)
+    {
+        case 0:return Hour<7||Hour>=16;
+        case 1:return Hour>=7&&Hour<21;
+        case 2:return Hour<10||Hour>=19;
+        case 3:return Hour<8||Hour>=17;
+        default:return Hour<13||Hour>=15;
+    }
+}
+bool FLanwan::Invite(int J,int Who)
+{
+    if(!AtHome(J)||World.Hosted.FindRef(J)>World.Time||Fear.FindRef(20000+J)>World.Time)return false;
+    int Night=int((World.Time+21600)/86400);
+    FRandomStream Draw(HashCombineFast(World.Edition+Night*383+J,Who+7));
+    if(Draw.FRand()>.54f+.08f*FMath::Min(3,World.Memories.FindRef(20000+J)))return false;
+    World.Hosted.Add(J,Night*86400.+21600);
+    return true;
+}
+void FLanwan::FlatsTick(ARidgePawn& P)
+{
+    const FVector Here=P.GetActorLocation();
+    auto* Scene=P.GetWorld();
+    for(auto It=Flats.CreateIterator();It;++It)
+    {
+        if(!It.Value().IsValid()||FVector::Dist(Here,Rooms[It.Key()].A)>4850)
+        {
+            if(It.Value().IsValid())It.Value()->Destroy();
+            It.RemoveCurrent();
+        }
+    }
+    FCollisionQueryParams Query(NAME_None,false,&P);
+    for(int J:NearbyRooms)
+    {
+        auto& R=Rooms[J];
+        if(R.Role||Flats.Contains(J)||FMath::Abs(Here.Z-R.A.Z)>245||FVector::Dist2D(Here,R.A)>2900)continue;
+        const FVector Axis=(R.B-R.A).GetSafeNormal2D(),Right=Axis.RotateAngleAxis(90,FVector::UpVector);
+        if(Axis.IsZero())continue;
+        FVector Site=R.B+Axis*90;
+        FHitResult Hit;
+        if(!Scene->LineTraceSingleByChannel(Hit,Site+FVector(0,0,60),Site-FVector(0,0,40),ECC_Pawn,Query)||
+           FMath::Abs(Hit.ImpactPoint.Z-Site.Z)>17)continue;
+        Site.Z=Hit.ImpactPoint.Z;
+        if(Scene->OverlapBlockingTestByChannel(Site+FVector(0,0,110),Axis.Rotation().Quaternion(),ECC_Pawn,FCollisionShape::MakeBox(FVector(18,55,104)),Query))continue;
+        FTransform Pose(Axis.Rotation(),Site-Right*54);
+        auto* Door=Scene->SpawnActorDeferred<ARidgeDoor>(ARidgeDoor::StaticClass(),Pose,P.Island.Get(),nullptr,ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+        if(!Door)continue;
+        auto* Cube=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube"));
+        Door->Tags.Add(TEXT("Flat"));Door->Leaf->SetStaticMesh(Cube);
+        Door->Leaf->SetRelativeLocation(FVector(0,54,109));Door->Leaf->SetRelativeScale3D(FVector(.055,1.08,2.17));
+        Door->Leaf->SetMaterial(0,P.Island->Surfaces[6]);Door->OpenDegrees=98;
+        Door->FinishSpawning(Pose);
+        auto Detail=[&](FVector At,FVector Size,int Material,bool Fixed)
+        {
+            auto* Part=NewObject<UStaticMeshComponent>(Door);
+            Part->SetStaticMesh(Cube);Part->SetMaterial(0,P.Island->Surfaces[Material]);
+            if(!Fixed)Part->SetupAttachment(Door->GetRootComponent());
+            Part->SetCollisionEnabled(Fixed?ECollisionEnabled::QueryAndPhysics:ECollisionEnabled::NoCollision);
+            if(Fixed)Part->SetWorldLocationAndRotation(Pose.TransformPosition(At),Pose.GetRotation());
+            else Part->SetRelativeLocation(At);
+            Part->SetRelativeScale3D(Size*.01);Part->RegisterComponent();
+        };
+        for(int Sign:{-1,1})
+        {
+            Detail(FVector(0,54+Sign*59,113),FVector(13,9,226),4,true);
+            Detail(FVector(0,54+Sign*92,140),FVector(11,57,280),3,true);
+            Detail(FVector(Sign*5,92,104),FVector(6,18,4),9,false);
+            for(int Z:{57,160})Detail(FVector(Sign*3,54,Z),FVector(1,81,79),4,false);
+        }
+        Detail(FVector(0,54,222),FVector(14,112,9),4,true);
+        Detail(FVector(0,54,253),FVector(11,127,53),3,true);
+        Flats.Add(J,Door);break;
+    }
+}
+void FLanwan::Visit(ARidgePawn& P,bool Knock,bool Yes,bool No)
+{
+    if(!Knock&&!Yes&&!No)return;
+    auto* Door=ARidgeDoor::Focus(Cast<APlayerController>(P.GetController()));
+    if(Knock)
+    {
+        Guest=-1;
+        for(auto& Pair:Flats)if(Door&&Pair.Value.Get()==Door){Guest=Pair.Key;break;}
+        if(Guest<0){Say(TEXT("请走近住宅木门，对准门板按 U 敲门"));return;}
+        CueAt(P,FString::Printf(TEXT("Tap%d"),Guest%4),Door->Leaf->GetComponentLocation(),.62f);
+        auto& R=Rooms[Guest];
+        if(!AtHome(Guest)||!R.Figure){Say(TEXT("敲了几下，屋里无人应答。"));Guest=-1;return;}
+        if(!Door->Opening)Door->Toggle();
+        Hail.Add(20000+Guest,World.Time+360);AnswerBy=World.Time+360;
+        Say(TEXT("住户  你好，有事吗？   Y  能住一晚吗？    N  没事了"));MessageTime=14;return;
+    }
+    if(Guest<0||World.Time>AnswerBy)return;
+    int J=Guest;Guest=-1;
+    if(No){Say(TEXT("住户  路上小心。"));return;}
+    if(FVector::Dist(P.GetActorLocation(),Rooms[J].B)>475||!AtHome(J))return;
+    int Hour=int(World.Time/3600)%24;
+    if(Hour>=6&&Hour<18){Say(TEXT("住户  天还早，晚上再来问问吧。"));return;}
+    if(!Invite(J,-1)){Say(TEXT("住户  今晚不方便收留你，抱歉。"));return;}
+    Say(TEXT("住户  进来吧，明早六点再走。"));MessageTime=7;
+    auto& Runner=World.People[Id];double Seconds=World.Hosted[J]-World.Time;
+    World.Advance(Seconds);Runner.Rest=FMath::Min(100.f,Runner.Rest+float(Seconds/270));
+    Runner.Food=FMath::Max(0.f,Runner.Food-float(Seconds/1100));Store(P);
+}
+

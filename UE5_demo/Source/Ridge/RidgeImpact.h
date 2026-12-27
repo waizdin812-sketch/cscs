@@ -12,6 +12,7 @@ class ARidgeImpact : public AActor
 public:
     ARidgeImpact();
     void Start(UPoseableMeshComponent* Target,FName Joint,FVector Direction);
+    void Casing(FVector Launch,bool Shell);
     virtual void Tick(float Delta) override;
 private:
     struct FDrop { FVector P,V; float Radius; bool Stuck=false; };

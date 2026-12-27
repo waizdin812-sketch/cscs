@@ -1,0 +1,1571 @@
+// Use a short forward corridor, not just a radius. A pair side by side
+// is fine. Break a queue before the third person enters it.
+static int LanePressure(const FLanwan& L,FVector Feet,FVector Forward,int Self)
+{
+    int Count=0;
+    const FVector Side(-Forward.Y,Forward.X,0);
+    auto Other=[&](FVector Pos,float Heading)
+    {
+        const FVector Gap=Pos-Feet;
+        const double Along=Forward|Gap;
+        if(Along<0||Along>1050||FMath::Abs(Gap.Z)>145||FMath::Abs(Side|Gap)>114)return;
+        // A blind corner or entrance is occupied even while its users turn.
+        if(FMath::Abs(Side|Gap)>88&&(FRotator(0,Heading,0).Vector()|Forward)<.48)return;
+        Count+=Along<525?2:1;
+    };
+    for(int I=0;I<L.World.Town.Num();++I)
+        if(I!=Self&&L.Street.IsValidIndex(I)&&L.Street[I].Performer)
+            Other(L.World.Town[I].Feet,L.World.Town[I].Facing);
+    for(int I:L.CloseWalkers)
+    {
+        const auto& B=L.Travellers[I];
+        if(I+100!=Self&&B.Figure&&!B.Home)Other(B.Feet,B.Facing);
+    }
+    return Count;
+}
+
+// One identity per resident. Day and overnight shifts use island time.
+namespace Quay
+{
+enum class EJob { Local, Counter, Medic, Driver, Police, Thief, Courier };
+struct FPost
+{
+    const TCHAR *Name,*Title,*Greeting;
+    EJob Job;
+    int Home,Work,Errand,Start,Hours;
+};
+static const FPost Posts[]={
+    {TEXT("陈路"),TEXT("录音师"),TEXT("中庭的回声很漂亮，想去听听吗？"),EJob::Local,6,3,1,20,8},
+    {TEXT("芙蕾"),TEXT("美术教师"),TEXT("今天在艺术馆上写生课。"),EJob::Local,6,7,9,8,8},
+    {TEXT("迈尔"),TEXT("修车工"),TEXT("没油了就找穿反光工装的师傅。"),EJob::Local,5,2,3,22,9},
+    {TEXT("乔安"),TEXT("夜校学生"),TEXT("我在等末班车，别走到车道里。"),EJob::Local,4,1,68,19,7},
+    {TEXT("朱利安"),TEXT("档案员"),TEXT("我要把档案交到市民大厦。"),EJob::Local,6,9,4,9,8},
+    {TEXT("小艾"),TEXT("园艺师"),TEXT("明早商场门口有花市。"),EJob::Local,5,140,7,5,10},
+    {TEXT("罗恒"),TEXT("码头工"),TEXT("海港的早班船快到了。"),EJob::Local,4,8,2,3,9},
+    {TEXT("小寒"),TEXT("夜班旅客"),TEXT("医院的夜间入口在济安路。"),EJob::Local,6,39,68,21,9},
+    {TEXT("茉莉"),TEXT("面包师"),TEXT("凌晨出炉的面包最香。"),EJob::Counter,6,68,3,22,10},
+    {TEXT("可欣"),TEXT("咖啡师"),TEXT("今天值通宵，刚好还有热食。"),EJob::Counter,5,1,2,20,10},
+    {TEXT("莫兰"),TEXT("商场店长"),TEXT("下班前还得清点一遍。"),EJob::Counter,6,140,5,8,12},
+    {TEXT("安晴"),TEXT("站务员"),TEXT("请保管好随身行李。"),EJob::Counter,5,2,8,5,12},
+    {TEXT("诺拉"),TEXT("急诊医师"),TEXT("先止血，别急着跑。"),EJob::Medic,4,39,68,19,12},
+    {TEXT("白芷"),TEXT("巡诊医师"),TEXT("我这里有急救用品。"),EJob::Medic,6,1,3,21,10},
+    {TEXT("宁医生"),TEXT("门诊医师"),TEXT("注意保暖，别淋太久的雨。"),EJob::Medic,5,39,9,7,12},
+    {TEXT("蓝师傅"),TEXT("夜班司机"),TEXT("车停稳了我才好加油。"),EJob::Driver,6,1,2,18,12},
+    {TEXT("秦师傅"),TEXT("货车司机"),TEXT("货场在海港中心那头。"),EJob::Driver,5,8,140,6,12},
+    {TEXT("周巡"),TEXT("巡警"),TEXT("有情况请告诉我。"),EJob::Police,9,1,3,18,12},
+    {TEXT("林卫"),TEXT("驻岛军人"),TEXT("给救护车留出通道。"),EJob::Police,9,39,68,21,10},
+    {TEXT("顾队"),TEXT("警长"),TEXT("遇到危险先找掩护。"),EJob::Police,9,140,2,6,15},
+    {TEXT("阿凯"),TEXT("街头客"),TEXT("有人在跟着我吗？"),EJob::Thief,8,2,1,21,7},
+    {TEXT("老李"),TEXT("掮客"),TEXT("我只是在等人。"),EJob::Thief,4,68,8,15,10},
+    {TEXT("阿杰"),TEXT("游民"),TEXT("别盯着我的手。"),EJob::Thief,6,140,4,9,9},
+    {TEXT("戴维"),TEXT("陌生人"),TEXT("这条街晚上不太平。"),EJob::Thief,8,39,68,18,10}
+};
+static constexpr int Hubs[]={1,2,3,4,5,6,7,8,9,39,68,140};
+static constexpr int Count=UE_ARRAY_COUNT(Posts),Size=800*600;
+static int Hub(int Door){for(int I=0;I<12;++I)if(Hubs[I]==Door)return I;return -1;}
+static FVector2D Point(int K){return FVector2D(176050+(K%800)*100,45050+(K/800)*100);}
+static int Cell(FVector X){return FMath::FloorToInt(X.X/100)-1760+800*(FMath::FloorToInt(X.Y/100)-450);}
+// Depart early enough to walk from the home hub. One service trip per shift.
+struct FAgenda
+{
+    int Goal;
+    int Cycle;
+    bool Duty;
+    bool Away;
+};
+static FAgenda Agenda(int I,double Now,const TArray<FVector>& Doors)
+{
+    const auto& A=Posts[I];
+    const double Commute=FVector::Dist2D(Doors[A.Home],Doors[A.Work])*24./138.;
+    const double Lead=FMath::Clamp(Commute*1.45+300+I*31,450.,8000.);
+    int Day=FMath::FloorToInt((Now-A.Start*3600.+Lead)/86400.);
+    double Elapsed=Now-(Day*86400.+A.Start*3600.);
+    bool Weekend=(Day%7+7)%7>=5;
+    if(Weekend&&(I==1||I==4||I==11))
+    {
+        const double Hour=FMath::Fmod(Now,86400.)/3600.;
+        return {Hour>=11&&Hour<14?A.Errand:A.Home,Day,false,Hour>=11&&Hour<14};
+    }
+    if(Elapsed>=A.Hours*3600.)return {A.Home,Day,false,false};
+    const double Out=3600.*A.Hours*(.28+.055*(I%6));
+    const double Visit=FMath::Clamp(FVector::Dist2D(Doors[A.Work],Doors[A.Errand])*.25+720,1800.,A.Hours*1450.);
+    return {Elapsed>=Out&&Elapsed<Out+Visit?A.Errand:A.Work,Day,Elapsed>=0,true};
+}
+static const TCHAR* Assignment(int I)
+{
+    static const TCHAR* Tasks[]={
+        TEXT("采集中庭环境声"),TEXT("给学生上美术课"),TEXT("检修通勤车辆"),TEXT("赶夜校晚课"),
+        TEXT("核对市民档案"),TEXT("给花市补苗"),TEXT("清点进港货箱"),TEXT("送夜班换洗衣物"),
+        TEXT("准备早班面包"),TEXT("给夜班送热食"),TEXT("盘点货架"),TEXT("核对班车时刻"),
+        TEXT("夜间急诊值班"),TEXT("巡诊补充绷带"),TEXT("门诊换班"),TEXT("给车队补油"),
+        TEXT("运送商场补货"),TEXT("巡查黄莺大道"),TEXT("守卫医院通道"),TEXT("检查商场出入口"),
+        TEXT("寻访旧票卖家"),TEXT("在面包店等买家"),TEXT("去商场收旧票"),TEXT("寻找末班船票")};
+    static_assert(UE_ARRAY_COUNT(Tasks)==Count);
+    return Tasks[I];
+}
+
+static FString Label(const FLanwan& L,int I)
+{
+    if(I>=Count)return TEXT("同行   /   ")+L.Names.FindRef(L.World.Town[I].Skin);
+    return FString(Posts[I].Name)+TEXT("   /   ")+Posts[I].Title;
+}
+}
+
+void FLanwan::OpenStreet()
+{
+    using namespace Quay;
+    const FString Root=FPaths::ProjectContentDir()/TEXT("RidgeData/Lanwan");
+    if(!FFileHelper::LoadFileToArray(StreetGrid,*(Root/TEXT("Street.bin")))||StreetGrid.Num()!=12*(Size+8)||
+       !ResidentPose::Load(Moves,ClipStart,ClipCount)){Blocked=true;return;}
+    for(int I=0;I<12;++I)
+    {
+        int Door=0,SeedCell=0;
+        const uint8* Block=StreetGrid.GetData()+I*(Size+8);
+        FMemory::Memcpy(&Door,Block,4);
+        FMemory::Memcpy(&SeedCell,Block+4,4);
+        if(Door!=Hubs[I]||!Doors.IsValidIndex(Door)||SeedCell<0||SeedCell>=Size||Block[8+SeedCell]!=5)
+        {Blocked=true;return;}
+    }
+    if(World.Town.Num()<=Count)
+    {
+        auto Add=[&](const FString& Skin,int Door)
+        {
+            auto& C=World.Town.AddDefaulted_GetRef();
+            C.Skin=Skin;C.Stop=Door;C.Target=Door;C.Wallet=45;
+            C.Until=World.Time+25*(World.Town.Num()%7);
+        };
+        for(int I=World.Town.Num();I<Count;++I)
+        {
+            Add(FString::Printf(TEXT("Q%02d"),I<Count?I:24+(I-Count)%16),Agenda(I,World.Time,Doors).Goal);
+        }
+        TArray<FString> Pool;
+        for(const auto& Candidate:World.Peers)
+            if(Candidate.Id!=Id&&Names.Contains(Candidate.Id))Pool.AddUnique(Candidate.Id);
+        FRandomStream Select(World.Edition);
+        for(int J=0;J<World.Agents&&!Pool.IsEmpty();++J)
+        {
+            int Chosen=Select.RandRange(0,Pool.Num()-1);
+            Add(Pool[Chosen],Hubs[J%12]);
+            Pool.RemoveAtSwap(Chosen);
+        }
+    }
+    if(World.Town.Num()!=Count+World.Agents){Blocked=true;return;}
+    Street.Reset();FocusTown=-1;
+    Street.SetNum(World.Town.Num());
+    TSet<FString> Used;
+    for(int I=0;I<Street.Num();++I)
+    {
+        auto& C=World.Town[I];auto& S=Street[I];
+        if(I<Count)C.Skin=FString::Printf(TEXT("Q%02d"),I<Count?I:24+(I-Count)%16);
+        if(C.Feet.ContainsNaN()||Hub(C.Stop)<0||Hub(C.Target)<0||(I>=Count&&!Names.Contains(C.Skin))||Used.Contains(C.Skin)){Blocked=true;return;}
+        Used.Add(C.Skin);
+        if(I>=Count)
+        {
+            S.Peer=World.Peers.IndexOfByPredicate([&](const auto& Peer){return Peer.Id==C.Skin;});
+            if(S.Peer<0){Blocked=true;return;}
+            auto& Peer=World.Peers[S.Peer];Peer.From=C.Stop;Peer.To=C.Target==C.Stop?0:C.Target;
+        }
+        S.Phase=I*.371f;
+        if(!C.Feet.IsZero())continue;
+        const int Base=Hub(C.Stop)*(Size+8);
+        int K;FMemory::Memcpy(&K,StreetGrid.GetData()+Base+4,4);
+        for(int N=0;N<80;++N)
+        {
+            int Try=K+((N*3+I)%11-5)+800*((N/5+I*3)%11-5);
+            if(Try<0||Try>=Size||!StreetGrid[Base+8+Try])continue;
+            FVector At(Point(Try),Doors[C.Stop].Z);
+            if(World.Town.ContainsByPredicate([&](auto& Other){return FVector::Dist2D(At,Other.Feet)<145;}))continue;
+            C.Feet=At;break;
+        }
+        if(C.Feet.IsZero())C.Feet=FVector(Point(K),Doors[C.Stop].Z);
+    }
+    UE_LOG(LogTemp,Display,TEXT("CITY_READY residents=%d peers=%d"),Count,Street.Num()-Count);
+}
+void FLanwan::TownTick(ARidgePawn& P,float Dt)
+{
+    using namespace Quay;
+    auto* Island=P.Island.Get();if(!Island||Street.IsEmpty())return;
+    const FVector Here=P.GetActorLocation(),Look=P.GetControlRotation().Vector();
+    const double Now=World.Time;
+    const FVector Lift(0,0,90);
+    FCollisionQueryParams Query(NAME_None,false,&P);
+    for(auto& Space:PersonalSpace)if(Space.Value.IsValid())Query.AddIgnoredComponent(Space.Value.Get());
+    UWorld* Scene=P.GetWorld();
+    FocusTown=-1;
+    double Best=.92;
+    bool Loaded=false;
+    auto Floor=[&](FVector& At)
+    {
+        FHitResult H;
+        if(!Scene->LineTraceSingleByChannel(H,At+Lift,At-Lift,ECC_Pawn,Query)||H.ImpactNormal.Z<.72)return false;
+        At.Z=H.ImpactPoint.Z+1.5;return true;
+    };
+    for(int I=0;I<Street.Num();++I)
+    {
+        auto& C=World.Town[I];auto& S=Street[I];
+        const auto Job=I<Count?Posts[I].Job:EJob::Courier;
+        const auto Plan=I<Count?Agenda(I,Now,Doors):FAgenda{0,0,true,true};
+        const bool Duty=Plan.Duty;
+        const double D=FVector::Dist2D(Here,C.Feet);
+        if(World.Injuries.FindRef(I)>=100)
+        {
+            if(!World.Converted.Contains(I)&&D<4300&&Now-World.FatalAt.FindRef(I)<480)
+                Island->StreetPose(S.Performer,FString::Printf(TEXT("Q%02d"),I<Count?I:24+(I-Count)%16),C.Feet,C.Facing,Moves.GetData(),ClipStart[7],true);
+            else if(S.Performer)Island->StreetPose(S.Performer,FString(),C.Feet,0,nullptr,0,false);
+            continue;
+        }
+        const bool Talking=S.ChatUntil>Now;
+        auto* Peer=S.Peer>=0?&World.Peers[S.Peer]:nullptr;
+        if(C.Day!=int(Now/86400)){C.Day=int(Now/86400);C.Stock=Job==EJob::Medic?6:12;}
+        bool Danger=(World.Site&&FVector::Dist2D(World.Suspect,C.Feet)<1900)||(World.WantedUntil>Now&&FVector::Dist2D(World.LastCrime,C.Feet)<2600);
+        Danger|=Fear.FindRef(I)>Now;
+        if(Danger&&Job!=EJob::Police&&Job!=EJob::Thief)C.Alarm=Now+200;
+        S.Running=C.Alarm>Now;
+        if(!Talking)
+        {
+            if(Job==EJob::Police&&Duty&&World.Site&&Hub(World.Site)>=0)
+            {
+                C.Target=World.Site;S.Running=true;
+                if(FVector::Dist2D(C.Feet,World.Suspect)<450&&!Scene->LineTraceTestByChannel(C.Feet+Lift,World.Suspect+Lift,ECC_Visibility,Query))
+                    World.Dispatch=FMath::Min(World.Dispatch,Now+90);
+            }
+            else if(S.Running&&!Peer)C.Target=C.Stop==Posts[I].Home?Posts[I].Errand:Posts[I].Home;
+            else if(!Peer)
+            {
+                if(C.Target!=Plan.Goal)
+                {
+                    if(C.Target!=C.Stop&&C.Stop==Plan.Goal)C.Stop=C.Target;
+                    C.Target=Plan.Goal;S.PlanAt=0;
+                }
+                if(Duty&&C.Stop==Posts[I].Work&&C.Target==C.Stop&&C.Paid<Plan.Cycle)
+                {
+                    C.Wallet+=35;C.Paid=Plan.Cycle;C.Served=0;
+                    if(Job==EJob::Medic||Job==EJob::Counter)C.Stock=Job==EJob::Medic?6:12;
+                }
+            }
+            else if(Now>=C.Until&&C.Target==C.Stop)
+            {
+                if(Peer)
+                {
+                    AskResident(P,I);
+                }
+            }
+        }
+        const bool OnSite=!Peer&&Duty&&C.Stop==C.Target&&C.Stop==Posts[I].Errand&&!S.Running;
+        if(OnSite&&!Talking&&C.Finished<Plan.Cycle)
+        {
+            C.Served+=Dt*24.;
+            if(C.Served>=240+I*7)
+            {
+                C.Finished=Plan.Cycle;C.Wallet+=8;
+                if(Job==EJob::Counter||Job==EJob::Medic)C.Stock=FMath::Min(16,C.Stock+3);
+                if(Job==EJob::Driver)World.Orders=FMath::Min(8,World.Orders+1);
+                if(I==6||I==10)World.Stock=FMath::Min(16,World.Stock+2);
+            }
+        }
+        S.Walking=false;
+        if(Peer&&VisitUntil.FindRef(I)>Now&&!Danger)
+        {
+            if(S.Performer)Island->StreetPose(S.Performer,FString(),C.Feet,0,nullptr,0,false);
+            continue;
+        }
+        if(!Peer&&!Plan.Away&&!S.Running&&!Talking&&C.Stop==Posts[I].Home&&C.Stop==C.Target)
+        {
+            if(S.Performer)Island->StreetPose(S.Performer,FString(),C.Feet,0,nullptr,0,false);
+            continue;
+        }
+        const bool Near=D<5500;
+        if(!Near)C.Feet.Z=Island->Elevation(C.Feet.X*.01,C.Feet.Y*.01)*100+2;
+        if(Near&&!S.Performer&&!Floor(C.Feet)){C.Feet.Z=Island->Elevation(C.Feet.X*.01,C.Feet.Y*.01)*100+2;if(!Floor(C.Feet))continue;}
+        if(!Talking&&C.Target!=C.Stop&&Now>=S.PlanAt)
+        {
+            int K=Cell(C.Feet);
+            if(K<0||K>=Size)continue;
+            const int Dir=StreetGrid[Hub(C.Target)*(Size+8)+8+K];
+            if(Dir==5||FVector2D::Distance(Point(K),FVector2D(Doors[C.Target]))<250)
+            {
+                C.Stop=C.Target;C.Until=Now+(Peer?480:900+I*65);
+                if(Peer)
+                {
+                    Peer->From=C.Stop;Peer->To=0;Peer->Arrive=Now;
+                    C.Until=Now+48;
+                }
+
+            }
+            else if(Dir>0&&Dir<=9)
+            {
+                FVector2D Goal=Point(K+(Dir-1)%3-1+800*((Dir-1)/3-1));
+                // Each resident aims at an individual point inside the next open square.
+                const double Bias=(FMath::Frac(.61803398875*(I+1))-.5)*68.;
+                Goal+=FVector2D(Bias,(I%2?1.:-1.)*Bias*.72);
+                FVector Delta=FVector(Goal,C.Feet.Z)-C.Feet;
+                const double Speed=(S.Running?335.:138.)*(.89+.007*((I*67+World.Seed%19)%33));
+                const FVector Forward=Delta.GetSafeNormal2D();
+                const bool PassingNow=Near&&PassUntil.FindRef(I)>Now;
+                const bool Split=PassingNow||(Near&&LanePressure(*this,C.Feet,Forward,I)>=2);
+                FVector Next=C.Feet+Delta.GetClampedToMaxSize(Speed*FMath::Min(Dt,.09f));
+                bool Can=true;
+                if(Near)
+                {
+                    Can=Floor(Next)&&FMath::Abs(Next.Z-C.Feet.Z)<38&&
+                        !Scene->SweepTestByChannel(C.Feet+Lift,Next+Lift,FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(24,78),Query);
+                    if(FVector::Dist2D(Next,Here)<65&&FVector::Dist2D(Next,Here)<D&&FMath::Abs(Here.Z-Next.Z)<180)Can=false;
+                }
+                if(Can)
+                {
+                    auto Clear=[&](const FVector& PointToTry)
+                    {
+                        for(const auto& Other:World.Town)
+                        {
+                            if(&Other==&C||FMath::Abs(Other.Feet.Z-PointToTry.Z)>160)continue;
+                            double Gap=FVector::DistSquared2D(Other.Feet,PointToTry);
+                            if(Gap<78.*78.&&Gap<FVector::DistSquared2D(Other.Feet,C.Feet))return false;
+                        }
+                        return true;
+                    };
+                    if(Split||!Clear(Next))
+                    {
+                        Can=false;
+                        FVector Side=PassingNow?Passing.FindRef(I):FVector(-Delta.Y,Delta.X,0).GetSafeNormal();
+                        for(int Sign:{(I%2?1:-1),(I%2?-1:1)})
+                        {
+                            if(PassingNow&&Sign<0)continue;
+                            FVector StepAside=C.Feet+(Side*Sign+Delta.GetSafeNormal()*.24)*Speed*FMath::Min(Dt,.09f);
+                            int At=Cell(StepAside);
+                            if(At<0||At>=Size||!StreetGrid[Hub(C.Target)*(Size+8)+8+At]||!Clear(StepAside))continue;
+                            if(Near&&(!Floor(StepAside)||FMath::Abs(StepAside.Z-C.Feet.Z)>38||FVector::Dist2D(StepAside,Here)<65||
+                                Scene->SweepTestByChannel(C.Feet+Lift,StepAside+Lift,FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(24,78),Query)))continue;
+                            if(Split&&!PassingNow)
+                            {
+                                Passing.Add(I,Side*Sign);
+                                PassUntil.Add(I,Now+14+(I*7)%9);
+                            }
+                            Next=StepAside;Can=true;break;
+                        }
+                    }
+                }
+                if(Can)
+                {
+                    C.Facing=FMath::FixedTurn(C.Facing,(Next-C.Feet).Rotation().Yaw,Dt*330);
+                    C.Feet=Next;S.Walking=true;
+                }
+                else S.PlanAt=Now+8+(I*31)%29;
+            }
+        }
+        if(D>3600||C.Skin==Id)
+        {
+            if(S.Performer)Island->StreetPose(S.Performer,FString(),C.Feet,0,nullptr,0,false);
+            continue;
+        }
+        const FString Art=FString::Printf(TEXT("Q%02d"),I<Count?I:24+(I-Count)%16);
+        bool Visible=D<1950||((C.Feet-Here).GetSafeNormal2D()|Look)>.28;
+        if(!S.Performer)
+        {
+            if(D>3000||!Visible||Loaded||Scene->LineTraceTestByChannel(P.Eye->GetComponentLocation(),C.Feet+Lift,ECC_Visibility,Query))continue;
+            Loaded=true;
+        }
+        if(D<320&&FMath::Abs(Here.Z-C.Feet.Z)<180)
+        {
+            const FVector Eye=P.Eye->GetComponentLocation();
+            const FVector Aim=C.Feet+FVector(0,0,135);
+            double Dot=(Aim-Eye).GetSafeNormal()|Look;
+            if(Dot>Best&&!Scene->LineTraceTestByChannel(Eye,Aim,ECC_Visibility,Query))
+            {Best=Dot;FocusTown=I;}
+        }
+        if(Talking)C.Facing=FMath::FixedTurn(C.Facing,(Here-C.Feet).Rotation().Yaw,Dt*320);
+        S.Phase+=Dt;S.DisplayAt-=Dt;
+        bool Refresh=S.DisplayAt<=0&&Visible;
+        if(Refresh)S.DisplayAt=D<1500?.025f:D<2500?.048f:.12f;
+        int A=Talking?3:S.Walking?(S.Running?2:1):OnSite&&C.Finished<Plan.Cycle?3:0;
+        if(!Talking&&!S.Walking&&OnSite&&Duty)
+        {
+            int Beat=(int(S.Phase*30)+I*137)%540;
+            if(I==2&&Beat<ClipCount[ResidentPose::Repair])A=ResidentPose::Repair;
+            else if((I==5||I==6)&&Beat<ClipCount[ResidentPose::SquatCycle])A=ResidentPose::SquatCycle;
+            else if(Job==EJob::Counter||Job==EJob::Medic)A=Beat<60?ResidentPose::Reach:Beat<85?ResidentPose::Pickup:ResidentPose::Idle;
+        }
+        if(Cover.FindRef(I)>Now)A=9;
+        else if(Hail.FindRef(I)>Now)A=8;
+        int Tick=int(S.Phase*30);
+        if(A==ResidentPose::Repair||A==ResidentPose::SquatCycle||A==ResidentPose::Reach)
+            Tick=(Tick+I*137)%540;
+        int Frame=ClipStart[A]+Tick%ClipCount[A];
+        Frame=StrideFrame(P,I,I<Count?I:24+(I-Count)%16,C.Feet,A,Frame);
+        Island->StreetPose(S.Performer,Art,HitPose(I,C.Feet,C.Facing,Scene->GetTimeSeconds()),C.Facing,Moves.GetData(),Frame,Refresh);
+    }
+}
+void FLanwan::Converse(ARidgePawn& P,FLanRunner& R,int I)
+{
+    using namespace Quay;
+    if(!Street.IsValidIndex(I)||!World.Town.IsValidIndex(I))return;
+    auto& C=World.Town[I];auto& S=Street[I];
+    if(!S.Performer||FVector::Dist(P.GetActorLocation(),C.Feet)>360||
+        P.GetWorld()->LineTraceTestByChannel(P.Eye->GetComponentLocation(),C.Feet+FVector(0,0,135),
+            ECC_Visibility,FCollisionQueryParams(NAME_None,false,&P)))return;
+    double Now=World.Time;
+    bool Second=Now<S.ChatUntil;
+    S.ChatUntil=Now+144;
+    if(I>=Count)
+    {
+        if(!Second){Say(TEXT("一起跑单吗？  再交谈一次交换名片"));return;}
+        if(!Befriend(R,S.Peer))Say(TEXT("我们已经认识了。请保管好名片。"));
+        return;
+    }
+    auto& A=Posts[I];
+    if(C.Alarm>Now){Say(TEXT("快找掩护！"));return;}
+    const auto Plan=Agenda(I,Now,Doors);
+    if(!Plan.Duty){Say(Plan.Away?TEXT("还没到上班时间。"):TEXT("我下班了，明天再聊。"));return;}
+    if(!Second)
+    {
+        Say(FString(A.Greeting)+TEXT("    /    ")+Assignment(I));return;
+    }
+    if(C.NextTrade>Now){Say(TEXT("稍等一下，我还在忙。"));return;}
+    S.ChatUntil=Now+36;
+    if(A.Job==EJob::Counter||A.Job==EJob::Medic||A.Job==EJob::Driver)
+    {
+        bool Fuel=A.Job==EJob::Driver;
+        int Price=Fuel?20:A.Job==EJob::Medic?8:12;
+        if(C.Stock<=0){Say(TEXT("今天的货已售完"));return;}
+        if(R.Cash<Price){Say(TEXT("现金不足"));return;}
+        if(Fuel)
+        {
+            if(World.Fuel>=100||FVector::Dist(World.CarPos,C.Feet)>900||!World.Driver.IsEmpty()){Say(TEXT("请把车停在我旁边，油箱要有空位"));return;}
+            World.Fuel=FMath::Min(100.f,World.Fuel+25);
+            Say(TEXT("已补充燃油"));
+        }
+        else
+        {
+            int K=A.Job==EJob::Medic?5:1;
+            if(!R.Put({World.Serial+1,K})){Say(TEXT("背包空间不足"));return;}
+            ++World.Serial;Say(TEXT("已收到   ")+Lan::Label(K));
+        }
+        R.Cash-=Price;C.Wallet+=Price;--C.Stock;
+    }
+    else if(A.Job==EJob::Police)Action(R,7);
+    else if(A.Job==EJob::Thief)
+    {
+        if(R.Find(3)>=0&&C.Wallet>=35)
+        {
+            R.Bag.RemoveAt(R.Find(3));C.Wallet-=35;R.Cash+=35;Say(TEXT("旧渡票已转让   +35"));
+        }
+        else {Say(TEXT("我在收旧渡票。"));return;}
+    }
+    else
+    {
+        Navigate(FVector2D(Doors[A.Errand]),A.Errand);Mark=A.Errand;
+        Say(TEXT("已标记   ")+Addresses[A.Errand]);
+    }
+    ++C.Trust;C.NextTrade=Now+600;
+}
+// The rifle trace already limits MaxRange to the first blocking surface.
+bool FLanwan::CitizenHit(ARidgePawn& P,FVector Origin,FVector Forward,double MaxRange,float Travel,float Power,bool Melee)
+{
+    int Victim=INDEX_NONE;
+    float Zone=1;
+    auto Pick=[&](int Key,const FVector& Feet)
+    {
+        if(World.Injuries.FindRef(Key)>=100)return;
+        double Along=(Feet+FVector(0,0,86)-Origin)|Forward;
+        if(Along<-100||Along>MaxRange+100)return;
+        for(int Part=0;Part<8;++Part)
+        {
+            FVector To=Feet+FVector(0,0,15+Part*21)-Origin;
+            double T=Forward|To;
+            double Radius=Part==7?12.:Part>=4?21.:16.;
+            double Disc=Radius*Radius-(To.SizeSquared()-T*T);
+            if(Disc<0||T<0)continue;
+            double Edge=T-FMath::Sqrt(Disc);
+            if(Edge<MaxRange)
+            {
+                MaxRange=FMath::Max(0.,Edge);
+                Victim=Key;
+                Zone=Part==7?4.f:Part>=5?1.f:Part==4?1.25f:.75f;
+            }
+        }
+    };
+    for(int J=0;J<Street.Num();++J)if(Street[J].Performer)Pick(J,World.Town[J].Feet);
+    for(int J=0;J<Travellers.Num();++J)if(Travellers[J].Figure)Pick(100+J,Travellers[J].Feet);
+    for(int J=0;J<6;++J)if(!CabinFeet[J].IsZero())Pick(10000+J,CabinFeet[J]);
+    for(int J=0;J<3;++J)if(Responders[J].Figure)Pick(10010+J,Responders[J].Feet);
+    for(int J:NearbyRooms)if(Rooms[J].Figure)Pick(20000+J,Rooms[J].Feet);
+    if(Bandit)Pick(10020,World.Suspect);
+    if(Victim==10020)
+    {
+        World.SuspectHP=FMath::Max(0,World.SuspectHP-(Melee?55:P.Ballistics.Loss(Travel+MaxRange,Zone,Power)));
+        P.Confirm(Origin+Forward*MaxRange,Forward,!Melee&&Zone==4,!World.SuspectHP,true);
+        ReactionUntil.Add(Victim,P.GetWorld()->GetTimeSeconds()+.24f);
+        if(!World.SuspectHP){ResolveFight(1);++World.Closed;World.Site=0;Say(TEXT("制止了街头袭击"));}
+        return true;
+    }
+    if(Victim<0)return false;
+    auto& W=World;
+    int& Loss=W.Injuries.FindOrAdd(Victim);
+    Loss=FMath::Min(100,Loss+(Melee?55:P.Ballistics.Loss(Travel+MaxRange,Zone,Power)));
+    P.Confirm(Origin+Forward*MaxRange,Forward,!Melee&&Zone==4,Loss>=100,true);
+    ReactionUntil.Add(Victim,P.GetWorld()->GetTimeSeconds()+.24f);
+    if(Loss>=100)
+    {
+        if(Victim==21)ResolveFight(3);
+        W.FatalAt.Add(Victim,W.Time);
+        ++W.Fatalities;
+        if(Victim<Street.Num())Street[Victim].ChatUntil=0;
+    }
+    W.LastCrime=P.GetActorLocation();
+    W.WantedUntil=W.Time+(Loss>=100?7200.:3600.);
+    if(!W.CallAt||W.CallAt<W.Time-7200)W.CallAt=W.Time+100;
+    W.People.FindChecked(Id).Trust=FMath::Max(0,W.People.FindChecked(Id).Trust-(Loss>=100?10:1));
+    Say(Loss>=100?TEXT("人员死亡    警方已接警"):TEXT("伤人警报    巡警正在赶来"));
+    return true;
+}
+void FLanwan::Patrol(ARidgePawn& P,float Dt)
+{
+    auto* Map=P.Island.Get();if(!Map)return;
+    auto& W=World;
+    const FVector Here=P.GetActorLocation();
+    auto* Scene=P.GetWorld();
+    FCollisionQueryParams Query(NAME_None,false,&P);
+    for(auto& Space:PersonalSpace)if(Space.Value.IsValid())Query.AddIgnoredComponent(Space.Value.Get());
+    const FVector Lift(0,0,90);
+    auto Ground=[&](FVector& V)
+    {
+        FHitResult H;
+        if(!Scene->LineTraceSingleByChannel(H,V+FVector(0,0,165),V-FVector(0,0,380),ECC_Pawn,Query)||H.ImpactNormal.Z<.75)return false;
+        V.Z=H.ImpactPoint.Z+1;return true;
+    };
+    bool Pursue=W.WantedUntil>W.Time&&P.Health>0;
+    if(!Pursue){W.WantedUntil=W.CallAt=0;}
+    for(int I=0;I<3;++I)
+    {
+        auto& B=Responders[I];
+        auto Remove=[&](){if(B.Figure)Map->StreetPose(B.Figure,FString(),B.Feet,0,nullptr,0,false);B=FIslandResponse();};
+        if(!Pursue){Remove();W.Injuries.Remove(10010+I);W.FatalAt.Remove(10010+I);continue;}
+        if(W.Injuries.FindRef(10010+I)>=100)
+        {
+            if(W.Time-W.FatalAt.FindRef(10010+I)>480){Remove();W.Injuries.Remove(10010+I);W.FatalAt.Remove(10010+I);}
+            else if(B.Figure)Map->StreetPose(B.Figure,FString(),B.Feet,B.Heading,Moves.GetData(),ClipStart[7],true);
+            continue;
+        }
+        if(W.Time<W.CallAt+I*65)continue;
+        if(B.Feet.IsZero())
+        {
+            if(W.Time<B.Strike)continue;
+            B.Strike=W.Time+24;
+            for(int K=0;K<24;++K)
+            {
+                FVector Dir=FRotator(0,P.GetControlRotation().Yaw+105+I*47+K*17,0).Vector();
+                if((Dir|P.GetControlRotation().Vector())>.1)continue;
+                FVector At=Here+Dir*(1760+I*400+K%4*320);
+                if(!Ground(At)||Scene->OverlapBlockingTestByChannel(At+Lift,FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(30,80),Query))continue;
+                if(Scene->LineTraceTestByChannel(At+Lift,Here,ECC_Visibility,Query))continue;
+                B.Feet=At;break;
+            }
+            if(B.Feet.IsZero())continue;
+        }
+        double D=FVector::Dist2D(Here,B.Feet);
+        if(D>6500){Remove();continue;}
+        B.Heading=(Here-B.Feet).Rotation().Yaw;
+        const bool Sight=!Scene->LineTraceTestByChannel(B.Feet+Lift,Here,ECC_Visibility,Query);
+        bool Move=D>235||!Sight;
+        if(Move)
+        {
+            for(double Yaw:{0.,35.,-35.,75.,-75.,110.,-110.})
+            {
+                FVector Next=B.Feet+FRotator(0,B.Heading+Yaw,0).Vector()*FMath::Min(Dt,.08f)*415.;
+                if(!Ground(Next)||FMath::Abs(Next.Z-B.Feet.Z)>36)continue;
+                if(Scene->SweepTestByChannel(B.Feet+Lift,Next+Lift,FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(27,78),Query))continue;
+                B.Feet=Next;break;
+            }
+        }
+        else if(W.Time>=B.Strike)
+        {
+            B.Strike=W.Time+36;
+            Hurt(P,12);Say(TEXT("巡警正在制止袭击"));
+        }
+        int A=Move?2:4;
+        const int Pose=StrideFrame(P,10010+I,17,B.Feet,A,ClipStart[A]+int(W.Time*1.25+I*7)%ClipCount[A]);
+        Map->StreetPose(B.Figure,TEXT("Q17"),HitPose(60+I,B.Feet,B.Heading,Scene->GetTimeSeconds()),B.Heading,Moves.GetData(),
+            Pose,true);
+    }
+}
+
+void FLanwan::Commute(ARidgePawn& P,float Dt)
+{
+    auto* Map=P.Island.Get();
+    if(!Map||Moves.IsEmpty())return;
+    if(!TrafficLoaded)
+    {
+        TrafficLoaded=true;
+        TArray<uint8> Raw;
+        if(!FFileHelper::LoadFileToArray(Raw,*(FPaths::ProjectContentDir()/TEXT("RidgeData/Union/Life.bin"))))return;
+        FMemoryReader In(Raw);
+        int Total=0;In<<Total;
+        if(Total<=0||Total>5000)return;
+        for(int K=0;K<Total;++K)
+        {
+            int N=0,Motor=0;
+            auto& Route=Trips.AddDefaulted_GetRef();
+            In<<N<<Motor<<Route.Start<<Route.End;
+            if(In.IsError()||N<2||N>5000||In.TotalSize()-In.Tell()<N*12)return;
+            Route.Motor=Motor!=0;
+            for(int J=0;J<N;++J)
+            {
+                FVector3f V;In.Serialize(&V,12);
+                Route.Points.Add(FVector(V));Route.Bounds+=FVector(V);
+                float Dist=J?Route.Arc.Last()+FVector::Dist2D(Route.Points[J],Route.Points[J-1]):0;
+                Route.Arc.Add(Dist);
+            }
+            if(Route.Arc.Last()<100)return;
+        }
+        FRandomStream Rng(World.Seed);
+        for(int K=0;K<Trips.Num();++K)
+        {
+            const auto& Route=Trips[K];
+            int Count=Route.Motor?int(Route.Arc.Last()/1960.f):9;
+            for(int J=0;J<Count;++J)
+            {
+                auto& A=Travellers.AddDefaulted_GetRef();
+                A.Trip=K;A.Index=Travellers.Num()-1;A.Task=Rng.RandRange(0,5);
+                A.Police=Route.Motor&&(J%9==3);
+                A.Art=Rng.RandRange(0,39);
+                // Keep police uniforms exclusive to the duty roster.
+                if(A.Art>=17&&A.Art<=19)A.Art+=12;
+                A.Phase=(J+Rng.FRandRange(.1f,.9f))/Count;
+            }
+        }
+        // Precinct lay-by, two clear spaces outside the entrance.
+        for(int J=0;J<2;++J)
+        {
+            auto& Route=Trips.AddDefaulted_GetRef();Route.Motor=true;
+            FVector V=Doors[44]+FVector(420,530+J*645,0);
+            Route.Points={V,V+FVector(4,100,0)};Route.Bounds+=V;
+            Route.Arc={0,100};
+            auto& A=Travellers.AddDefaulted_GetRef();
+            A.Trip=Trips.Num()-1;A.Index=Travellers.Num()-1;A.Police=A.Parked=true;
+        }
+        LoadRoutes();
+        UE_LOG(LogTemp,Display,TEXT("ISLAND_TRIPS routes=%d agents=%d"),Trips.Num(),Travellers.Num());
+    }
+    const FVector Here=P.GetActorLocation(),View=P.GetControlRotation().Vector();
+    const FVector Lift(0,0,90);
+    FCollisionQueryParams Query(NAME_None,false,&P);
+    for(auto& Space:PersonalSpace)if(Space.Value.IsValid())Query.AddIgnoredComponent(Space.Value.Get());
+    const bool RefreshWalks=World.Time>=NextRoster||World.Time<NextRoster-30;
+    AdvanceTrips();
+    int Load=2,Visible=0;
+    if(RefreshWalks||FVector::DistSquared2D(LastStreet,Here)>1600.*1600.)
+    {
+        LastStreet=Here;LocalTraffic.Reset();
+        for(auto& A:Travellers)
+        {
+            const auto& R=Trips[A.Trip];
+            if(A.Home||R.Bounds.ExpandBy(FVector(R.Motor?12000:6700,R.Motor?12000:6700,1.e6)).IsInside(Here)
+                ||A.Vehicle.IsValid()||A.Figure)LocalTraffic.Add(A.Index);
+        }
+    }
+    CloseWalkers.Reset();
+    for(int I:LocalTraffic)if(Travellers[I].Figure&&!Travellers[I].Home)CloseWalkers.Add(I);
+    // Ground queries must never take another car roof for the road surface.
+    FCollisionQueryParams RoadQuery=Query;
+    for(int Local:LocalTraffic)
+        if(auto* Hull=Travellers[Local].Hull.Get())RoadQuery.AddIgnoredComponent(Hull);
+    for(int Local:LocalTraffic)
+    {
+        auto& A=Travellers[Local];
+        auto& R=Trips[A.Trip];
+        const double Length=R.Arc.Last();
+        const int Key=100+A.Index;
+        const bool Dead=World.Injuries.FindRef(Key)>=100;
+        auto Hide=[&](){
+            for(auto& Label:A.Markings)if(Label.IsValid())Label->DestroyComponent();
+            if(A.Hull.IsValid())A.Hull->DestroyComponent();
+            if(A.Beacon.IsValid())A.Beacon->DestroyComponent();
+            if(A.Driver)Map->StreetPose(A.Driver,FString(),A.Feet,0,nullptr,0,false);
+            if(A.Vehicle.IsValid()){A.Vehicle->DestroyComponent();A.Vehicle.Reset();}
+            if(A.Figure)Map->StreetPose(A.Figure,FString(),A.Feet,0,nullptr,0,false);
+        };
+        if(Dead)
+        {
+            if(!World.Converted.Contains(Key)&&A.Figure&&World.Time-World.FatalAt.FindRef(Key)<480&&FVector::Dist2D(A.Feet,Here)<4400)
+                Map->StreetPose(A.Figure,FString(),A.Feet,A.Facing,Moves.GetData(),ClipStart[7],true);
+            else Hide();
+            continue;
+        }
+        if(A.Home)
+        {
+            if(!A.Driving)
+            {
+                if(A.Vehicle.IsValid()||A.Driver)Hide();
+                if(!A.Leg||A.Purpose==0||FVector::DistSquared(Doors[A.Destination],Here)>3800.*3800.)
+                {if(A.Figure)Hide();continue;}
+                if(!A.Figure&&Load<=0)continue;
+                if(!A.Figure)
+                {
+                    const FVector Door=Doors[A.Destination];
+                    bool Clear=false;
+                    for(int Pick=0;Pick<14;++Pick)
+                    {
+                        const float Angle=(Pick+A.Index)*2.4f;
+                        FVector V=Door+FVector(FMath::Cos(Angle),FMath::Sin(Angle),0)*(148+Pick*30);
+                        FHitResult Floor;
+                        if(!P.GetWorld()->LineTraceSingleByChannel(Floor,V+FVector(0,0,155),V-FVector(0,0,295),ECC_Pawn,RoadQuery)||Floor.ImpactNormal.Z<.85)continue;
+                        V=Floor.ImpactPoint+FVector(0,0,2);
+                        if(FVector::DistSquared2D(V,Here)<90.*90.||
+                           P.GetWorld()->OverlapBlockingTestByChannel(V+Lift,FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(25,76),Query)||
+                           P.GetWorld()->LineTraceTestByChannel(Door+Lift,V+Lift,ECC_Visibility,Query))continue;
+                        if(LocalTraffic.ContainsByPredicate([&](int K){const auto& B=Travellers[K];return B.Figure&&FVector::DistSquared(B.Feet,V)<95.*95.;}))continue;
+                        A.Feet=V;A.Facing=(Door-V).Rotation().Yaw;Clear=true;break;
+                    }
+                    if(!Clear)continue;
+                    --Load;
+                }
+                A.Cadence-=Dt;
+                int Clip=A.Purpose==7||A.Purpose==3?3:A.Purpose==5||A.Purpose==6?5:0;
+                Map->StreetPose(A.Figure,FString::Printf(TEXT("Q%02d"),A.Police?17:A.Art),A.Feet,A.Facing,Moves.GetData(),
+                    ClipStart[Clip]+int(World.Time*1.25+A.Index)%ClipCount[Clip],A.Cadence<=0);
+                if(A.Cadence<=0)A.Cadence=.066f;
+                continue;
+            }
+            if(A.Figure)Hide();
+        }
+        if(!R.Motor&&!A.OnDuty){Hide();continue;}
+        const bool Panic=Fear.FindRef(Key)>World.Time;
+        const bool Jog=A.WalkSpeed>=200;
+        const double Speed=R.Motor?645.:A.WalkSpeed;
+        if(!R.Motor)
+        {
+            if(Panic)A.Pause-=Dt*(334./Speed-1);
+            else if(Hail.FindRef(Key)>World.Time)A.Pause+=Dt;
+        }
+        const double Travel=Length/Speed;
+        const double Clock=FMath::Max(0.,(World.Time-A.Departure)/24.-A.Pause);
+        const bool Back=!R.Motor&&Clock>=Travel+A.Wait;
+        double Along=A.Parked?0.:FMath::Clamp((Back?2*Travel+A.Wait-Clock:Clock)*Speed,0.,Length);
+        int Lo=0,Hi=R.Arc.Num()-1;
+        while(Hi-Lo>1){int Mid=(Hi+Lo)/2;if(R.Arc[Mid]<Along)Lo=Mid;else Hi=Mid;}
+        FVector At=FMath::Lerp(R.Points[Lo],R.Points[Hi],(Along-R.Arc[Lo])/FMath::Max(.01f,R.Arc[Hi]-R.Arc[Lo]));
+        double D=FVector::Dist2D(At,Here);
+        if(D>(R.Motor?9900:4700)){Hide();continue;}
+        FVector Direction=(R.Points[Hi]-R.Points[Lo]).GetSafeNormal2D()*(Back?-1:1);
+        const FVector Across(-Direction.Y,Direction.X,0);
+        const double Lane=165.*(A.Phase-.5)+23.*FMath::Sin(Along*.0015+A.Index*1.61);
+        if(!R.Motor)
+        {
+            At+=Across*Lane;
+            const bool Split=LanePressure(*this,At,Direction,Key)>=2||
+                (A.Figure&&LanePressure(*this,A.Feet,Direction,Key)>=2);
+            if(!A.Figure)
+            {
+                // Do not admit another pedestrian from either end of a saturated corridor.
+                if(Split||LanePressure(*this,At,-Direction,Key)>=2)continue;
+            }
+            double Desired=Split?(A.Drift!=0?FMath::Sign(A.Drift)*155.:(Lane>=0?155.:-155.)):0.;
+            if(Split&&LanePressure(*this,At+Across*Desired,Direction,Key)>=2)Desired=-Desired;
+            double Drift=FMath::FInterpConstantTo(A.Drift,Desired,double(Dt),Split?156.:22.);
+            if(Split&&A.Figure&&(FMath::Abs(A.Drift)<154.||LanePressure(*this,A.Feet,Direction,Key)>=2))
+            {
+                // Yield forward progress while crossing into a free track.
+                const double Lead=FMath::Clamp((At-A.Feet)|Direction,0.,Speed*Dt);
+                At-=Direction*Lead;A.Pause+=Lead/Speed;
+            }
+            const FVector Candidate=At+Across*Drift;
+            if(A.Figure&&FVector::DistSquared2D(Candidate,A.Feet)<250.*250.&&
+                P.GetWorld()->SweepTestByChannel(A.Feet+Lift,Candidate+Lift,FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(24,76),Query))
+            {
+                if(!Split)A.Pause+=Dt;
+                At=A.Feet;
+            }
+            else {At=Candidate;A.Drift=Drift;}
+        }
+        bool InView=D<2000||((At-Here).GetSafeNormal2D()|View)>.15;
+        if(!R.Motor&&D>2250&&!InView&&!A.Figure)continue;
+        if(!R.Motor&&(!A.Figure&&(Load<=0||Visible>=36)))continue;
+        auto* Scene=P.GetWorld();
+        FHitResult Floor;
+        if(!Scene->LineTraceSingleByChannel(Floor,At+FVector(0,0,210),At-FVector(0,0,350),ECC_Pawn,RoadQuery)||Floor.ImpactNormal.Z<.76)
+        {Hide();continue;}
+        At.Z=Floor.ImpactPoint.Z+1.5;
+        bool Halt=false;
+        auto Obstructed=[&](FVector Other,double Ahead,double Width)
+        {
+            const FVector To=Other-At;
+            double S=To|Direction;
+            return FMath::Abs(To.Z)<185&&S>0&&S<Ahead&&FMath::Abs(To.X*Direction.Y-To.Y*Direction.X)<Width;
+        };
+        if(R.Motor)
+        {
+            Halt=Obstructed(Here,525,155)||Obstructed(World.CarPos,615,200);
+            for(int Other:LocalTraffic)
+            {
+                auto& B=Travellers[Other];
+                if(&A==&B)continue;
+                if((B.Figure&&Obstructed(B.Feet,415,147))||(B.Vehicle.IsValid()&&Obstructed(B.Feet,568,188))){Halt=true;break;}
+            }
+        }
+        else
+        {
+            Halt=Obstructed(Here,102,53);
+            for(int Other:LocalTraffic)if(auto& B=Travellers[Other];&A!=&B&&B.Figure&&Obstructed(B.Feet,78,43))
+            {
+                FVector Side=At+FVector(-Direction.Y,Direction.X,0)*52;
+                if(!Scene->SweepTestByChannel(At+Lift,Side+Lift,FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(24,76),Query))At=Side;
+                else Halt=A.Index>B.Index;
+                break;
+            }
+        }
+        if(Halt&&!A.Feet.IsZero()&&FVector::Dist2D(A.Feet,At)<150){A.Pause+=Dt;At=A.Feet;
+            if(A.Home){A.Arrival+=Dt*24.;A.NextEvent=A.Arrival;}}
+        const FVector Advance=At-A.Feet;
+        if(!R.Motor&&A.Figure&&Advance.SizeSquared2D()<1.)Halt=true;
+        A.Facing=(!R.Motor&&A.Figure&&!Halt)?FMath::FixedTurn(A.Facing,Advance.Rotation().Yaw,Dt*270):Direction.Rotation().Yaw;
+        A.Feet=At;
+        if(!R.Motor&&(Along<1||Along>Length-1)&&World.Time>=A.LastShop)
+        {
+            const int Door=Back?R.Start:R.End;
+            if(Addresses.IsValidIndex(Door)&&FVector::Dist2D(At,Doors[Door])<1600)
+            {
+                int& Cash=World.Purses.FindOrAdd(Key,55);
+                if(Back)Cash=FMath::Min(160,Cash+12);
+                else if(Cash>=7)
+                {
+                    Cash-=7;World.Purses.FindOrAdd(-Door)+=7;
+                    Hail.Add(Key,World.Time+52);
+                }
+                A.LastShop=World.Time+1600;
+            }
+        }
+        if(R.Motor)
+        {
+            if(!CarModel.IsValid())continue;
+            if(!A.Vehicle.IsValid())
+            {
+                if(FVector::DistSquared2D(At,World.CarPos)<FMath::Square(355.))continue;
+                bool Occupied=false;
+                for(int Other:LocalTraffic)
+                {
+                    const auto& B=Travellers[Other];
+                    if(B.Vehicle.IsValid() && FVector::DistSquared2D(At,B.Feet)<FMath::Square(234.))
+                    { Occupied=true;break; }
+                }
+                if(Occupied)continue;
+                auto* Body=NewObject<UProceduralMeshComponent>(Map);
+                Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+                Body->RegisterComponent();
+                const bool Van=DeliveryVan.IsValid() && !A.Police && A.Index%7==2;
+                const auto Source=Van?DeliveryVan:(Tourer.IsValid() && A.Index%5<2)?Tourer:CarModel;
+                for(int K=0;K<Source->GetNumSections();++K)
+                    if(auto* Section=Source->GetProcMeshSection(K))
+                    {
+                        FProcMeshSection Part=*Section;
+                        if(K==9)
+                        {
+                            const FColor Enamel[]={FColor(143,155,161),FColor(24,36,65),FColor(82,31,22),
+                                FColor(201,190,151),FColor(20,55,47),FColor(50,51,57),FColor(87,69,51)};
+                            for(auto& V:Part.ProcVertexBuffer)
+                            {
+                                FColor& C=V.Color;
+                                if(C.B>C.R+20&&C.G>C.R+15&&C.G>35&&C.B<110)
+                                {
+                                    C=A.Police?(V.Position.Z>62&&V.Position.Z<94?FColor(15,54,133):FColor(231,236,244)):
+                                        Enamel[A.Index%UE_ARRAY_COUNT(Enamel)];
+                                    // Road dust builds up at the sills and immediately behind each wheel arch.
+                                    const auto& Pos=V.Position;
+                                    const float Height=FMath::Clamp(float((72.-Pos.Z)*.022),0.f,1.f);
+                                    const float Grime=Height*(.17f+.09f*FMath::Sin(Pos.X*.075+A.Index*.63));
+                                    C=FMath::Lerp(FLinearColor(C.ReinterpretAsLinear()),FLinearColor(.24f,.19f,.144f),Grime).ToFColor(false);
+                                }
+                            }
+                        }
+                        Body->SetProcMeshSection(K,Part);
+                        Body->SetMaterial(K,Source->GetMaterial(K));
+                    }
+                A.Vehicle=Body;
+                auto* Shell=NewObject<UBoxComponent>(Map);
+                Shell->SetupAttachment(Body);Shell->InitBoxExtent(FVector(240,92,Van?89:71));
+                Shell->SetRelativeLocation(FVector(0,0,Van?91:73));
+                Shell->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+                Shell->SetCollisionResponseToAllChannels(ECR_Ignore);
+                Shell->SetCollisionResponseToChannel(ECC_Pawn,ECR_Block);
+                Shell->SetCollisionResponseToChannel(ECC_Visibility,ECR_Block);
+                Shell->RegisterComponent();A.Hull=Shell;RoadQuery.AddIgnoredComponent(Shell);
+                if(A.Police)
+                {
+                    for(int Side:{-1,1})
+                    {
+                        auto* Sign=NewObject<UTextRenderComponent>(Map);
+                        Sign->SetupAttachment(Body);
+                        Sign->SetHorizontalAlignment(EHTA_Center);Sign->SetVerticalAlignment(EVRTA_TextCenter);
+                        Sign->SetText(FText::FromString(TEXT("POLICE")));
+                        Sign->SetTextRenderColor(FColor(235,244,255));Sign->SetWorldSize(22);
+                        Sign->SetRelativeLocationAndRotation(FVector(5,Side*102,77),FRotator(0,Side*90,0));
+                        Sign->RegisterComponent();A.Markings[(Side+1)/2]=Sign;
+                    }
+                    auto* Signal=NewObject<UPointLightComponent>(Map);
+                    Signal->SetupAttachment(Body);Signal->SetCastShadows(false);
+                    Signal->SetRelativeLocation(FVector(0,0,168));
+                    Signal->SetAttenuationRadius(310);Signal->SetVolumetricScatteringIntensity(.19f);Signal->SetIntensityUnits(ELightUnits::Candelas);
+                    Signal->SetIntensity(85);Signal->RegisterComponent();A.Beacon=Signal;
+                }
+            }
+            A.Vehicle->SetWorldLocationAndRotation(At,FRotator(0,A.Facing,0));
+            if(A.Beacon.IsValid())
+            {
+                A.Beacon->SetLightColor(int(World.Time*.17)%2?FLinearColor(.02,.14,1):FLinearColor(1,.04,.02));
+                A.Beacon->SetVisibility(!A.Parked||World.Site!=0||World.WantedUntil>World.Time);
+            }
+            if(!A.Parked&&D<2200)
+            {
+                const int DriverClip=A.Police&&World.WantedUntil>World.Time?ResidentPose::SeatChat:ResidentPose::Seated;
+                FVector Seat=At+FRotator(0,A.Facing,0).RotateVector(FVector(10,-35,1));
+                A.Cadence-=Dt;
+                Map->StreetPose(A.Driver,FString::Printf(TEXT("Q%02d"),A.Police?17:A.Art),
+                    Seat,A.Facing,Moves.GetData(),ClipStart[DriverClip]+int(World.Time*1.25)%ClipCount[DriverClip],A.Cadence<=0);
+                if(A.Cadence<=0)A.Cadence=.12f;
+            }
+            else if(A.Driver)Map->StreetPose(A.Driver,FString(),At,0,nullptr,0,false);
+            continue;
+        }
+        if(Scene->OverlapBlockingTestByChannel(At+Lift,FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(23,78),Query))
+        {
+            Hide();continue;
+        }
+        if(!A.Figure)
+        {
+            if(D>2250&&Scene->LineTraceTestByChannel(P.Eye->GetComponentLocation(),At+Lift,ECC_Visibility,Query))continue;
+
+            --Load;CloseWalkers.Add(A.Index);
+        }
+        ++Visible;
+        bool Walking=!Halt&&Along>1&&Along<Length-1;
+        int Clip=Hail.FindRef(Key)>World.Time&&!Panic?8:Walking?(Panic||Jog?2:1):(A.Task%2?3:0);
+        int Frame=ClipStart[Clip]+int(World.Time*1.25+A.Index*7)%ClipCount[Clip];
+        A.Cadence-=Dt;
+        bool Refresh=A.Cadence<=0&&InView;
+        if(Refresh)A.Cadence=D<1150?.04f:D<2500?.09f:.18f;
+        Frame=StrideFrame(P,Key,A.Art,At,Clip,Frame);
+        Map->StreetPose(A.Figure,FString::Printf(TEXT("Q%02d"),A.Art),HitPose(Key,At,A.Facing,Scene->GetTimeSeconds()),A.Facing,Moves.GetData(),Frame,Refresh);
+    }
+}
+
+
+void FLanwan::BeamMode(ARidgePawn& P,bool Change)
+{
+    if(!Torch.IsValid())
+    {
+        auto* Light=NewObject<USpotLightComponent>(&P);
+        Light->SetupAttachment(P.Eye);
+        Light->SetRelativeLocation(FVector(15,7,-6));
+        Light->SetMobility(EComponentMobility::Movable);
+        Light->SetVisibility(false);Light->SetCastShadows(true);
+        Light->SetIntensityUnits(ELightUnits::Candelas);
+        Light->SetLightColor(FLinearColor(1,.958,.865));
+        Light->SetSourceRadius(1.6f);Light->SetVolumetricScatteringIntensity(.025f);
+        Light->RegisterComponent();Torch=Light;
+    }
+    if(Change)FarBeam=!FarBeam;
+    Torch->SetInnerConeAngle(FarBeam?5.f:22.f);
+    Torch->SetOuterConeAngle(FarBeam?12.f:48.f);
+    Torch->SetAttenuationRadius(FarBeam?8800.f:2250.f);
+    Torch->SetIntensity(FarBeam?7800.f:550.f);
+    Torch->SetVisibility(Change||!Torch->IsVisible());
+    Say(!Torch->IsVisible()?TEXT("手电已关闭"):FarBeam?TEXT("手电   /   远光"):TEXT("手电   /   近光"));
+}
+
+void FLanwan::OpenLife()
+{
+    const auto Root=FPaths::ProjectContentDir()/TEXT("RidgeData/Lanwan");
+    TArray<uint8> Raw;
+    if(!FFileHelper::LoadFileToArray(Raw,*(Root/TEXT("Interior.bin")))||Raw.Num()%32||
+        !FFileHelper::LoadFileToStringArray(Tales,*(Root/TEXT("Stories.txt")))||Tales.Num()<4096)
+    {Blocked=true;return;}
+    for(int J=0;J<Raw.Num();J+=32)
+    {
+        float F[8];FMemory::Memcpy(F,Raw.GetData()+J,32);
+        auto& Room=Rooms.AddDefaulted_GetRef();
+        Room.A=FVector(F[0],F[1],F[2]);Room.B=FVector(F[3],F[4],F[5]);
+        Room.Door=int(F[6]);Room.Role=int(F[7]);
+        if(Room.Role<0||Room.Role>6||!Doors.IsValidIndex(Room.Door)){Blocked=true;return;}
+    }
+    for(int Kind=1;Kind<Lan::Pass;++Kind)
+    {
+        if(Kind==7||Kind==8||Lan::Type(Kind)<14)continue;
+        const FString Label=Lan::Label(Kind);
+        bool Skip=false;
+        for(auto* Word:{TEXT("刀"),TEXT("斧"),TEXT("枪"),TEXT("鞋"),TEXT("衣"),TEXT("盔"),TEXT("帽"),TEXT("背心"),TEXT("裤"),TEXT("外套"),TEXT("球服"),TEXT("头巾"),TEXT("面罩"),TEXT("护具"),TEXT("手套"),TEXT("弹药")})
+            if(Label.Contains(Word)){Skip=true;break;}
+        if(!Skip&&FPaths::FileExists(Root/FString::Printf(TEXT("Objects/%d.mesh"),Kind)))Finds.Add(Kind);
+    }
+    UE_LOG(LogTemp,Display,TEXT("CITY_LIFE rooms=%d stories=%d loot=%d"),Rooms.Num(),Tales.Num(),Finds.Num());
+}
+
+// One stable item per island cell and height band. Manual drops retain their own limit and lifetime.
+void FLanwan::Scatter(ARidgePawn& P)
+{
+    if(Finds.IsEmpty())return;
+    const FVector Here=P.GetActorLocation();
+    TSet<int64> Known;
+    World.Drops.RemoveAll([&](FLanDrop& D){
+        if(D.Item.Id>=0)return false;
+        if(FVector::DistSquared(Here,D.Pos)>1750.*1750.||FMath::Abs(Here.Z-D.Pos.Z)>380)
+        {
+            if(D.Mesh.IsValid())D.Mesh->DestroyComponent();
+            return true;
+        }
+        Known.Add(D.Item.Id);return false;
+    });
+    FCollisionQueryParams Query(NAME_None,false,&P);
+    for(auto& Space:PersonalSpace)if(Space.Value.IsValid())Query.AddIgnoredComponent(Space.Value.Get());
+    if(Known.Num()>=22)return;
+    int Budget=FMath::Min(4,22-Known.Num());
+    for(int Radius=0;Radius<=4;++Radius)for(int DX=-Radius;DX<=Radius;++DX)for(int DY=-Radius;DY<=Radius;++DY)
+    {
+        if(FMath::Max(FMath::Abs(DX),FMath::Abs(DY))!=Radius)continue;
+        int X=FMath::FloorToInt(Here.X/340.)+DX,Y=FMath::FloorToInt(Here.Y/340.)+DY;
+        uint32 Hash=HashCombineFast(uint32(X+5000),HashCombineFast(uint32(Y+5000),World.Edition));
+        FRandomStream Pick(Hash);
+        FVector Site((X+Pick.FRandRange(.08f,.92f))*340,(Y+Pick.FRandRange(.08f,.92f))*340,Here.Z);
+        FHitResult Ground;
+        if(!P.GetWorld()->LineTraceSingleByChannel(Ground,Site+FVector(0,0,37),Site-FVector(0,0,245),ECC_WorldStatic,Query)||
+           Ground.ImpactNormal.Z<.78||Ground.ImpactPoint.Z<98)continue;
+        Site=Ground.ImpactPoint+FVector(0,0,1.7);
+        int Z=FMath::RoundToInt(Site.Z/245.);
+        int64 Cell=-1-((int64(X+8192)<<32)|(int64(Y+8192)<<16)|(Z&65535));
+        if(Known.Contains(Cell)||World.Taken.Contains(Cell))continue;
+        Pick.Initialize(HashCombineFast(Hash,uint32(Z)));
+        if(Pick.FRand()>(Indoors?.38f:.19f))continue;
+        if(P.GetWorld()->OverlapBlockingTestByChannel(Site+FVector(0,0,23),FQuat::Identity,ECC_Pawn,
+            FCollisionShape::MakeBox(FVector(18,18,20)),Query))continue;
+        int Kind=Finds[Pick.RandRange(0,Finds.Num()-1)];
+        if(Pick.FRand()<.46f)Kind=Pick.RandRange(13,15);
+        FLanDrop& Drop=World.Drops.AddDefaulted_GetRef();
+        Drop.Item.Id=Cell;Drop.Item.Kind=Kind;Drop.Pos=Site;Drop.Yaw=Pick.FRandRange(0,360);
+        if(!--Budget||Known.Num()>21)return;
+    }
+}
+
+void FLanwan::Businesses(ARidgePawn& P,float Dt)
+{
+    auto* Map=P.Island.Get();auto* Scene=P.GetWorld();
+    const FVector Here=P.GetActorLocation(),Lift(0,0,89);
+    const double Now=World.Time;
+    if(FVector::DistSquared2D(Here,LastHouse)>650.*650.||FMath::Abs(Here.Z-LastHouse.Z)>147)
+    {
+        LastHouse=Here;NearbyRooms.Reset();
+        for(int J=0;J<Rooms.Num();++J)
+        {
+            auto& R=Rooms[J];
+            if(R.Figure||(FVector::DistSquared2D(Here,R.A)<4150.*4150.&&FMath::Abs(Here.Z-R.A.Z)<450))NearbyRooms.Add(J);
+        }
+        NearbyRooms.Sort([&](int A,int B){return FVector::DistSquared(Here,Rooms[A].A)<FVector::DistSquared(Here,Rooms[B].A);});
+    }
+    FlatsTick(P);
+    int Loading=2,Visible=0;
+    FCollisionQueryParams Q(NAME_None,false,&P);
+    for(auto& Space:PersonalSpace)if(Space.Value.IsValid())Q.AddIgnoredComponent(Space.Value.Get());
+    for(int J:NearbyRooms)
+    {
+        auto& R=Rooms[J];int Key=20000+J;
+        const bool Dead=World.Injuries.FindRef(Key)>=100;
+        const int Hour=int(Now/3600)%24;
+        const int Role=R.Role;
+        const bool Continuous=Role==4||Role==3||Role==6;
+        const bool Open=Role==0?AtHome(J):Continuous?true:
+            Role==2?(Hour>=5||J%4==0):((Hour>=7&&Hour<21)||J%7==1);
+        double Dist=FVector::Dist2D(Here,R.A);
+        auto Hide=[&](){if(R.Figure)Map->StreetPose(R.Figure,FString(),R.A,0,nullptr,0,false);};
+        if(World.Converted.Contains(Key)||!Open||Dist>3400||FMath::Abs(Here.Z-R.A.Z)>222||Visible>=24||(Dead&&Now-World.FatalAt.FindRef(Key)>480))
+        {Hide();continue;}
+        const double T=FMath::Fmod(Now/24.+J*7.5,23.);
+        bool Fright=Fear.FindRef(Key)>Now;
+        const bool Answer=J==Guest&&AnswerBy>Now;
+        const bool Serve=Hail.FindRef(Key)>Now&&(!Answer||FVector::Dist2D(R.Feet,R.B)<25);
+        const bool Hold=Cover.FindRef(Key)>Now;
+        FVector Goal=Answer||T<11?R.B:R.A;
+        const FVector Entry=Doors[R.Door];
+        const int Window=int((Now+J*613)/2400);
+        const bool Out=Fright||(!Continuous&&Role!=0&&((Window+J)%5==0));
+        if(Out&&R.Figure&&NextTrip<=Now&&R.Shift!=Window&&R.Way.IsEmpty()&&
+           FMath::Abs(Entry.Z-R.Feet.Z)<120&&FVector::DistSquared2D(Entry,R.Feet)<1900.*1900.)
+        {
+            NextTrip=Now+18;R.Shift=Window;
+            R.Way=Outing(P,R.Feet,Entry);R.Leg=0;R.GoingHome=false;
+        }
+        if(!R.Way.IsEmpty())
+        {
+            if(!R.Way.IsValidIndex(R.Leg))R.Way.Reset();
+            else
+            {
+                Goal=FVector(R.Way[R.Leg],R.Feet.Z);
+                if(FVector::Dist2D(Goal,R.Feet)<14)
+                {
+                    if(R.GoingHome)--R.Leg;
+                    else if(R.Leg<R.Way.Num()-1)++R.Leg;
+                    else if(!Fright)
+                    {
+                        int& Balance=World.Purses.FindOrAdd(Key,48);
+                        if(Balance>=6){Balance-=6;World.Purses.FindOrAdd(-R.Door)+=6;Hail.Add(Key,Now+57);}
+                        R.GoingHome=true;--R.Leg;
+                    }
+                }
+            }
+        }
+        else if(Fright)Goal=Entry;
+        if(!R.Figure)
+        {
+            if(Dead||!Loading)continue;
+            bool Found=false;
+            if(Role!=0&&Dist>1600&&Scene->LineTraceTestByChannel(P.Eye->GetComponentLocation(),R.A+Lift,ECC_Visibility,Q))continue;
+            const FVector Right=(R.B-R.A).GetSafeNormal2D().RotateAngleAxis(90,FVector::UpVector);
+            for(int Try=0;Try<25;++Try)
+            {
+                const double Along[]={0.,1.,.5,-.22,1.22};
+                const double Side[]={0.,45.,-45.,156.,-156.};
+                FVector Site=FMath::Lerp(R.A,R.B,Along[Try%5])+Right*Side[Try/5];
+                if(FVector::Dist2D(Site,Here)<82)continue;
+                FHitResult Ground;
+                if(!Scene->LineTraceSingleByChannel(Ground,Site+Lift,Site-Lift,ECC_Pawn,Q)||
+                    Ground.ImpactNormal.Z<.75||FMath::Abs(Ground.ImpactPoint.Z-R.A.Z)>25)continue;
+                Site.Z=Ground.ImpactPoint.Z+1;
+                if(Scene->OverlapBlockingTestByChannel(Site+Lift,FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(25,78),Q))continue;
+                if(NearbyRooms.ContainsByPredicate([&](int K){return Rooms[K].Figure&&FVector::DistSquared(Rooms[K].Feet,Site)<76.*76.;}))continue;
+                R.Feet=Site;Found=true;break;
+            }
+            if(!Found)continue;
+            --Loading;
+        }
+        FVector Offset=Goal-R.Feet;
+        const bool Walk=!Dead&&!Serve&&!Hold&&Offset.Size2D()>9&&(!R.Way.IsEmpty()||Fright||Answer||T<4||(T>=11&&T<15));
+        FVector Next=R.Feet;
+        if(Walk)Next+=Offset.GetSafeNormal2D()*FMath::Min(Offset.Size2D(),Dt*(Fright?299.:109.));
+        FHitResult Floor;
+        bool Clear=Scene->LineTraceSingleByChannel(Floor,Next+Lift,Next-Lift,ECC_Pawn,Q)&&Floor.ImpactNormal.Z>.74;
+        if(Clear)
+        {
+            Next.Z=Floor.ImpactPoint.Z+1;
+            Clear=FMath::Abs(Next.Z-R.Feet.Z)<31&&!Scene->SweepTestByChannel(R.Feet+Lift,Next+Lift,FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(24,76),Q);
+        }
+        if(!Clear&&!R.Figure)continue;
+        if(!Clear&&!R.Way.IsEmpty())R.Way.Reset();
+        bool Moving=Walk&&Clear&&FVector::Dist2D(Next,Here)>67;
+        if(Moving||!R.Figure)R.Feet=Next;
+        const int Uniform[]={J%8,12+J%4,8+J%4,12+J%4,17,8+J%4,20+J%3};
+        const int Work[]={0,5,8,5,5,11,0};
+        int Clip=Dead?7:Hold?9:Serve?3:Moving?(Fright?2:1):Work[Role];
+        int Tick=int(Now*1.25+J*37);
+        if(!Dead&&!Hold&&!Serve&&!Moving&&!Answer&&!Fright)
+        {
+            // Time the transitions from a stopped part of the existing room route.
+            const int Still=T>=15?int((T-15)*30):T>=4&&T<11?int((T-4)*30):-1;
+            Clip=ResidentPose::Idle;
+            if(Still>=0)
+            {
+                Tick=Still;
+                if(Role==5)Clip=ResidentPose::Repair;
+                else if(Role==0)Clip=(J%3==0&&T>=15)?ResidentPose::SquatCycle:ResidentPose::Reach;
+                else if(Role==4||Role==6)Clip=ResidentPose::Idle;
+                else Clip=J%2?ResidentPose::Pickup:ResidentPose::Reach;
+                if(Role==0&&T>=15)
+                {
+                    const int WindowId=int((Now/24.+J*7.5)/23.);
+                    if(R.RestWindow!=WindowId)
+                    {
+                        // Test the support behind the hips. Do not sit in mid-air or lie through a wall.
+                        R.RestWindow=WindowId;
+                        R.RestClip=-1;
+                        const FVector Back=-FRotator(0,R.Heading,0).Vector();
+                        const FVector Support=R.Feet+Back*34;
+                        FHitResult Seat;
+                        if(Scene->LineTraceSingleByChannel(Seat,Support+Lift,Support-FVector(0,0,7),ECC_Pawn,Q)
+                           &&Seat.ImpactNormal.Z>.94)
+                        {
+                            const double Height=Seat.ImpactPoint.Z-R.Feet.Z;
+                            if(Height>=39&&Height<=46)
+                                R.RestClip=J%2?ResidentPose::SeatConversation:ResidentPose::SeatRest;
+                            else if(Height<3&&(Hour>=22||Hour<6)&&J%4==0&&
+                                !Scene->OverlapBlockingTestByChannel(R.Feet+FVector(0,0,39),FQuat::Identity,ECC_Pawn,
+                                    FCollisionShape::MakeBox(FVector(125,125,34)),Q))
+                                R.RestClip=ResidentPose::RestCycle;
+                        }
+                    }
+                    if(R.RestClip>=0)Clip=R.RestClip;
+                }
+                if(Still>=ClipCount[Clip])Clip=ResidentPose::Idle;
+            }
+        }
+        const int Frame=ClipStart[Clip]+Tick%ClipCount[Clip];
+        double Face=Serve?(Here-R.Feet).Rotation().Yaw:Moving?Offset.Rotation().Yaw:(R.B-R.A).Rotation().Yaw+(J%2?90:-90);
+        if(!Dead&&!Hold)R.Heading=FMath::FixedTurn(R.Heading,Face,Dt*300);
+        R.Timer-=Dt;
+        const int Pose=StrideFrame(P,Key,Uniform[Role],R.Feet,Clip,Frame);
+        Map->StreetPose(R.Figure,FString::Printf(TEXT("Q%02d"),Uniform[Role]),R.Feet,R.Heading,Moves.GetData(),
+            Pose,R.Timer<=0);
+        if(R.Timer<=0)R.Timer=Dist<1550?.025f:.068f;
+        ++Visible;
+    }
+}
+
+void FLanwan::Daily(ARidgePawn& P,float Dt)
+{
+    Businesses(P,Dt);
+    if(World.Time<SceneAt)return;
+    SceneAt=World.Time+2.4;
+    Locals.Reset();Listener=-1;
+    const FVector Eye=P.Eye->GetComponentLocation(),Look=P.GetControlRotation().Vector();
+    FCollisionQueryParams Query(NAME_None,false,&P);
+    for(auto& Space:PersonalSpace)if(Space.Value.IsValid())Query.AddIgnoredComponent(Space.Value.Get());
+    double Best=.69;
+    auto Add=[&](int Key,FVector Feet,bool Guard,bool Ask)
+    {
+        if(World.Injuries.FindRef(Key)>=100)return;
+        Locals.Add({Feet,Key,Guard});
+        FVector To=Feet+FVector(0,0,134)-Eye;
+        if(!Ask||To.SizeSquared()>390.*390.)return;
+        double Dot=(To.GetSafeNormal()|Look)-To.Size()*.00022;
+        if(Dot>Best&&!P.GetWorld()->LineTraceTestByChannel(Eye,Eye+To,ECC_Visibility,Query))
+        {Best=Dot;Listener=Key;}
+    };
+    for(int I=0;I<Street.Num();++I)if(Street[I].Performer)
+        Add(I,World.Town[I].Feet,I>=17&&I<=19,I<24);
+    for(int J:LocalTraffic)
+    {
+        auto& A=Travellers[J];
+        if(A.Figure)Add(100+J,A.Feet,A.Police,true);
+        if(A.Vehicle.IsValid()&&A.Police&&!A.Parked)Add(100+J,A.Feet,true,false);
+    }
+    for(int J:NearbyRooms)if(Rooms[J].Figure)Add(20000+J,Rooms[J].Feet,Rooms[J].Role==4||Rooms[J].Role==6,true);
+    for(int I=0;I<6;++I)if(!CabinFeet[I].IsZero())Add(10000+I,CabinFeet[I],I==5,true);
+    for(int I=0;I<3;++I)if(Responders[I].Figure)Add(10010+I,Responders[I].Feet,true,true);
+    if(Bandit)Add(10020,World.Suspect,false,false);
+    Separate(P);
+    if(Listener!=OfferFrom)OfferEnd=0;
+    ExpirePersonal(P.GetActorLocation());
+}
+
+int FLanwan::Book(int Key)const
+{
+    // A permutation keeps two residents from drawing the same first assignment.
+    int Offset=Key>=20000?4400+Key-20000:Key>=10000?4300+Key-10000:Key;
+    int Pick=int((int64(Offset)*3781+int64(World.Memories.FindRef(Key))*2731+17)%Tales.Num());
+    for(int Trial=0;Trial<64;++Trial)
+    {
+        bool Clash=RecentOffers.ContainsByPredicate([&](const FIntPoint& Entry){
+            return Entry.Y/128==Pick/128;
+        });
+        for(const auto& Pair:World.Contracts)
+        {
+            const int Other=Pair.Value.Story;
+            if(Other/128==Pick/128){Clash=true;break;}
+        }
+        if(!Clash)return Pick;
+        Pick=(Pick+128*13)%Tales.Num();
+    }
+    return Pick;
+}
+void FLanwan::StartRequest(int Who,int FromPerson,int Story)
+{
+    auto& Job=World.Contracts.FindOrAdd(Who);
+    Job=FIslandRequest();Job.Source=FromPerson;Job.Story=Story;
+    FRandomStream Rng(Story*4891+41);
+    Job.First=Rng.RandRange(1,238);Job.Last=Rng.RandRange(1,238);
+    if(Who>=0)
+    {
+        int Best=MAX_int32;
+        for(int K=0;K<12;++K)
+        {
+            const int Candidate=Quay::Hubs[K];
+            if(Candidate==World.Town[Who].Stop)continue;
+            int Score=Rng.RandRange(0,11);
+            for(const auto& Pair:World.Contracts)if(Pair.Key!=Who)
+            {
+                if(Candidate==Pair.Value.First)Score+=13;
+                if(Candidate==Pair.Value.Last)Score+=6;
+            }
+            if(Score<Best){Best=Score;Job.First=Candidate;}
+        }
+        if(Job.First==World.Town[Who].Stop)Job.First=Quay::Hubs[(Quay::Hub(Job.First)+1)%12];
+        Job.Last=Quay::Hubs[(Quay::Hub(Job.First)+1+Story%11)%12];
+    }
+    else
+    {
+        const FVector Here=World.People.FindChecked(Id).Position;
+        for(int I=0;I<96;++I)
+        {
+            double Dist=FVector::Dist2D(Here,Doors[Job.First]);
+            if(Dist>2600&&Dist<43000)break;
+            Job.First=Rng.RandRange(1,238);
+        }
+        for(int I=0;I<96;++I)
+        {
+            double Dist=FVector::Dist2D(Doors[Job.First],Doors[Job.Last]);
+            if(Dist>2600&&Dist<57000)break;
+            Job.Last=Rng.RandRange(1,238);
+        }
+        if(Job.Last==Job.First)Job.Last=1+Job.First%238;
+    }
+    if(Who<0&&FromPerson>=0&&FromPerson<24&&Job.First!=Quay::Posts[FromPerson].Work)
+        Job.Last=Quay::Posts[FromPerson].Work;
+    if(Who<0&&Travellers.IsValidIndex(FromPerson-100))
+    {
+        const auto& Host=Travellers[FromPerson-100];
+        if(Host.Home&&Host.Destination>0)
+        {
+            Job.Last=Host.Destination;
+            if(Job.First==Job.Last)Job.First=Host.Home;
+        }
+    }
+    Job.Deadline=World.Time+21600+Story%4*3600;
+    Hail.Add(FromPerson,World.Time+81);
+}
+void FLanwan::Finish(int Who)
+{
+    auto& Job=World.Contracts.FindChecked(Who);
+    int Fee=85+Job.Story%8*11;
+    if(Who<0)
+    {
+        auto& Account=World.People.FindChecked(Id);
+        Account.Cash+=Fee;++Account.Trust;
+        Say(Aftermath(Job.Source,true)+FString::Printf(TEXT("   +%d 岛元"),Fee));MessageTime=9;
+    }
+    else
+    {
+        auto& Peer=World.Peers[Street[Who].Peer];
+        Peer.Cash+=Fee;++Peer.Jobs;++Peer.Trust;World.ShopAI(Peer);
+    }
+    ++World.Memories.FindOrAdd(Job.Source);
+    if(Who<0)EndPersonal(Who);else World.Contracts.Remove(Who);
+}
+
+void FLanwan::AskResident(ARidgePawn& P,int I)
+{
+    auto& C=World.Town[I];
+    auto& Agent=World.Peers[Street[I].Peer];
+    C.Until=World.Time+95;
+    const int Hour=int(World.Time/3600)%24;
+    if(Hour>=20||Hour<6)
+    {
+        for(int J=0;J<Rooms.Num();++J)if(Rooms[J].Role==0&&Rooms[J].Door==C.Stop&&AtHome(J)&&Invite(J,I))
+        {
+            C.Until=World.Hosted.FindRef(J);VisitUntil.Add(I,C.Until);
+            if(auto* Flat=Flats.FindRef(J).Get())
+            {
+                if(!Flat->Opening)Flat->Toggle();
+                Hail.Add(20000+J,World.Time+110);
+                CueAt(P,FString::Printf(TEXT("Tap%d"),J%4),Flat->Leaf->GetComponentLocation(),.48f);
+            }
+            return;
+        }
+    }
+    double& Meal=World.Meals.FindOrAdd(I,World.Time);
+    if(World.Time-Meal>14400)
+    {
+        if(Agent.Cash>=9){Agent.Cash-=9;Meal=World.Time;World.Purses.FindOrAdd(-C.Stop)+=9;}
+        else if(C.Wallet>=9){C.Wallet-=9;Meal=World.Time;}
+        else if(World.Time-Meal>16200){Wound(I,5);Meal+=1500;}
+    }
+    auto* Task=World.Contracts.Find(I);
+    if(Task&&World.Time>=Task->Deadline){World.Contracts.Remove(I);Task=nullptr;}
+    if(!Task)
+    {
+        int Contact=-1;double Distance=580;
+        for(int J=0;J<24;++J)
+        {
+            const auto& Voice=World.Town[J];
+            double D=FVector::Dist(Voice.Feet,C.Feet);
+            bool Taken=false;
+            for(const auto& Other:World.Contracts)if(Other.Value.Source==J){Taken=true;break;}
+            if(Taken||D>=Distance||World.Injuries.FindRef(J)>=100||Fear.FindRef(J)>World.Time)continue;
+            if(FVector::Dist2D(P.GetActorLocation(),C.Feet)<5000&&P.GetWorld()->LineTraceTestByChannel(
+                C.Feet+FVector(0,0,119),Voice.Feet+FVector(0,0,119),ECC_Visibility,FCollisionQueryParams(NAME_None,false,&P)))continue;
+            Contact=J;Distance=D;
+        }
+        if(Contact<0)
+        {
+            for(int J=0;J<24;++J)
+            {
+                int Slot=(I*53+Agent.Jobs*29+int(World.Time/60)+J*17)%384;
+                if(!Take(I,Slot,Issue(Slot)))continue;
+                Agent.Leave=World.Time;Agent.To=C.Target=World.Contracts.FindChecked(I).First;
+                return;
+            }
+            for(int J=0;J<24;++J)
+            {
+                int Pick=(I*17+J*11+Agent.Jobs*7+int(World.Time/300))%24;
+                if(World.Injuries.FindRef(Pick)>=100||World.Town[Pick].Stop==C.Stop)continue;
+                C.Target=World.Town[Pick].Stop;break;
+            }
+            return;
+        }
+        const int Story=Book(Contact);
+        StartRequest(I,Contact,Story/8*8+Method(Contact,Story%8));
+        Street[Contact].ChatUntil=Hail.FindRef(Contact);
+        Street[I].ChatUntil=World.Time+49;
+        Task=World.Contracts.Find(I);Agent.Leave=World.Time;
+    }
+    int Goal=Task->Stage==1?Task->Last:Task->First;
+    if(C.Stop==Goal)
+    {
+        if(!Task->Since){Task->Since=World.Time;Hail.Add(I,World.Time+58);return;}
+        if(World.Time-Task->Since<((Task->Story%8==7)?240:95))return;
+        Task->Since=0;
+        if(++Task->Stage>=(Task->Story%8==5?3:2)){Finish(I);return;}
+        Goal=Task->Stage==1?Task->Last:Task->First;
+    }
+    Agent.To=C.Target=Goal;
+}
+
+FString FLanwan::Instruction(const FIslandRequest& R)const
+{
+    if(R.Fight==3)return TEXT("阿凯的复仇   /   击杀老李   警方会追查");
+    if(R.Fight==1)return TEXT("击杀袭击者   /   ")+Resident(10020);
+    if(R.Fight==2)return TEXT("击杀一名活尸   /   保护居民");
+    TArray<FString> Words;Tales[R.Story].ParseIntoArray(Words,TEXT("|"));
+    FString Task=R.Stage==2?FString(TEXT("返回首处复核")):Words[2+R.Stage];
+    int Target=R.Stage==1?R.Last:R.First;
+    return Task+TEXT("   /   ")+Addresses[Target];
+}
+int FLanwan::NewOffer(int Resident)
+{
+    const int BaseStory=Book(Resident);
+    const int Story=BaseStory/8*8+Method(Resident,BaseStory%8);
+    if(RecentOffers.Num()>=24)RecentOffers.RemoveAt(0);
+    RecentOffers.Emplace(Resident,Story);
+    return Story;
+}
+void FLanwan::Inquiry(ARidgePawn& P)
+{
+    auto* Task=World.Contracts.Find(-1);
+    // At a contract checkpoint the interaction advances the current job.
+    // Elsewhere, the same action starts a conversation without losing it.
+    bool Checkpoint=false;
+    if(Task&&!Task->Fight)
+    {
+        const int J=Task->Stage==1?Task->Last:Task->First;
+        FVector Delta=P.GetActorLocation()-Doors[J];
+        Checkpoint=Delta.Size2D()<=(Task->Story%8==3&&!Task->Stage?1800.:690.)&&FMath::Abs(Delta.Z)<=260;
+    }
+    if(Listener>=0&&!Checkpoint){AskForWork();return;}
+    if(!Task){Say(TEXT("请走近并面向一位居民"));return;}
+    if(Task->Fight){Say(Instruction(*Task));TrackPersonal(-1);return;}
+    auto& Account=World.People.FindChecked(Id);
+    int Door=Task->Stage==1?Task->Last:Task->First;
+    auto Route=[&](){Mark=Door;Navigate(FVector2D(Doors[Door]),Door);JobRoute=Generation;};
+    if(FVector::Dist2D(P.GetActorLocation(),Doors[Door])>(Task->Story%8==3&&!Task->Stage?1800.:690.)||FMath::Abs(P.GetActorLocation().Z-Doors[Door].Z)>260)
+    {Route();return;}
+    const int Mode=Task->Story%8;
+    if((Mode==1&&!Task->Stage)||(Mode==7&&Task->Stage))
+    {
+        if(!Task->Since)Task->Since=World.Time;
+        if(World.Time-Task->Since<(Mode==1?144:240)){Say(TEXT("保持在场，信号稳定后再次确认"));return;}
+    }
+    if(Mode==2&&bool(Torch.IsValid()&&Torch->IsVisible())!=(!Task->Stage)){Say(TEXT("请检查手电状态"));return;}
+    if(Mode==3&&!Task->Stage)
+    {
+        if(Listener<0||Listener==Task->Source){Say(TEXT("请在附近找另一位居民作证"));return;}
+        Hail.Add(Listener,World.Time+68);
+    }
+    if(Mode==4)
+    {
+        int Sample=Account.Bag.IndexOfByPredicate([](const FLanItem& I){return I.Cell>=0&&I.Kind>0&&I.Kind<Lan::Pass&&Lan::Type(I.Kind)==16&&I.Kind!=7&&I.Kind!=8;});
+        if(Sample<0){Say(TEXT("需要携带一件普通物品"));return;}
+        if(Task->Stage&&--Account.Bag[Sample].Count<=0)Account.Bag.RemoveAt(Sample);
+    }
+    if(Mode==6&&World.WantedUntil>World.Time){Say(TEXT("先解除通缉"));return;}
+    Task->Since=0;
+    if(++Task->Stage>=(Mode==5?3:2)){Finish(-1);return;}
+    Door=Task->Stage==1?Task->Last:Task->First;Route();
+    Say(Task->Stage==1?Aftermath(Task->Source,false):FString(TEXT("回到最初的地点确认")));MessageTime=8;
+}
+
+
+void FLanwan::Wound(int Key,int Damage)
+{
+    int& HealthLost=World.Injuries.FindOrAdd(Key);
+    if(HealthLost>=100)return;
+    HealthLost=FMath::Min(100,HealthLost+Damage);
+    if(HealthLost>=100)
+    {
+        ++World.Fatalities;World.FatalAt.Add(Key,World.Time);
+        if(Key==10020){World.Site=0;World.SuspectHP=0;}
+        World.Contracts.Remove(Key);
+    }
+}
+void FLanwan::Wave(ARidgePawn& P)
+{
+    auto* Map=P.Island.Get();
+    ++World.Wave;
+    World.OutbreakAt=World.Time+1440+(World.Wave%3)*360;
+    
+    TArray<FLanInfected> Kept;
+    for(int J=0;J<Bodies.Num();++J)
+    {
+        auto& B=Bodies[J];auto& Z=World.Wild[J];
+        if(B.Hit.IsValid())B.Hit->DestroyComponent();
+        if(B.Figure)Map->StreetPose(B.Figure,FString(),Z.Position,0,nullptr,0,false);
+        if(Z.HP>0)Kept.Add(Z);
+    }
+    Bodies.Reset();World.Wild=MoveTemp(Kept);
+    Populate(P);
+    InitWild(P);
+    Say(FString::Printf(TEXT("感染警报   /   第 %d 波    请寻找掩护"),World.Wave));
+}
+
+
+int FLanwan::ServiceKind(int Key)const
+{
+    if(Key<20000||!Rooms.IsValidIndex(Key-20000))return -1;
+    auto& Room=Rooms[Key-20000];
+    int Index=(Room.Door+int(World.Time/21600))%6;
+    const int Meals[]={41,49,35,38,47,65};
+    const int Goods[]={14,13,15,141,142,219};
+    if(Room.Role==2)return Meals[Index];
+    if(Room.Role==5)return Goods[Index];
+    if(Room.Role==3)return Index%2?2:5;
+    return -1;
+}
+void FLanwan::CounterService(FLanRunner& R,int Key)
+{
+    const int Kind=ServiceKind(Key);
+    if(Kind<0||World.Injuries.FindRef(Key)>=100||Fear.FindRef(Key)>World.Time)return;
+    int Price=Lan::Catalog[Kind].Price;
+    if(Hail.FindRef(Key)<World.Time)
+    {
+        Hail.Add(Key,World.Time+175);
+        Say(FString::Printf(TEXT("%s   %d 岛元    再次交谈购买"),*Lan::Label(Kind),Price));return;
+    }
+    if(R.Cash<Price){Say(TEXT("现金不足"));return;}
+    if(!R.Put({World.Serial+1,Kind})){Say(TEXT("背包空间不足"));return;}
+    R.Cash-=Price;++World.Serial;
+    World.Purses.FindOrAdd(-Rooms[Key-20000].Door)+=Price;
+    Hail.Remove(Key);Say(TEXT("已购买   ")+Lan::Label(Kind));
+}
+
+
+// Only the immediate neighbourhood needs physical pawn blockers. Firearms retain their detailed hit zones.
+void FLanwan::Separate(ARidgePawn& P)
+{
+    TSet<int> Active;
+    for(const auto& Local:Locals)
+    {
+        if(FVector::DistSquared(P.GetActorLocation(),Local.Feet)>740.*740.)continue;
+        if(Local.Key>=100&&Local.Key<10000&&Travellers.IsValidIndex(Local.Key-100)&&Travellers[Local.Key-100].Vehicle.IsValid())continue;
+        FVector At=Local.Feet+FVector(0,0,85);
+        auto& Barrier=PersonalSpace.FindOrAdd(Local.Key);
+        if(!Barrier.IsValid())
+        {
+            if(FVector::Dist2D(P.GetActorLocation(),At)<66)continue;
+            auto* Shape=NewObject<UCapsuleComponent>(P.Island.Get());
+            Shape->InitCapsuleSize(25,82);Shape->SetCollisionObjectType(ECC_Pawn);
+            Shape->SetCollisionResponseToAllChannels(ECR_Ignore);Shape->SetCollisionResponseToChannel(ECC_Pawn,ECR_Block);
+            Shape->SetCollisionEnabled(ECollisionEnabled::QueryOnly);Shape->SetGenerateOverlapEvents(false);
+            Shape->CanCharacterStepUpOn=ECB_No;Shape->SetWorldLocation(At);Shape->RegisterComponent();
+            Barrier=Shape;
+        }
+        Barrier->SetWorldLocation(At);Active.Add(Local.Key);
+    }
+    for(auto It=PersonalSpace.CreateIterator();It;++It)
+    {
+        if(Active.Contains(It.Key()))continue;
+        if(It.Value().IsValid())It.Value()->DestroyComponent();
+        It.RemoveCurrent();
+    }
+}
+

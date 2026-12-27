@@ -16,6 +16,8 @@
 #include "Engine/DirectionalLight.h"
 #include "Engine/SkyLight.h"
 #include "Engine/ExponentialHeightFog.h"
+#include "Sound/SoundWaveProcedural.h"
+#include "TimerManager.h"
 #include "Components/AudioComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
@@ -291,7 +293,7 @@ bool ARidgeIsland::Decode()
     int32 Written=0;
     for(int32 Part=0;Part<16;Part++)
     {
-        const FString File=FPaths::ProjectContentDir()/FString::Printf(TEXT("RidgeData/%s%02d.rdg"),Tide?TEXT("Harbor"):TEXT("Pine"),Part);
+        const FString File=FPaths::ProjectContentDir()/FString::Printf(TEXT("RidgeData/%s%02d.rdg"),Tide?TEXT("Union/Map"):TEXT("Pine"),Part);
         TArray<uint8> Block;
         if(!FFileHelper::LoadFileToArray(Block,*File)||Block.Num()<9)return false;
         int32 Total,Size;
@@ -339,9 +341,91 @@ bool ARidgeIsland::Decode()
     }
     UE_LOG(LogTemp,Display,TEXT("CAPE models=%d pages=%d lamps=%d"),N,T,L);
     if(Cursor!=Bytes.Num())return false;
-    if(Tide)return true; // Height-field collision. Buildings use their own authored collision.
+
+    auto UseJoinery=[](int Slot,int Kind){return Kind==13 && Slot%3==0;};
+    // Apply the furniture pack to the original island pages. Validate tile identity before replacing records.
+    if(Tide)
+    {
+        TArray<uint8> Pack;
+        if(!FFileHelper::LoadFileToArray(Pack,*(FPaths::ProjectContentDir()/TEXT("RidgeData/Union/Furniture.rdg")))||Pack.Num()<8)return false;
+        int32 Size=0;FMemory::Memcpy(&Size,Pack.GetData(),4);
+        if(Size<16||Size>160*1024*1024)return false;
+        Bytes.AddUninitialized(Size);
+        if(!FCompression::UncompressMemory(NAME_Zlib,Bytes.GetData()+Cursor,Size,Pack.GetData()+4,Pack.Num()-4))return false;
+        if(Read()!=8114||Read()!=N)return false;
+        int Extra=Read(),Pages=Read();
+        if(Extra<1||Extra>500||Pages<1||Pages>T)return false;
+        for(int J=0;J<Extra;++J)
+        {
+            int V=Read(),I=Read();
+            if(V<1||I<3||I%3)return false;
+            Models.Add({V,I,int32(Cursor)});
+            Cursor+=int64(V)*sizeof(FPoint)+int64(I)*4;
+            if(Cursor>Bytes.Num())return false;
+        }
+        for(int J=0;J<Pages;++J)
+        {
+            int Slot=Read();
+            if(!Tiles.IsValidIndex(Slot))return false;
+            auto& Page=Tiles[Slot];
+            if(Read()!=Page.Kind||Read()!=Page.X||Read()!=Page.Y||Read()!=Page.Count)return false;
+            const int32 PriorOffset=Page.Offset,PriorCount=Page.Count;
+            Page.Count=Read();Page.Offset=Cursor;
+            if(Page.Count<1)return false;
+            Cursor+=int64(Page.Count)*sizeof(FRecord);
+            if(UseJoinery(Slot,Page.Kind))
+            {
+                Page.Offset=PriorOffset;
+                Page.Count=PriorCount;
+            }
+            if(Cursor>Bytes.Num())return false;
+        }
+        if(Cursor!=Bytes.Num())return false;
+    }
+
+    if(Tide)
+    {
+        TArray<uint8> Pack;
+        if(!FFileHelper::LoadFileToArray(Pack,*(FPaths::ProjectContentDir()/TEXT("RidgeData/Union/Streetcraft.rdg")))||Pack.Num()<8)return false;
+        int32 Size;FMemory::Memcpy(&Size,Pack.GetData(),4);
+        if(Size<16||Size>150*1024*1024)return false;
+        Bytes.AddUninitialized(Size);
+        if(!FCompression::UncompressMemory(NAME_Zlib,Bytes.GetData()+Cursor,Size,Pack.GetData()+4,Pack.Num()-4))return false;
+        if(Read()!=8116)return false;
+        const int32 ModelCount=Read(),PageCount=Read(),BaseIndex=Models.Num();
+        if(ModelCount<1||ModelCount>3000||PageCount<1||PageCount>30000)return false;
+        for(int32 J=0;J<ModelCount;++J)
+        {
+            const int32 V=Read(),I=Read();
+            if(V<1||I<3||I%3)return false;
+            Models.Add({V,I,int32(Cursor)});
+            Cursor+=int64(V)*sizeof(FPoint)+int64(I)*4;
+            if(Cursor>Bytes.Num())return false;
+            const auto* Idx=reinterpret_cast<const uint32*>(Bytes.GetData()+Cursor-I*4);
+            for(int32 K=0;K<I;++K)if(Idx[K]>=uint32(V))return false;
+        }
+        for(int J=0;J<PageCount;++J)
+        {
+            FTile Page;
+            Page.Kind=Read();Page.X=Read();Page.Y=Read();Page.Count=Read();Page.Offset=Cursor;
+            if(Page.Kind<14||Page.Kind>16||Page.Count<1)return false;
+            Cursor+=int64(Page.Count)*sizeof(FRecord);
+            if(Cursor>Bytes.Num())return false;
+            auto* Records=reinterpret_cast<FRecord*>(Bytes.GetData()+Page.Offset);
+            for(int K=0;K<Page.Count;++K)
+            {
+                auto& Rec=Records[K];
+                if(Rec.Model<0||Rec.Model>=ModelCount||Rec.Finish<0||Rec.Finish>30)return false;
+                Rec.Model+=BaseIndex;
+            }
+            Tiles.Add(MoveTemp(Page));
+        }
+        if(Cursor!=Bytes.Num())return false;
+        UE_LOG(LogTemp,Display,TEXT("STREETCRAFT models=%d pages=%d"),ModelCount,PageCount);
+    }
+
     TArray<uint8> Solids;
-    if(!FFileHelper::LoadFileToArray(Solids,*(FPaths::ProjectContentDir()/TEXT("RidgeData/Pine.hulls"))))return false;
+    if(!FFileHelper::LoadFileToArray(Solids,*(FPaths::ProjectContentDir()/(Tide?TEXT("RidgeData/Union/Town.hulls"):TEXT("RidgeData/Pine.hulls")))))return false;
     Bytes.Append(Solids);
     if(Read()!=6511)return false;
     int32 Groups=Read();if(Groups<1 || Groups>65536)return false;
@@ -363,6 +447,7 @@ float ARidgeIsland::Elevation(float X,float Y) const
     int32 K=int32(Y)*2049+int32(X);
     return FMath::Lerp(FMath::Lerp(H[K],H[K+1],FMath::Frac(X)),FMath::Lerp(H[K+2049],H[K+2050],FMath::Frac(X)),FMath::Frac(Y));
 }
+#include "Glazing.inl"
 void ARidgeIsland::Load(FTile& Page,bool Collision)
 {
     // The source stores separate oriented solids for doors, stairs and furniture.
@@ -425,10 +510,17 @@ void ARidgeIsland::Load(FTile& Page,bool Collision)
             continue;
         }
         if(!Models.IsValidIndex(R.Model)||!Surfaces.IsValidIndex(R.Finish))continue;
+        // Original suite IDs are replaced by the joinery layer; the other layouts
+        // keep their scanned props, furniture and collision in the same page.
+        if(Tide && (Page.Kind==3||Page.Kind==13) &&
+            ((R.Model>=19&&R.Model<=21)||(R.Model>=25&&R.Model<=29)||
+             (R.Model>=51&&R.Model<=54)||(R.Model>=68&&R.Model<=71)))continue;
         const auto& Model=Models[R.Model];
         const auto* Points=reinterpret_cast<const FPoint*>(Bytes.GetData()+Model.Offset);
         const auto* Indices=reinterpret_cast<const uint32*>(Points+Model.Count);
-        auto& Section=Batches.FindOrAdd(R.Finish);
+        // Only small decorative scans carry a negative scale marker. Keep desks and seats solid.
+        const bool Trim=R.Scale<0 || (Page.Kind==16 && (R.Finish==30 || R.Finish==12 || R.Finish==22));
+        auto& Section=Batches.FindOrAdd(Trim?-1-R.Finish:R.Finish);
         auto& Vert=Section.ProcVertexBuffer;
         const int32 Base=Vert.AddUninitialized(Model.Count);
         FVector A(V[0],V[8],V[4]),B(V[1],V[9],V[5]),C(V[2],V[10],V[6]);
@@ -460,6 +552,13 @@ void ARidgeIsland::Load(FTile& Page,bool Collision)
                 W.UV2=FVector2D(.76*Pos.X-.65*Pos.Y+2.41*FMath::Cos(Pos.Y*.21),.65*Pos.X+.76*Pos.Y+2.18*FMath::Sin(Pos.X*.15))/9.67;
                 if(!Tide)Tint*=.84f+.14f*FMath::Sin(.14f*P.X)*FMath::Cos(.09f*P.Z);
             }
+            if(Tide && (Page.Kind==10||Page.Kind==11) && (R.Finish==0||R.Finish==1||R.Finish==3||R.Finish==6))
+            {
+                const float Patina=.92f+.067f*FMath::Sin(O.X*.52+O.Y*.43+R.Model*.711);
+                const float Skirt=FMath::Clamp(float((Pos.Z-O.Z)*3.),0.f,1.f);
+                Tint*=Patina*(.82f+.18f*Skirt);
+                W.UV0+=FVector2D(FMath::Frac(O.X*.387),FMath::Frac(O.Y*.165));
+            }
             W.Color=Tint.ToFColor(false);
             Section.SectionLocalBox+=W.Position;
         }
@@ -474,12 +573,44 @@ void ARidgeIsland::Load(FTile& Page,bool Collision)
     if(Batches.Num())
     {
         auto* Part=Surface(Hinge?static_cast<AActor*>(Hinge):this,Collision);
+        if(Page.Kind==5)Part->ComponentTags.Add(TEXT("Ground"));
+        if(Page.Kind==10||Page.Kind==13||Page.Kind==16)Part->ComponentTags.Add(TEXT("Interior"));
         Page.Parts.Add(Part);
+        // SetProcMeshSection cooks all collision-enabled sections on every call.
+        // Assemble the page first and enable the requested sections in the final cook.
+        TArray<int32,TInlineAllocator<32>> Solids;
         int32 Index=0;
         for(auto& Batch:Batches)
         {
-            Batch.Value.bEnableCollision=Collision && Batch.Key!=15;
-            Part->SetMaterial(Index,Surfaces[Batch.Key]);
+            if(!Hinge&&(Batch.Key==11||Batch.Key==18||Batch.Key==19))
+                for(const auto& Hole:Shattered)CutPane(Batch.Value,Hole.Key,Hole.Value);
+            const bool Physical=Collision && Batch.Key>=0 && Batch.Key!=15;
+            if(Physical)
+            {
+                auto& Ids=Batch.Value.ProcIndexBuffer;
+                const auto& Verts=Batch.Value.ProcVertexBuffer;
+                int32 Write=0;
+                for(int32 J=0;J+2<Ids.Num();J+=3)
+                {
+                    const FVector3f A(Verts[Ids[J]].Position);
+                    const FVector3f B(Verts[Ids[J+1]].Position);
+                    const FVector3f C(Verts[Ids[J+2]].Position);
+                    // Chaos stores world-space positions as floats. Reject collapsed
+                    // seam faces after rounding without welding neighbouring edges.
+                    if(((B-A)^(C-A)).SizeSquared()<.0001f)continue;
+                    if(Write!=J){Ids[Write]=Ids[J];Ids[Write+1]=Ids[J+1];Ids[Write+2]=Ids[J+2];}
+                    Write+=3;
+                }
+                Ids.SetNum(Write,EAllowShrinking::No);
+            }
+            const bool Last=Index+1==Batches.Num();
+            if(Last)
+            {
+                for(int32 Prior:Solids)Part->GetProcMeshSection(Prior)->bEnableCollision=true;
+            }
+            else if(Physical)Solids.Add(Index);
+            Batch.Value.bEnableCollision=Physical&&Last;
+            Part->SetMaterial(Index,Surfaces[Batch.Key<0?-1-Batch.Key:Batch.Key]);
             Part->SetProcMeshSection(Index++,Batch.Value);
         }
     }
@@ -505,7 +636,7 @@ void ARidgeIsland::Stream(bool Force)
     if(!Force && FVector::DistSquared(Here,LastPage)<(Tide?6.25:64))return;
     LastPage=Here;
     const bool High=Here.Z>85;
-    const double Range[]={High?1640.:1050.,169,64,High?123.:88.,High?631.:437.,228,High?(Tide?5500.:3300.):2010.,73,High?1320.:760.,(Tour && Location!=89 && Location!=90)?0.:98.,422.,422.,10000.,54.};
+    const double Range[]={High?1640.:1050.,169,64,High?123.:88.,High?631.:437.,228,High?(Tide?5500.:3300.):2010.,73,High?1320.:760.,(Tour && Location!=89 && Location!=90)?0.:98.,422.,422.,10000.,54.,112.,63.,42.};
     TArray<int32> Add;
     for(int32 i=0;i<Tiles.Num();i++)
     {
@@ -514,12 +645,12 @@ void ARidgeIsland::Stream(bool Force)
         bool Want=D<FMath::Square(Range[P.Kind]);
         if(P.Kind==8 && D<FMath::Square(Range[3]))Want=false;
         if(P.Kind==6 && D<FMath::Square(Range[5]))Want=false;
-        if(P.Kind==13 && P.Count)
+        if((P.Kind==13||P.Kind==15||P.Kind==16) && P.Count)
         {
             const auto* R=reinterpret_cast<const FRecord*>(Bytes.GetData()+P.Offset);
             Want &= FMath::Abs(Here.Z-R->V[7])<8.8;
         }
-        const bool Solid=((P.Kind==10 && D<255.*255.) || P.Kind==13) || ((!Tour || Tide || Location==89 || Location==90) && (P.Kind==9 || (P.Kind==5 && D<FMath::Square(129.)) ));
+        const bool Solid=((P.Kind==10 && D<255.*255.) || P.Kind==13 || P.Kind==16) || ((!Tour || Tide || Location==89 || Location==90) && (P.Kind==9 || (P.Kind==5 && D<FMath::Square(129.)) ));
         const bool Detailed=Solid && !(Tour && Tide && TideRoute[Location].Height>0);
         if(P.Loaded && (!Want || P.Solid!=Detailed))
         {
@@ -556,7 +687,6 @@ bool ARidgeIsland::Enter(ARidgePawn* Player,bool UseTide)
             Surfaces.Add(UMaterialInstanceDynamic::Create(Source,this));
         }
     }
-    else
     {
         for(const TCHAR* N:{TEXT("Soil"),TEXT("Roadbed")})
         {
@@ -564,6 +694,24 @@ bool ARidgeIsland::Enter(ARidgePawn* Player,bool UseTide)
             if(!Mat)return false;
             Surfaces.Add(UMaterialInstanceDynamic::Create(Mat,this));
         }
+    }
+    if(Tide)
+    {
+        TArray<uint8> Image;
+        if(!FFileHelper::LoadFileToArray(Image,*(FPaths::ProjectContentDir()/TEXT("RidgeData/Union/Addresses.png"))))return false;
+        auto* Labels=FImageUtils::ImportBufferAsTexture2D(Image);
+        auto* Parent=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Lanwan/M_LanScan.M_LanScan"));
+        if(!Parent||!Labels||Surfaces.Num()!=29)return false;
+        auto* Sign=UMaterialInstanceDynamic::Create(Parent,this);
+        Sign->SetTextureParameterValue(TEXT("Albedo"),Labels);
+        Surfaces.Add(Sign);
+        Image.Reset();
+        if(!FFileHelper::LoadFileToArray(Image,*(FPaths::ProjectContentDir()/TEXT("RidgeData/Union/Weave.png"))))return false;
+        auto* Cloth=FImageUtils::ImportBufferAsTexture2D(Image);
+        if(!Cloth)return false;
+        auto* Rug=UMaterialInstanceDynamic::Create(Parent,this);
+        Rug->SetTextureParameterValue(TEXT("Albedo"),Cloth);
+        Surfaces.Add(Rug);
     }
     for(const TCHAR* N:{TEXT("Spruce0"),TEXT("Spruce1"),TEXT("Brush"),TEXT("Spruce2"),TEXT("Tuft")})
         Trees.Add(LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Field/%s.%s"),N,N)));
@@ -574,11 +722,11 @@ bool ARidgeIsland::Enter(ARidgePawn* Player,bool UseTide)
         const UStaticMesh* Asset=Mesh->GetStaticMesh();
         // Keep the authored convoy, asphalt, utilities and close vegetation. The
         // old 1 km valley and distant tree line are replaced by Cape terrain.
-        if(!Tide && Asset && Asset->GetPathName().StartsWith(TEXT("/Game/Field/")) &&
+        if(Asset && Asset->GetPathName().StartsWith(TEXT("/Game/Field/")) &&
            Asset->GetFName()!=TEXT("Valley") && Local.SizeSquared2D()<10000.*10000. && Local.X>-7300)
         {
             Mesh->SetMobility(EComponentMobility::Movable);
-            It->SetActorLocation(Local+PassOrigin(),false,nullptr,ETeleportType::TeleportPhysics);
+            It->SetActorLocation(Local+PassOrigin()+FVector(Tide?-89600:0,0,0),false,nullptr,ETeleportType::TeleportPhysics);
             Mesh->SetMobility(EComponentMobility::Static);
             // Moving a baked mesh can recreate its physics state. Match the
             // authored collision list so grass cards and smoke never block a lane.
@@ -611,7 +759,16 @@ bool ARidgeIsland::Enter(ARidgePawn* Player,bool UseTide)
         Audio->SetVolumeMultiplier(.001f);Audio->RegisterComponent();Audio->Play();
         Loops.Add(Audio);
     }
-    Footfall=LoadObject<USoundBase>(nullptr,TEXT("/Game/Coast/Step.Step"));
+    if(!FFileHelper::LoadFileToArray(StepPCM,*(FPaths::ProjectContentDir()/TEXT("RidgeData/Union/Steps.bin"))))return false;
+    FMemoryReader Bank(StepPCM);
+    while(!Bank.AtEnd()&&StepStarts.Num()<32)
+    {
+        StepStarts.Add(Bank.Tell());
+        int32 Rate=0,Length=0;Bank<<Rate<<Length;
+        if(Bank.IsError()||Rate<8000||Length<2||Length%2||Bank.TotalSize()-Bank.Tell()<Length)return false;
+        Bank.Seek(Bank.Tell()+Length);
+    }
+    if(StepStarts.Num()!=32)return false;
     Drops=Surface(this,false);Drops->SetCastShadow(false);Drops->SetMaterial(0,Surfaces[17]);
     auto* Water=Surface(this,false);
     Water->SetCastShadow(false);Water->SetMaterial(0,Surfaces[15]);
@@ -802,15 +959,17 @@ void ARidgeIsland::Tick(float Delta)
         if(Walker->GetVelocity().Z<-570)LandingSpeed=-Walker->GetVelocity().Z;
         if(Move->IsMovingOnGround() && LandingSpeed>0)
         {
-            UGameplayStatics::PlaySound2D(this,Footfall,FMath::Clamp(LandingSpeed/930.f,.5f,1.2f),.58f);
+            Footstep(FMath::Clamp(LandingSpeed/680.f,1.f,1.6f));StepWait=.3f;
             LandingSpeed=0;
         }
     }
     Climate(Tour?0:Delta);
     if((AmbientTime-=Delta)<=0){Surroundings();AmbientTime=.45f;}
-    if(Move->IsMovingOnGround() && Move->Velocity.Size2D()>50 && FVector::DistSquared2D(Here,LastStep)>14200)
+    StepWait-=Delta;
+    if(!Tour&&Move->IsMovingOnGround()&&Walker->Health>0&&Move->Velocity.Size2D()>155&&
+        (!Walker->Lan.Playing||Walker->Lan.World.Driver!=Walker->Lan.Id)&&StepWait<=0)
     {
-        LastStep=Here;UGameplayStatics::PlaySound2D(this,Footfall,.24f,FMath::FRandRange(.84f,1.08f));
+        Footstep(1.f);StepWait=.3f;
     }
     if(Tour)Rainfall(Here+FVector(0,0,73));
     if(!Tour)return;
@@ -852,3 +1011,38 @@ void ARidgeIsland::Tick(float Delta)
 
 
 
+
+void ARidgeIsland::Footstep(float Gain)
+{
+    auto* Move=Walker->GetCharacterMovement();
+    auto* Floor=Move->CurrentFloor.HitResult.GetComponent();
+    const FVector At=Walker->GetActorLocation();
+    const auto& State=Walker->Lan;
+    const int X=FMath::FloorToInt(At.X*.01+1024),Y=FMath::FloorToInt(At.Y*.01+1024);
+    const bool Soil=Floor&&Floor->ComponentHasTag(TEXT("Ground"));
+    const int Cell=State.Cost&&X>=0&&Y>=0&&X<4096&&Y<4096?(*State.Cost)[X+4096*Y]:0;
+    int Group=Soil&&Cell==4?1:0;
+    if(Floor)
+    {
+        const FString Name=Floor->GetName();
+        if(Floor->ComponentHasTag(TEXT("Interior")))Group=4;
+        if(Name.Contains(TEXT("Steel"))||Name.Contains(TEXT("Metal")))Group=2;
+        if(Name.Contains(TEXT("Grate")))Group=3;
+        if(Name.Contains(TEXT("Duct")))Group=5;
+    }
+    if(Soil&&At.Z<120)Group=6;
+    if(Soil&&!Walker->Atmosphere.Covered&&State.World.Frost>.2f)Group=7;
+    int I=Group*4+StepSide*2+FMath::RandRange(0,1);StepSide^=1;
+    if(!StepStarts.IsValidIndex(I))return;
+    int32 Rate,BytesCount;
+    auto* Data=StepPCM.GetData()+StepStarts[I];
+    FMemory::Memcpy(&Rate,Data,4);FMemory::Memcpy(&BytesCount,Data+4,4);
+    auto* Sample=NewObject<USoundWaveProcedural>(this);
+    Sample->SetSampleRate(Rate);Sample->NumChannels=1;Sample->Duration=BytesCount/(2.f*Rate);
+    Sample->QueueAudio(Data+8,BytesCount);
+    if(auto* Voice=UGameplayStatics::SpawnSound2D(this,Sample,Gain*(Group==1?.55f:Group==5?.7f:.5f)))
+    {
+        FTimerHandle Stop;
+        GetWorld()->GetTimerManager().SetTimer(Stop,Voice,&UAudioComponent::Stop,Sample->Duration+.08f,false);
+    }
+}

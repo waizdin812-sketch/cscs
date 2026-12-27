@@ -1,4 +1,6 @@
 #include "RidgeHeritage.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 
 const TArray<FRidgeHeritage>& FRidgeHeritage::All()
 {
@@ -14,6 +16,10 @@ const TArray<FRidgeHeritage>& FRidgeHeritage::All()
         Items.Add({{TEXT("zb26"),5,0,20,.103f,{17,14.3,-15},TEXT("ZB-26")},
             TEXT("mp5navy"),{78,14.2,-8},-4.32f,112,true,TEXT("W_galil_1"),
             {{23,TEXT("W_galil_clipout")},{85,TEXT("W_galil_clipin")},{96,TEXT("W_galil_boltpull")}}, {},false,{}});
+        if(FParse::Param(FCommandLine::Get(),TEXT("PreviewFrontier")))
+        {
+#include "Frontier.inl"
+        }
         return Items;
     }();
     return Catalog;

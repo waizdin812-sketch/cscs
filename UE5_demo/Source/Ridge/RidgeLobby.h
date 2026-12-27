@@ -36,11 +36,18 @@ class ARidgeLobby : public AActor
 {
     GENERATED_BODY()
 public:
+    friend struct FLanwan;
     ARidgeLobby();
     bool Open(class ARidgePawn* OwnerPawn);
     void Paint(class UCanvas* Screen);
     void Advance(APlayerController* PC,float Delta);
     void Press();
+    FTransform StudioTransform;
+    float StudioTurn=0;
+    int ObserveGun=-1;
+    bool Observing=false,EmptyPose=false;
+    void Observe(bool Active,float Dt,int WeaponIndex);
+    void ShowLoadout(int Index);
     static bool Sight(FName Key,FVector& Offset,FQuat& Rotation);
 private:
     UPROPERTY() TObjectPtr<ARidgePawn> Player;

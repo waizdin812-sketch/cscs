@@ -81,11 +81,13 @@ void ARidgeImpact::Start(UPoseableMeshComponent* Target,FName Joint,FVector Dire
     Spray=Surface(this,RootComponent);
     Spray->SetCastShadow(false);
     const bool Separate=!Joint.IsNone();
+    // Project the near spray away from the target, with smaller droplets following the shot.
+    const FVector Back=-Direction.GetSafeNormal();
     for(int i=0;i<(Separate?66:32);i++)
     {
         const FVector D=FMath::VRand();
-        const FVector Flight=(i%4?Direction:-Direction)*FMath::FRandRange(60.f,315.f)+D*FMath::FRandRange(45.f,193.f)+FVector(0,0,65);
-        Drops.Add({D*3.,Flight,FMath::FRandRange(.28f,1.14f)});
+        const FVector Flight=(i%4?Back:-Back)*FMath::FRandRange(88.f,278.f)+D*FMath::FRandRange(79.f,224.f)+FVector(0,0,69);
+        Drops.Add({D*3.+Back*2.,Flight,FMath::FRandRange(.43f,i%5?1.24f:2.31f)});
     }
     SetLifeSpan(Separate?32.f:8.f);
     if(!Separate)return;
@@ -122,6 +124,29 @@ void ARidgeImpact::Start(UPoseableMeshComponent* Target,FName Joint,FVector Dire
     Velocity=Direction*175+Out*92+FVector(0,0,126);
     Spin=FMath::VRand()*6.5;
 }
+void ARidgeImpact::Casing(FVector Launch,bool Shell)
+{
+    Spray=Surface(this,RootComponent);
+    Spray->SetCastShadow(false);
+    FSurface Mesh;
+    const FLinearColor Brass(.78,.43,.085);
+    for(int Ring=0;Ring<6;++Ring)
+    {
+        const double R=Ring==0?.01:Ring==1?.65:Ring==5?.39:.52;
+        const double Z=Ring<2?-1.6:Ring==2?-1.25:Ring==3?1.5:Ring==4?1.62:1.2;
+        for(int I=0;I<10;++I)
+        {
+            const double T=2*PI*I/10.;
+            const FVector N(FMath::Cos(T),FMath::Sin(T),0);
+            Mesh.Vertex(N*R+FVector(0,0,Z),N,Ring==5?FLinearColor::Black:Shell&&Ring>=2?FLinearColor(.48,.015,.008):Brass);
+        }
+        if(Ring)Mesh.Join((Ring-1)*10,Ring*10,10);
+    }
+    Mesh.Commit(Spray);
+    Velocity=Launch;
+    Spin=FMath::VRand()*12;
+    SetLifeSpan(2.4f);
+}
 void ARidgeImpact::Tick(float Delta)
 {
     Super::Tick(Delta);
@@ -129,6 +154,20 @@ void ARidgeImpact::Tick(float Delta)
     const FVector O=GetActorLocation();
     FCollisionQueryParams Query(NAME_None,true,GetOwner());
     FHitResult Hit;
+    if(Drops.IsEmpty())
+    {
+        Velocity.Z-=980*Delta;
+        const FVector End=O+Velocity*Delta;
+        if(GetWorld()->LineTraceSingleByChannel(Hit,O,End,ECC_WorldStatic,Query))
+        {
+            SetActorLocation(Hit.ImpactPoint+Hit.Normal);
+            Velocity=Velocity.MirrorByVector(Hit.Normal)*.31;
+            if(Velocity.Size()<55)SetActorTickEnabled(false);
+        }
+        else SetActorLocation(End);
+        AddActorLocalRotation(FQuat(Spin.GetSafeNormal(),Spin.Size()*Delta));
+        return;
+    }
     if(Loose && Age<4 && !Velocity.IsNearlyZero())
     {
         auto P=Loose->GetComponentLocation();
@@ -159,9 +198,10 @@ void ARidgeImpact::Tick(float Delta)
                 }
                 else D.P=Next;
             }
+            if(!D.Stuck && Age>1.5f)continue;
             auto A=D.V.GetSafeNormal();
             FVector U,V;A.FindBestAxisVectors(U,V);
-            double Length=D.Stuck?.08:FMath::Clamp(D.V.Size()*.007,.32,3.6);
+            double Length=D.Stuck?.08:FMath::Clamp(D.V.Size()*.017,.32,6.6);
             int Base=G.Vertices.Num();
             for(int j=-2;j<=2;j++)
             {
@@ -175,9 +215,9 @@ void ARidgeImpact::Tick(float Delta)
             }
             for(int k=0;k<4;k++)G.Join(Base+k*7,Base+k*7+7,7);
         }
-        G.Commit(Spray);
+        if(G.Vertices.Num())G.Commit(Spray);else Spray->ClearAllMeshSections();
     }
-    if(Age>4)SetActorTickEnabled(false);
+    if(Age>4 || (!Loose && Age>=1.7f))SetActorTickEnabled(false);
 }
 void ARidgeSentry::MakeTargets()
 {

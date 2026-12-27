@@ -17,16 +17,25 @@ public:
     bool Enter(ARidgePawn* Player,bool UseTide);
     virtual void Tick(float Delta) override;
     FString Status() const;
+    bool BreakWindow(const FHitResult& Hit);
+    TArray<TPair<FVector,FVector>> Shattered;
     bool StartOnPass=false;
     void JumpPass(bool ToPass);
     bool IsArchipelago() const { return Tide; }
     static FVector PassOrigin() { return FVector(32000,16000,5100); }
 private:
-    UPROPERTY() TObjectPtr<class USkeletalMeshComponent> Passer;
+
+    friend struct FPineClerk;
+    UPROPERTY() TMap<FString,TObjectPtr<UMaterialInstanceDynamic>> ResidentMaterials;
+    TMap<FString,TSharedPtr<const struct FCitizenRig>> ResidentRigs;
     TArray<TSharedPtr<struct FPineClerk>> Clerks;
+    TWeakObjectPtr<class UPointLightComponent> StreetBounce;
     TArray<float> Idle;
+    int PineWalkStart=0,PineWalkLength=0;
     FString ServiceHint;
     float Available[3]={};
+    void StreetPose(TSharedPtr<FPineClerk>& Actor,const FString& Skin,const FVector& Ground,
+                    float Heading,const float* Data,int Frame,bool Refresh);
     void PineLife(APlayerController* PC);
     struct FTile
     {
@@ -48,8 +57,12 @@ private:
     UPROPERTY() TObjectPtr<class USkyLightComponent> Sky;
     UPROPERTY() TObjectPtr<class UExponentialHeightFogComponent> Fog;
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> Drops;
-    UPROPERTY() TObjectPtr<class USoundBase> Footfall;
-    FVector LastPage=FVector(1e7),LastStep=FVector(1e7);
+    void Footstep(float Gain);
+    TArray<uint8> StepPCM;
+    TArray<int> StepStarts;
+    int StepSide=0;
+    float StepWait=0;
+    FVector LastPage=FVector(1e7);
     float LandingSpeed=0, Hour=9.4f, Rain=0, Mist=0, WeatherTime=0, Age=0, AmbientTime=0;
     int32 Location=0,Weather=0,TourFrame=0;
     bool Tour=false;
