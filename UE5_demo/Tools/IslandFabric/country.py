@@ -2,6 +2,7 @@
 from public_rooms import *
 from suites import passenger
 from fitout import install,attach
+import homelife
 
 def stove(r):
     g,d=r.fixed,r.close
@@ -27,9 +28,12 @@ def domestic_room(plan):
     blind(r.at(3.718,0,-pi*.5,z=.862),2.322,1.773,Canvas)
     blind(r.at(-3.714,0,pi*.5,z=.893),2.278,1.806,Bone)
     handcut=plan in (0,3,5)
+    homelife.bedside(r,plan)
+    homelife.dining_set(r,plan)
+    homelife.service(r)
     if handcut:
-        cupboard(r.at(-3.536,2.951),.412,.463,.52,1,Ash,True)
-        tasklight(d,-3.53,2.909,.536)
+        cupboard(r.at(-3.619,2.951),.404,.463,.52,1,Ash,True)
+        tasklight(d,-3.64,2.909,.536)
     else:
         cupboard(r.at(-1.056,3.274),.815,.453,.574,2,Oak)
         tasklight(d,-.914,3.246,.586)
@@ -42,9 +46,6 @@ def domestic_room(plan):
         mug(d,2.036,3.26,1.056,Clay)
         tasklight(d,.748,3.306,1.057)
     for j in range(2):d.box(9,zinc,(.603+2.358*j,3.681,1.869),(.051,.194,.994))
-    x=2.22+.105*(plan%4)
-    for a in [-1,1]:
-        mug(d,x+.353*a,.392,.821,Bone if a<0 else Teal)
     if plan in (0,2,4,6):
         # A stove, its worktop and the short return flue use the solid wall beyond the window.
         stove(r.at(3.352,-2.286,-pi*.5))
@@ -62,15 +63,15 @@ def domestic_room(plan):
         cupboard(r.at(-3.219,-3.442,pi),1.034,.486,.758,2,Oak)
         lathe(d,22,Teal,(-3.375,-3.54,.771),[(.077,0),(.101,.185),(.053,.331),(.063,.387),(.038,.391),(.047,.319)],11)
     else:
-        # Closed boots and a hinged seat form a shoe bench inside the screen.
+        # Place the seat inside the screen, clear of the wall return.
         table(r.at(-2.91,-3.422,pi),1.264,.477,.476,Oak)
-        for i in range(2):
-            d.box(23,Night,(-3.178+.178*i,-3.397,.092),(.128,.303,.181))
+        homelife.last(r.at(-3.095,-3.039,.157),Night)
     return r
 
 def upstairs(plan):
     r=Room()
     g,d=r.fixed,r.close
+    homelife.mezzanine(r,plan)
     # A privacy return separates the bed from the table while leaving a 1.6 m approach.
     g.box(3,Bone,(-2.367,2.486,1.406),(.121,2.688,2.803))
     g.box(4,Oak,(-2.359,1.119,1.409),(.156,.137,2.82))
@@ -103,7 +104,7 @@ def upstairs(plan):
         book(d,-2.823,-.983,.414,Teal)
     cupboard(r.at(2.724,-1.105,-pi/2),1.846,.476,2.303,3,Ash)
     # The upper slab is cut around the stair and balcony. Planks terminate at the jambs.
-    g.face(33,(.91,.806,.678),[(-4.732,-2.421,.006),(3.089,-2.421,.006),(3.089,3.792,.006),(-4.732,3.792,.006)])
+    g.planks((.91,.806,.678),-4.732,3.089,-2.421,3.792,.006,0.,1.408)
     return r
 
 def trade_room(style,trade):
@@ -125,6 +126,10 @@ def trade_room(style,trade):
                     b.box(20,zinc,(x-.135+j*.089,3.6,2.821),(.016,.015,.226))
         return r
     # Point of sale at the free end of the counter; separate reader and cable.
+    from goods import goods
+    from shopfront import shop_window
+    goods(r,trade)
+    shop_window(r,trade)
     if trade!=2:
         screen(r.at(.908,.769,pi),1.046,trade)
         b.box(26,Ink,(.546,.518,1.12),(.156,.186,.147))
@@ -167,8 +172,8 @@ def trade_room(style,trade):
         screen_insert(r.at(2.111,-3.301,pi),1.384,.567,.333,0)
         g.box(26,Ink,(2.111,-3.246,1.054),(.343,.111,.068))
     elif trade==1:
-        cupboard(r.at(4.491,-.386,-pi*.5),2.117,.814,.851,3,Sea)
-        sink(r.at(4.496,-.012,-pi*.5,z=.864))
+        cupboard(r.at(4.491,-.386,-pi*.5),2.117,.814,.851,3,Sea,opening=(-.374,-.034,.597,.421))
+        sink(r.at(4.496,-.012,-pi*.5,z=.857))
         g.box(38,Paper,(4.939,-.121,1.257),(.062,2.57,.779))
         shelf(r.at(-4.701,.041,pi*.5),2.81,1.766,'store')
     else:

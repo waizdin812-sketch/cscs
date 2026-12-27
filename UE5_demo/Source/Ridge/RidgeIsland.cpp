@@ -278,6 +278,7 @@ static UProceduralMeshComponent* Surface(AActor* Who,bool Solid)
 }
 using namespace Coast;
 #include "Pine.inl"
+#include "IslandRooms.inl"
 ARidgeIsland::ARidgeIsland()
 {
     PrimaryActorTick.bCanEverTick=true;
@@ -533,7 +534,10 @@ void ARidgeIsland::Load(FTile& Page,bool Collision)
         const auto* Indices=reinterpret_cast<const uint32*>(Points+Model.Count);
         // Only small decorative scans carry a negative scale marker. Keep desks and seats solid.
         const bool Trim=R.Scale<0 || (Page.Kind==16 && (R.Finish==30 || R.Finish==12 || R.Finish==22));
-        auto& Section=Batches.FindOrAdd(Trim?-1-R.Finish:R.Finish);
+        const bool InteriorSheet=FabricVersion==IslandRooms::Version&&Page.Kind==10&&R.Model<FabricBase&&
+            (R.Finish==22||R.Finish==23)&&IslandRooms::StoreySheet(Points,Model.Count);
+        const int32 Finish=InteriorSheet?(R.Finish==22?IslandRooms::Concourse:41):R.Finish;
+        auto& Section=Batches.FindOrAdd(Trim?-1-Finish:Finish);
         auto& Vert=Section.ProcVertexBuffer;
         const int32 Base=Vert.AddUninitialized(Model.Count);
         FVector A(V[0],V[8],V[4]),B(V[1],V[9],V[5]),C(V[2],V[10],V[6]);
@@ -589,7 +593,7 @@ void ARidgeIsland::Load(FTile& Page,bool Collision)
     {
         auto* Part=Surface(Hinge?static_cast<AActor*>(Hinge):this,Collision);
         if(Page.Kind==5)Part->ComponentTags.Add(TEXT("Ground"));
-        if(Page.Kind==10||Page.Kind==13||Page.Kind==16)Part->ComponentTags.Add(TEXT("Interior"));
+        if(Page.Kind==10||Page.Kind==13||Page.Kind==16||Page.Kind==IslandRooms::Solid)Part->ComponentTags.Add(TEXT("Interior"));
         Page.Parts.Add(Part);
         // SetProcMeshSection cooks all collision-enabled sections on every call.
         // Assemble the page first and enable the requested sections in the final cook.
@@ -600,6 +604,9 @@ void ARidgeIsland::Load(FTile& Page,bool Collision)
             if(!Hinge&&(Batch.Key==11||Batch.Key==18||Batch.Key==19))
                 for(const auto& Hole:Shattered)CutPane(Batch.Value,Hole.Key,Hole.Value);
             const bool Physical=Collision && Batch.Key>=0 && Batch.Key!=15;
+            if(FabricVersion==IslandRooms::Version && Batch.Key==-13 &&
+                (Page.Kind==IslandRooms::Close||Page.Kind==13))
+                IslandRooms::Diffusers(Batch.Value,RoomLights.FindOrAdd(Page.Offset));
             if(Physical)
             {
                 auto& Ids=Batch.Value.ProcIndexBuffer;
@@ -655,7 +662,8 @@ void ARidgeIsland::Stream(bool Force)
     if(!Force && FVector::DistSquared(Here,LastPage)<(Tide?6.25:64))return;
     LastPage=Here;
     const bool High=Here.Z>85;
-    const double Range[]={High?1640.:1050.,169,64,High?123.:88.,High?631.:437.,228,High?(Tide?5500.:3300.):2010.,73,High?1320.:760.,(Tour && Location!=89 && Location!=90)?0.:98.,422.,422.,10000.,54.,112.,63.,42.};
+    const double Range[]={High?1640.:1050.,169,64,High?123.:88.,High?631.:437.,228,High?(Tide?5500.:3300.):2010.,73,High?1320.:760.,(Tour && Location!=89 && Location!=90)?0.:98.,422.,422.,10000.,54.,112.,63.,42.,21.,31.};
+    static_assert(UE_ARRAY_COUNT(Range)==IslandRooms::Solid+1);
     TArray<int32> Add;
     for(int32 i=0;i<Tiles.Num();i++)
     {
@@ -664,15 +672,16 @@ void ARidgeIsland::Stream(bool Force)
         bool Want=D<FMath::Square(Range[P.Kind]);
         if(P.Kind==8 && D<FMath::Square(Range[3]))Want=false;
         if(P.Kind==6 && D<FMath::Square(Range[5]))Want=false;
-        if((P.Kind==13||P.Kind==15||P.Kind==16) && P.Count)
+        if(Want && (P.Kind==13||P.Kind==15||P.Kind==16||P.Kind==IslandRooms::Close||P.Kind==IslandRooms::Solid) && P.Count)
         {
             const auto* R=reinterpret_cast<const FRecord*>(Bytes.GetData()+P.Offset);
-            Want &= FMath::Abs(Here.Z-R->V[7])<8.8;
+            Want=IslandRooms::OnLevel(P.Kind,Here.Z-R->V[7]);
         }
-        const bool Solid=((P.Kind==10 && D<255.*255.) || P.Kind==13 || P.Kind==16) || ((!Tour || Tide || Location==89 || Location==90) && (P.Kind==9 || (P.Kind==5 && D<FMath::Square(129.)) ));
+        const bool Solid=((P.Kind==10 && D<255.*255.) || P.Kind==13 || P.Kind==16 || P.Kind==IslandRooms::Solid) || ((!Tour || Tide || Location==89 || Location==90) && (P.Kind==9 || (P.Kind==5 && D<FMath::Square(129.)) ));
         const bool Detailed=Solid && !(Tour && Tide && TideRoute[Location].Height>0);
         if(P.Loaded && (!Want || P.Solid!=Detailed))
         {
+            RoomLights.Remove(P.Offset);
             for(auto Part:P.Parts)if(Part.IsValid())Part->DestroyComponent();
             P.Parts.Reset();P.Loaded=false;
         }
@@ -739,14 +748,21 @@ bool ARidgeIsland::Enter(ARidgePawn* Player,bool UseTide)
         Market->SetTextureParameterValue(TEXT("Albedo"),Boards);
         Surfaces.Add(Market);
         Surfaces.Add(Surfaces[0].Get()); // 32 is a hidden collision surface for stairs.
+        if(FabricVersion==IslandRooms::Version)
+            while(Surfaces.Num()<=IslandRooms::SurfaceLast)Surfaces.Add(Surfaces[0].Get());
         static const struct { int32 Slot; const TCHAR* Label; } Finishes[]={
             {0,TEXT("Masonry")},{1,TEXT("Brick")},{3,TEXT("Plaster")},{4,TEXT("Timber")},
             {5,TEXT("Tile")},{6,TEXT("Oak")},{7,TEXT("Setts")},{8,TEXT("Tar")},{9,TEXT("Metal")},
             {16,TEXT("Tide")},{20,TEXT("Satin")},{22,TEXT("Porcelain")},{26,TEXT("Graphite")},
-            {28,TEXT("Roadbed")}
+            {28,TEXT("Roadbed")},{33,TEXT("Boards")},{34,TEXT("Upholstery")},
+            {35,TEXT("Tuff")},{36,TEXT("Loam")},{37,TEXT("Refractory")},{38,TEXT("Glazed")},
+            {39,TEXT("Console")},{40,TEXT("LoopPile")},{41,TEXT("Acoustic")},
+            {42,TEXT("Worktop")},{43,TEXT("Webbing")},{44,TEXT("Plot")},
+            {IslandRooms::Concourse,TEXT("Concourse")}
         };
         for(const auto& Finish:Finishes)
         {
+            if(Finish.Slot>=33 && FabricVersion!=IslandRooms::Version)continue;
             FString Asset=FString::Printf(TEXT("/Game/Cape/Lanwan/M_%sBuilt.M_%sBuilt"),Finish.Label,Finish.Label);
             auto* Source=LoadObject<UMaterialInterface>(nullptr,*Asset);
             if(!Source)return false;
@@ -884,6 +900,8 @@ void ARidgeIsland::Surroundings()
         LocalLights[i]->SetLightColor(Indoor && Here.X>30200 && Here.X<34000 && Here.Y<49500 ? FLinearColor(.27f,.3f,1.f) : FLinearColor(1,.68,.43));
         LocalLights[i]->SetIntensity(Near.IsValidIndex(i)?(Indoor?3800:((Hour>17.2 || Hour<6.6 || Underground)?1220:340)):0);
     }
+    if(FabricVersion==IslandRooms::Version)
+        IslandRooms::AtNight(*GetWorld(),Walker.Get(),Hour,RoomLights,LocalLights);
     float Water=0;
     for(int i=0;i<16;i++)
     {

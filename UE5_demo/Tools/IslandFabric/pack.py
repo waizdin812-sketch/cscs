@@ -46,6 +46,7 @@ class Pack:
         self.cache[key]=[(self.model(v,f),m) for m,v,f in mesh.arrays()]
 
     def put(self,key,family,pose,kind=14,tint=(1,1,1),solid=False,origin=None):
+        if not self.cache[key]:return
         pos=pose[[3,11,7]] if origin is None else np.array(origin)
         self.record(family,pos,key)
         # Keep independently streamed storeys apart. Streets and shells have a much longer

@@ -109,8 +109,10 @@ def pew(r):
     d.box(6,Oak,(0,.439,.704),(3.585,.199,.043))
 
 def make(name):
+    from offices import special
     r=Room()
-    if name in ('suite','hotel'):compartment(r,name=='hotel')
+    if name in special:special[name](r)
+    elif name in ('suite','hotel'):compartment(r,name=='hotel')
     elif name=='reception':
         welcome(r)
         ceiling(r.close,3.585)

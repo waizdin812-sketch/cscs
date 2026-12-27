@@ -90,6 +90,12 @@ def workbench(r):
 def small_suite(programme,side,upper=False):
     """Each 4.6 x 13.3 m bay reserves a cross-aisle beside the stair landing."""
     r=Room()
+    if programme in ('physio','consult','supply','catalogue'):
+        from specialties import arrange
+        return arrange(r,programme,side)
+    if programme not in ('entry','foyer','clinic','books','store','workshop','salon','food','exhibit','studio','dispatch'):
+        from wings import place
+        return place(r,programme,side)
     left=side<0
     if programme in ('entry','foyer'):
         if left:
@@ -107,8 +113,8 @@ def small_suite(programme,side,upper=False):
         else:
             triage(r.at(0,.087))
             if not upper:sofa(r.at(.417,-4.658,pi),Sea,2.042)
-            cupboard(r.at(-.312,4.963),2.525,.572,.861,4,Paper,True)
-            sink(r.at(-.872,4.963,z=.87))
+            cupboard(r.at(-.312,4.963),2.525,.572,.861,4,Paper,opening=(-.56,-.039,.597,.421))
+            sink(r.at(-.872,4.963,z=.867))
         ceiling(r.close,3.62)
     elif programme in ('books','store','workshop','salon'):
         if left:

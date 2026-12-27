@@ -54,7 +54,11 @@ void FLanwan::GunReflection(ARidgePawn& P,float Gain)
 // Play the same distance phase for the mesh and the footfall events.
 int FLanwan::StrideFrame(ARidgePawn& P,int Key,int Art,FVector Feet,int Clip,int Frame)
 {
-    if(FVector::DistSquared(P.GetActorLocation(),Feet)>2100.*2100.)return Frame;
+    const int Style=ResidentPose::Style(World.Seed,Key,Clip);
+    const bool Custom=Style>=0&&StyleLength[Style]>0;
+    const bool Close=FVector::DistSquared(P.GetActorLocation(),Feet)<=2100.*2100.;
+    if(Custom&&Clip==ResidentPose::Idle)
+        Frame=ClipStart[Clip]+(Frame-ClipStart[Clip]+Key%ClipCount[Clip])%ClipCount[Clip];
     auto& S=Sources.FindOrAdd(Key);
     if(Clip==ResidentPose::Walk||Clip==ResidentPose::Run)
     {
@@ -63,10 +67,30 @@ int FLanwan::StrideFrame(ARidgePawn& P,int Key,int Art,FVector Feet,int Clip,int
         const int Variant=ResidentPose::Model(Art);
         const double Step=FVector::Dist2D(Feet,S.Last);
         if(Clip!=S.Clip||Step>135)S.GaitFrame=Frame-ClipStart[Clip];
-        else S.GaitFrame=FMath::Fmod(S.GaitFrame+Step/(Clip==ResidentPose::Run?RunCm[Variant]:WalkCm[Variant]),double(ClipCount[Clip]));
+        else
+        {
+            const double Base=Clip==ResidentPose::Run?RunCm[Variant]:WalkCm[Variant];
+            static constexpr double StrideCm[]={0,0,178.06,135.65,180.05,210.26,224.20,213.26};
+            const double Unit=Custom?StrideCm[Style]/ClipCount[Clip]*WalkCm[Variant]/WalkCm[0]:Base;
+            S.GaitFrame=FMath::Fmod(S.GaitFrame+Step/Unit,double(ClipCount[Clip]));
+        }
         Frame=ClipStart[Clip]+int(S.GaitFrame);
     }
-    StepSound(P,Key,Feet,Clip,Frame);
+    if(Close)StepSound(P,Key,Feet,Clip,Frame);
+    else
+    {
+        S.Last=Feet;S.Clip=Clip;S.Frame=Frame-ClipStart[Clip];
+        S.Stamp=P.GetWorld()->GetTimeSeconds();
+    }
+    if(Custom)
+    {
+        const int N=StyleLength[Style];
+        // Align left-foot plant with the base gait's footstep event.
+        static constexpr int Plant[]={0,0,7,9,8,7,5,6};
+        const int Event=Clip==1?25:Clip==2?20:0;
+        const int Phase=(Frame-ClipStart[Clip]+ClipCount[Clip]-Event)%ClipCount[Clip];
+        return StyleStart[Style]+(Phase*N/ClipCount[Clip]+Plant[Style])%N;
+    }
     return Frame;
 }
 
@@ -179,6 +203,13 @@ void FLanwan::Soundscape(ARidgePawn& P,float Dt)
     };
 
     struct FCarSound { int Id; float Distance; };
+    for(const auto& U:Units)
+    {
+        if(U.Arrived||!U.Car.Vehicle.IsValid())continue;
+        const FVector Pos=U.Car.Feet+FVector(0,0,80);
+        if(FVector::DistSquared(Here,Pos)<5500.*5500.)
+            Loop(-60000-U.FirstKey,TEXT("Motor1"),Pos,.70f,1.24f,5500,BlockedPath(Pos)?.76f:Enclosure*.6f);
+    }
     TArray<FCarSound,TInlineAllocator<16>> Nearby;
     float Density=0;
     FVector Centre=FVector::ZeroVector;

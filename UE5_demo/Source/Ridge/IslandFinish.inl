@@ -1,6 +1,13 @@
 // Distances are in metres in Union. Use face-local courses, common datum on successive
 // floors, and world coordinates for paving. Existing UVs on signs and glass stay intact.
-if(Tide && (R.Finish<=9||R.Finish==20||R.Finish==22||R.Finish==26||R.Finish==28))
+if(InteriorSheet)
+{
+    // All triangles of the slab share the building's axes. The projected
+    // cross-aisle from the stair stays aligned when a tower is mirrored.
+    W.UV2=FVector2D(P.X*LengthA,P.Z*LengthC);
+    W.UV3=FVector2D(0.,R.Finish==22?1.:0.);
+}
+else if(Tide && (R.Finish<=9||R.Finish==20||R.Finish==22||R.Finish==26||R.Finish==28||(R.Finish>=33&&R.Finish<=38)))
 {
     const bool AlongX=FMath::Abs(P.NX)>FMath::Abs(P.NZ);
     const bool Wood=R.Finish==4||R.Finish==6;
@@ -26,7 +33,8 @@ if(Tide && (R.Finish<=9||R.Finish==20||R.Finish==22||R.Finish==26||R.Finish==28)
             if(Flat?D.Y>D.X:D.Z>FMath::Max(D.X,D.Y))Swap(W.UV2.X,W.UV2.Y);
         }
     }
-    const bool Interior=Page.Kind==13||Page.Kind==15||Page.Kind==16||Page.Kind==12;
+    const bool Interior=Page.Kind==13||Page.Kind==15||Page.Kind==16||Page.Kind==12||
+        Page.Kind==IslandRooms::Close||Page.Kind==IslandRooms::Solid||R.Finish==33||R.Finish==34||R.Finish==38;
     const bool Reveal=StandardWall && P.NZ<-.9f;
     double Exposure=Interior?0.:FMath::Clamp(Normal.Z*.69+.36-Normal.X*.17+Normal.Y*.19,0.,1.);
     double Use=0.;
@@ -41,5 +49,15 @@ if(Tide && (R.Finish<=9||R.Finish==20||R.Finish==22||R.Finish==26||R.Finish==28)
     }
     if(R.Finish==0&& !Flat && !StandardWall)Use=2.;
     if(EntryLanding && Flat && FMath::Abs(P.X)<1.)Use=-1.;
+    if(R.Finish==33)Use=Flat?P.U:4.;
+    if(R.Finish==35||R.Finish==36)Use=P.Y;
+    if(R.Finish==37)Use=IslandRooms::Soot(P.X,P.Z,P.Y);
     W.UV3=FVector2D(Exposure,Use);
+}
+else if(Tide && R.Finish>=40 && R.Finish<=IslandRooms::SurfaceLast)
+{
+    // UVs here are physical metres on the panel or seat. They survive
+    // rotation, reflection and the support cutout of a worktop.
+    W.UV2=FVector2D(P.U,P.V);
+    if(R.Finish==42 && Normal.Z>.965)W.UV3.Y=1.;
 }

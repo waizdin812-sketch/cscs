@@ -1,4 +1,4 @@
-// Union 8132. Replace shared geometry once, append pages using the existing streaming policy.
+// Union 8133 adds floor-based sets. Version 8132 still supports the existing estate.
 // Offsets remain valid across Bytes reallocation. The extension precedes the separate hulls.
 if(Tide)
 {
@@ -11,7 +11,9 @@ if(Tide)
     Bytes.AddUninitialized(Size);
     if(!FCompression::UncompressMemory(NAME_Zlib,Bytes.GetData()+Cursor,Size,Pack.GetData()+4,Pack.Num()-4))return false;
     const int32 Base=Models.Num();
-    if(Read()!=8132||Read()!=Base||Read()!=Tiles.Num())return false;
+    FabricVersion=Read();
+    const bool WithRooms=FabricVersion==IslandRooms::Version;
+    if((!WithRooms&&FabricVersion!=8132)||Read()!=Base||Read()!=Tiles.Num())return false;
     const int32 Added=Read(),Changed=Read(),Cleared=Read(),Pages=Read();
     if(Added<1||Added>50000||Changed<0||Changed>Base||Cleared<0||Cleared>1000000||Pages<1||Pages>30000)return false;
     for(int32 J=0;J<Added;++J)
@@ -34,7 +36,8 @@ if(Tide)
     for(int32 J=0;J<Cleared;++J)
     {
         const int32 Slot=Read(),At=Read(),Id=Read();
-        if(!Tiles.IsValidIndex(Slot)||At<0||At>=Tiles[Slot].Count||Id>=0||Id==MIN_int32)return false;
+        if(!Tiles.IsValidIndex(Slot)||At<0||At>=Tiles[Slot].Count||Id==MIN_int32)return false;
+        if(Id>=0 && (!WithRooms||!IslandRooms::Removable(Tiles[Slot].Kind,Id,Base)))return false;
         auto& Record=reinterpret_cast<FRecord*>(Bytes.GetData()+Tiles[Slot].Offset)[At];
         if(Record.Model!=Id)return false;
         Record.Model=-1000; // Nonexistent vegetation index, skipped before instancing.
@@ -43,15 +46,17 @@ if(Tide)
     {
         FTile Page;
         Page.Kind=Read();Page.X=Read();Page.Y=Read();Page.Count=Read();Page.Offset=Cursor;
-        if((Page.Kind!=1&&Page.Kind!=10&&Page.Kind!=13&&Page.Kind!=14&&Page.Kind!=15)||Page.Count<1)return false;
+        const bool RoomPage=WithRooms&&(Page.Kind==IslandRooms::Close||Page.Kind==IslandRooms::Solid);
+        if((!RoomPage&&Page.Kind!=1&&Page.Kind!=10&&Page.Kind!=13&&Page.Kind!=14&&Page.Kind!=15)||Page.Count<1)return false;
         Cursor+=int64(Page.Count)*sizeof(FRecord);
         if(Cursor>Bytes.Num())return false;
         const auto* Items=reinterpret_cast<const FRecord*>(Bytes.GetData()+Page.Offset);
         for(int32 K=0;K<Page.Count;++K)
         {
             const auto& Item=Items[K];
-            if(!Models.IsValidIndex(Item.Model)||Item.Model<0||Item.Finish<0||Item.Finish>32)return false;
+            if(!Models.IsValidIndex(Item.Model)||Item.Finish<0||Item.Finish>(WithRooms?IslandRooms::SurfaceLast:32))return false;
             if(Item.Finish==32&&(Page.Kind!=10||Item.Scale<=0))return false;
+            if(RoomPage && (Item.Model<Base||Item.Scale!=(Page.Kind==IslandRooms::Solid?1.f:-1.f)))return false;
         }
         Tiles.Add(MoveTemp(Page));
     }
@@ -85,5 +90,5 @@ if(Tide)
         }
     }
     if(Cursor!=Bytes.Num())return false;
-    UE_LOG(LogTemp,Display,TEXT("UNION 8132 models=%d replacements=%d pages=%d clear=%d"),Added,Changed,Pages,Cleared);
+    UE_LOG(LogTemp,Display,TEXT("UNION %d models=%d replacements=%d pages=%d clear=%d"),FabricVersion,Added,Changed,Pages,Cleared);
 }

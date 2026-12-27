@@ -10,6 +10,14 @@ if(Tide)
     for(auto& Tile:Tiles)
     {
         const int32 Kind=Tile.Kind;
+        if(FabricVersion==IslandRooms::Version && (Kind==13||Kind==16))
+        {
+            // Skip an old set only if every single one of its pieces has been replaced.
+            const auto* Items=reinterpret_cast<const FRecord*>(Bytes.GetData()+Tile.Offset);
+            int32 J=0;
+            while(J<Tile.Count&&Items[J].Model==-1000)++J;
+            if(J==Tile.Count)continue;
+        }
         // Keep every moving leaf and every height-gated interior on its original page.
         if(Kind!=1&&Kind!=3&&Kind!=10&&Kind!=11)
         {

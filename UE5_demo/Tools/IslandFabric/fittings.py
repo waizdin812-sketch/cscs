@@ -48,6 +48,7 @@ def lathe(g,m,color,base,rings,n=10):
     """Rings (radius,height) around a common axis. Annular interiors use the return profile."""
     xy=np.column_stack((np.cos(np.arange(n)*2*pi/n),np.sin(np.arange(n)*2*pi/n)))
     prev=None
+    start=g.start(m)
     for radius,z in rings:
         ring=np.c_[xy*radius,np.full(n,z)]+base
         if prev is not None:
@@ -57,10 +58,12 @@ def lathe(g,m,color,base,rings,n=10):
                 if radius==0:pts.pop()
                 g.face(m,color,pts)
         prev=ring;r0=radius
+    g.curve(m,start,.43)
 
 def padded(g,color,center,size,sag=0.,tilt=0.):
     """Upholstered panels with a sprung crown and a pulled-in seam, in metres."""
     xy=[]
+    start=g.start(23)
     w,d,h=np.array(size)*.5
     for a in np.arange(12)*pi/6:
         x,y=cos(a),sin(a)
@@ -78,83 +81,85 @@ def padded(g,color,center,size,sag=0.,tilt=0.):
         old=row
     cap=np.array([0,-h*1.06*sin(tilt),h*1.06*cos(tilt)-sag])+center
     for j in range(len(row)):g.face(23,color,[row[j-1],row[j],cap])
+    g.curve(23,start,.24)
 
 def table(r,w,d,h,wood,desk=False):
-    a,b=r.fixed,r.close
-    a.box(6,wood,(0,0,h-.028),(w,d,.056))
-    for s in (-1,1):
-        u=s*(w/2-.125)
-        b.box(4,wood,(u,0,h-.091),(.078,d-.04,.07))
-        for k in [-1,1]:
-            v=k*(d/2-.115)
-            a.beam(4,wood,(u+s*.072,v+k*.057,.014),(u,v,h-.067),.063,.062)
-        a.box(4,wood,(0,s*(d/2-.122),h-.103),(w-.23,.046,.096))
-    if desk:
-        b.box(6,wood,(w*.26,-.02,h-.142),(w*.36,d-.075,.173))
-        b.box(6,Oak,(w*.26,-d*.5,h-.142),(w*.356,.043,.163))
-        b.box(9,iron,(w*.26,-d*.5-.043,h-.142),(.159,.052,.023))
+    from cabinetry import panel_table
+    panel_table(r,w,d,h,wood,desk)
 
 def chair(r,wood=Oak,fabric=Felt):
-    a,b=r.fixed,r.close
-    for s in [-1,1]:
-        a.beam(4,wood,(s*.217,.239,.013),(s*.190,.171,.428),.044,.047)
-        a.beam(4,wood,(s*.19,-.226,.012),(s*.195,-.173,.429),.044,.047)
-        a.beam(4,wood,(s*.196,-.177,.422),(s*.216,-.257,.886),.041,.043)
-        b.box(4,wood,(s*.19,0,.39),(.047,.397,.069))
-    a.box(6,wood,(0,0,.419),(.465,.436,.044))
-    padded(b,fabric,(0,.013,.466),(.468,.45,.077))
-    a.box(4,wood,(0,-.242,.795),(.458,.052,.184),[(1,0,0),(0,.985,.174),(0,-.174,.985)])
-    b.box(4,wood,(0,-.229,.623),(.381,.047,.043))
+    from cabinetry import sidechair
+    sidechair(r,wood,fabric)
 
 def linen(r,color,base,w,d):
     x,y,z=base
     points=[]
+    start=r.fixed.start(23)
     # Quilt edge falls beyond the end of the mattress. Slightly bowed in the middle.
     for j,(sy,drop) in enumerate([(.5,0),(.37,.007),(-.10,.017),(-.43,.002),(-.50,-.035),(-.514,-.121),(-.517,-.266)]):
         row=[]
-        for i,(sx,end) in enumerate([(-.5,-.184),(-.496,-.064),(-.465,.003),(-.26,.026),(0,.012),(.29,.022),(.465,.011),(.496,-.083),(.5,-.197)]):
-            dz=.012*sin(i*5.125+j*.621)
-            row.append((x+sx*w,y+sy*d,z+end+drop+dz))
+        for i,(sx,end) in enumerate([(-.519,-.231),(-.508,-.082),(-.486,-.014),(-.413,.013),
+                                   (-.267,.029),(-.145,.004),(.021,.016),(.175,.008),
+                                   (.257,.038),(.327,.019),(.421,.008),(.479,-.021),(.51,-.079),(.523,-.223)]):
+            # The weight of the two folded corners pulls the hem out. Keep
+            # the quilt continuous where it comes over the footboard.
+            dz=.021*sin(i*2.121+j*.81)*(.46+.54*abs(sy))
+            settle=min(1.,abs(sx)**6*64.)
+            dx=settle*.022*cos(1.793*j+sx)
+            dy=min(1.,max(0.,(-sy-.39)*9.))*.023*sin(.92*i+j*.28)
+            row.append((x+sx*w+dx,y+sy*d+dy,z+end+drop+dz))
         if len(points):
             for i in range(1,len(row)):r.fixed.face(23,color,[row[i-1],row[i],points[i],points[i-1]])
         points=row
+    r.fixed.curve(23,start,.38)
 
 def bed(r,w=1.58,color=Teal):
     a,b=r.fixed,r.close
-    a.box(6,Oak,(0,0,.194),(w-.113,1.923,.34),omit=(-3,))
+    # Side rails house the sprung platform. Feet terminate on the finished
+    # surface. A lower toe space makes the underside readable from the door.
+    a.box(4,Oak,(0,0,.305),(w-.124,1.944,.107),omit=(3,))
     for side in [-1,1]:
+        for y in (-.934,.923):
+            a.box(4,Oak,(side*(w/2-.071),y,.116),(.104,.107,.232),omit=(3,))
         a.box(6,cedar,(side*(w/2-.023),0,.283),(.063,2.065,.238))
-        b.box(6,Oak,(side*(w/2-.056),1.06,.612),(.096,.117,1.129))
-    a.box(6,cedar,(0,1.071,.61),(w-.113,.085,1.038))
+        a.box(6,Oak,(side*(w/2-.056),1.06,.591),(.096,.117,1.182))
+        a.box(6,cedar,(0,1.071,.747+side*.314),(w-.113,.081,.131))
+    for x in np.linspace(-w*.337,w*.337,5):
+        a.box(4,Oak,(x,1.071,.742),(.069,.047,.602),omit=(3,-3))
     a.box(6,Oak,(0,-1.009,.278),(w-.061,.069,.249))
-    a.box(23,Bone,(0,0,.477),(w-.07,1.968,.212))
+    padded(a,Bone,(0,0,.472),(w-.041,2.00,.257),.007)
     linen(r,color,(0,-.29,.638),w+.086,1.54)
     padded(b,Bone,(0,.358,.658),(w+.014,.278,.069),sag=.007)
     n=2 if w>1.34 else 1
     for i in range(n):
         x=(i-.5*(n-1))*w/n
-        padded(b,Paper,(x,.698,.687),(min(.71,w/n-.058),.465,.196),tilt=.134)
-        b.box(6,Ash,(x,1.013,.951),(w/n-.156,.055,.297))
+        edge=i-(n-1)*.5
+        support=r.at(x,.716+edge*.053,.142*edge,z=.68)
+        padded(support.close,Paper,(0.,0.,0.),(min(.731,w/n-.055),.491,.229),.048,.199-edge*.087)
+        padded(a,Canvas,(x,1.006,.934),(w/n-.142,.098,.394),.008,-.116)
     b.box(6,Oak,(0,1.068,1.165),(w+.06,.177,.054))
 
 def sofa(r,c=Felt,width=2.12):
     g,d=r.fixed,r.close
     g.box(6,cedar,(0,0,.168),(width-.106,.748,.096))
-    g.box(23,c,(0,0,.298),(width,.844,.222))
+    padded(g,c,(0,0,.286),(width,.867,.214))
     for s in (-1,1):
         for y in (-.31,.31):g.box(4,cedar,(s*(width/2-.204),y,.075),(.092,.08,.136),omit=(-3,))
-        padded(g,c,(s*(width*.5-.081),-.03,.493),(.173,.893,.46))
+        padded(g,c,(s*(width*.5-.081),-.03,.493),(.182,.893,.467),tilt=.093)
     n=max(1,round((width-.33)/.77))
     span=(width-.315)/n
     for j in range(n):
         x=(j-(n-1)*.5)*span
         padded(g,c,(x,-.092,.433),(span-.007,.756,.195),.018)
         padded(g,c,(x,.309,.688),(span+.006,.259,.732),tilt=-.154)
-    padded(d,Canvas,(-width/2+.356,.096,.701),(.417,.204,.422),tilt=-.255)
+    pillow=r.at(-width/2+.377,.046,-.221,z=.712)
+    padded(pillow.close,Canvas,(0,0,0),(.425,.244,.467),.018,-.247)
 
 def book(g,x,y,z,color=Teal,w=.235,l=.316,h=.043):
-    g.box(23,color,(x,y,z+h/2),(w,l,h))
-    g.box(22,Paper,(x+.004,y-.005,z+h/2),(w-.012,l-.005,h-.013),omit=(-1,-3,3))
+    for side in (-1,1):
+        g.box(23,color,(x,y,z+h*.5+side*(h*.5-.00175)),(w,l,.0035),omit=(-1,))
+    g.box(23,color,(x-w*.5+.002,y,z+h*.5),(.005,l,h),omit=(1,))
+    g.box(22,Paper,(x+.004,y,z+h/2),(w-.016,l-.011,h-.007),omit=(-1,-3,3))
 
 def mug(d,x,y,z,c=Bone):
     lathe(d,22,c,(x,y,z),[(.033,0),(.046,.092),(.04,.095),(.035,.012),(0,.01)],10)
@@ -173,25 +178,9 @@ def tasklight(d,x,y,z,c=Teal):
     lathe(d,20,c,(x+.135,y,z+.355),[(.111,0),(.079,.102),(.026,.125),(0,.125)],10)
     lathe(d,12,Light,(x+.135,y,z+.355),[(0,.002),(.096,0)],10)
 
-def cupboard(r,w,d,h,n=2,paint=Oak,drawers=False):
-    g,b=r.fixed,r.close
-    k=w/n
-    g.box(4,cedar,(0,.042,.05),(w-.132,d-.117,.10),omit=(-3,))
-    g.box(6,paint,(0,.019,(h+.092)*.5),(w,d-.05,h-.092),omit=(-3,))
-    g.box(6,paint,(0,.0,h-.01),(w+.029,d+.014,.032),omit=(-3,))
-    for i in range(n):
-        x=-w/2+(i+.5)*k
-        for j in range(3 if drawers else 1):
-            gap=(h-.125)/(3 if drawers else 1)
-            z=.106+gap*(j+.5)
-            g.box(6,paint,(x,-d/2+.011,z),(k-.011,.039,gap-.013),omit=(2,))
-            if drawers:
-                b.box(9,zinc,(x,-d/2-.042,z+.043),(.178,.044,.023))
-            else:
-                off=x+(-1 if i%2 else 1)*(k/2-.067)
-                level=min(h*.69,1.05)
-                for dz in (-.081,.081):b.box(9,zinc,(off,-d/2-.025,level+dz),(.023,.051,.018))
-                b.box(9,zinc,(off,-d/2-.051,level),(.017,.025,.195))
+def cupboard(r,w,d,h,n=2,paint=Oak,drawers=False,opening=None):
+    from cabinetry import carcass
+    carcass(r,w,d,h,n,paint,drawers,opening)
 
 def tap(b,x,y,z):
     lathe(b,9,Steel,(x,y,z),[(.047,0),(.042,.035),(.024,.061),(.024,.142)],8)
@@ -205,19 +194,18 @@ def sink(r,w=.67,bowl=False):
     if bowl:
         lathe(g,22,Bone,(0,-.05,0),[(.119,0),(.188,.042),(.225,.117),(.2,.117),(.168,.057),(.043,.022),(0,.022)],16)
     else:
-        for a in [-1,1]:
-            g.box(9,Steel,(a*w*.46,-.043,.022),(w*.082,.478,.045))
-            g.box(9,Steel,(0,-.044+a*.221,.022),(w*.85,.037,.045))
-        g.box(9,(.208,.22,.219),(0,-.042,.006),(w*.862,.42,.013))
-    lathe(b,9,iron,(0,-.026,.022 if bowl else .015),[(.036,0),(.032,.009),(0,.009)],9)
+        from cabinetry import bowl as drawn_sink
+        drawn_sink(r,w)
+    if bowl:lathe(b,9,iron,(0,-.026,.022),[(.036,0),(.032,.009),(0,.009)],9)
     tap(b,0,.214,0)
 
 def kitchen(r,wall=Teal):
     """2.88 m galley. Service back to wall, facing local -Y."""
     g,d=r.fixed,r.close
-    cupboard(r.at(-.768,0),1.32,.609,.88,2,wall)
+    from cabinetry import workplane
+    cupboard(r.at(-.768,0),1.32,.609,.88,2,wall,opening=(-.063,-.054,.597,.421))
     cupboard(r.at(.353,0),.9,.609,.88,1,Ash,True)
-    g.box(0,Bone,(-.312,-.017,.913),(2.29,.666,.061))
+    workplane(g,0,Bone,-.312,-.017,.913,2.29,.666,.061,(-.831,-.054,.597,.421))
     g.box(7,Paper,(-.3,.29,1.252),(2.335,.036,.622))
     sink(r.at(-.831,-.015,z=.944))
     g.box(26,Ink,(.329,-.042,.955),(.762,.471,.033))
@@ -243,30 +231,32 @@ def kitchen(r,wall=Teal):
         lathe(d,22,Bone,(-1.273,-.024,.945+.043*i),[(.071,0),(.127,.068),(.114,.067),(.073,.017),(0,.017)],9)
 
 def screen(r,level=.798,hues=0):
-    """One monitor, articulated stem and separate keyboard. Front is local -Y."""
-    g,d=r.fixed,r.close
-    g.box(9,iron,(0,.21,level+.016),(.331,.221,.032))
-    g.box(9,zinc,(0,.258,level+.173),(.072,.069,.302))
-    g.box(26,Ink,(0,.201,level+.387),(.664,.082,.416))
-    g.box(26,(.058,.128,.181),(0,.152,level+.387),(.632,.017,.379))
-    g.box(26,iron,(.022,-.118,level+.02),(.428,.154,.041))
-    for i in range(4):d.box(26,zinc,(.018,-.172+.038*i,level+.044),(.406,.027,.013))
-    padded(d,Ink,(.362,-.107,level+.032),(.072,.108,.055))
-    d.rail(26,Ink,[(.357,-.066,level+.019),(.385,.142,level+.01),(.307,.278,level+.013),(.031,.261,level+.231)],
-           [(.005,-.004),(.006,.004),(-.005,.004),(-.004,-.004)])
-    # UV atlas slots are shared with the in-game signage. The screen insert has its own cell.
-    slot=250+hues%6
-    u=slot%8/8;v=slot//8/32
-    d.face(29,white,[(-.314,.142,level+.2),(.314,.142,level+.2),(.314,.142,level+.573),(-.314,.142,level+.573)],
-           [(u+.0006,v+.030),(u+.124,v+.030),(u+.124,v+.0005),(u+.0006,v+.0005)],(0,-1,0))
+    from ergonomics import computer
+    computer(r,level,hues)
 
 def blind(r,width=1.79,h=2.21,cloth=Canvas):
+    from ergonomics import tube
     a,d=r.fixed,r.close
     a.box(4,Oak,(0,0,h+.115),(width+.22,.098,.079))
+    tube(d,9,iron,(-width*.5-.038,-.078,h+.047),(width*.5+.038,-.078,h+.047),.014,6)
     for end in (-1,1):
         d.box(9,iron,(end*width*.48,.062,h+.117),(.058,.207,.049))
-        for u in range(8):
-            l=end*(width/2-.049*u)
-            k=end*(width/2-.049*(u+1))
-            y=(u%2)*.07
-            d.face(23,cloth,[(l,y-.119,0),(k,-y-.049,.008),(k,-y-.061,h),(l,y-.109,h)],normal=(0,-1,0))
+        # Gathered heading on hooks, a tie-back near the sill and weighted hem.
+        # Opposite panels hang at slightly different widths.
+        old=[]
+        start=d.start(23)
+        for v,spread,drop in [(0,1.17,.036),(.066,1.14,.027),(.361,.71,.009),(.71,.99,.017),(1,1.,.0)]:
+            row=[]
+            for j in range(17):
+                t=j/16
+                x=end*(width*.5-.407*spread*t+.021*sin(3.4*v+j*.44)-.013*(end>0))
+                y=-.089+.063*cos(j*pi*.5)*(.72+.28*v)+drop
+                z=.024+h*v+.018*t*sin(4.28*t)*(1-v)
+                row.append((x,y,z))
+                if v==1 and j%4==0:d.box(9,zinc,(x,-.044,h+.041),(.013,.076,.065))
+            if old:
+                for j in range(1,len(row)):
+                    d.face(23,cloth,[old[j-1],old[j],row[j],row[j-1]],normal=(0,-1,0))
+            old=row
+        d.curve(23,start,.08)
+        d.box(23,cloth,(end*(width*.5-.158),-.081,.361*h+.015),(.317,.136,.069))

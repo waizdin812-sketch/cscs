@@ -5,17 +5,23 @@ lib=u.EditorAssetLibrary
 tools=u.AssetToolsHelpers.get_asset_tools()
 mel=u.MaterialEditingLibrary
 dest='/Game/Cape/Lanwan'
+refresh=set()
 root=Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))/'Art/Fabric'
 def setp(o,**kw):
     for k,v in kw.items():o.set_editor_property(k,v)
     return o
 def get(name):
     path=dest+'/LW_'+name
-    if not lib.does_asset_exist(path):
-        task=setp(u.AssetImportTask(),filename=str(root/('LW_'+name+'.png')),destination_path=dest,automated=True,save=False)
+    if name in refresh or not lib.does_asset_exist(path):
+        task=setp(u.AssetImportTask(),filename=str(root/('LW_'+name+'.png')),destination_path=dest,
+                  replace_existing=name in refresh,automated=True,save=False)
         tools.import_asset_tasks([task])
         ob=lib.load_asset(task.imported_object_paths[0])
-        setp(ob,srgb=False,compression_settings=u.TextureCompressionSettings.TC_MASKS)
+        refresh.discard(name)
+        if name=='Displays':
+            setp(ob,srgb=True,compression_settings=u.TextureCompressionSettings.TC_DEFAULT,never_stream=True)
+        else:
+            setp(ob,srgb=False,compression_settings=u.TextureCompressionSettings.TC_MASKS)
         assert lib.save_loaded_asset(ob,False)
     return lib.load_asset(path)
 def node(cls,x,y,**kw):
@@ -65,6 +71,11 @@ profiles={
  'Loam':('Loam',(.84,.84),0.,1.06),
  'Refractory':('Clay',(.443,.401),0.,1.02),
  'Glazed':('Enamel',(.27,.27),0.,.82),
+ 'LoopPile':('Pile',(.52,.52),0.,1.),
+ 'Acoustic':('Fibre',(.6,.6),0.,1.),
+ 'Worktop':('Grain',(2.8,.38),0.,1.),
+ 'Webbing':('Flax',(.18,.18),0.,1.),
+ 'Concourse':('Mosaic',(.83,.83),0.,1.),
 }
 common="""
 float2 uv = float2(Metric);
@@ -99,11 +110,70 @@ float fired=frac((ph.x+ph.y)*ph.z)-.5;
 relief=lerp(relief,.03,joint);
 """
 codes={
+ 'Concourse':joints(1.2,.6,.004,0.)+"""
+// Precast terrazzo panels align with the stair datum. Inlaid strips divide
+// the pours. Footfall burnishes a pair of cross-aisles and the route to the
+// stair. The sheltered window edge retains its original satin finish.
+float2 crossing = min(abs(uv-float2(0.,-3.62)),abs(uv-float2(0.,4.65)));
+float aisle = min(max(crossing.x,-uv.y*-1.-4.64),crossing.y);
+float walked = 1.-smoothstep(.29,1.23,aisle+.122*local);
+float2 divider = abs(frac((uv+1.8)/3.6)-.5)*3.6;
+float2 edgeBand = 1.-smoothstep(.006-.55*fw,.006+.55*fw,divider);
+float band=max(edgeBand.x,edgeBand.y)*visible;
+float speck = saturate(.95+.16*local+intensity*.94+.116*fired-.18*joint);
+float3 base = lerp(float3(.79,.801,.793),float3(.871,.817,.746),batch);
+col=col*lerp(base*speck,float3(.34,.344,.292),band);
+gloss=clamp(gloss+.068-.086*walked+.064*fired+.31*joint-.075*band,.24,.77);
+relief=.47+.37*(relief-.5)-.103*joint+.045*band;
+""",
+ 'LoopPile':joints(.5,.5,.0019,0.)+"""
+// Quarter-turn carpet tiles cut from one roll. Flattening at the chair
+// tracks follows the backed-out wheels at the two long edges of the table.
+float pileDir = frac(.5*(floor(lay.x)+floor(lay.y)))*2.;
+float nap = dot(float2(.21,.33),float2(p.r-.5,p.g-.5));
+float band=abs(abs(uv.y)-1.195+.064*local);
+float castor=(1.-smoothstep(.14,.49,band))*(1.-smoothstep(1.05,1.66,abs(uv.x)));
+float rip = 1.-smoothstep(.002,.012,max(fw.x,fw.y));
+col*=(.97+intensity*.67+local*.36+fired*.104-.11*joint-.067*castor
+    +rip*lerp(-nap,nap,pileDir));
+gloss=.842-.097*castor+.13*(gloss-.78);
+relief=.51+(relief-.5)*.51-.18*joint;
+""",
+ 'Acoustic':joints(1.2,.6,.018,0.)+"""
+// A mineral fibre panel seated on exposed white T profiles.
+float face=1.-joint;
+float edgeLight=1.-smoothstep(.009,.021,min(edge.x,edge.y));
+col*=lerp(1.021,.968+.034*fired-.30*edgeLight*visible+.61*intensity,face);
+gloss=lerp(.408,.866+intensity*.229,face);
+relief=lerp(.72,relief*.52+.06,face);
+""",
+ 'Worktop':"""
+// Clear finish over a continuous ash veneer. Polish follows the contact band
+// at the keyboard lip and the path to the mouse, on the upper surface only.
+float deskFront=1.-smoothstep(.019,.197,abs(uv.y+.34+local*.044));
+float reachable=1.-smoothstep(.4,.59,abs(uv.x+.03));
+float mouseEdge=1.-smoothstep(.037,.092,abs(length((uv-float2(.27,-.12))*float2(.85,1.))-.112));
+float hand=saturate(deskFront*reachable+.356*mouseEdge)*saturate(UseData.y);
+float fibre=smoothstep(.12,.74,p.r);
+col*=float3(.89,.815,.697)*(1.+intensity*1.19+local*.423-.036*hand);
+gloss=clamp(.434+.68*(gloss-.48)-.091*hand,.29,.64);
+relief=.47+(relief-.5)*.29+fibre*.023;
+""",
+ 'Webbing':"""
+float weaveVisible=1.-smoothstep(.001,.004,max(fw.x,fw.y));
+float2 woven=sin(uv*float2(1745.329,1308.997));
+float threads=saturate(max(woven.x,woven.y)*2.+.41);
+col*=.895+.177*intensity+weaveVisible*(threads*.29-.126);
+gloss=.726+.109*intensity;
+relief=.467+.122*threads*weaveVisible+.14*(relief-.5);
+""",
  'Boards':joints(1.26,.146,.0026,.361)+"""
 // Staggered plank ends. Wear follows the path from the threshold to the sitting area.
 float3 board = lerp(float3(.37,.239,.132),float3(.63,.444,.259),saturate(.53+fired*.69));
 col*=board*(1.+.93*intensity+.41*local-.33*joint);
-float route=saturate(UseData.y);
+// Signed transverse distance is interpolated in metres. Evaluate the wear per
+// pixel so a broad face can have both a polished path and unworn corners.
+float route=1.-smoothstep(.18,.64,abs(UseData.y+.073*local));
 gloss=lerp(.51,.39,route)+.38*(gloss-.64)+.126*joint;
 relief=.43*relief+.33-.116*joint;
 """,
@@ -214,7 +284,18 @@ for name,(tex,size,metal,roughness) in profiles.items():
         mel.delete_all_material_expressions(mat)
     else:mat=tools.create_asset(label,dest,u.Material,u.MaterialFactoryNew())
     setp(mat,two_sided=True,tangent_space_normal=False)
+    if name=='Webbing':
+        setp(mat,blend_mode=u.BlendMode.BLEND_MASKED,opacity_mask_clip_value=.31)
     uv,use=[node('TextureCoordinate',-2150,i*280,coordinate_index=i) for i in (2,3)]
+    if name=='Webbing':
+        apertures=custom("""
+        float2 mm=float2(Metric)*float2(1745.329,1308.997);
+        float2 thread=sin(mm);
+        float gap=saturate(max(thread.x,thread.y)*2.65+.98);
+        float hide=smoothstep(.87,2.35,max(fwidth(mm).x,fwidth(mm).y));
+        return lerp(gap,1.,hide);
+        """,dict(Metric=uv),1,-551,-685)
+        send(apertures,'OPACITY_MASK')
     plan=custom('return (float2(Cm.xy)*.01+1024.)/4096.;',dict(Cm=node('WorldPosition',-2610,80)),2,-2150,100)
     if name=='Setts':
         # Long road strips reach far enough for half-float UVs to alias at walking distance.
@@ -240,10 +321,68 @@ return float4(saturate(col*(1.-wet*.28)),max(.094,gloss*(1.-wet*.85)));
     send(node('Constant',-270,368,r=metal),'METALLIC')
     amp=.37 if name in ('Brick','Setts') else .16 if name=='Masonry' else .09
     amp={'Tuff':.47,'Loam':.63,'Refractory':.25,'Glazed':.11,
-         'Boards':.145,'Upholstery':.034}.get(name,amp)
+         'Boards':.145,'Upholstery':.034,'LoopPile':.113,'Acoustic':.21,
+         'Worktop':.069,'Webbing':.043,'Concourse':.138}.get(name,amp)
     height=custom(common+codes[name]+f'return relief*{amp};',args,1,-774,780)
     send(custom(normal,dict(Centimetres=node('WorldPosition',-975,1400),GeomNormal=node('VertexNormalWS',-979,1640),Relief=height),3,-350,840),'NORMAL')
     store()
+
+def console_finish():
+    global mat
+    label='M_ConsoleBuilt'
+    if lib.does_asset_exist(dest+'/'+label):
+        mat=lib.load_asset(dest+'/'+label)
+        mel.delete_all_material_expressions(mat)
+    else:mat=tools.create_asset(label,dest,u.Material,u.MaterialFactoryNew())
+    setp(mat,two_sided=False)
+    ui=node('TextureSample',-1640,-20,texture=get('Displays'),sampler_type=u.MaterialSamplerType.SAMPLERTYPE_COLOR)
+    uv=node('TextureCoordinate',-1680,470,coordinate_index=0)
+    wire(uv,ui,'UVs')
+    # The key legends share the sheet but receive no backlight. An IPS monitor
+    # has a low-reflectance front film, the etched keys are comparatively matte.
+    color=custom("""
+    float glass = 1.-step(.8445,Coords.y);
+    return float4(float3(Source)*lerp(1.,.19,glass),lerp(.548,.222,glass));
+    """,dict(Source=ui,Coords=uv),4,-864,60)
+    emitted=custom("""
+    float glass = 1.-step(.8445,Coords.y);
+    float f = saturate(abs(dot(normalize(float3(Eye)),normalize(float3(N)))));
+    return float3(Source)*glass*(.132+.273*sqrt(f));
+    """,dict(Source=ui,Coords=uv,N=node('VertexNormalWS',-1430,880),Eye=node('CameraVectorWS',-1480,1130)),3,-570,950)
+    send(mask(color,True,110),'BASE_COLOR')
+    send(mask(color,False,390),'ROUGHNESS')
+    send(emitted,'EMISSIVE_COLOR')
+    store()
+
+console_finish()
+
+def plot_finish():
+    global mat
+    label='M_PlotBuilt'
+    if lib.does_asset_exist(dest+'/'+label):
+        mat=lib.load_asset(dest+'/'+label)
+        mel.delete_all_material_expressions(mat)
+    else:mat=tools.create_asset(label,dest,u.Material,u.MaterialFactoryNew())
+    setp(mat,two_sided=False)
+    atlas=node('TextureSample',-1620,90,texture=get('Displays'),sampler_type=u.MaterialSamplerType.SAMPLERTYPE_COLOR)
+    coords=node('TextureCoordinate',-1850,320,coordinate_index=0)
+    wire(coords,atlas,'UVs')
+    # Reverse the linework on dark CAD views for dry ink plots on uncoated stock.
+    printed=custom("""
+    float4 q=float4(float3(Source),1.);
+    float2 cell=floor(float2(At)*float2(4.,2048./288.));
+    float k=cell.y*4.+cell.x;
+    float3 paperTint=float3(.91,.864,.753);
+    float ink=1.-smoothstep(.015,.57,dot(q.rgb,float3(.23,.66,.11)));
+    float reverse=1.-step(.1,min(abs(k-1.),abs(k-8.)));
+    return paperTint*lerp(.084,.944,lerp(1.-ink,ink,reverse));
+    """,dict(Source=atlas,At=coords),3,-750,90)
+    send(printed,'BASE_COLOR')
+    send(node('Constant',-220,310,r=.766),'ROUGHNESS')
+    store()
+
+plot_finish()
+
 def copy_source(source,name):
     target=dest+'/M_'+name+'Built'
     if lib.does_asset_exist(target):

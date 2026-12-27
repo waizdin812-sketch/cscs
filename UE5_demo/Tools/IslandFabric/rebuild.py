@@ -32,7 +32,8 @@ def rebuild():
                           ('patina.py',[layer]),
                           ('names.py',[layer,layer]),
                           ('eerie.py',[args.out/'Citizens']),
-                          ('samples.py',[args.out/'Art/Fabric'])]:
+                          ('samples.py',[args.out/'Art/Fabric']),
+                          ('displays.py',[args.out/'Art/Fabric/LW_Displays.png',args.font])]:
         subprocess.run([sys.executable,'-Bu',str(source/script),*params],check=True)
     shutil.copyfile(layer/'LW_Courts.png',args.out/'Art/Fabric/LW_Courts.png')
 if __name__=='__main__':rebuild()

@@ -10,6 +10,38 @@ struct FRidgeBallistics
     float ReloadSeconds=0,Interval=0;
     bool Automatic=false,Catalogued=false;
     bool SinglePress=false,Precision=false;
+    float InfectedForce=1;
+    // CSCS bio.knockback is keyed by base weapon, independently of camera recoil.
+    static float Force(FName Model,int Group)
+    {
+        static const TMap<FName,float> Values={
+            {TEXT("p228"),2.4f},{TEXT("scout"),6.5f},{TEXT("xm1014"),8},{TEXT("mac10"),2.3f},
+            {TEXT("aug"),5},{TEXT("elite"),2.4f},{TEXT("fiveseven"),2},{TEXT("ump45"),2.4f},
+            {TEXT("sg550"),5.3f},{TEXT("galil"),5.5f},{TEXT("famas"),5.5f},{TEXT("usp"),2.2f},
+            {TEXT("glock18"),2},{TEXT("awp"),10},{TEXT("mp5navy"),2.5f},{TEXT("m249"),5.2f},
+            {TEXT("m3"),8},{TEXT("m4a1"),5},{TEXT("tmp"),2.4f},{TEXT("g3sg1"),6.5f},
+            {TEXT("deagle"),5.3f},{TEXT("sg552"),5},{TEXT("ak47"),6},{TEXT("p90"),2},
+            {TEXT("guitar"),5.5f},{TEXT("m24"),6.5f},{TEXT("lugerg"),2},{TEXT("waterpistol"),2},
+            {TEXT("anaconda"),5.3f},{TEXT("m79"),5.3f},{TEXT("ddeagle"),2.4f},
+            {TEXT("kriss"),2.4f},{TEXT("thompson_gold"),2.4f},{TEXT("wa2000"),6.5f},
+            {TEXT("nagant"),6.5f},{TEXT("sl8g"),5.3f},{TEXT("crossbow"),5.3f},
+            {TEXT("trg42g"),10},{TEXT("trg42"),10},{TEXT("m95"),10},{TEXT("m400"),10},{TEXT("r93"),10},
+            {TEXT("aw50"),10},{TEXT("sl8"),6.5f},{TEXT("svd"),6.5f},{TEXT("svdex"),6.5f},
+            {TEXT("ak47gold"),6},{TEXT("ak47dragon"),6},{TEXT("ak47knife"),6},{TEXT("golden_ak47"),6},
+            {TEXT("ak47laucher"),6},{TEXT("ak47black"),6},{TEXT("cv47"),6},{TEXT("fnc"),5.5f},
+            {TEXT("k1a"),5.5f},{TEXT("k1ase"),5.5f},{TEXT("k1ases"),5.5f},{TEXT("deaglegold"),5.3f},
+            {TEXT("cartred"),2},{TEXT("cartblue"),2},{TEXT("mp5tiger"),2.5f},{TEXT("mp5_m203"),2.5f},
+            {TEXT("dualkriss"),2},{TEXT("watergun"),2},{TEXT("m14"),5.5f}
+        };
+        if(const float* Found=Values.Find(Model))return *Found;
+        constexpr float Category[]={2.4f,8,2.4f,5,10,5.2f};
+        return Group>=0&&Group<int(UE_ARRAY_COUNT(Category))?Category[Group]:1.f;
+    }
+    float ImpactSpeed(float Multiplier) const
+    {
+        return InfectedForce>0&&Multiplier>0?100.f*FMath::Clamp(FMath::Sqrt(InfectedForce*Multiplier),1.2f,5.5f):0.f;
+    }
+    static float ImpactTime(float SpeedCm){return FMath::Clamp(.06f+SpeedCm*.00025f,.08f,.19f);}
     static FRidgeBallistics For(FName Key,int Group)
     {
         // These skins share the base weapon's mechanism. Preserve special-edition
@@ -35,6 +67,7 @@ struct FRidgeBallistics
             Model.Contains(TEXT("m200"))||Model.Contains(TEXT("pgm"))||Model.Contains(TEXT("cheytac"))||
             Model.StartsWith(TEXT("xm2010"))||Model.StartsWith(TEXT("m95"))||Model==TEXT("m82");
         if(Result.Precision && Group!=4)Result.SinglePress=true;
+        Result.InfectedForce=Force(Base,Result.Pellets>1?1:Result.Precision?4:Group);
         if(Result.Tube)Result.ReloadSeconds=.48f;
         struct FEntry { FName Id; float Damage,Speed,Kick,Reload,Cycle; int Count; bool Auto,Tube; };
         static const FEntry Rows[]={

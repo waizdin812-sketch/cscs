@@ -30,29 +30,6 @@ def board(f,trade,x,y,z,w):
     f.face(31,1.,[(x+u*w,y-.077,z+b*h) for u,b in [(.5,.5),(-.5,.5),(-.5,-.5),(.5,-.5)]],
            [(0,v+.0006),(1,v+.0006),(1,v+.1244),(0,v+.1244)],(0,-1,0))
 
-def produce(f,trade,x,y,ix):
-    # Individual fruit in half-open wooden trays, a scored loaf or a tapered fish on ice.
-    if trade==5:
-        f.box(26,(.85,.748,.504),(x,y,1.211),(.182,.178,.269))
-        f.box(20,iron,(x,y,1.36),(.154,.139,.035))
-        return
-    tint=(.732,.421,.174) if trade==4 else (.452,.566,.182) if x<-2 else (.698,.192,.093)
-    if trade==1:tint=(.548,.652,.703)
-    size=(.096,.105,.089) if trade!=1 else (.061,.185,.066)
-    if trade==4:size=(.093,.128,.093)
-    center=np.array([x,y,1.201+(.012 if ix==1 else 0)])
-    rings=[]
-    for k,r in enumerate([.635,1.,.712]):
-        rows=[]
-        for i in range(7):
-            t=(i+.13*ix)*2*pi/7
-            rows.append(center+np.array(size)*[r*cos(t),r*sin(t),(k-1)*.708])
-        rings.append(rows)
-    for a,b in zip(rings,rings[1:]):
-        for j in range(7):
-            f.face(26,tint,[a[j-1],a[j],b[j],b[j-1]])
-    f.face(26,tint,rings[-1])
-
 def stock(f,trade):
     # Containers sized to the actual shelf above each counter. No loose physics bodies.
     for ix,x in enumerate((-3.4,-1.8,-.2)):
@@ -71,15 +48,8 @@ def stock(f,trade):
             for s in [-1,1]:
                 f.box(m,c,(x,.78+.279*s,1.136),(.83,.027,.179))
                 f.box(m,c,(x+.397*s,.78,1.136),(.033,.532,.18))
-            for a in (-1,0,1):
-                for b in ([0] if trade==1 else [-1,1]):
-                    produce(f,trade,x+a*.228,.78+b*.123,a+b)
     if trade==2:
         bench(f,-2.28,3.13,0,3.14)
-        for x in (-2.5,-1.51):
-            f.box(20,iron,(x,.937,1.49),(.109,.093,.96))
-            f.box(26,(.17,.19,.18),(x,.908,1.689),(.83,.096,.51))
-            f.box(12,(.14,.43,.47),(x,.854,1.69),(.748,.015,.394))
     for x in (-2.84,.98):
         mount=3.76 if trade<4 else 3.28
         f.box(20,iron,(x,.83,(mount+2.52)/2),(.022,.022,mount-2.52))

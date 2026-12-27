@@ -53,6 +53,7 @@ struct FLanInfected
     int HP=90;
     int Kind=-1;
     bool Carrier=false,Resting=false;
+    int DispatchRoute=INDEX_NONE;
     double Decide=0;
     friend FArchive& operator<<(FArchive& A,FLanInfected& Z)
     {return A<<Z.Position<<Z.Goal<<Z.NextHit<<Z.Alert<<Z.Heading<<Z.HP;}
@@ -62,7 +63,8 @@ struct FLanBody
     TSharedPtr<struct FPineClerk> Figure;
     TWeakObjectPtr<class UCapsuleComponent> Hit;
     int Pose=-1;
-    double Start=0,Repath=0,NextMove=0;
+    double Start=0,Repath=0,NextMove=0,ContactAt=0,RecoverAt=0;
+    int SwingTarget=-2;
     TArray<FVector2D> Path;
     FVector Push=FVector::ZeroVector;
 };
@@ -141,7 +143,7 @@ struct FLanWorld
     TMap<int,int> Injuries;
     TMap<int,double> FatalAt;
     FVector LastCrime=FVector::ZeroVector;
-    double WantedUntil=0,CallAt=0,OutbreakAt=75600;
+    double WantedUntil=0,CallAt=0,OutbreakAt=0,OutbreakStart=0;
     int Fatalities=0;
     void Crime(FArchive& A){A<<Injuries<<FatalAt<<LastCrime<<WantedUntil<<CallAt<<Fatalities<<OutbreakAt;}
     // One human profile regardless of chosen skin. Never copied into the AI roster.
@@ -177,6 +179,19 @@ struct FLanWorld
     TArray<FLanPeer> Peers;
     TArray<FLanDrop> Drops;
     TArray<FLanInfected> Wild;
+    static constexpr int WaveSize=20,WildLimit=24;
+    static constexpr double SpawnClearance=18000.;
+    void ScheduleOutbreak()
+    {
+        // One random instant in the third island day, independent of task or lobby activity.
+        FRandomStream Rng(HashCombineFast(Seed,Wave));
+        OutbreakAt=Time+Rng.RandRange(2*86400,3*86400-1);
+    }
+    void Incident(FArchive& A)
+    {
+        A<<OutbreakStart;
+        for(auto& Z:Wild)A<<Z.DispatchRoute<<Z.RiseAt;
+    }
     TSet<int> Converted;
     TMap<int,double> Hosted;
     void Outbreak(FArchive& A)
@@ -238,6 +253,17 @@ struct FIslandResponse
     float Heading=0;
     TArray<FVector2D> Route;
     int Next=0;
+    int Ammo=12;
+    double ReloadUntil=0;
+};
+
+struct FPoliceUnit
+{
+    FIslandTraveller Car;
+    FIslandResponse Officers[2];
+    int Route=INDEX_NONE,Order=0,FirstKey=0,Crew=1;
+    double Depart=0,Delay=0,NextShot=0;
+    bool Arrived=false;
 };
 
 struct FLanwan
@@ -312,6 +338,16 @@ struct FLanwan
 
     FVector CabinFeet[6]={};
     FIslandResponse Responders[3];
+    TArray<FIslandTrip> PoliceRoads;
+    TArray<FPoliceUnit> Units;
+    static int CarsFor(int Threats){return FMath::Clamp((Threats+1)/2,0,3);}
+    void LoadPoliceRoads();
+    void Dispatch();
+    void Reinforce(ARidgePawn&,float);
+    void ClearUnits(ARidgePawn&);
+    void HitInfected(ARidgePawn&,int,const FVector&,const struct FRidgeBallistics&,int);
+    void ShowCar(ARidgePawn&,FIslandTraveller&,bool);
+    void HideCar(ARidgePawn&,FIslandTraveller&);
     bool CitizenHit(ARidgePawn&,FVector,FVector,double,float,float,bool);
     void Patrol(ARidgePawn&,float);
     void Commute(ARidgePawn&,float);
@@ -322,6 +358,7 @@ struct FLanwan
     TArray<FLanStreet> Street;
     TArray<uint8> StreetGrid;
     TArray<float> Moves,ZombieMoves[6];
+    int32 ZombieStart[6][5]={},ZombieLength[6][5]={};
     struct FEmitter
     {
         TWeakObjectPtr<class UAudioComponent> Voice;
@@ -341,6 +378,7 @@ struct FLanwan
     FVector StreetDirection=FVector::ZeroVector;
     void GunReflection(ARidgePawn&,float);
     void Soundscape(ARidgePawn&,float);
+    int StyleStart[ResidentPose::Styles]={},StyleLength[ResidentPose::Styles]={};
     int StrideFrame(ARidgePawn&,int Key,int Art,FVector Feet,int Clip,int Frame);
     void StepSound(ARidgePawn&,int,FVector,int,int);
     void CueAt(ARidgePawn&,FString,FVector,float,float=1);

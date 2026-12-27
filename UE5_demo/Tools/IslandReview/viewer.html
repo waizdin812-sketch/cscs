@@ -80,10 +80,12 @@ nav,.set,.controls{gap:7px}
 <header>
 <div><h1>澜湾群岛 <span> / 实景复核</span></h1>
 <div class="kicker">UE 5.6.1　Linux Vulkan SM5　·　水平视场 78°　·　14 时　·　手动曝光补偿 −0.14 EV</div></div>
-<nav><a href="聚落总图.jpg">聚落分布</a><a href="楼层清单.csv">楼层清单</a><a href="聚落清单.csv">村镇清单</a><a href="按街区与资产族.csv">街区覆盖</a><a href="机位.csv">相机参数</a></nav>
+<nav><a href="逐层.html">逐层平面图</a><a href="聚落总图.jpg">聚落分布</a><a href="楼层清单.csv">楼层清单</a><a href="聚落清单.csv">村镇清单</a><a href="按街区与资产族.csv">街区覆盖</a><a href="机位.csv">相机参数</a></nav>
 </header>
 <div class="controls">
 <div class="switch" id="series">
+<button data-value="work">桌椅与楼层</button>
+<button data-value="detail">新机位近看</button>
 <button data-value="rooms">室内与遗址</button>
 <button data-value="island">全岛</button>
 <button data-value="all">全部</button>
@@ -102,7 +104,7 @@ nav,.set,.controls{gap:7px}
 </div>
 <div id="stage">
 <figure><img id="a" alt="对照图"><figcaption id="base"></figcaption></figure>
-<figure><img id="b" alt="改后图"><figcaption>改造后</figcaption></figure>
+<figure><img id="b" alt="改后图"><figcaption id="right">改造后</figcaption></figure>
 </div>
 <input type="range" id="ruler" min="0" max="100" value="50" step=".1" aria-label="对比分界">
 <footer>
@@ -118,7 +120,8 @@ nav,.set,.controls{gap:7px}
 const views=__VIEWS__;
 const $=id=>document.getElementById(id);
 const keys=Object.keys(views);
-let series="rooms",type="lit",layout="pair",active=__START__,filtered=[];
+let type="lit",layout="pair",active=__START__,filtered=[];
+let series=views[active].series;
 const imagePath=(key,code)=>"图/"+key+"_"+code+".webp";
 function buttons(id,value){
   for (const el of $(id).querySelectorAll('button')) el.setAttribute('aria-pressed',String(el.dataset.value===value));
@@ -163,7 +166,7 @@ function show(key,save=true){
   }
   active=key;
   const v=views[key];
-  const room=v.series==="rooms";
+  const room=v.series!=="island";
   $('number').textContent=key;
   $('title').textContent=v.title;
   $('context').textContent=v.message;
@@ -172,9 +175,18 @@ function show(key,save=true){
   $('base').textContent=room?"聚落扩展后 · 室内改造前":"全图重构前";
   $('footnote').textContent=(room?"这组以 53 个聚落和两处遗址已经合入的工程为起点。":"这组以本次地图重建前的工程为起点。航拍用于核对分布。")+
     "同一机位的两侧共用相同曝光、天气和光源设置。"+(v.wet?"这里启用地表潮湿参数。":"");
-  $('a').src=$('first').href=imagePath(key,"a_"+type);
+  const reverse=type==="lit"?"clay":"lit";
+  $('first').textContent="单看改前";$('last').textContent="单看改后";$('right').textContent="改造后";
+  if(v.solo){
+    $('base').textContent=type==="lit"?"改后灰模":"改后材质";
+    $('right').textContent=type==="lit"?"改后材质":"改后灰模";
+    $('first').textContent="单看"+$('base').textContent;
+    $('last').textContent="单看"+$('right').textContent;
+    $('footnote').textContent="根据新家具和门洞位置增加的观察角度，两侧都是改造后的同一机位。改前对照请看 W、R 和 A 组。";
+  }
+  $('a').src=$('first').href=imagePath(key,v.solo?"b_"+reverse:"a_"+type);
   $('b').src=$('last').href=imagePath(key,"b_"+type);
-  $('a').alt=v.title+"改前，"+(type==="lit"?"材质":"灰模");
+  $('a').alt=v.title+(v.solo?$('base').textContent:"改前，"+(type==="lit"?"材质":"灰模"));
   $('b').alt=v.title+"改后，"+(type==="lit"?"材质":"灰模");
   $('wet').hidden=!v.other;
   if(v.other){$('wet').href="#"+v.other+"/"+type+"/"+layout;$('wet').textContent=v.wet?"同视角干面":"同视角湿面"}

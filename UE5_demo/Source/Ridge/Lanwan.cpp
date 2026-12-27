@@ -1529,8 +1529,8 @@ bool FLanWorld::Save()
     IFileManager::Get().MakeDirectory(*FPaths::GetPath(Path),true);
     TArray<uint8> Data;
     FMemoryWriter A(Data);
-    uint32 Version=0x4C57000D;
-    ++Revision; A<<Version;Archive(A);A<<Drops;Extra(A);A<<Town;Crime(A);Life(A);Outbreak(A);Journal(A);
+    uint32 Version=0x4C57000E;
+    ++Revision; A<<Version;Archive(A);A<<Drops;Extra(A);A<<Town;Crime(A);Life(A);Outbreak(A);Journal(A);Incident(A);
     uint32 Sum=FCrc::MemCrc32(Data.GetData(),Data.Num());A<<Sum;
     if(!FFileHelper::SaveArrayToFile(Data,*(Path+TEXT(".new"))) ||
        !IFileManager::Get().Move(*Path,*(Path+TEXT(".new")),true))
@@ -1552,7 +1552,7 @@ bool FLanWorld::Load()
         FMemory::Memcpy(&Sum,Data.GetData()+Data.Num()-4,4);
         if(FCrc::MemCrc32(Data.GetData(),Data.Num()-4)!=Sum)continue;
         FMemoryReader A(Data);uint32 Version=0;A<<Version;
-        if(Version!=0x4C570005&&Version!=0x4C570006&&Version!=0x4C570007&&Version!=0x4C570008&&Version!=0x4C570009&&Version!=0x4C57000A&&Version!=0x4C57000B&&Version!=0x4C57000C&&Version!=0x4C57000D)continue;
+        if(Version<0x4C570005||Version>0x4C57000E)continue;
         FLanWorld W;W.Archive(A);
         if(Version>=0x4C570006)A<<W.Drops;
         if(Version>=0x4C570007)W.Extra(A);
@@ -1562,7 +1562,6 @@ bool FLanWorld::Load()
         else
         {
             if(W.InRaid()&&W.Town.Num()==40)W.Agents=16;
-            W.OutbreakAt=W.Time+900;
             for(int Old:{50,51,52,53,54,55,60,61,62})
             {
                 int Value=0;double At=0;
@@ -1581,6 +1580,16 @@ bool FLanWorld::Load()
             if(W.Lessons<0||W.Lessons>1023||W.Tracking< -1||W.Tracking>9||W.Claimed.Num()>387)continue;
         }
         else if(W.InRaid()||W.Time>0){W.Landing=-1;W.Lessons=1023;}
+        if(Version>=0x4C57000E)W.Incident(A);
+        else
+        {
+            // Migrate the short-interval schedule once. Preserve an active hunt and all player progress.
+            W.ScheduleOutbreak();
+            W.OutbreakStart=W.Time;
+            W.Wild.RemoveAll([](const auto& Z){return !Z.HP;});
+            if(!W.InRaid())W.Wild.Reset();
+            if(W.Wild.Num()>WaveSize)W.Wild.SetNum(WaveSize);
+        }
         if(W.Agents<5||W.Agents>60)continue;
         if(W.Exits.Num()&&(!W.InRaid()||!W.People.Contains(W.Owner)))continue;
         if(W.Exits.ContainsByPredicate([](int J){return J<1||J>FLanwan::Built;}))continue;
@@ -1720,7 +1729,7 @@ void FLanwan::PlanWalks()
             int Route=Options[Choice];
             const auto& Walk=Trips[Route];
             const bool Jog=Rand.RandRange(0,6)==0;
-            const double Speed=Jog?Rand.RandRange(212,272):Rand.RandRange(110,162);
+            const double Speed=Jog?Rand.RandRange(235,295):Rand.RandRange(148,194);
             double Travel=Walk.Arc.Last()/Speed;
             double Wait=Rand.RandRange(13,56);
             double Period=(Travel*2+Wait)*24.;
@@ -2365,7 +2374,7 @@ void FLanwan::Enter(ARidgePawn& P)
         for(int I=24;I<84;++I){World.Injuries.Remove(I);World.FatalAt.Remove(I);World.Meals.Remove(I);}
         World.Contracts.Reset();World.Taken.Reset();
         World.Drops.RemoveAll([](const FLanDrop& D){return D.Item.Id<0;});
-        World.Edition=FMath::Rand();World.OutbreakAt=World.Time+1080;
+        World.Edition=FMath::Rand();
         // Respect the selected AI count. A new profile already defaults to forty.
     }
     OfferEnd=0;RefreshJournal();
@@ -2428,6 +2437,17 @@ void FLanwan::Enter(ARidgePawn& P)
     Percent->Store(86);
     OpenStreet();if(Blocked)return;
     Percent->Store(94);
+    LoadPoliceRoads();
+    if(Blocked)return;
+    if(World.OutbreakAt<=0)World.ScheduleOutbreak();
+    if(Fresh)
+    {
+        const FVector LandingPoint=P.GetActorLocation();
+        World.Wild.RemoveAll([&](const auto& Z){
+            return !Z.HP||FVector::Dist2D(Z.Position,LandingPoint)<FLanWorld::SpawnClearance;
+        });
+    }
+    Dispatch();
     InitWild(P);
     SyncGun(P);
     if(World.Tracking>=0)
@@ -4533,17 +4553,30 @@ void FLanwan::Car(ARidgePawn& P,APlayerController& PC,float Dt)
 }
 
 #include "Outbreak.inl"
+#include "PoliceDispatch.inl"
 void FLanwan::InitWild(ARidgePawn& P)
 {
     auto* Map=P.Island.Get();
-    if(!World.Wild.Num())Populate(P);
     for(int K=0;K<6;++K)if(!ZombieMoves[K].Num())
     {
         TArray<uint8> Data;
-        if(!FFileHelper::LoadFileToArray(Data,*(FPaths::ProjectContentDir()/FString::Printf(TEXT("RidgeData/Citizens/Z%02d.ani"),K)))||Data.Num()!=186*128*48)
+        if(!FFileHelper::LoadFileToArray(Data,*(FPaths::ProjectContentDir()/FString::Printf(TEXT("RidgeData/Citizens/Z%02d.ani"),K)))||Data.Num()<24)
         {Blocked=true;UE_LOG(LogTemp,Error,TEXT("Zombie motion missing %d"),K);return;}
-        ZombieMoves[K].SetNumUninitialized(Data.Num()/4);
-        FMemory::Memcpy(ZombieMoves[K].GetData(),Data.GetData(),Data.Num());
+        FMemoryReader Header(Data);
+        int32 Magic=0,Frames=0;
+        Header<<Magic;
+        if(Magic!=13403){Blocked=true;UE_LOG(LogTemp,Error,TEXT("Update infected animation %d"),K);return;}
+        for(int A=0;A<5;++A)
+        {
+            int32& Count=ZombieLength[K][A];
+            Header<<Count;
+            if(Count<2||Count>512){Blocked=true;return;}
+            ZombieStart[K][A]=Frames;
+            Frames+=Count;
+        }
+        if(Data.Num()!=24+Frames*128*48){Blocked=true;return;}
+        ZombieMoves[K].SetNumUninitialized(Frames*128*12);
+        FMemory::Memcpy(ZombieMoves[K].GetData(),Data.GetData()+24,Data.Num()-24);
     }
     Bodies.SetNum(World.Wild.Num());
     for(int I=0;I<Bodies.Num();++I)
@@ -4566,21 +4599,17 @@ bool FLanwan::Shot(ARidgePawn& P,const FHitResult& Hit,FVector Direction,float D
     {
         auto& Z=World.Wild[I];
         if(!Z.HP)continue;
-        if(FVector::Dist2D(Z.Position,P.GetActorLocation())<11500)
+        if(!Melee&&FVector::Dist2D(Z.Position,P.GetActorLocation())<11500)
         {Z.Alert=World.Time+960;Z.Goal=P.GetActorLocation();}
         if(Bodies[I].Hit.IsValid()&&Hit.GetComponent()==Bodies[I].Hit.Get())
         {
             const float Zone=FRidgeBallistics::HeightZone(Hit.ImpactPoint.Z-Z.Position.Z);
-            Z.HP=FMath::Max(0,Z.HP-(Melee?55:P.Ballistics.Loss(Distance,Zone,Power)));Changed=true;
+            FRidgeBallistics Weapon=P.Ballistics;
+            if(Melee)Weapon.InfectedForce=1;
+            HitInfected(P,I,Direction,Weapon,Melee?55:Weapon.Loss(Distance,Zone,Power));
+            Changed=true;
             P.Confirm(Hit.ImpactPoint,Direction,!Melee&&Zone==4,!Z.HP,true);
-            Bodies[I].Push=Direction.GetSafeNormal2D()*Strains[Z.Kind].Knock*65.;
-            CueAt(P,FString::Printf(TEXT("Z%02d%s"),Z.Kind,Z.HP?TEXT("sound_hurt1"):TEXT("sound_death1")),Z.Position,.72f);
-            ReactionUntil.Add(100000+I,P.GetWorld()->GetTimeSeconds()+.24f);
-            if(!Z.HP)
-            {
-                Bodies[I].Hit->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-                ResolveFight(2);
-            }
+            if(!Z.HP)ResolveFight(2);
         }
     }
     return Changed;

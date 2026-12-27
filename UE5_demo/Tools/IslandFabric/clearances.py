@@ -5,6 +5,7 @@ import cv2
 import numpy as np
 from inventory import entries
 from mesh import axes
+from integral import arcade
 from scipy.spatial import cKDTree
 from collections import defaultdict
 
@@ -16,7 +17,7 @@ def owner_records(p,units,omit):
     decks=np.array([f.pose[13] for f in units])
     for page,slot,k,i,m,r in entries(p.pages):
         if k not in (3,10,11,13,16) or (page,slot) in omit:continue
-        if 6575<=i<6630 and k==3:continue
+        if i in arcade and i in p.changed:continue
         v=p.models[i][0]
         if not len(v):continue
         xyz=r[[9,17,13]]
@@ -25,6 +26,18 @@ def owner_records(p,units,omit):
             p.extents[i]=float(v[:,1].min()),float(v[:,1].max())
         lo,hi=p.extents[i]
         z=xyz[2]
+        # Ground-floor towers are built on a much larger shared podium. Its origin
+        # can be in the next block. Transform the actual top, including its
+        # cutouts, into every intersecting foyer, regardless of the origin.
+        if k==10 and -.09<hi<.54 and lo<-.125:
+            corners=axes(r)
+            bounds=v[:,[0,2,1]]@corners[:,:3].T+corners[:,3]
+            a,b=bounds.min(0),bounds.max(0)
+            for j in np.flatnonzero((abs(decks-z)<.088)&
+                    ((centres[:,:2]>=a[:2]-4)&(centres[:,:2]<=b[:2]+4)).all(axis=1)):
+                if units[j].block=='tower' and units[j].level==1:
+                    nearby[j].append((k,i,r))
+            continue
         ids=np.array(nav.query_ball_point(xyz,38.),int)
         for j in ids[(decks[ids]+3.22>z+lo*r[11]-.03)&(decks[ids]<z+hi*r[11]+.10)]:
             f=units[j]

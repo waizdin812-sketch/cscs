@@ -28,7 +28,7 @@ def build(manifest,root,out,font):
         total=0
         for mode in ['lit','clay']:
             pair=[]
-            for side in ['a','b']:
+            for side in (['b'] if item.get('solo') else ['a','b']):
                 path=root/item['paths'][side+'_'+mode]
                 with Image.open(path) as im:
                     assert im.size==(1920,1080),path
@@ -41,13 +41,14 @@ def build(manifest,root,out,font):
                 if side=='b' and mode=='lit':
                     total+=export(src.resize((384,216),Image.Resampling.LANCZOS),images/(key+'_s'),True)
                 data.append(hashlib.sha256(path.read_bytes()).hexdigest())
-            avg=ImageStat.Stat(ImageChops.difference(*pair)).mean
-            if max(avg)<.1:print('visually near-identical',key,mode,avg)
+            if len(pair)==2:
+                avg=ImageStat.Stat(ImageChops.difference(*pair)).mean
+                if max(avg)<.1:print('visually near-identical',key,mode,avg)
         return key,total,data
     views={k:{v:d for v,d in r.items() if v!='paths'} for k,r in records.items()}
     with ThreadPoolExecutor(4) as pool:
         result=list(pool.map(encode,records.items()))
-    print('images',len(result)*5,'bytes',sum(v for k,v,h in result))
+    print('images',sum(len(h)+1 for k,v,h in result),'bytes',sum(v for k,v,h in result))
     with (out/'机位.csv').open('w',encoding='utf-8-sig',newline='') as stream:
         w=csv.writer(stream)
         w.writerow(['相机','地点','场景','内容','对照基准','X米','Y米','Z米','偏航角','俯仰角','湿度',
@@ -55,8 +56,11 @@ def build(manifest,root,out,font):
         for key,_,h in result:
             item=records[key]
             name='全图重构前' if item['series']=='island' else '聚落扩建后、室内重建前'
+            if item.get('solo'):
+                name='追加视角，仅改后'
+                h=['',h[0],'',h[1]]
             w.writerow([key,item['title'],item['group'],item['message'],name,*item['place'],int(item.get('wet',0)),*h])
-    start='R18' if 'R18' in views else next(iter(views))
+    start='W11' if 'W11' in views else next(iter(views))
     html=Path(__file__).with_name('viewer.html').read_text()
     html=html.replace('__VIEWS__',json.dumps(views,ensure_ascii=False).replace('</','<\\/')).replace('__START__',json.dumps(start))
     (out/'index.html').write_text(html.replace('.webp','.'+suffix))
@@ -70,18 +74,23 @@ def build(manifest,root,out,font):
             draw.text((x,y),txt,fill=c,font=ImageFont.truetype(str(font),pt))
         caption(pad,7,'澜湾群岛　/　'+name,34)
         caption(1131,15,'UE 5.6.1　14 时　视场 78°　曝光补偿 −0.14 EV',22,'#a0b9bc')
-        caption(pad,67,'聚落扩展后 · 室内重构前' if ids[0].startswith('R') else '全图重构前',25,'#ffcd85')
-        caption(w+2*pad,67,'改造后',25,'#ffcd85')
+        detail=records[ids[0]].get('solo',False)
+        caption(pad,67,'改后灰模' if detail else '全图重构前' if ids[0].startswith('A') else '聚落扩展后 · 室内重构前',25,'#ffcd85')
+        caption(w+2*pad,67,'改后材质' if detail else '改造后',25,'#ffcd85')
         for j,key in enumerate(ids):
             info=records[key]
             y=115+j*(h+58)
             for col,side in enumerate(('a','b')):
-                with Image.open(root/info['paths'][side+'_'+mode]) as im:
+                imgkey=('b_clay' if col==0 else 'b_lit') if detail else side+'_'+mode
+                with Image.open(root/info['paths'][imgkey]) as im:
                     page.paste(im.convert('RGB').resize((w,h),Image.Resampling.LANCZOS),(pad+col*(w+pad),y))
             caption(pad,y+h+7,key+'　'+info['title'],23)
-            caption(w+2*pad,y+h+9,info['message'],20,'#a6baba')
+            caption(w+2*pad,y+h+9,info['message'].split('。')[0][:39],20,'#a6baba')
         page.save(out/(name+'.jpg'),quality=94,subsampling=0)
     for name,mode,items in [
+        ('办公区灰模','clay','W16 W19 W11 W03 W14'),('办公区材质','lit','W16 W19 W11 W03 W14'),
+        ('工位近看','lit','D03 D00 D01 D04 D05'),
+        ('大厦逐层','lit','W20 W21 W22 W23 W24 W25 W26'),
         ('街区灰模','clay','A00 A04 A07 A35 A28'),('街区材质','lit','A01 A38 A36 A11 A14'),
         ('村镇对照','lit','A23 A25 A19 A32 A33'),('大厦内部','lit','R00 R03 R08 R11'),
         ('公寓三层','lit','R17 R18 R20 R24 R27'),('村屋与商住','lit','R40 R42 R44 R49 R52'),

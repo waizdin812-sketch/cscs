@@ -154,7 +154,6 @@ def contents(p,units):
             loc=units[j].local(xy)
             if units[j].in_room(loc):
                 if 1405<=i<=1410 and units[j].programme not in ('flat','lodge','vacant'):continue
-                if units[j].block=='pavilion':continue
                 groups[j].append((page,slot,i,m,loc))
                 break
     return groups

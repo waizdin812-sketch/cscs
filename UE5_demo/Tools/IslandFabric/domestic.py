@@ -2,15 +2,6 @@
 from mesh import *
 from village import iron,zinc,stone,cedar,white,slate,bench
 
-def bed(f,x,y,z):
-    from fittings import Room,bed as joinery,Teal
-    room=Room()
-    room.fixed=room.close=f
-    joinery(room.at(x,y,z=z),1.429,Teal)
-    if 23 in f.parts:
-        # Each homestead has one bed. Move just the linens into the metric cloth finish.
-        assert 34 not in f.parts
-        f.parts[34]=f.parts.pop(23)
 def upper(g,f,fit,w,h,hand):
     # Continuous 1.40 m clear stair, 20 risers and a landing at a 1.2 m return.
     # Frame around the stairwell, with a full slab on either end.
@@ -41,12 +32,7 @@ def upper(g,f,fit,w,h,hand):
     g.box(3,white,(x,y1,h+.545),(1.593,.14,.927))
     f.box(4,cedar,(3.177,(y1+y2)*.5,h+1.043),(.185,y2-y1,.079))
     f.box(4,cedar,(x,y1,h+1.043),(1.593,.196,.079))
-    # Living area beside the upstairs landing, leaving the path to the balcony clear.
-    bed(fit,-3.531,2.275,h+.115)
-    bench(fit,-.534,2.851,h+.115,2.421)
-    for u in (-1.,1.):
-        fit.box(4,cedar,(-.534+u*.843,1.74,h+.442),(.12,.586,.654))
-    fit.box(6,(.66,.492,.32),(-.534,1.74,h+.8),(2.083,.729,.062))
+    # Upstairs furniture is streamed from the top of this finished slab.
     # Passage to an actual balcony, guardrail returns stop people stepping off a bare side.
     for s in (-1,1):
         g.box(20,iron,(s*w,-4.037,h+.827),(.079,2.72,.513))
@@ -109,16 +95,48 @@ def hipped(g,f,w,d,h,high):
     g.box(4,cedar,(0,0,h-.037),(2*w+.215,2*d+.36,.158))
     return rise
 
+def rainline(f,w,d,h,hip,farm):
+    # The invert falls towards the rear of the lot. Wrap a hip's eave at
+    # the fascia height instead of leaving the outlet below the edge.
+    rise=1.945 if farm else 1.664
+    fall=.603*rise/(w+.603)
+    edge=w+(.603 if hip else .54)
+    crest=h+.019-fall if hip else h-.11
+    bottom=crest-(.214 if hip else .17)
+    run=d+(.603 if hip else .55)
+    for s in (-1,1):
+        nose=s*(edge+.149)
+        if not hip:
+            f.rail(9,zinc,[(nose,-run,bottom+.112),(nose,run,bottom+.053)],
+                   [(-.115,.061),(-.098,.037),(-.079,-.037),(-.038,-.063),
+                    (.037,-.063),(.084,-.036),(.097,.043),(.114,.061)])
+        for y in (-4.36,-2.44,-.51,1.414,3.348):
+            h0=bottom+.035-.006*y
+            f.beam(9,iron,(edge*s,y,crest-.071),(nose,y,h0),.044,.059)
+        spout(f,nose,d-.352,bottom+.041,w+.105)
+
 def spout(f,x,y,z,wall):
-    # Two bends link the low point of the gutter to a socketed downpipe and splash block.
+    # Collector outlet, rigid offsets, straps anchored back into the wall
+    # and an open discharge shoe above a concrete channel in the plinth.
+    from ergonomics import tube
+    from fittings import lathe
     s=1 if x>0 else -1
     v=wall*s
-    f.beam(9,zinc,(x,y,z),(x,y,z-.165),.115,.103)
-    f.beam(9,zinc,(x,y,z-.165),(v,y,z-.503),.106,.106)
-    f.box(9,zinc,(v,y,z*.5-.159),(.095,.098,z-.684))
-    f.beam(9,zinc,(v,y,.199),(v+s*.247,y,.067),.103,.096)
-    for b in (.42,z-.724):
-        f.box(20,iron,(v-.049*s,y,b),(.242,.125,.041))
+    mat=(.317,.356,.363)
+    lathe(f,9,mat,(x,y,z-.192),[(.062,0),(.062,.077),(.111,.147),(.114,.222)],9)
+    for a,b in [((x,y,z-.16),(x-s*.06,y,z-.224)),
+                ((x-s*.06,y,z-.224),(v+s*.036,y,z-.493)),
+                ((v+s*.036,y,z-.493),(v,y,z-.577)),
+                ((v,y,z-.577),(v,y,.31))]:
+        tube(f,9,mat,a,b,.058,n=8,end=False)
+    for b in (z-.601,.352):tube(f,9,iron,(v,y,b-.039),(v,y,b+.039),.071,n=8)
+    tube(f,9,mat,(v,y,.323),(v+s*.248,y,.17),.064,n=8,end=False)
+    for b in (.51,z-.793):
+        f.box(20,iron,(v-.055*s,y,b),(.264,.141,.048))
+    f.box(0,stone,(v+s*.201,y,-.274),(.693,.438,.566),omit=(-3,))
+    for sign in (-1,1):
+        f.box(0,stone,(v+s*.201,y+sign*.19,.058),(.683,.063,.103),omit=(-3,))
+    f.beam(0,(.513,.508,.466),(v,y,.066),(v+s*.537,y,.016),.319,.037)
 
 def awning(f,w,trade):
     # Side-folding shade at the shop window, on pivoted arms under the balcony.

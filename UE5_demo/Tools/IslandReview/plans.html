@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>澜湾群岛 · 逐层看布置</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{color-scheme:light;--bg:#f7f5ee;--ink:#1c3840;--accent:#14695e;--line:#c7d2ca}
+*{box-sizing:border-box}
+body{margin:auto;padding:24px 3.5% 48px;max-width:1690px;color:var(--ink);background:var(--bg);font:16px/1.6 "Microsoft YaHei","PingFang SC",system-ui,sans-serif}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+header,nav,section,footer,.title{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+header,.title,footer{justify-content:space-between}
+header{padding-bottom:15px;border-bottom:1px solid var(--line)}
+h1,h2,p{margin:0} h1{font-size:clamp(22px,3vw,33px);font-weight:550}
+h1 span{color:var(--accent);font-weight:400}
+h2{font-weight:550;font-size:clamp(20px,2.3vw,26px)}
+input,select,button{color:inherit;font:inherit;background:transparent;border:1px solid #9bb1aa;border-radius:5px;padding:6px 12px;max-width:100%}
+select,button{cursor:pointer}select{background:var(--bg)}
+select#building{flex:1;min-width:210px}
+button:hover{background:#e6ece5}button:disabled{opacity:.5}
+button[aria-current=true]{background:var(--accent);color:#fff}
+input{width:min(100%,19em)}
+nav{padding:19px 0}
+nav small,footer,#coords,#legend{color:#537069}
+#floors{margin:10px 0 5px;gap:6px}
+#floors button{min-width:45px}
+#detail{font-size:15px}
+figure{margin:0}
+article{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px auto 0;max-width:min(100%,151vh)}
+figcaption{font-weight:550;font-size:18px;margin:3px 0 7px}
+figure+figure figcaption{color:var(--accent)}
+.panel{position:relative;width:100%;aspect-ratio:1;overflow:hidden;border-radius:4px;background:#c5cfcc}
+.panel img{position:absolute;width:200%;height:auto;left:0;top:0}
+figure+figure .panel img{left:-100%}
+.scale{position:absolute;left:3%;bottom:3%;height:6px;border:solid var(--ink);border-width:0 2px 2px;font-size:13px;line-height:1;white-space:nowrap;text-align:center;filter:drop-shadow(0 0 2px white)}
+.scale span{display:block;transform:translateY(-13px);font-weight:650}
+#legend{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:18px 0 8px;font-size:14px}
+#legend b{display:inline-block;width:12px;height:12px;margin-right:4px}
+footer{font-size:14px;border-top:1px solid var(--line);margin-top:16px;padding-top:15px}
+@media(max-width:710px){body{padding:12px}article{grid-template-columns:1fr}#coords{font-size:14px}nav{padding:12px 0}input{width:100%}#building{flex-basis:100%}}
+</style>
+</head>
+<body>
+<header><h1>澜湾群岛 <span>逐层看布置</span></h1>
+<section><a href="index.html">UE 实拍</a>　<a href="聚落总图.jpg">聚落总图</a>　<a href="楼层清单.csv">楼层清单</a></section></header>
+<nav>
+<input type="search" id="query" placeholder="门牌、楼名、村名、房间或家具" aria-label="筛选楼栋">
+<select id="building" aria-label="楼栋"></select>
+<button id="prev" aria-label="上一栋">上一栋</button><button id="next" aria-label="下一栋">下一栋</button>
+<small id="amount"></small>
+</nav>
+<main id="content">
+<div class="title"><h2 id="name"></h2><span id="coords"></span></div>
+<section id="floors" aria-label="楼层"></section>
+<p id="detail"></p>
+<article>
+<figure><figcaption>室内改造前</figcaption><div class="panel"><img alt="本层改造前切面"><div class="scale"><span></span></div></div></figure>
+<figure><figcaption>改造后</figcaption><div class="panel"><img alt="本层改造后切面"><div class="scale"><span></span></div></div></figure>
+</article>
+</main>
+<div id="legend"><span><b style="background:#19333b"></b>切到的构件</span><span><b style="background:#6cabb9"></b>玻璃</span><span><b style="background:#c0874d"></b>木构件与台面</span><span><b style="background:#4a9287"></b>布艺</span><span><b style="background:#506574"></b>五金与设备</span></div>
+<footer><p>从入口往里看，街道一侧在下方。按楼层标高上方 1.405 米平切显示实装静态网格，窗墙、家具和楼梯按材质类别简化配色。动态门扇、角色、地形和任务物品未绘出。切面仅供查看布局，不能据此判断碰撞通行。</p>
+<section id="count"></section><section><a href="#B001-2">云顶大厦二层</a>　<a href="#B025-3">公园公寓三层</a>　<a href="#P008-1">鹭溪村小屋</a></section></footer>
+<script>
+const db=__FLOORS__, $=id=>document.getElementById(id), all=Object.keys(db);
+let matches=all,key=all[0],floor=0;
+const levels=all.reduce((sum,k)=>sum+db[k][2].length,0);
+$('count').textContent=all.length+' 栋 · '+levels+' 层 · 可用方向键切换楼栋和楼层';
+function choices(){
+ const search=$('query').value.trim().toLowerCase();
+ matches=all.filter(k=>(k+' '+db[k][0]+' '+db[k][2].map(v=>v.slice(0,2).join(' ')).join(' ')).toLowerCase().includes(search));
+ $('amount').textContent=matches.length+' / '+all.length;
+ $('building').replaceChildren(...matches.map(k=>new Option(k+'　'+db[k][0],k)));
+ $('content').hidden=!matches.length;
+ $('prev').disabled=$('next').disabled=matches.length<2;
+}
+function display(k,n=0){
+ if(!matches.length)return;
+ if(!matches.includes(k)){k=matches[0];n=0}
+ const [label,span,units]=db[k];
+ n=Math.min(units.length-1,Math.max(0,n|0));
+ const [program,d,x,y,z]=units[n];
+ key=k;floor=n;
+ $('building').value=k;
+ $('name').textContent=k+'　'+label+' · '+(n+1)+' 层';
+ $('detail').textContent=program+'　'+d;
+ $('coords').textContent='楼心 ('+[x,y].join(', ')+') m　楼面 '+z+' m';
+ const buttons=units.map((v,i)=>{
+   const b=document.createElement('button');b.textContent=(i+1)+' 楼';b.title=v[0]+'　'+v[1];
+   b.setAttribute('aria-current',String(i===n));b.onclick=()=>display(k,i);return b;
+ });
+ $('floors').replaceChildren(...buttons);
+ for(const img of document.querySelectorAll('.panel img')){
+   img.src='分层/'+k+'_'+Math.floor(n/8)+'.webp';img.style.top=(-100*(n%8))+'%';
+ }
+ const len=span<20?2:5;
+ for(const el of document.querySelectorAll('.scale')){
+   el.style.width=(100*len/span)+'%';el.firstElementChild.textContent=len+' m';
+ }
+ try{history.replaceState(null,'','#'+k+'-'+(n+1))}catch{location.hash=k+'-'+(n+1)}
+}
+function locate(){
+ const [k,f]=location.hash.slice(1).split('-');
+ if(!matches.includes(k)){$('query').value='';choices()}
+ if(db[k])display(k,Number(f)-1);else display('B001',1);
+}
+function move(n){if(matches.length)display(matches[(matches.indexOf(key)+n+matches.length)%matches.length],floor)}
+$('query').oninput=()=>{choices();display(key,floor)};
+$('building').onchange=()=>display($('building').value);
+$('prev').onclick=()=>move(-1);$('next').onclick=()=>move(1);
+window.onhashchange=locate;
+document.onkeydown=e=>{
+ if(/^(SELECT|INPUT)$/.test(e.target.tagName))return;
+ if(!e.key.startsWith('Arrow'))return;
+ e.preventDefault();
+ if(e.key==='ArrowUp')display(key,floor+1);
+ if(e.key==='ArrowDown')display(key,floor-1);
+ if(e.key==='ArrowLeft')move(-1);
+ if(e.key==='ArrowRight')move(1);
+};
+choices();locate();
+</script>
+</body>
+</html>

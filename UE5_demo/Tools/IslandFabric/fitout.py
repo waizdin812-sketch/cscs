@@ -8,7 +8,7 @@ from floorplans import floors,contents
 from clearances import FloorGrid,owner_records
 from apartments import unit
 from public_rooms import small_suite
-import suites
+import suites,tenancy,integral,interior_bays,circulation
 
 def install(p,key,build):
     """Create a spring-loaded task chair or a whole room only once. Return its floor envelope."""
@@ -20,10 +20,15 @@ def install(p,key,build):
         if not g.parts:continue
         # Dedicated woven fabric & glazed wet-room tile. Outdoor signage, cushions
         # bundled with legacy meshes and existing glass retain their previous slots.
-        if 23 in g.parts:g.parts[34]=g.parts.pop(23)
-        if 7 in g.parts:
-            if 38 not in g.parts:g.parts[38]=g.parts.pop(7)
-            else:raise ValueError(key)
+        # A bathroom can contain both new wall returns and the original
+        # horizontal tile tray. Keep both and rebase the second index buffer.
+        for src,dst in ((23,34),(7,38)):
+            if src not in g.parts:continue
+            v,f=g.parts.pop(src)
+            verts,indices=g.parts[dst]
+            offset=len(verts)
+            indices.extend((a+offset,b+offset,c+offset) for a,b,c in f)
+            verts.extend(v)
         p.register((key,label),g)
         for i,m in p.cache[key,label]:
             v,_=p.added[i-len(p.models)]
@@ -42,26 +47,28 @@ def attach(p,key,family,pose,centre=None):
         if (key,label) in p.cache:
             p.put((key,label),family if k==18 else 'interior_detail',pose,kind=k,solid=k==18,origin=centre)
 
-def neighbourhood(p,f,top):
+def neighbourhood(p,f,count):
     # The sunniest corner gets the writing desk. Top-floor owners retain a longer
     # dining room in the other flat. Smaller live/work units sit above retail.
     name=p.names[f.door-1]
+    top=count==f.level
     result=[]
     for s in (-1,1):
         if f.programme=='flat':
-            sunny=f.world((s,0,0))[1]<f.world((0,0,0))[1]
+            delta=f.world((s,0,0))-f.world((0,0,0))
+            sunny=delta[1]<0 if abs(delta[1])>.001 else delta[0]>0
             gallery=top or any(w in name for w in ('工作室','书店','公馆','旅馆','望海阁'))
-            plan={(True,False):1,(False,False):0,(True,True):2,(False,True):3}[sunny,gallery]
+            plan=tenancy.dwelling(f,s,sunny,gallery,top)
             key=('apartment',plan)
-            install(p,key,partial(unit,plan,top))
+            install(p,key,partial(unit,plan))
             attach(p,key,'residential_unit',f.affine(0,0,flip=s),f.world((s*4.45,0,0)))
             result.append(('unit'+str(plan),4.45*s,0.,s))
         else:
-            upper=f.level>1 and f.programme=='clinic'
-            key=('stair_bay',f.programme,s,upper)
-            install(p,key,partial(small_suite,f.programme,s,upper))
-            attach(p,key,'public_'+f.programme,f.affine(4.51*s,0))
-            result.append((f.programme,4.51*s,0.,s))
+            label=tenancy.wing(f,s,count)
+            key=('stair_bay',label,s)
+            install(p,key,partial(small_suite,label,s))
+            attach(p,key,'public_'+label,f.affine(4.51*s,0))
+            result.append((label,4.51*s,0.,s))
     return result
 
 # Corner order is near left, near right, far left, far right viewed from the street.
@@ -90,36 +97,65 @@ corner={
     'vacant':(None,None,'crates',None),
 }
 compact={
+    'cad':'pair','engineering':'pair','pods':'pair','files':'bookcase','printer':'boxroom',
+    'briefing':'huddle','training':'huddle','session':'huddle','scale_model':'gallery',
+    'project':'pair','server':'boxroom',
     'reception':'sofa','desk':'pair','suite':'dorm','hotel':'dorm','parlour':'sofa',
     'screened':'pair','conference':'huddle','library':'bookcase','kitchen':'vanity',
     'shop':'boxroom','gallery':'bookcase','lockers':'vanity','machine':'boxroom'
 }
 
-def spacious(p,f,grid):
+def spacious(p,f,grid,count,occurrence=0):
     result=[]
+    occupied=[]
     def assign(label,x,y,theta=0,sweep=2.83,short=True):
         if not label:return False
         key=('suite',label)
         lo,hi=install(p,key,partial(suites.make,label))
-        span=(hi-lo)[:2]*.5
-        origin=(hi+lo)[:2]*.5
         c,s=np.cos(theta),np.sin(theta)
         mat=np.array([[c,-s],[s,c]])
-        u,v=mat@origin
-        w,d=abs(mat)@span
-        # Fitted furniture and locked displays leave one side of their bay open.
-        pos=grid.choose(x+u,y+v,w,d,sweep,.92 if label not in ('bench','pew') else .822)
-        if pos is None:
-            if short and label in compact:
-                return assign(compact[label],x,y,theta,sweep,False)
-            return False
-        x,y=pos[0]-u,pos[1]-v
-        attach(p,key,'room_'+label,f.affine(x,y,theta))
-        result.append((label,round(x,3),round(y,3),round(theta,5)))
-        return True
+        wrap=interior_bays.wraps.get(label)
+        if f.block in ('villa','nave') or f.programme in ('screens','vacant'):
+            wrap=None
+        # Try the room including all returns and floor finishes. Where it would
+        # block a pier, try the same activity as an open group, then a smaller one.
+        options=[]
+        if wrap:
+            other=('room_enclosure',wrap)
+            a,b=install(p,other,partial(interior_bays.make,wrap))
+            options.append((np.minimum(lo,a),np.maximum(hi,b),other))
+        options.append((lo,hi,None))
+        for low,high,extra in options:
+            u,v=mat@((high+low)[:2]*.5)
+            dx,dy=abs(mat)@((high-low)[:2]*.5)
+            pos=grid.choose(x+u,y+v,dx,dy,sweep,.92 if label not in ('bench','pew') else .822)
+            if pos is None:continue
+            a,b=pos[0]-u,pos[1]-v
+            occupied.append((*pos,dx,dy))
+            at=f.affine(a,b,theta)
+            attach(p,key,'room_'+label,at)
+            result.append((label,round(a,3),round(b,3),round(theta,5)))
+            if extra is not None:
+                attach(p,extra,'room_'+wrap,at)
+                result.append((wrap,round(a,3),round(b,3),round(theta,5)))
+            return True
+        if short and label in compact:
+            return assign(compact[label],x,y,theta,sweep,False)
+        return False
     w,d=f.w,f.d
     programme=f.programme
-    for label,(side,back) in zip(corner[programme],[(-1,-1),(1,-1),(-1,1),(1,1)]):
+    if programme=='screens':
+        # In a long net café the desk backs share a wiring trunk. Keep the
+        # central aisle open all the way through to the emergency exit.
+        assign('reception',5.746,-8.324,0,1.88)
+        for side in (-1,1):
+            for y in (-8.54,-4.21,.08,4.392,8.679):
+                if side>0 and y<-7:continue
+                label='pods' if side>0 and y>8 else 'engineering' if y<.1 else 'desk'
+                assign(label,side*5.36,y,-side*pi/2,1.65)
+        return result
+    layout,service,tenant=tenancy.design(f,count,corner[programme],occurrence)
+    for label,(side,back) in zip(layout,[(-1,-1),(1,-1),(-1,1),(1,1)]):
         if f.block=='villa':x,y=4.2,3.26
         elif f.block=='nave':x,y=4.731,6.626
         elif f.block=='hall':x,y=8.482,12.47
@@ -129,6 +165,7 @@ def spacious(p,f,grid):
         # A visitor approaches the reception from the front. Sleeping and
         # meeting rooms always face the lift. Desk banks are paired across it.
         theta=pi if back<0 and label not in ('reception','desk') else 0
+        theta=tenancy.direction(f,tenant,label,side,back,theta)
         assign(label,side*x,back*y,theta)
     if f.block=='nave':
         for b in (-1,1):
@@ -143,12 +180,14 @@ def spacious(p,f,grid):
                     assign('bench',a*7.39,b*y,0,1.744)
                 if w>16:assign('bench',a*13.448,b*6.422,pi*.5,2.)
     elif programme not in ('vacant','lodge'):
-        if w>13.1:
+        if w>13.1 or (service and w>10.24):
             sideKit={'foyer':'parlour','conference':'sofa','high_flat':'kitchen',
                      'hotel':'sofa','books':'library','spa':'lockers','exhibit':'gallery',
                      'lounge':'cafe','studio':'desk','office':'desk','food':'cafe'}
             for a in (-1,1):
-                assign(sideKit.get(programme,'sofa'),a*(w-3.23),.421,-a*pi*.5)
+                label=service or sideKit.get(programme,'sofa')
+                if service and a<0 and label in ('files','printer','bookcase','kitchen'):label='sofa'
+                assign(label,a*(w-3.23),.421,-a*pi*.5)
         if d>15:
             for a in (-1,1):
                 k='cafe' if programme in ('foyer','lounge','food','high_flat') else 'desk'
@@ -157,35 +196,63 @@ def spacious(p,f,grid):
                 assign(k,a*(w*.52),d-2.668,0,2.)
         if programme=='high_flat' and w<=13.1:
             for a in (-1,1):assign('vanity',a*(w-1.55),-.23,-a*pi*.5)
+    # On deep plates a perimeter strip can fit a second line of equipment
+    # or a window workbench. Let the real slab, existing corners and public
+    # aisles decide. Keep every stair and atrium independent of this layer.
+    if f.block in ('tower','hall','civic','pavilion'):
+        support={
+            'foyer':('bench','bookcase'),'studio':('pair','files'),'office':('pair','printer'),
+            'exhibit':('gallery','sofa'),'conference':('bookcase','sofa'),
+            'retail':('shop','shop'),'hotel':('sofa','bookcase'),'books':('library','bookcase'),
+            'high_flat':('library','sofa'),'spa':('bench','vanity'),'lounge':('sofa','cafe'),
+            'lodge':('sofa','bookcase'),'workshop':('machine','crates'),'food':('cafe','cafe')}
+        if programme in support:
+            for side,label in zip((-1,1),support[programme]):
+                assign(label,side*(w*.485),.493,-side*pi*.5,2.077,False)
+                if w>=10 and d>11.35:
+                    tag='bookcase' if programme in ('office','studio','books') else 'bench' if programme=='foyer' else 'sofa'
+                    if programme in ('food','retail','workshop'):tag='boxroom' if programme!='food' else 'cafe'
+                    assign(tag,side*(w-1.134),-d*.681,-side*pi/2,1.489,False)
+    circulation.divide(p,f,grid,occupied,result,tenant,install,attach)
     return result
 
 def prepare(p):
     """Return the exact loose-furniture instances to suppress during the old joinery pass."""
     units=floors(p)
+    integral.overheads(p)
+    integral.relay(p,units)
     groups=contents(p,units)
     assert set(f.door for f in units)==set(range(1,len(p.names)-4))
     p.extents={}
     omit={(a,s) for li in groups.values() for a,s,*_ in li}
     records=owner_records(p,units,omit)
+    import roofline
+    roofline.add(p,units,omit)
     changes=[]
     report=Counter()
     counts=Counter(f.door for f in units)
+    tenants=Counter()
     with (p.out/'rooms.tsv').open('w',encoding='utf-8-sig') as fp:
         writer=csv.writer(fp,delimiter='\t')
-        writer.writerow(('door','name','level','shell','use','x','y','z','replaced_records','placement_count','modules'))
+        writer.writerow(('door','name','level','shell','use','x','y','z','replaced_records','placement_count','modules','tenancy'))
         for j,f in enumerate(units):
+            count=counts[f.door]
             if f.block=='core':
-                result=neighbourhood(p,f,counts[f.door]==f.level)
+                result=neighbourhood(p,f,count)
+                label='/'.join(m[0] for m in result)
             else:
                 grid=FloorGrid(p,f,records[j])
-                result=spacious(p,f,grid)
+                label=tenancy.tenancy(f,count)
+                key=(f.door,label)
+                result=spacious(p,f,grid,count,tenants[key])
+                tenants[key]+=1
             report[f.block]+=bool(result)
             if not result:
                 print('retaining bespoke set',f.door,f.level,f.programme)
             prior=groups[j] if result else ()
             for page,slot,i,m,loc in prior:changes.append((page,slot,i))
             writer.writerow((f.door,p.names[f.door-1],f.level,f.block,f.programme,
-                             *np.round(f.world((0,0,0)),4),len(prior),len(result),repr(result)))
+                             *np.round(f.world((0,0,0)),4),len(prior),len(result),repr(result),label))
     print('floors with furniture',report,'of',len(units),'suppressed records',len(changes),flush=True)
     for page,slot,i in changes:
         row=p.pages[page][3].view('<i4')

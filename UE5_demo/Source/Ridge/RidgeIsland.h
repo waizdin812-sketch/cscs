@@ -35,7 +35,7 @@ private:
     FString ServiceHint;
     float Available[3]={};
     void StreetPose(TSharedPtr<FPineClerk>& Actor,const FString& Skin,const FVector& Ground,
-                    float Heading,const float* Data,int Frame,bool Refresh);
+                    float Heading,const float* Data,int Frame,bool Refresh,float AimPitch=0);
     void PineLife(APlayerController* PC);
     struct FTile
     {
@@ -57,6 +57,8 @@ private:
     };
     TArray<FOpenPorch> VillagePorches;
     int32 FabricBase=0;
+    int32 FabricVersion=0;
+    TMap<int32,TArray<FVector>> RoomLights;
     UPROPERTY() TMap<int32,TObjectPtr<UMaterialInstanceDynamic>> IslandFinishes;
     TArray<FVector> Lamps;
     TWeakObjectPtr<ARidgePawn> Walker;

@@ -18,26 +18,63 @@ void FLanwan::Type(FLanInfected& Z,int Index)
 void FLanwan::Populate(ARidgePawn& P)
 {
     auto* Map=P.Island.Get();
-    if(Doors.Num()<2)return;
-    FRandomStream Rand(World.Seed+World.Wave*193);
     const FVector Here=P.GetActorLocation();
-    for(int Attempt=0,Added=0;Attempt<1400&&Added<24&&World.Wild.Num()<104;++Attempt)
+    FRandomStream Rand(HashCombineFast(World.Seed,World.Wave));
+    TArray<int> Order;
+    for(int I=0;I<PoliceRoads.Num();++I)Order.Add(I);
+    for(int I=Order.Num()-1;I>0;--I)Order.Swap(I,Rand.RandRange(0,I));
+    // Pick sites island-wide, then small groups within walking distance of the response road.
+    int Sites=0;
+    for(double Separation:{34000.,21000.,10000.})
+    for(int Road:Order)
     {
-        const FVector At=Attempt%3?Here:Doors[Rand.RandRange(1,Doors.Num()-1)];
-        FVector V=At+FRotator(0,Rand.FRandRange(-180,180),0).Vector()*Rand.FRandRange(18500,69000);
-        double X=V.X*.01,Y=V.Y*.01;
-        V.Z=Map->Elevation(X,Y)*100+3;
-        if(V.Z<350||FVector::Dist2D(V,Here)<18000||FMath::Abs(Map->Elevation(X+2,Y)*100-V.Z)>93||
-            FMath::Abs(Map->Elevation(X,Y+2)*100-V.Z)>93)continue;
-        int Cell=FMath::FloorToInt(X+1024)+4096*FMath::FloorToInt(Y+1024);
-        if(X< -1023||X>=3071||Y< -1023||Y>=3071||!Cost||(*Cost)[Cell]!=4)continue;
-        if(Doors.ContainsByPredicate([&](FVector D){return FVector::DistSquared2D(V,D)<13000.*13000.;})||
-           World.Town.ContainsByPredicate([&](const auto& C){return FVector::DistSquared2D(V,C.Feet)<8000.*8000.;})||
-           World.Wild.ContainsByPredicate([&](const auto& Z){return FVector::DistSquared2D(V,Z.Position)<900.*900.;}))continue;
-        auto& Z=World.Wild.AddDefaulted_GetRef();Z.Position=V;Z.Goal=At;Type(Z,World.Wild.Num()-1);
-        ++Added;
+        if(World.Wild.Num()>=FLanWorld::WaveSize)return;
+        const FVector Stop=PoliceRoads[Road].Points.Last();
+        if(FVector::Dist2D(Stop,Here)<FLanWorld::SpawnClearance)continue;
+        if(World.Wild.ContainsByPredicate([&](const auto& Z){
+            return Z.DispatchRoute==Road||FVector::DistSquared2D(Stop,Z.Position)<Separation*Separation;
+        }))continue;
+        const int Count=Sites==2?3:(Sites==5||Sites==9)?2:1;
+        int Added=0;
+        for(int Try=0;Try<72&&Added<Count&&World.Wild.Num()<FLanWorld::WaveSize;++Try)
+        {
+            FVector V=Stop+FRotator(0,Rand.FRandRange(-180,180),0).Vector()*Rand.FRandRange(1250,3400);
+            const double X=V.X*.01,Y=V.Y*.01;
+            const int Col=FMath::FloorToInt(X)+1024,Row=FMath::FloorToInt(Y)+1024;
+            if(Col<1||Row<1||Col>=Lan::N-1||Row>=Lan::N-1||!Cost||!(*Cost)[Col+Row*Lan::N])continue;
+            V.Z=Map->Elevation(X,Y)*100+3;
+            if(V.Z<160||FMath::Abs(V.Z-Stop.Z)>650||FVector::Dist2D(V,Here)<FLanWorld::SpawnClearance||
+               FMath::Abs(Map->Elevation(X+2,Y)*100-V.Z)>85||FMath::Abs(Map->Elevation(X,Y+2)*100-V.Z)>85)continue;
+            if(Doors.ContainsByPredicate([&](const FVector& D){return FVector::DistSquared2D(V,D)<1200.*1200.;})||
+               World.Town.ContainsByPredicate([&](const auto& C){return FVector::DistSquared2D(V,C.Feet)<1600.*1600.;})||
+               World.Wild.ContainsByPredicate([&](const auto& Z){return FVector::DistSquared2D(V,Z.Position)<2000.*2000.;}))continue;
+            auto& Z=World.Wild.AddDefaulted_GetRef();
+            Z.Position=V;Z.DispatchRoute=Road;Type(Z,World.Wild.Num()-1);
+            Z.Goal=V+FRotator(0,Rand.FRandRange(-180,180),0).Vector()*1600.;
+            ++Added;
+        }
+        if(Added)++Sites;
     }
 }
+void FLanwan::HitInfected(ARidgePawn& P,int I,const FVector& Direction,const FRidgeBallistics& Weapon,int Loss)
+{
+    auto& Z=World.Wild[I];auto& B=Bodies[I];
+    Z.HP=FMath::Max(0,Z.HP-Loss);
+    CueAt(P,FString::Printf(TEXT("Z%02d%s"),Z.Kind,Z.HP?TEXT("sound_hurt1"):TEXT("sound_death1")),Z.Position,.72f);
+    B.SwingTarget=-2;B.RecoverAt=0;
+    if(!Z.HP)
+    {
+        if(B.Hit.IsValid())B.Hit->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        return;
+    }
+    const float Speed=Weapon.ImpactSpeed(Strains[Z.Kind].Knock);
+    if(Speed<=0)return;
+    const float Now=P.GetWorld()->GetTimeSeconds();
+    float& Until=ReactionUntil.FindOrAdd(100000+I);
+    Until=FMath::Max(Until,Now+FRidgeBallistics::ImpactTime(Speed));
+    B.Push=(B.Push+Direction.GetSafeNormal2D()*Speed).GetClampedToMaxSize2D(600.);
+}
+
 void FLanwan::WildTick(ARidgePawn& P,float Dt)
 {
     WildClock+=Dt;if(WildClock<.016f)return;
@@ -63,33 +100,42 @@ void FLanwan::WildTick(ARidgePawn& P,float Dt)
         {
             if(!B.Figure&&(!Load||D>7200))return;
             if(!B.Figure)--Load;
-            constexpr int Start[]={0,60,90,111,138},Length[]={60,30,21,27,48};
+            const int Period=ZombieLength[Z.Kind][A]-1;
             if(B.Pose!=A){B.Pose=A;B.Start=Now;}
             int N=FMath::Max(0,int((Now-B.Start)*1.25));
-            int Frame=Start[A]+(A==4?FMath::Min(47,N):N%Length[A]);
+            int Frame=ZombieStart[Z.Kind][A]+(A>=3?FMath::Min(Period,N):N%Period);
             Map->StreetPose(B.Figure,FString::Printf(TEXT("Z%02d"),Z.Kind),HitPose(100000+I,Z.Position,Z.Heading,Scene->GetTimeSeconds()),Z.Heading,ZombieMoves[Z.Kind].GetData(),Frame,true);
         };
         if(D>8400&&B.Figure)Map->StreetPose(B.Figure,FString(),Z.Position,0,nullptr,0,false);
         if(!Z.HP){if(D<=8400)Pose(4);continue;}
         if(Now>=Z.Decide)
         {
-            Z.Resting=FMath::FRand()<.30f;Z.Decide=Now+FMath::RandRange(105,240);
-            if(Now>Z.Alert)
+            Z.Decide=Now+FMath::RandRange(105,240);
+            if(Now>=Z.Alert)
             {
-                Z.Goal=Here;
-                for(const auto& L:Locals)if(FVector::DistSquared2D(L.Feet,Z.Position)<FVector::DistSquared2D(Z.Goal,Z.Position))Z.Goal=L.Feet;
-                Z.Goal+=FRotator(0,FMath::FRandRange(-180.f,180.f),0).Vector()*460.;
+                // Unaware infected roam locally. Streaming a street must not reveal its residents.
+                Z.Resting=FMath::FRand()<.30f;
+                Z.Goal=Z.Position+FRotator(0,FMath::FRandRange(-180.f,180.f),0).Vector()*1600.;
+                if(PoliceRoads.IsValidIndex(Z.DispatchRoute))
+                {
+                    const FVector Site=PoliceRoads[Z.DispatchRoute].Points.Last();
+                    if(FVector::DistSquared2D(Site,Z.Goal)>4400.*4400.)Z.Goal=FMath::Lerp(Z.Position,Site,.35);
+                }
+                B.Path.Reset();
             }
         }
+        if(Now<Z.Alert)Z.Resting=false;
         if(D>8400)
         {
-            if((Z.Resting&&Now>=Z.Alert)||Now<B.NextMove)continue;
+            if(Z.Resting||Now<B.NextMove||FVector::DistSquared2D(Z.Position,Z.Goal)<134.*134.)continue;
             B.NextMove=Now+9.6;
             for(int Angle:{0,36,-36,77,-77})
             {
                 FVector V=Z.Position+(Z.Goal-Z.Position).GetSafeNormal2D().RotateAngleAxis(Angle,FVector::UpVector)*134;
                 V.Z=Map->Elevation(V.X*.01,V.Y*.01)*100+3;
-                if(V.Z<110||FMath::Abs(V.Z-Z.Position.Z)>105)continue;
+                const int X=FMath::FloorToInt(V.X*.01)+1024,Y=FMath::FloorToInt(V.Y*.01)+1024;
+                if(V.Z<110||FMath::Abs(V.Z-Z.Position.Z)>105||X<0||Y<0||X>=Lan::N||Y>=Lan::N||
+                   !Cost||!(*Cost)[X+Y*Lan::N])continue;
                 Z.Position=V;B.Hit->SetWorldLocation(V+FVector(0,0,86));break;
             }
             continue;
@@ -102,44 +148,58 @@ void FLanwan::WildTick(ARidgePawn& P,float Dt)
         {
             double Dist=FVector::Dist(Eye,Aim);
             if(Dist>4100||!Z.HP)return;
-            bool Sight=!Scene->LineTraceTestByChannel(Eye,Aim,ECC_Visibility,Q);
-            if(Sight&&Guard&&Now>=GuardFire.FindRef(Key))
+            if(Scene->LineTraceTestByChannel(Eye,Aim,ECC_Visibility,Q))return;
+            // Dispatched officers fire in Reinforce, with their own magazines and sight lines.
+            if(Guard&&(Key<11000||Key>=12000)&&Now>=GuardFire.FindRef(Key))
             {
                 GuardFire.Add(Key,Now+32);Cover.Add(Key,Now+41);
                 CueAt(P,TEXT("Guard"),Aim,.65f);
                 if(Key>=20000)Rooms[Key-20000].Heading=(Eye-Aim).Rotation().Yaw;
                 if(Street.IsValidIndex(Key))World.Town[Key].Facing=(Eye-Aim).Rotation().Yaw;
-                Z.HP=FMath::Max(0,Z.HP-38);
-                if(!Z.HP)B.Hit->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+                static const auto USP=FRidgeBallistics::For(TEXT("usp"),0);
+                HitInfected(P,I,Eye-Aim,USP,USP.Loss(Dist,1.f,1.f));
+                if(!Z.HP)return;
             }
             if(Dist<1100)Z.Resting=false;
-            if(!Sight)Dist+=1050;
-            if(Sight&&Key>=0&&!Guard&&Dist<1600)
+            if(Key>=0&&!Guard&&Dist<2450)
             {
                 if(Fear.FindRef(Key)<Now+162||Dist<FVector::Dist(Aim,Threat.FindRef(Key)))
                     Threat.Add(Key,Eye);
                 Fear.Add(Key,Now+162);
             }
             if(Dist>=Best||Z.Resting)return;
-            Best=Dist;Victim=Key;Clear=Sight;Z.Goal=Aim;Z.Alert=Now+180;
+            Best=Dist;Victim=Key;Clear=true;Z.Goal=Aim;Z.Alert=Now+180;
         };
         if(World.Driver!=Id&&P.Health>0)Consider(-1,Here+FVector(0,0,38),false);
         for(const auto& L:Locals)if(World.Injuries.FindRef(L.Key)<100)Consider(L.Key,L.Feet+FVector(0,0,133),L.Guard);
         if(!Z.HP){Pose(4);continue;}
         bool Stun=ReactionUntil.FindRef(100000+I)>Scene->GetTimeSeconds();
         if(Z.Resting&&!Stun){Pose(0);continue;}
-        if(!Stun&&Clear&&Victim!=-2&&Best<148)
+        if(Stun){B.SwingTarget=-2;B.RecoverAt=0;}
+        if(!Stun&&Clear&&Victim!=-2&&Best<148&&Now>=Z.NextHit)
         {
-            Z.Heading=(Z.Goal-Eye).Rotation().Yaw;Pose(3);
-            if(Now>=Z.NextHit)
+            // First contact in the CSCS ref_shoot_knife clip for each class.
+            constexpr double Contact[]={.16,.25,.20,.25,.36,.35};
+            B.SwingTarget=Victim;B.ContactAt=Now+24.*Contact[Z.Kind];
+            B.RecoverAt=B.ContactAt+7.2;Z.NextHit=Now+26.4;
+            B.Start=Now;
+            CueAt(P,FString::Printf(TEXT("Z%02dshoot"),Z.Kind),Eye,.63f);
+        }
+        if(!Stun&&Now<B.RecoverAt)
+        {
+            Z.Heading=FMath::FixedTurn(Z.Heading,(Z.Goal-Eye).Rotation().Yaw,Step*458.366);
+            Pose(3);
+            if(B.SwingTarget!=-2&&Now>=B.ContactAt)
             {
-                Z.NextHit=Now+21.6;
-                CueAt(P,FString::Printf(TEXT("Z%02dshoot"),Z.Kind),Eye,.63f);
+                const int Intended=B.SwingTarget;
+                B.SwingTarget=-2;
+                if(!Clear||Victim!=Intended||Best>=148)continue;
                 if(Victim<0)Hurt(P,18);
-                else if(Z.Carrier&&!(Victim>=24&&World.Town.IsValidIndex(Victim)))
+                else if(Z.Carrier&&World.Wild.Num()+Turned.Num()<FLanWorld::WildLimit&&!(Victim>=24&&World.Town.IsValidIndex(Victim)))
                 {
                     auto& New=Turned.AddDefaulted_GetRef();New.Position=Z.Goal-FVector(0,0,133);
-                    New.Goal=Here;Type(New,Bodies.Num()+Turned.Num());New.Kind=Z.Kind;New.HP=Stats.Health;
+                    New.Goal=New.Position;Type(New,Bodies.Num()+Turned.Num());New.Kind=Z.Kind;New.HP=Stats.Health;
+                    New.Decide=Now;New.DispatchRoute=Z.DispatchRoute;
                     World.Converted.Add(Victim);Wound(Victim,100);
                     New.RiseAt=Now+BodyDuration(Victim);
                 }
@@ -149,7 +209,8 @@ void FLanwan::WildTick(ARidgePawn& P,float Dt)
             continue;
         }
         FVector Target=Z.Goal;
-        if(!Clear&&Victim!=-2)
+        // Pursue the last sighting or sound, without tracking a person through a wall.
+        if(!Clear&&Now<Z.Alert)
         {
             FHitResult Obstruction;
             if(Scene->LineTraceSingleByChannel(Obstruction,Eye,Target,ECC_Visibility,Q))
@@ -193,10 +254,13 @@ void FLanwan::WildTick(ARidgePawn& P,float Dt)
         }
         bool Run=Now<Z.Alert;
         const FVector Previous=Z.Position;
-        if(!Stun)Z.Heading=(Target-Eye).Rotation().Yaw;
+        if(!Stun&&FVector::DistSquared2D(Target,Z.Position)<38.*38.){Pose(0);continue;}
+        if(!Stun)B.Push=FVector::ZeroVector;
+        const double RouteYaw=(Target-Eye).Rotation().Yaw;
         for(int Angle:{0,42,-42,82,-82})
         {
-            FVector Velocity=Stun?B.Push:FRotator(0,Z.Heading+Angle,0).Vector()*(Run?Stats.Speed*2.54:149.);
+            FVector Velocity=Stun?B.Push:FRotator(0,RouteYaw+Angle,0).Vector()*(Run?Stats.Speed*2.54:149.);
+            if(Stun&&Angle!=0)break;
             FVector Next=Z.Position+Velocity*FMath::Min(Step,32./FMath::Max(1.,Velocity.Size()));
             FHitResult Floor;
             if(!Scene->LineTraceSingleByChannel(Floor,Next+Lift,Next-Lift,ECC_Pawn,Q)||Floor.ImpactNormal.Z<.7)continue;
@@ -206,10 +270,12 @@ void FLanwan::WildTick(ARidgePawn& P,float Dt)
             if(World.Wild.ContainsByPredicate([&](const auto& O){return &O!=&Z&&O.HP&&FVector::DistSquared(O.Position,Next)<61.*61.&&FVector::DistSquared(O.Position,Next)<FVector::DistSquared(O.Position,Z.Position);}))continue;
             Z.Position=Next;B.Hit->SetWorldLocation(Next+FVector(0,0,86));break;
         }
+        if(!Stun&&!Previous.Equals(Z.Position,.01))
+            Z.Heading=FMath::FixedTurn(Z.Heading,(Z.Position-Previous).Rotation().Yaw,Step*458.366);
         Pose(Stun||Previous.Equals(Z.Position,.01)?0:Run?2:1);
-        B.Push*=FMath::Pow(.76,Step*30.);
+        if(Stun)B.Push=B.Push.GetSafeNormal2D()*FMath::Max(0.,B.Push.Size2D()-1000.*Step);
     }
-    if(Turned.Num()){World.Wild.Append(Turned);InitWild(P);}
+    if(Turned.Num()){World.Wild.Append(Turned);InitWild(P);Dispatch();}
 }
 
 

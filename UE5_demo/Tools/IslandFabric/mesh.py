@@ -28,6 +28,35 @@ class Mesh:
         for j in range(1,len(p)-1):
             f.append((base,base+j+1,base+j))
 
+    def planks(self,color,x1,x2,y1,y2,z,front,back):
+        # Position in the room determines the stagger. UV0 records distance from
+        # the path between the two openings, even on mirrored floor plans.
+        q=[(x1,y1,z),(x2,y1,z),(x2,y2,z),(x1,y2,z)]
+        self.face(33,color,q,[(x1-front,y1),(x2-front,y1),(x2-back,y2),(x1-back,y2)])
+
+    def start(self,m):
+        return len(self.parts[m][0])
+
+    def curve(self,m,start,threshold=.28):
+        """Share normals at smooth joints of one continuous formed part only.
+        Preserve every crease, attachment and the UV splits of separate parts.
+        """
+        vertices=self.parts[m][0]
+        if len(vertices)==start:return
+        points=np.asarray(vertices[start:],dtype=np.float64)
+        groups={}
+        for i,xyz in enumerate(map(tuple,points[:,:3])):
+            groups.setdefault(xyz,[]).append(i)
+        # Hard caps keep their own normals. Curved surfaces and treads have
+        # no need of extra segments where they already turn smoothly.
+        normals=points[:,3:6]
+        for members in groups.values():
+            if len(members)<2:continue
+            v=normals[members]
+            total=((v@v.T)>threshold).astype(float)@v
+            normals[members]=total/np.maximum(np.linalg.norm(total,axis=1)[:,None],1.e-8)
+        vertices[start:]=map(tuple,points)
+
     def box(self,m,c,center,size,axes=None,omit=()):
         # Each plank has a single longitudinal grain axis. End grain on its caps.
         xyz=np.eye(3) if axes is None else np.asarray(axes)
@@ -63,6 +92,16 @@ class Mesh:
         for material,(verts,indices) in self.parts.items():
             v=np.array(verts,'<f4');f=np.array(indices,'<i4')
             assert np.isfinite(v).all() and f.max()<len(v)
+            if len(v)>96:
+                # Reuse identical corners in formed sheet, upholstery, power
+                # leads and shades. Keep every distinct UV or hard-edge normal.
+                _,keep,inv=np.unique(v.view('V44').ravel(),return_index=True,return_inverse=True)
+                if len(keep)<len(v):
+                    order=np.argsort(keep)
+                    rank=np.empty(len(keep),dtype='<i4')
+                    rank[order]=np.arange(len(order))
+                    v=v[keep[order]]
+                    f=rank[inv[f]]
             yield material,v,f
 
 def transform(pos,angle=0,scale=(1,1,1)):

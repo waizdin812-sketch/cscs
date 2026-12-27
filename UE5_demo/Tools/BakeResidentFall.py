@@ -13,10 +13,10 @@ from daily import daily, seq
 
 takes, source, output = map(Path,sys.argv[1:])
 with takes.open(encoding='utf-8-sig') as f:
-    take, = [row for row in csv.reader(f) if 'Death01' in row]
+    take, = [row for row in csv.reader(f) if 'Death_Side' in row]
 start,end=map(int,take[-2:])
 assert end<len(seq) and 10<end-start<360
-print('Death01',start,end)
+print('Death_Side',start,end)
 parents={1:0,15:1,16:15,17:16,2:17}
 for k,h in enumerate([3,9]):
     parents.update({h:0,h+1:h,h+2:h+1,20+k:h+2,18+k:16,h+3:18+k,h+4:h+3,h+5:h+4})

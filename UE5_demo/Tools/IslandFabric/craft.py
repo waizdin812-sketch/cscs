@@ -59,7 +59,6 @@ def equip(g,f,fit,style,plan,w,h,hand):
             f.box(6,cedar,(hand*1.8,3.55,1.45+j*.44),(2.68,.46,.048))
             for i in range(3+(plan+j)%4):
                 lathe(f,22,(.65,.81,.77),(hand*(.72+i*.395),3.52,1.477+j*.44),[(0,.078),(.13,.13),(.205,.082),(.23,.088)],8)
-        lathe(f,22,stone,(hand*2.09,.611,.816),[(0,.12),(.034,.13),(.087,.18),(.092,.154),(.054,.085)],12)
     elif style=='shop':
         # Timber arcade with a different bay count and rooftop cold frame.
         for side in [-1,1]:
@@ -286,7 +285,7 @@ def dress(pack,index,pose,style,w,center,half,plan,key):
             f.beam(4,cedar,(-w,-.32,high-.13),(w,-.32,high-.13),.179,.16)
         for x in [[0],[-1.7,1.7],[-1,0,1],[-2.7,2.7]][room]:
             lathe(f,9,iron,(x,-.32,bottom),[(.164,.012),(high-bottom,.012)],6)
-            lathe(f,22,white,(x,-.32,bottom),[(-.035,.028),(.036,.065),(.094,.04)],8)
+            lathe(f,12,white,(x,-.32,bottom),[(-.035,.028),(.036,.065),(.094,.04)],8)
             lathe(f,20,slate,(x,-.32,bottom),[(.044,.213),(.073,.219),(.142,.091),(.178,.054),(.231,.051)],12)
         pack.register(k,f)
     pack.put(k,'task_lights',pose,13)
@@ -390,43 +389,16 @@ def decay(pack,kind,X,Y,Z,g,f,ground,block):
 
 def living(f,fit,g,w,hand,plan):
     # Alternate alcoves with a small study, screen wall, a breakfast room or a washstand.
-    from domestic import bed
-    from village import bench
-    z=0
     if plan in (0,3,5):
-        g.box(3,white,(-hand*1.26,2.64,1.48),(.142,2.46,2.96))
-        bed(fit,-hand*2.65,2.54,z)
-        # Wardrobe return, panelled oak double doors and metal pulls.
-        for i in [-1,1]:
-            x=hand*(-1.34+i*.27)
-            f.box(6,(.42,.23,.12),(x,1.299,1.125),(.526,.088,2.13))
-            f.box(9,iron,(x-hand*i*.189,1.237,1.12),(.043,.053,.24))
-        g.box(4,cedar,(-hand*1.34,1.58,1.12),(1.094,.511,2.237))
+        g.box(3,white,(-hand*1.26,2.858,1.48),(.142,2.038,2.96))
     else:
-        # Bed rotated against side wall. Keep passage in from the foot.
-        from mesh import Mesh
-        m=Mesh();bed(m,0,0,0)
-        for slot,(vertices,indices) in m.parts.items():
-            a,b=fit.parts[slot];offset=len(a)
-            for x,z,y,nx,nz,ny,*rest in vertices:
-                a.append((-hand*(2.59+y),z,2.66+hand*x,-hand*ny,nz,hand*nx,*rest))
-            b.extend(tuple(index+offset for index in tri) for tri in indices)
+        # Low divider and open slatted screen at the foot of the bed.
         for i in range(6):
             x=-hand*(3.67-i*.315)
             f.box(4,cedar,(x,1.51,1.71),(.069,.104,2.43))
         g.box(3,stone,(-hand*2.96,1.51,.385),(1.826,.119,.77))
         f.box(6,cedar,(-hand*2.96,1.51,.802),(1.926,.22,.08))
-    x=hand*(2.22+.105*(plan%4))
-    if plan in (2,4,5):
-        # Carved pedestal table and foot ring.
-        lathe(fit,6,cedar,(x,.55,0),[(0,.404),(.082,.427),(.153,.294),(.21,.112),(.59,.093),(.69,.318),(.73,.826),(.811,.842)],20)
-        for j in [-1,1]:
-            lathe(fit,4,cedar,(x,.55+j*1.13,0),[(0,.223),(.39,.169),(.415,.297),(.474,.31)],12)
-    else:
-        bench(fit,x,1.59,0,1.98)
-        for s in (-1,1):
-            fit.box(4,cedar,(x+s*.688,.593,.377),(.068,.601,.754))
-        fit.box(6,(.66,.492,.32),(x,.593,.78),(1.794,.78,.065))
+    # Table, bed, cupboard and chairs now travel on the appropriate indoor page.
     # Different pantry use, including a reading desk and built-in wash niche.
     if plan%2:
         for j in range(3):

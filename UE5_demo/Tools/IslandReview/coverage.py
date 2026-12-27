@@ -14,14 +14,28 @@ use={
  'retail':'商业展售','transit':'乘客服务','departures':'候机','spa':'浴场更衣','cloister':'礼堂',
 }
 objects={
+ 'suite_front':'套房入口','office_front':'玻璃分隔与门厅','reading_front':'半墙采光隔间',
  'desk':'双排工作台','pair':'两人工位','library':'阅览桌与书架','bookcase':'书架','shop':'双面货架',
  'kitchen':'厨房吧台','crates':'周转箱','suite':'大厦套间','screened':'隔断办公室',
  'dorm':'床头与收纳','machine':'钳工工作台','vanity':'盥洗台','reception':'接待台',
  'parlour':'沙发与茶几','sofa':'沙发','gallery':'展柜','pew':'长椅','lockers':'更衣柜',
  'bench':'候车连椅','cafe':'餐桌','huddle':'洽谈桌','boxroom':'储物架','conference':'玻璃会议室',
- 'unit0':'餐区、横床卧室','unit1':'书桌、纵床卧室','unit2':'书桌、横床卧室','unit3':'餐区、纵床卧室'
+ 'unit0':'餐区、横床卧室','unit1':'书桌、纵床卧室','unit2':'书桌、横床卧室','unit3':'餐区、纵床卧室',
+ 'unit4':'临街次卧、主卧','unit5':'独立书房、主卧',
+ 'cad':'双屏制图台','project':'带隔间的设计室','files':'档案室','printer':'复印室','pods':'隔音工位',
+ 'scale_model':'沙盘展示','training':'培训室','session':'协作会议桌','engineering':'隔屏工作岛','server':'机房',
+ 'security':'警务值班','brief':'简报室','radar':'雷达室','shift':'轮值室','equipment':'装备室',
+ 'consult':'问诊与检查室','supply':'供应室','physio':'康复室','catalogue':'典藏室',
+ 'draft_bay':'图纸墙与吊顶','sales_bay':'客户服务隔间','code_bay':'开发室屏墙','review_bay':'评审室',
+ 'welcome_bay':'接待背墙与衣柜','waiting_bay':'等候区格栅','refectory':'餐具间',
+ 'mission':'调度室','radio':'通讯室','pharmacy':'药房','ward':'病房','nurse':'护士站','triage':'分诊',
+ 'client':'客户接待','draft':'制图室','quiet':'安静工作间','study':'自习室','diner':'小餐厅','tea':'茶室'
 }
 names={
+ 'suite_front':'套房通道门洞','office_front':'办公通道门洞','reading_front':'半隔间通道门洞',
+ 'partition_panel':'走道分隔扇','room_sign':'门牌组',
+ 'grate':'雨水篦子','central_plant':'屋面空调机组','roof_pump':'屋面热泵','roof_tank':'屋面储水罐',
+ 'plant_detail':'屋面设备格栅与接头',
  'recessed_wall':'窗墙模块','sill':'外挑窗台组','inner_sash':'内窗套组','gallery':'木廊与检修平台',
  'balcony':'低窗阳台','entry':'门廊','tower':'幕墙层','roof':'挑檐组','pine_shop':'松岭店面',
  'cabinet':'柜体','trestle':'原桌架组','chair':'原座椅组','table':'桌下连接件','workstation':'原工作台',
@@ -34,7 +48,7 @@ names={
  'farm_tools':'农棚工具组','upstairs':'店铺楼上布置','burial':'乱葬岗构件组','kiln':'窑场构件组'
 }
 names.update({'trade_'+str(i):s for i,s in enumerate('山货柜区 海产洗售区 客运座椅 木作台 面包柜台 日用货架 茶座 维修台'.split())})
-names.update({'public_'+k:v+'侧间' for k,v in use.items()})
+names.update({'public_'+k:v+'侧间' for k,v in {**use,**objects}.items()})
 names.update({'room_'+k:v+'组' for k,v in {**use,**objects}.items()})
 def write(file,fields,rows):
     with file.open('w',encoding='utf-8-sig',newline='') as stream:

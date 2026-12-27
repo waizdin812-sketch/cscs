@@ -35,9 +35,10 @@ for i in range(pruned):
 for _ in range(bins):
     k,x,y,rows=r.page()
     assert k in (1,10,13,14,15,17,18)
+    assert len(rows)>0
     for a in rows:
         i,m=a[:2].view('i')
-        assert base<=i<len(models) and 0<=m<=38 and np.isfinite(a[2:]).all()
+        assert base<=i<len(models) and 0<=m<=45 and np.isfinite(a[2:]).all()
         if k==17:assert a[2]<0
         if k==18:assert a[2]>0
         if m==32:assert k==10 and a[2]>0 and len(models[i][0])==4

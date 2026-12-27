@@ -5,7 +5,27 @@ namespace IslandRooms
     constexpr int32 Version=8133;
     constexpr int32 Close=17;
     constexpr int32 Solid=18;
-    constexpr int32 SurfaceLast=38;
+    constexpr int32 Concourse=45;
+    constexpr int32 SurfaceLast=Concourse;
+
+    // The original towers use the same ceramic slot on stair cores, cups
+    // and entire storeys. Recognise the slab by its actual planar extent.
+    // Leave steps, street furniture, stairs and all collision data alone.
+    template<typename Point>
+    bool StoreySheet(const Point* Points,int32 Count)
+    {
+        if(Count<3)return false;
+        float NearX=Points[0].X,FarX=NearX,NearY=Points[0].Z,FarY=NearY;
+        for(int32 J=1;J<Count;++J)
+        {
+            if(FMath::Abs(Points[J].Y-Points[0].Y)>.008f)return false;
+            NearX=FMath::Min(NearX,Points[J].X);
+            FarX=FMath::Max(FarX,Points[J].X);
+            NearY=FMath::Min(NearY,Points[J].Z);
+            FarY=FMath::Max(FarY,Points[J].Z);
+        }
+        return FarX-NearX>10.f&&FarY-NearY>10.f;
+    }
 
     bool Removable(int32 Type,int32 Model,int32 Base)
     {

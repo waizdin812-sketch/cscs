@@ -1,20 +1,9 @@
 """Fit-out kits for office floors, shops and public interiors. Local approach is from -Y."""
 from fittings import *
+from ergonomics import task_seat as spun_chair, island_table, lcd_panel as screen_insert
 
-def spun_chair(r,hue):
-    a,d=r.fixed,r.close
-    lathe(a,20,iron,(0,0,0),[(.142,.058),(.083,.147),(.042,.148),(.038,.323),(.131,.378)],8)
-    for i in range(5):
-        c,s=cos(2*pi*i/5),sin(2*pi*i/5)
-        a.beam(20,iron,(0,0,.143),(.291*c,.291*s,.079),.048,.042,(0,0,1))
-        lathe(d,26,Ink,(.291*c,.291*s,0),[(.036,.005),(.043,.044),(.033,.071)],6)
-    padded(a,hue,(0,0,.435),(.549,.54,.143),.015)
-    padded(a,hue,(0,-.264,.781),(.511,.141,.674),tilt=.126)
-    a.beam(20,iron,(0,-.042,.35),(0,-.326,.482),.084,.049,(1,0,0))
-    a.beam(20,iron,(0,-.315,.468),(0,-.363,.88),.073,.034,(1,0,0))
-    for s in [-1,1]:
-        d.box(20,iron,(s*.268,-.05,.524),(.031,.053,.274))
-        d.box(26,Ink,(s*.273,-.046,.65),(.052,.268,.043))
+def deskbank(r,one=False):
+    island_table(r,style=1,one=one)
 
 def shelf(r,width=2.685,h=2.284,stock='archive'):
     a,b=r.fixed,r.close
@@ -96,7 +85,7 @@ def welcome(r,clinic=False):
     for j in range(12):
         b.box(4,cedar,(-1.66+.199*j,-.406,.426),(.105,.047,.576),omit=(2,))
     b.box(12,Light,(-.544,-.459,.691),(2.607,.035,.021))
-    screen(r.at(-.64,.109,pi),.811,3)
+    screen(r.at(-.64,.109,pi),.811,16 if clinic else 3)
     spun_chair(r.at(-.507,.864,pi+.088),Felt)
     cupboard(r.at(.983,.94,pi*.5),1.091,.46,.743,2,Ash)
     book(b,1.507,-.02,.815,Teal)
@@ -107,29 +96,6 @@ def welcome(r,clinic=False):
     b.box(23,Felt,(-.572,-1.62,.854),(1.55,.023,.077))
     for k in (-1,1):
         lathe(b,22,Bone,(-1.053+k*.236,-.411,1.147),[(.052,0),(.061,.127),(.028,.169),(.031,.211),(0,.212)],8)
-
-def deskbank(r,one=False):
-    """The privacy screen is supported on the service tray between the desks."""
-    g,b=r.fixed,r.close
-    n=1 if one else 2
-    width=1.445*n
-    for s in (-1,1):
-        for j in range(n):
-            x=(j-(n-1)*.5)*1.445
-            work=r.at(x,s*.415,pi if s==1 else 0)
-            w,d=work.fixed,work.close
-            w.box(6,Ash,(0,0,.754),(1.437,.775,.051))
-            for a in (-1,1):
-                w.box(20,iron,(a*.645,0,.373),(.062,.069,.721))
-                w.box(20,iron,(a*.645,0,.033),(.076,.669,.061))
-            d.box(20,iron,(0,.257,.686),(1.369,.22,.081))
-            screen(work,.784,j+(2 if s==1 else 0))
-            spun_chair(work.at(.12 if j else -.034,-.764,(-.112 if j else .09)*s),Sea if j else Felt)
-            if j==0:book(d,-.50,.084,.782,Clay,.183,.243,.032)
-            else:mug(d,.571,.28,.78,Felt)
-            if j and s>0:tasklight(d,-.634,.226,.782,iron)
-    g.box(23,Felt,(0,0,1.041),(width,.051,.695))
-    b.box(9,zinc,(0,0,1.397),(width,.062,.035))
 
 def glassline(r,length,top=2.79):
     a,d=r.fixed,r.close
@@ -166,12 +132,6 @@ def meeting(r,wide=True):
             if j<0:book(b,x,s*.277,.769,Night)
     b.box(9,iron,(0,0,.771),(.593,.176,.023))
     for i in [-1,1]:b.box(26,Ink,(i*.144,.0,.789),(.159,.111,.013))
-
-def screen_insert(r,z,w,h,index):
-    slot=250+index%6
-    u=slot%8/8;v=slot//8/32
-    r.close.face(29,white,[(-w/2,0,z-h/2),(w/2,0,z-h/2),(w/2,0,z+h/2),(-w/2,0,z+h/2)],
-        [(u+.001,v+.030),(u+.124,v+.030),(u+.124,v+.001),(u+.001,v+.001)],(0,-1,0))
 
 def lounge(r):
     sofa(r.at(0,1.37),Clay,2.275)

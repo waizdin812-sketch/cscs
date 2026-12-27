@@ -7,7 +7,22 @@ from mesh import Mesh,transform,place
 from sites import margins,height
 from pack import entries
 from village import bench,stone,zinc,iron,cedar
-from math import hypot
+from math import hypot,atan2
+
+def gully():
+    """Cast frame at the invert. Bars run across the tyre path, spanning the gutter."""
+    g=Mesh()
+    col=(.223,.221,.199)
+    for sign in (-1,1):
+        g.box(20,col,(0,sign*.134,.024),(.717,.026,.033),omit=(-3,))
+        g.box(20,col,(sign*.343,0,.023),(.032,.242,.037),omit=(-3,))
+    # Recessed centre bearer and separate rounded crowns on the load bars.
+    g.box(20,iron,(0,0,.018),(.658,.028,.018),omit=(-3,1,-1))
+    for x in np.linspace(-.299,.299,12):
+        section=[(-.014,.006),(-.014,.034),(-.009,.039),(.009,.039),(.014,.034),(.014,.006)]
+        for (a,b),(c,d) in zip(section,section[1:]):
+            g.face(20,col,[(x+a,-.122,b),(x+c,-.122,d),(x+c,.122,d),(x+a,.122,b)])
+    return g
 
 class Edges:
     def __init__(self,pack,lots):
@@ -21,6 +36,30 @@ class Edges:
         self.houses=cKDTree([r[1:3] for r in lots])
         self.entries=pack.near
         self.road=Counter()
+        self.gullies=defaultdict(list)
+
+    def inlets_at_grade(self,p,n,z,drop):
+        # Intercept runoff before a crossing or at a local low point. Do not set
+        # grates at changes of carriageway width, corners, or on a steep crossfall.
+        for j in range(1,len(p)-1):
+            if drop[j]>.5:continue
+            prev,post=z[j-1]-z[j],z[j+1]-z[j]
+            hollow=min(prev,post)>=0 and max(prev,post)>.003
+            crossing=max(drop[j-1],drop[j+1])>.5 and max(prev,post)>-.003
+            if not (hollow or crossing):continue
+            length=np.linalg.norm(p[j-1:j+2:2]-p[j],axis=1)
+            if length.min()<.83 or (abs(np.array([prev,post])/length)>.039).any():continue
+            unit=n[j]/np.linalg.norm(n[j])
+            if max(abs((p[j-1:j+2:2]-p[j])@unit)/length)>.116:continue
+            pos=p[j]-.213*unit
+            x,y=np.floor(pos/9).astype(int)
+            if any(np.linalg.norm(pos-q)<9 for u in range(x-1,x+2) for v in range(y-1,y+2)
+                   for q in self.gullies.get((u,v),())):continue
+            self.gullies[x,y].append(pos)
+            if 'grate' not in self.pack.cache:self.pack.register('grate',gully())
+            pose=transform((*pos,z[j]),atan2(-unit[0],unit[1]))
+            pose[4]=(post-prev)/np.sum(length)*np.sign((p[j+1]-p[j-1])@pose[[0,8]])
+            self.pack.put('grate','grate',pose,1)
 
     def strip(self,profile,kind,finish,description,drop):
         # profile: stations x section x world XYZ. Avoid tiny degenerate end caps on sloped stretches.
@@ -63,6 +102,7 @@ class Edges:
         xy=p[:,None]+n[:,None]*side[None,:,None]
         zz=z[:,None]+np.stack(levels,1)
         self.strip(np.dstack((xy,zz)),kind,finish,style,a>.55)
+        self.inlets_at_grade(p,n,z,a)
 
     def land(self,mask):
         pack=self.pack
@@ -159,6 +199,8 @@ class Edges:
         print('lengths_m',self.lengths,'dropped_m',self.ramps)
 
 def roads(pack,mask,lots):
+    import pavement
+    pavement.build(pack)
     road=Edges(pack,lots)
     road.land(np.array(Image.open(mask).convert('RGB'))[:,:,0])
     for p,s,k,i,m,r in entries(pack.pages):

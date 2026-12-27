@@ -73,8 +73,10 @@ def house(style,hand,trade,plan):
     tone=white if hall else (.91,.83,.71) if not farm else (.75,.67,.54)
     g.box(0,stone,(0,0,-.795),(2*w+.14,2*d+.14,1.56))
     floor=7 if hall or store else 0 if farm else 33
-    g.box(floor,white if hall or store else (.746,.65,.519),(0,0,-.036),(w*2,d*2,.072))
     center=0 if hall or farm else hand*.89
+    g.box(floor,white if hall or store else (.746,.65,.519),(0,0,-.036),(w*2,d*2,.072),
+          omit=(3,) if floor==33 else ())
+    if floor==33:g.planks((.85,.758,.615),-w,w,-d,d,0,center,-.12*hand)
     half=2.1 if hall else 1.4 if farm else .86
     for s in (-1,1):
         # Interior wall stops at the return instead of running through the opposite slab.
@@ -95,7 +97,9 @@ def house(style,hand,trade,plan):
         f.box(4,cedar,(center+s*(half-.058),-d,1.229),(.116,.39,2.458))
     if store:
         # Setback upper room over the shop. Its front edge is a usable rain canopy.
+        from shopfront import upper as terraces
         domestic.upper(g,f,fit,w,h,hand)
+        terraces(f,w,h,trade,hand)
         if trade!=7:domestic.awning(f,w,trade)
         market.board(f,trade,0,-5.534,h+.127,3.594)
         h2=h+3.05
@@ -127,8 +131,7 @@ def house(style,hand,trade,plan):
         elif trade&2:rise=domestic.hipped(g,f,w,d,h,farm)
         else:rise=craft.roof(g,f,w,d,h,rise,mat,tone,plan)
         if not hall:
-            for s in (-1,1):
-                domestic.spout(f,s*(w+.765),d-.352,h-.32,w+.105)
+            domestic.rainline(f,w,d,h,bool(trade&2),farm)
             if not farm:
                 g.box(3,white,(0,0,h-.025),(w*2-.3,7.94,.07))
             bx=-hand*(w*.55)
@@ -161,7 +164,7 @@ def house(style,hand,trade,plan):
             for a in (0,.79):fit.box(4,cedar,(x+a,3.421,1.21),(.064,.62,2.42))
             for z in (.15,.71,1.28,1.85,2.39):fit.box(6,cedar,(x+.395,3.421,z),(.74,.613,.051))
     else:
-        counter(fit,hand*1.74,3.325,3.16)
+        if farm:counter(fit,hand*1.74,3.325,3.16)
         domestic.homestead(g,f,fit,w,h,hand,farm,bool(trade&1),plan)
     craft.equip(g,f,fit,style,plan,w,h,hand)
     return g,f,fit,w,center,half
@@ -208,7 +211,8 @@ def populate(pack,lots):
         key=style,hand,trade,plan
         if (key,'shell') not in pack.cache:
             g,f,fit,w,center,half=house(*key)
-            for tag,mesh in [('shell',g),('detail',f),('fit',fit)]:pack.register((key,tag),mesh)
+            for tag,mesh in [('shell',g),('detail',f),('fit',fit)]:
+                if mesh.parts:pack.register((key,tag),mesh)
         w={'market':5.55,'shop':5.1,'home':4.15,'farm':4.55}[style]
         center=hand*.89 if style in ('shop','home') else 0.
         half={'market':2.1,'shop':.86,'home':.86,'farm':1.4}[style]
@@ -219,7 +223,8 @@ def populate(pack,lots):
         country.furnish(pack,pose,style,hand,trade,plan)
         pack.put((key,'shell'),'village_'+style,pose,10,solid=True)
         pack.put((key,'detail'),'porch',pose,1)
-        pack.put((key,'fit'),'village_interior',pose,13,solid=True)
+        if (key,'fit') in pack.cache:
+            pack.put((key,'fit'),'village_interior',pose,13,solid=True)
         rect=polygon(-w-.24,w+.24,-4.23,4.23)
         uv=np.int32(rect+1024)
         cv2.fillConvexPoly(route,uv,0)

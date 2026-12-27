@@ -85,3 +85,46 @@ fines=field(.65)*.049+field(2.7)*.042
 soil=np.tanh(clods*.88)*.154
 pack('Loam',.48+soil*.7+pebbles*.174+fines,
      .49+soil+np.maximum(pebbles,0)*.304+fines*.99,.76+soil*.62-.065*pebbles+fines*.46)
+
+# Solution-dyed nylon loops on a 0.52 m sample. Pile is combed into rows
+# 3.25 mm apart, with a shallower cut through the return of each loop.
+comb=x*160.+.047*field(26,8)+.019*field(3,2)
+tuft=y*127.+.177*np.sin(np.pi*2*comb)+.077*field(4)
+arch=np.sqrt(.5+.5*np.sin(comb*2*np.pi))*(.86+.14*np.cos(tuft*2*np.pi))
+streaks=.048*field(34,.78)+.043*field(3,.61)+.028*field(.61)
+pack('Pile',.394+arch*.16+streaks,.215+arch*.503+streaks,.821+streaks*.65-.04*arch)
+
+# Pressed mineral fibre. Narrow fissures and drilled acoustic pores in a
+# 600 mm tile are independent of the much wider T profile and field joint.
+openings=chips(15830,1,4)
+holes=np.maximum(.0,-openings-.066)
+dry=field(.63,.84)*.022+field(8.,1.3)*.014
+pack('Fibre',.522+dry-.53*holes,.53+.92*dry-.69*holes,.851+.048*holes+dry)
+
+# Cut mineral fragments suspended in terrazzo, ground flat after curing.
+# Angular chips span 1.8 to 15 mm in a 0.83 m sample. The infill is softer
+# than the aggregate, particularly along the pits left by polishing.
+def terrazzo():
+    import cv2
+    a=np.zeros((n,n),'f')
+    for count,lo,hi in ((19000,.9,2.45),(3721,2.47,5.5),(876,5.5,9.2)):
+        for i in range(count):
+            origin=rng.integers(n,size=2)
+            angle=rng.uniform(0.,np.pi)
+            axes=rng.uniform(lo,hi,2)
+            t=np.arange(6)*np.pi/3+angle
+            points=np.c_[np.cos(t),np.sin(t)]*axes*rng.uniform(.64,1.2,(6,1))
+            poly=cv2.convexHull(np.rint(origin+points).astype('i4'))
+            tone=rng.choice([-.89,-.63,.36,.64,.98])
+            for u in (0,n if origin[0]<hi*1.5 else -n if origin[0]>n-hi*1.5 else 0):
+                for v in (0,n if origin[1]<hi*1.5 else -n if origin[1]>n-hi*1.5 else 0):
+                    if not u and not v:continue
+                    cv2.fillConvexPoly(a,poly+np.array([u,v],'i4'),float(tone))
+            cv2.fillConvexPoly(a,poly,float(tone))
+    stones=gaussian_filter(a,.55,mode='wrap')
+    loss=np.maximum(.0,-chips(769,1,3)-.54)
+    fill=field(42,22)*.013+field(1.6)*.016
+    pack('Mosaic',.523+stones*.368+fill-.33*loss,
+         .501+abs(stones)*.078+.71*fill-.451*loss,
+         .374-abs(stones)*.083+1.21*fill+loss*.28)
+terrazzo()
