@@ -34,9 +34,9 @@ UAudioComponent* IslandVoice(ARidgePawn& P,FVector At,const uint8* Data,int Byte
 }
 void FLanwan::CueAt(ARidgePawn& P,FString Key,FVector At,float Gain,float Pitch)
 {
-    const FVector From=P.Eye->GetComponentLocation();
-    if(FVector::DistSquared(From,At)>3250.*3250.)return;
-    const bool Wall=FVector::DistSquared(From,At)>120.*120.&&IslandMuffled(P,From,At);
+    const FVector EarLocation=P.Eye->GetComponentLocation();
+    if(FVector::DistSquared(EarLocation,At)>3250.*3250.)return;
+    const bool Wall=FVector::DistSquared(EarLocation,At)>120.*120.&&IslandMuffled(P,EarLocation,At);
     auto& PCM=Samples.FindOrAdd(Key);
     if(!PCM.Num()&&!FFileHelper::LoadFileToArray(PCM,*(FPaths::ProjectContentDir()/TEXT("RidgeData/Citizens")/(Key+TEXT(".pcm")))))return;
     auto* V=IslandVoice(P,At,PCM.GetData(),PCM.Num(),24000,Gain*(Wall?.32f:1.f),Pitch*FMath::FRandRange(.96f,1.04f),3100);
@@ -127,16 +127,16 @@ void FLanwan::Soundscape(ARidgePawn& P,float Dt)
     if(Now>=AcousticProbeAt)
     {
         AcousticProbeAt=Now+.16;
-        int Roof=0,Walls=0;
+        int RoofHits=0,Walls=0;
         for(int I=0;I<8;++I)
         {
             const FVector Dir=FRotator(0,I*45.,0).Vector();
             const FVector V=Here+Dir*(I%2?260.:580.);
-            Roof+=IslandMuffled(P,V,V+FVector(0,0,1140));
+            RoofHits+=IslandMuffled(P,V,V+FVector(0,0,1140));
             Walls+=BlockedPath(Here+Dir*1170.);
         }
         const float Ceiling=BlockedPath(Here+FVector(0,0,1140))?1.f:0.f;
-        Shelter=.52f*Roof/8.f+.27f*Ceiling+.21f*Ceiling*Walls/8.f;
+        Shelter=.52f*RoofHits/8.f+.27f*Ceiling+.21f*Ceiling*Walls/8.f;
         Facades=Walls/8.f;
     }
     Enclosure=FMath::FInterpTo(Enclosure,Shelter,Elapsed,2.9f);

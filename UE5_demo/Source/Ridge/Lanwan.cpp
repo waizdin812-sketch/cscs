@@ -1769,11 +1769,11 @@ void FLanwan::DriveDay(FIslandTraveller& A)
     {
         A.Day=Today;A.Agenda.Reset();A.Leg=0;A.Pause=0;A.Driving=false;A.Destination=A.Home;
         FRandomStream Pick(uint32(World.Seed)^uint32(A.Index)*2654435761u^uint32(Today)*7919u);
-        int From=A.Home;
+        int PreviousStop=A.Home;
         auto Add=[&](int To,int Purpose){
-            auto* K=Roads.Find(512*From+To);
+            auto* K=Roads.Find(512*PreviousStop+To);
             if(K&& (To==A.Home||Roads.Contains(512*To+A.Home)))
-            {A.Agenda.Emplace(*K,Purpose);From=To;}
+            {A.Agenda.Emplace(*K,Purpose);PreviousStop=To;}
         };
         // 0 home, 1 work, 2 class, 3 school run, 4 meal, 5 pharmacy, 6 retail, 7 visit, 8 patrol.
         const bool Valley=A.Home==243;
@@ -1858,8 +1858,8 @@ FString FLanwan::DestinationText(int Key)const
         const bool Back=(World.Time-A.Departure)/24.-A.Pause>R.Arc.Last()/A.WalkSpeed+A.Wait;
         return FString(Back?TEXT("回家   /   "):TEXT("前往   /   "))+Addresses[Back?R.Start:R.End];
     }
-    const TCHAR* Names[]={TEXT("回家"),TEXT("上班"),TEXT("上学"),TEXT("接送孩子"),TEXT("用餐"),TEXT("买药"),TEXT("购物"),TEXT("访友"),TEXT("巡逻")};
-    return FString(Names[A.Purpose])+TEXT("   /   ")+Addresses[A.Destination];
+    const TCHAR* PurposeNames[]={TEXT("回家"),TEXT("上班"),TEXT("上学"),TEXT("接送孩子"),TEXT("用餐"),TEXT("买药"),TEXT("购物"),TEXT("访友"),TEXT("巡逻")};
+    return FString(PurposeNames[A.Purpose])+TEXT("   /   ")+Addresses[A.Destination];
 }
 
 #include "District.inl"
@@ -2688,10 +2688,10 @@ void FLanwan::Update(ARidgePawn& P,APlayerController& PC,float Dt)
         {
             const FVector2D Pos=FVector2D(P.GetActorLocation())+FVector2D(102400,102400);
             TSet<int> Visible;
-            for(int Y=FMath::Max(0,FMath::FloorToInt((Pos.Y-12300)/51200));Y<=FMath::Min(7,FMath::FloorToInt((Pos.Y+12300)/51200));++Y)
-            for(int X=FMath::Max(0,FMath::FloorToInt((Pos.X-12300)/51200));X<=FMath::Min(7,FMath::FloorToInt((Pos.X+12300)/51200));++X)
+            for(int TileY=FMath::Max(0,FMath::FloorToInt((Pos.Y-12300)/51200));TileY<=FMath::Min(7,FMath::FloorToInt((Pos.Y+12300)/51200));++TileY)
+            for(int TileX=FMath::Max(0,FMath::FloorToInt((Pos.X-12300)/51200));TileX<=FMath::Min(7,FMath::FloorToInt((Pos.X+12300)/51200));++TileX)
             {
-                int KeyId=8*Y+X;Visible.Add(KeyId);
+                int KeyId=8*TileY+TileX;Visible.Add(KeyId);
                 if(Tiles.Contains(KeyId))continue;
                 TArray<uint8> Bytes;
                 if(FFileHelper::LoadFileToArray(Bytes,*(FPaths::ProjectContentDir()/FString::Printf(TEXT("RidgeData/Lanwan/Relief/%d.png"),KeyId))))
@@ -3695,10 +3695,10 @@ void FLanwan::Paint(ARidgePawn& P,UCanvas* C)
                     const int Y=226+56*I;
                     const bool Hot=Lan::In(Mouse,1310,Y,500,54);
                     Color Tint=Done?Grey:Active||Hot?Lime:Sky;
-                    V At=Badge(I),Anchor=Project(V(Doors[Entry.Door]));
-                    if(Inside(At,21)&&Inside(Anchor))
+                    V At=Badge(I),DoorPoint=Project(V(Doors[Entry.Door]));
+                    if(Inside(At,21)&&Inside(DoorPoint))
                     {
-                        Line(Anchor,At,1.25,Tint);Pin(Anchor,Tint,3);
+                        Line(DoorPoint,At,1.25,Tint);Pin(DoorPoint,Tint,3);
                         Disc(At,19,Tint);Disc(At,17,Ink);Flush();
                         Text(FString::Printf(TEXT("%02d"),I+1),At.X-11,At.Y-11,20,Tint);
                     }
@@ -4083,9 +4083,9 @@ void FLanwan::Paint(ARidgePawn& P,UCanvas* C)
             else if(Listener>=10000)Title=Listener==10005?TEXT("路人"):TEXT("店员");
             else if(Travellers.IsValidIndex(Listener-100))
             {
-                const auto& Person=Travellers[Listener-100];
+                const auto& TravellerInfo=Travellers[Listener-100];
                 const TCHAR* Roles[]={TEXT("快递员"),TEXT("店员"),TEXT("职员"),TEXT("司机"),TEXT("学生"),TEXT("居民")};
-                Title=Person.Police?TEXT("巡警"):Roles[Person.Task%6];
+                Title=TravellerInfo.Police?TEXT("巡警"):Roles[TravellerInfo.Task%6];
             }
             Box(1180,316,688,94,Dark);Box(1180,316,4,94,Sky);
             Text(Listener<100?Title:Resident(Listener)+TEXT("   /   ")+Title,1202,328,23,Lime,635);

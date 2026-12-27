@@ -225,11 +225,11 @@ FString FLanwan::History(int Key,int Story)const
     }
     const int Person=Specialty(Key);
     const TCHAR* Clues[]={TEXT("寄出的邮戳"),TEXT("签收的底稿"),TEXT("最后一张送货单"),TEXT("转院的时间"),TEXT("那晚的值班表"),TEXT("买家的签名"),TEXT("夜车的票号"),TEXT("录音的时间"),TEXT("那一批旧票")};
-    const TCHAR* Finds[]={TEXT("替我问过了街坊，只有一位老人记得"),TEXT("在修屋顶时翻出了旧报纸，夹页上写着"),TEXT("在旧物店买回一个记事本，里面记着"),TEXT("去车站问过，站务员不愿透露"),TEXT("冒雨赶到码头，才从守夜人那里打听到"),TEXT("陪我查了三天，发现有人故意改过"),TEXT("想起那晚有人在广播里反复念过"),TEXT("翻出一盒旧磁带，最后几秒提到了")};
+    const TCHAR* DiscoveryTexts[]={TEXT("替我问过了街坊，只有一位老人记得"),TEXT("在修屋顶时翻出了旧报纸，夹页上写着"),TEXT("在旧物店买回一个记事本，里面记着"),TEXT("去车站问过，站务员不愿透露"),TEXT("冒雨赶到码头，才从守夜人那里打听到"),TEXT("陪我查了三天，发现有人故意改过"),TEXT("想起那晚有人在广播里反复念过"),TEXT("翻出一盒旧磁带，最后几秒提到了")};
     int Friend=20000+(Key*73+World.Seed)%FMath::Max(1,Rooms.Num());
     if(Friend==Key)Friend=20000+(Friend-19999)%Rooms.Num();
     return TEXT("我叫")+Resident(Key)+TEXT("，常在")+Place+TEXT("一带。")+A.Past+A.Break+
-        Resident(Friend)+Finds[(Key*13+World.Seed)%8]+Clues[Person]+TEXT("。")+A.Need+TEXT("请")+Means[Story%8]+TEXT("。")+A.Future;
+        Resident(Friend)+DiscoveryTexts[(Key*13+World.Seed)%8]+Clues[Person]+TEXT("。")+A.Need+TEXT("请")+Means[Story%8]+TEXT("。")+A.Future;
 }
 // A fixed set of staggered notices. The issue number is derived from island
 // time, so no per-frame NPC scan is needed to age out unclaimed postings.
@@ -377,8 +377,8 @@ void FLanwan::AskForWork()
         Job.Fight=OfferedFight();Job.CaseId=OfferSerial;
         if(Rooms.IsValidIndex(Listener-20000))
         {
-            int Anchor=Rooms[Listener-20000].Door;
-            if(Anchor!=Job.First&&Anchor>0&&Anchor<=Built)Job.Last=Anchor;
+            int ListenerDoor=Rooms[Listener-20000].Door;
+            if(ListenerDoor!=Job.First&&ListenerDoor>0&&ListenerDoor<=Built)Job.Last=ListenerDoor;
         }
         if(Job.Fight==1)Job.Deadline=World.Dispatch;
         TrackPersonal(Index);

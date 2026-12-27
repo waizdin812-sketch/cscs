@@ -109,9 +109,9 @@ if(Detail)
         }
         for(int J=0;J<Ind.Num();J+=3)
         {
-            Color Roof=Color(.028,.119,.218);
+            Color RoofColor=Color(.028,.119,.218);
             int Begin=MeshTris.Num();
-            Fill({Foot[Ind[J]]+Lift,Foot[Ind[J+1]]+Lift,Foot[Ind[J+2]]+Lift},Roof);
+            Fill({Foot[Ind[J]]+Lift,Foot[Ind[J+1]]+Lift,Foot[Ind[J+2]]+Lift},RoofColor);
             for(int Idx=Begin;Idx<MeshTris.Num();++Idx)
             {
                 auto& Tri=MeshTris[Idx];
@@ -225,8 +225,8 @@ if(Navigating&&Inside(Project(Goal)))
         Stroke(Dest+U*14,Dest+U*24,2,Gold);
     }
     Disc(Dest,19,Color(1,.55,.04,.23));Disc(Dest,11,Gold);Disc(Dest,8,Ink);Disc(Dest,4,Gold);
-    FString Street,Name;
-    if(TargetDoor>0&&Addresses.IsValidIndex(TargetDoor))Addresses[TargetDoor].Split(TEXT(" "),&Street,&Name);
+    FString StreetName,Name;
+    if(TargetDoor>0&&Addresses.IsValidIndex(TargetDoor))Addresses[TargetDoor].Split(TEXT(" "),&StreetName,&Name);
     LabelAt(Dest,Name.IsEmpty()?FString(TEXT("自定义目的地")):Name,Gold);
 }
 for(int J:World.Exits)
@@ -254,7 +254,7 @@ for(int I=1;I<Doors.Num()&&(Planned||I<=Built);++I)
     Disc(At,Size+2,Ink);Disc(At,Size,Tint);
     if(Important)Disc(At,2,Ink);
     if(I==Hover||(!Important&&MapRadius>47000))continue;
-    FString Street,Name;Addresses[I].Split(TEXT(" "),&Street,&Name);
+    FString StreetName,Name;Addresses[I].Split(TEXT(" "),&StreetName,&Name);
     LabelAt(At,Name,Tint);
 }
 if(MapRadius>48000)

@@ -294,11 +294,11 @@ void FLanwan::TownTick(ARidgePawn& P,float Dt)
             }
             else if(Dir>0&&Dir<=9)
             {
-                FVector2D Goal=Point(K+(Dir-1)%3-1+800*((Dir-1)/3-1));
+                FVector2D NextPoint=Point(K+(Dir-1)%3-1+800*((Dir-1)/3-1));
                 // Each resident aims at an individual point inside the next open square.
                 const double Bias=(FMath::Frac(.61803398875*(I+1))-.5)*68.;
-                Goal+=FVector2D(Bias,(I%2?1.:-1.)*Bias*.72);
-                FVector Delta=FVector(Goal,C.Feet.Z)-C.Feet;
+                NextPoint+=FVector2D(Bias,(I%2?1.:-1.)*Bias*.72);
+                FVector Delta=FVector(NextPoint,C.Feet.Z)-C.Feet;
                 const double Speed=(S.Running?335.:138.)*(.89+.007*((I*67+World.Seed%19)%33));
                 const FVector Forward=Delta.GetSafeNormal2D();
                 const bool PassingNow=Near&&PassUntil.FindRef(I)>Now;
@@ -1079,7 +1079,7 @@ void FLanwan::Businesses(ARidgePawn& P,float Dt)
         const bool Answer=J==Guest&&AnswerBy>Now;
         const bool Serve=Hail.FindRef(Key)>Now&&(!Answer||FVector::Dist2D(R.Feet,R.B)<25);
         const bool Hold=Cover.FindRef(Key)>Now;
-        FVector Goal=Answer||T<11?R.B:R.A;
+        FVector MoveTarget=Answer||T<11?R.B:R.A;
         const FVector Entry=Doors[R.Door];
         const int Window=int((Now+J*613)/2400);
         const bool Out=Fright||(!Continuous&&Role!=0&&((Window+J)%5==0));
@@ -1094,8 +1094,8 @@ void FLanwan::Businesses(ARidgePawn& P,float Dt)
             if(!R.Way.IsValidIndex(R.Leg))R.Way.Reset();
             else
             {
-                Goal=FVector(R.Way[R.Leg],R.Feet.Z);
-                if(FVector::Dist2D(Goal,R.Feet)<14)
+                MoveTarget=FVector(R.Way[R.Leg],R.Feet.Z);
+                if(FVector::Dist2D(MoveTarget,R.Feet)<14)
                 {
                     if(R.GoingHome)--R.Leg;
                     else if(R.Leg<R.Way.Num()-1)++R.Leg;
@@ -1108,7 +1108,7 @@ void FLanwan::Businesses(ARidgePawn& P,float Dt)
                 }
             }
         }
-        else if(Fright)Goal=Entry;
+        else if(Fright)MoveTarget=Entry;
         if(!R.Figure)
         {
             if(Dead||!Loading)continue;
@@ -1132,7 +1132,7 @@ void FLanwan::Businesses(ARidgePawn& P,float Dt)
             if(!Found)continue;
             --Loading;
         }
-        FVector Offset=Goal-R.Feet;
+        FVector Offset=MoveTarget-R.Feet;
         const bool Walk=!Dead&&!Serve&&!Hold&&Offset.Size2D()>9&&(!R.Way.IsEmpty()||Fright||Answer||T<4||(T>=11&&T<15));
         FVector Next=R.Feet;
         if(Walk)Next+=Offset.GetSafeNormal2D()*FMath::Min(Offset.Size2D(),Dt*(Fright?299.:109.));
@@ -1400,16 +1400,16 @@ void FLanwan::AskResident(ARidgePawn& P,int I)
         Street[I].ChatUntil=World.Time+49;
         Task=World.Contracts.Find(I);Agent.Leave=World.Time;
     }
-    int Goal=Task->Stage==1?Task->Last:Task->First;
-    if(C.Stop==Goal)
+    int TaskStop=Task->Stage==1?Task->Last:Task->First;
+    if(C.Stop==TaskStop)
     {
         if(!Task->Since){Task->Since=World.Time;Hail.Add(I,World.Time+58);return;}
         if(World.Time-Task->Since<((Task->Story%8==7)?240:95))return;
         Task->Since=0;
         if(++Task->Stage>=(Task->Story%8==5?3:2)){Finish(I);return;}
-        Goal=Task->Stage==1?Task->Last:Task->First;
+        TaskStop=Task->Stage==1?Task->Last:Task->First;
     }
-    Agent.To=C.Target=Goal;
+    Agent.To=C.Target=TaskStop;
 }
 
 FString FLanwan::Instruction(const FIslandRequest& R)const
