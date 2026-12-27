@@ -852,10 +852,23 @@ void ARidgeIsland::Surroundings()
             if(Elevation(Here.X*.01+R*FMath::Cos(Angle),Here.Y*.01+R*FMath::Sin(Angle))<.1)
                 Water=FMath::Max(Water,1-R/145.f);
     }
-    Loops[0]->SetVolumeMultiplier((.07f+.022f*Walker->Atmosphere.Speed+.035f*Mist)*(Walker->Atmosphere.Covered?.3f:1.f));
-    Loops[1]->SetVolumeMultiplier(.002f+.16f*FMath::Min(1.f,Near.Num()*.11f));
-    Loops[2]->SetVolumeMultiplier(.002f+.47f*Water);
-    Loops[3]->SetVolumeMultiplier(.002f+(Walker->Atmosphere.Covered?.12f:.46f)*Rain);
+    const float Closed=Walker->Lan.Playing?Walker->Lan.Enclosure:(Walker->Atmosphere.Covered?1.f:0.f);
+    const float Outside=1-.83f*Closed;
+    for(auto* LoopObject : {Loops[0].Get(),Loops[2].Get(),Loops[3].Get()})
+    {
+        LoopObject->SetLowPassFilterEnabled(true);
+        LoopObject->SetLowPassFilterFrequency(18500.f*FMath::Pow(.048f,Closed));
+    }
+    // Keep ambient wind below nearby footsteps even on exposed stretches.
+    const float Bed=Walker->Lan.Playing?.46f:1.f;
+    Loops[0]->SetVolumeMultiplier((.06f+.017f*Walker->Atmosphere.Speed+.032f*Mist)*Outside*Bed);
+    if(Walker->Lan.Playing)
+    {
+        if(Loops[1]->IsPlaying())Loops[1]->Stop();
+    }
+    else Loops[1]->SetVolumeMultiplier(.002f+.16f*FMath::Min(1.f,Near.Num()*.11f));
+    Loops[2]->SetVolumeMultiplier(.002f+.47f*Water*Outside*Bed);
+    Loops[3]->SetVolumeMultiplier(.002f+.46f*Rain*Outside);
 }
 void ARidgeIsland::Climate(float Delta)
 {
@@ -966,11 +979,22 @@ void ARidgeIsland::Tick(float Delta)
     Climate(Tour?0:Delta);
     if((AmbientTime-=Delta)<=0){Surroundings();AmbientTime=.45f;}
     StepWait-=Delta;
-    if(!Tour&&Move->IsMovingOnGround()&&Walker->Health>0&&Move->Velocity.Size2D()>155&&
-        (!Walker->Lan.Playing||Walker->Lan.World.Driver!=Walker->Lan.Id)&&StepWait<=0)
+    const float Speed=Move->Velocity.Size2D();
+    const float Travel=FVector::Dist2D(Here,PreviousStep);
+    PreviousStep=Here;
+    if(!Tour&&Move->IsMovingOnGround()&&Walker->Health>0&&Speed>35&&Travel<170&&
+        (!Walker->Lan.Playing||Walker->Lan.World.Driver!=Walker->Lan.Id))
     {
-        Footstep(1.f);StepWait=.3f;
+        const float Stride=FMath::Clamp(47.f+.195f*Speed,58.f,172.f);
+        WalkDistance+=Travel;
+        if(StepWait<=0&&WalkDistance>=Stride)
+        {
+            WalkDistance=FMath::Fmod(WalkDistance,Stride);
+            Footstep(FMath::Clamp(.44f+Speed*.0012f,.5f,1.08f));
+            StepWait=.16f;
+        }
     }
+    else WalkDistance=0;
     if(Tour)Rainfall(Here+FVector(0,0,73));
     if(!Tour)return;
     ++TourFrame;
@@ -1012,11 +1036,8 @@ void ARidgeIsland::Tick(float Delta)
 
 
 
-void ARidgeIsland::Footstep(float Gain)
+int ARidgeIsland::StepGroup(const UPrimitiveComponent* Floor,const FVector& At) const
 {
-    auto* Move=Walker->GetCharacterMovement();
-    auto* Floor=Move->CurrentFloor.HitResult.GetComponent();
-    const FVector At=Walker->GetActorLocation();
     const auto& State=Walker->Lan;
     const int X=FMath::FloorToInt(At.X*.01+1024),Y=FMath::FloorToInt(At.Y*.01+1024);
     const bool Soil=Floor&&Floor->ComponentHasTag(TEXT("Ground"));
@@ -1032,6 +1053,15 @@ void ARidgeIsland::Footstep(float Gain)
     }
     if(Soil&&At.Z<120)Group=6;
     if(Soil&&!Walker->Atmosphere.Covered&&State.World.Frost>.2f)Group=7;
+    return Group;
+}
+
+void ARidgeIsland::Footstep(float Gain)
+{
+    auto* Move=Walker->GetCharacterMovement();
+    auto* Floor=Move->CurrentFloor.HitResult.GetComponent();
+    const FVector At=Walker->GetActorLocation();
+    const int Group=StepGroup(Floor,At-FVector(0,0,88));
     int I=Group*4+StepSide*2+FMath::RandRange(0,1);StepSide^=1;
     if(!StepStarts.IsValidIndex(I))return;
     int32 Rate,BytesCount;

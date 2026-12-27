@@ -4284,6 +4284,7 @@ void FLanwan::Encounter(ARidgePawn& P)
             if(GuardFire.FindRef(Other.Key)<W.Time)
             {
                 Cover.Add(Other.Key,W.Time+46);GuardFire.Add(Other.Key,W.Time+36);
+                CueAt(P,TEXT("Guard"),Other.Feet+Lift,.65f);
                 W.SuspectHP=FMath::Max(0,W.SuspectHP-45);
                 if(!W.SuspectHP){W.Site=0;++W.Closed;return;}
             }

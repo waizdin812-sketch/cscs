@@ -57,7 +57,10 @@ private:
     UPROPERTY() TObjectPtr<class USkyLightComponent> Sky;
     UPROPERTY() TObjectPtr<class UExponentialHeightFogComponent> Fog;
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> Drops;
+    int StepGroup(const UPrimitiveComponent* Floor,const FVector& At) const;
     void Footstep(float Gain);
+    float WalkDistance=0;
+    FVector PreviousStep=FVector::ZeroVector;
     TArray<uint8> StepPCM;
     TArray<int> StepStarts;
     int StepSide=0;

@@ -1,4 +1,5 @@
 #include "RidgeDoor.h"
+#include "Ridge.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
 #include "Engine/OverlapResult.h"
@@ -48,6 +49,7 @@ void ARidgeDoor::Tick(float Dt)
 {
     Super::Tick(Dt);
     const float Goal=Opening ? OpenDegrees : 0.f;
+    const float Before=Angle;
     float Remaining=FMath::Min(FMath::Max(Dt,0.f)*DegreesPerSecond,FMath::Abs(Goal-Angle));
     // Subdivide the rotation. Sweeping only the root would miss the tip of the leaf.
     FComponentQueryParams Q(SCENE_QUERY_STAT(DoorClearance),this);
@@ -70,6 +72,13 @@ void ARidgeDoor::Tick(float Dt)
         SetActorRotation(Rotation);
         Remaining-=Step;
     }
-    if(FMath::IsNearlyEqual(Angle,Goal,.001f))SetActorTickEnabled(false);
+    const bool Reached=FMath::IsNearlyEqual(Angle,Goal,.001f);
+    if((Opening&&Before==0&&Angle!=0)||(!Opening&&Reached&&Before!=0))
+    {
+        auto* PC=GetWorld()->GetFirstPlayerController();
+        auto* P=PC?Cast<ARidgePawn>(PC->GetPawn()):nullptr;
+        if(P&&P->Lan.Playing)P->Lan.CueAt(*P,Opening?TEXT("Latch"):TEXT("Shut"),Leaf->Bounds.Origin,.41f);
+    }
+    if(Reached)SetActorTickEnabled(false);
 }
 

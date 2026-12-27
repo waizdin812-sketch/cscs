@@ -559,7 +559,11 @@ void ARidgePawn::Fire()
     Trace(false);
     PendingKick+=(.65f+.09f*Pressure)*Ballistics.Kick;
     Pressure=FMath::Min(5.f,Pressure+1.f);
-    if(!Names[Slot].ToString().Contains(TEXT("crossbow")) && Names[Slot]!=TEXT("watergun") && Names[Slot]!=TEXT("waterpistol"))Eject();
+    if(!Names[Slot].ToString().Contains(TEXT("crossbow")) && Names[Slot]!=TEXT("watergun") && Names[Slot]!=TEXT("waterpistol"))
+    {
+        Eject();
+        if(Lan.Playing)Lan.GunReflection(*this,Names[Slot]==TEXT("vssv")?.25f:Slot==1?.62f:1.f);
+    }
 }
 
 namespace

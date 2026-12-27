@@ -100,6 +100,7 @@ void FLanwan::WildTick(ARidgePawn& P,float Dt)
             if(Sight&&Guard&&Now>=GuardFire.FindRef(Key))
             {
                 GuardFire.Add(Key,Now+32);Cover.Add(Key,Now+41);
+                CueAt(P,TEXT("Guard"),Aim,.65f);
                 if(Key>=20000)Rooms[Key-20000].Heading=(Eye-Aim).Rotation().Yaw;
                 if(Street.IsValidIndex(Key))World.Town[Key].Facing=(Eye-Aim).Rotation().Yaw;
                 Z.HP=FMath::Max(0,Z.HP-38);
