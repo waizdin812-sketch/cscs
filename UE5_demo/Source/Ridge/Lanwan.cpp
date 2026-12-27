@@ -3120,8 +3120,14 @@ void FLanwan::Paint(ARidgePawn& P,UCanvas* C)
     using Color=FLinearColor;
     float S=FMath::Min(C->SizeX/1920.f,C->SizeY/1080.f);
     V O((C->SizeX-1920*S)*.5,(C->SizeY-1080*S)*.5);
-    const Color Base(.008,.013,.014,.98),Card(.019,.027,.028),High(.043,.061,.059),Rule(.092,.12,.114),
+    Color Base(.008,.013,.014,.98),Card(.019,.027,.028),High(.043,.061,.059),Rule(.092,.12,.114),
         White(.93,.945,.89),Grey(.47,.55,.53),Lime(.72,.97,.16),Sky(.18,.82,.96),Red(1,.26,.14),Dark(.004,.008,.008,.82);
+    if(Panel==2)
+    {
+        Base=Color(.003,.008,.019,.995);Card=Color(.009,.023,.046);High=Color(.012,.092,.156);
+        Rule=Color(.018,.093,.16);White=Color(.81,.92,1);Grey=Color(.37,.55,.70);
+        Lime=Color(.08,.81,1);Sky=Color(.23,.70,.98);
+    }
     auto Box=[&](double X,double Y,double W,double H,Color Col)
     {if(W>0&&H>0)C->K2_DrawTexture(nullptr,O+V(X,Y)*S,V(W,H)*S,{0,0},{1,1},Col);};
     auto Line=[&](V A,V B,double Width,Color Col){C->K2_DrawLine(O+A*S,O+B*S,Width*S,Col);};
@@ -3671,92 +3677,13 @@ void FLanwan::Paint(ARidgePawn& P,UCanvas* C)
 
     if(Panel==2)
     {
-        const bool Full=true;
         V Mid=Lan::Middle,Origin=Center;
         double K=420/MapRadius;
         V Half(592,420),A=Mid-Half,B=Mid+Half;
         auto Project=[&](V Pos){return Mid+(Pos-Origin)*K;};
         auto Inside=[&](V Pos,double Pad=6){return FMath::Abs(Pos.X-Mid.X)<Half.X-Pad&&FMath::Abs(Pos.Y-Mid.Y)<Half.Y-Pad;};
-        Box(A.X-5,A.Y-5,Half.X*2+10,Half.Y*2+10,Dark);
-        Box(A.X,A.Y,Half.X*2,Half.Y*2,Color(.008,.026,.035));
-        V TL=Project({-102400,-102400}),BR=Project({307200,307200});
-        V L(FMath::Max(A.X,TL.X),FMath::Max(A.Y,TL.Y)),H(FMath::Min(B.X,BR.X),FMath::Min(B.Y,BR.Y));
-        if(P.LanChart&&H.X>L.X&&H.Y>L.Y)
-            C->K2_DrawTexture(P.LanChart,O+L*S,(H-L)*S,(L-TL)/(BR-TL),(H-L)/(BR-TL),Color::White);
-        if(Full)
         {
-            for(int I=-3;I<=3;++I)
-            {
-                Box(Mid.X+I*140,A.Y,1,840,Color(1,1,1,.055));
-                Box(A.X,Mid.Y+I*105,1184,1,Color(1,1,1,.055));
-            }
-        }
-        if(Navigating&&Path.IsValidIndex(StepIndex)&&(Indoors?HasExit:!Steering.IsNearlyZero()))
-        {
-            V Last=Project(Indoors?ExitRoad:Here);
-            for(int I=StepIndex;I<Path.Num();++I)
-            {
-                V Q=Project(Path[I]);
-                if((Q-Last).Size()<3&&I+1<Path.Num())continue;
-                if(Inside(Last)&&Inside(Q)){Line(Last,Q,5,Lime);Box(Q.X-2,Q.Y-2,4,4,Lime);}
-                Last=Q;
-            }
-        }
-        int Hover=Full?HoverDoor():0;
-        TArray<V> Labels;
-        for(int I=1;I<Doors.Num()&&I<=(Full&&Planned?Doors.Num()-1:Built);I++)
-        {
-            V At=Project(V(Doors[I]));
-            if(!Inside(At))continue;
-            bool Service=I==1||I==39||I==68||I==140;
-            bool Active=I==Hover||I==R.Destination;
-            Color Tint=Active?Lime:I>Built?Grey:Service?Sky:White;
-            Pin(At,Tint,Active?6:Service?4:Full&&MapRadius<35000?3:1.5);
-            if(!Full||I==Hover||(!Service&&!Active&&MapRadius>47000))continue;
-            if(At.X>B.X-190||At.Y<A.Y+26||Labels.ContainsByPredicate([&](V U){return FMath::Abs(U.X-At.X)<195&&FMath::Abs(U.Y-At.Y)<34;}))continue;
-            Labels.Add(At);
-            FString Street,Name;Addresses[I].Split(TEXT(" "),&Street,&Name);
-            Box(At.X+7,At.Y-22,180,31,Dark);Text(Name,At.X+13,At.Y-18,21,Tint,167);
-        }
-        if(Full&&MapRadius>48000)
-        {
-            struct FLandmark {double X,Y;const TCHAR* Title;};
-            const FLandmark Places[]={{320,157,TEXT("松岭山口")},{-153,1902,TEXT("灯笼巷")},{915,1988,TEXT("石堤码头")},{2640,2561,TEXT("邻里中心")},{1932,270,TEXT("中央车站")},{950,-155,TEXT("海峡大桥")},{437,-519,TEXT("童梦乐园")}};
-            for(auto& Place:Places)
-            {
-                V At=Project(V(Place.X,Place.Y)*100);
-                if(!Inside(At,23)||At.X>B.X-128||Labels.ContainsByPredicate([&](V U){return FMath::Abs(U.X-At.X)<170&&FMath::Abs(U.Y-At.Y)<37;}))continue;
-                Labels.Add(At);Pin(At,Sky,4);
-                Box(At.X+7,At.Y-15,114,31,Dark);Text(Place.Title,At.X+14,At.Y-12,22,White);
-            }
-        }
-        if(Navigating&&Inside(Project(Goal)))Pin(Project(Goal),Lime,7);
-        V Self=Project(Here);
-        if(Inside(Self,13))
-        {
-            Pin(Self,Sky,6);
-            V F(P.GetControlRotation().Vector());
-            Line(Self,Self+F.GetSafeNormal()*12,3,White);
-        }
-        Box(A.X+9,A.Y+9,34,34,Dark);Text(TEXT("N"),A.X+17,A.Y+13,23,White);
-        if(Full)
-        {
-            if(Hover)
-            {
-                double X=FMath::Min(Mouse.X+15,B.X-431),Y=FMath::Max(Mouse.Y-65,A.Y+6);
-                Box(X,Y,426,54,Base);Text(Addresses[Hover],X+12,Y+12,24,Lime,400);
-            }
-            int M=MapRadius>100000?500:MapRadius>30000?100:MapRadius>9000?25:10;
-            Box(114,942,M*100*K,4,White);Text(Num(M)+TEXT(" m"),114,950,19,White);
-            for(int J:World.Exits)
-            {
-                V At=Project(V(Doors[J]));
-                if(!Inside(At,15))continue;
-                Box(At.X-11,At.Y-11,22,22,Base);Box(At.X-8,At.Y-8,16,16,Sky);
-                if(At.X<B.X-82&&MapRadius<80000)Text(TEXT("撤离"),At.X+15,At.Y-10,21,Sky);
-            }
-            const TCHAR* Tabs121[]={TEXT("地点索引"),TEXT("新手任务"),TEXT("我的委托")};
-            for(int J=0;J<3;++J)Button(146+164*J,152,160,50,Tabs121[J],ChartTab==J);
+            #include "Chart.inl"
             if(ChartTab==1)
             {
                 int Complete=0;
@@ -3771,9 +3698,9 @@ void FLanwan::Paint(ARidgePawn& P,UCanvas* C)
                     V At=Badge(I),Anchor=Project(V(Doors[Entry.Door]));
                     if(Inside(At,21)&&Inside(Anchor))
                     {
-                        Line(Anchor,At,2,Tint);Pin(Anchor,Tint,4);
-                        Box(At.X-19,At.Y-18,38,36,Base);Box(At.X-16,At.Y-15,32,30,Tint);
-                        Text(FString::Printf(TEXT("%02d"),I+1),At.X-11,At.Y-11,20,Base);
+                        Line(Anchor,At,1.25,Tint);Pin(Anchor,Tint,3);
+                        Disc(At,19,Tint);Disc(At,17,Ink);Flush();
+                        Text(FString::Printf(TEXT("%02d"),I+1),At.X-11,At.Y-11,20,Tint);
                     }
                     Box(1310,Y,500,51,Active||Hot?High:Card);Box(1310,Y,4,51,Tint);
                     Text(FString::Printf(TEXT("%02d"),I+1),1326,Y+14,20,Tint);
@@ -3844,17 +3771,27 @@ void FLanwan::Paint(ARidgePawn& P,UCanvas* C)
             {
 
             Button(1570,151,240,50,TEXT("撤离点    10"));
-            Text(TEXT("地点索引    /    ")+Num(Results.Num()),1318,158,30,White);
+            Text(TEXT("地点索引    /    ")+Num(Results.Num()),1318,161,24,White,238);
             Text(Filter.IsEmpty()?TEXT("楼号检索"):TEXT("LW  ")+Filter,1318,208,24,Sky);
-            Text(Navigating?(TargetDoor?Addresses[TargetDoor]:TEXT("自定义目的地")):TEXT("选择地点开始导航"),1318,251,24,Lime,485);
+            Text(Navigating?(TargetDoor?Addresses[TargetDoor]:TEXT("自定义目的地")):TEXT("选择地点开始导航"),1318,251,24,Navigating?Gold:Ice,485);
             for(int J=Cursor/8*8;J<Results.Num()&&J<Cursor/8*8+8;++J)
             {
                 int I=Results[J],Y=296+J%8*55;
-                Box(1310,Y,501,52,J==Cursor?High:Card);
+                bool Selected=J==Cursor||Lan::In(Mouse,1310,Y,501,52);
+                Box(1310,Y,501,52,Selected?High:Card);
+                if(Selected)Box(1310,Y,3,52,Cyan);
+                Box(1380,Y+14,1,24,Rule);
                 Text(FString::Printf(TEXT("%04d"),I),1322,Y+13,21,I>Built?Grey:Sky);
                 Text(Addresses[I],1390,Y+13,22,J==Cursor?Lime:White,401);
             }
-            Button(1310,760,500,68,TEXT("定位到我"));
+            Button(1310,760,500,68,TEXT("定位到我"),true);
+            for(int J=0;J<4;++J)
+            {
+                V Dir=V(1,0).GetRotated(90*J);
+                V Q(1768,794);
+                Line(Q+Dir*6,Q+Dir*15,2,Ink);
+                Line(Q+Dir*11,Q+Dir.GetRotated(90)*11,2,Ink);
+            }
             Button(1310,840,500,62,Planned?TEXT("规划门牌    已显示"):TEXT("规划门牌    已隐藏"));
             Button(1310,914,500,68,TEXT("取消导航"));
             }
