@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>澜湾群岛 · 实景复核</title>
+<style>
+:root{color-scheme:dark;--ink:#eef1eb;--dim:#a7b8b8;--hint:#ffcd85;--line:#354650;--ground:#0e191f;--paper:#182933;--accent:#81caba}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.55 "Microsoft Yahei","PingFang SC",system-ui,sans-serif;background:var(--ground);color:var(--ink)}
+main{margin:auto;width:min(95vw,1880px);padding:18px 0 50px}
+header,.row,.set,.switch,nav,footer,.controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,.row,footer{justify-content:space-between}
+header{padding-bottom:16px;border-bottom:1px solid var(--line)}
+h1,h2,p{margin:0}
+h1{font-weight:600;font-size:clamp(20px,2vw,29px);letter-spacing:.03em}
+h1 span{color:var(--accent);font-weight:400}
+h2{font-size:clamp(18px,1.55vw,24px);font-weight:500}
+#number{color:var(--hint);font:500 18px ui-monospace,monospace}
+#meta,.tip,footer,.kicker,.badge,small{font-size:13px;color:var(--dim)}
+nav{gap:16px}
+a{color:var(--hint);text-decoration:none;cursor:pointer}
+a:hover{text-decoration:underline}
+.controls{margin:16px 0 10px;gap:12px}
+button,select,input[type=search]{font:inherit;padding:6px 12px;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:5px}
+button{cursor:pointer}
+button:disabled{opacity:.44;cursor:default}
+button[aria-pressed=true],button[aria-current=true]{background:var(--hint);color:#1c2226;border-color:var(--hint)}
+button:hover,select:hover{border-color:var(--hint)}
+button:focus-visible,input:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.switch{gap:2px}.switch button{border-radius:3px}
+input[type=range]{accent-color:var(--hint)}
+input[type=search]{width:14em}
+#ruler{margin:0 auto;display:none;width:100%}
+#stage{display:flex;gap:7px;position:relative;margin:10px auto;align-items:flex-start;--cut:50%;--pos:50% 50%;--scale:1}
+#stage figure{flex:1;min-width:0;margin:0;position:relative;aspect-ratio:16/9;overflow:hidden;background:#080f13}
+#stage img{display:block;width:100%;height:100%;object-fit:contain;transform-origin:var(--pos);transform:scale(var(--scale));user-select:none;pointer-events:none}
+figcaption{position:absolute;top:10px;left:10px;padding:4px 10px;background:#0b151ddd;border-radius:3px;font-size:14px;pointer-events:none}
+#stage.slide,#stage.one,#ruler{max-width:min(1760px,142vh)}
+#stage.one figure:first-child{display:none}
+#stage.slide{touch-action:none;cursor:ew-resize}
+#stage.slide figure+figure{position:absolute;inset:0;clip-path:inset(0 0 0 var(--cut))}
+#stage.slide figure+figure figcaption{left:auto;right:10px}
+#stage.slide:after{content:"";position:absolute;left:var(--cut);height:100%;border-left:2px solid var(--hint);pointer-events:none}
+#stage.slide+#ruler{display:block}
+#stage.zoom{cursor:crosshair;touch-action:none}
+#stage.zoom.slide{cursor:ew-resize}
+#zoom{display:flex;align-items:center;gap:8px;font-size:14px}
+#zoom span{font-family:ui-monospace,monospace;width:3em}
+#zoomer{width:85px}
+.tip{margin-bottom:16px}
+footer{padding:10px 0;border-bottom:1px solid var(--line);margin-bottom:12px}
+#context{color:var(--dim)}
+#coord{font:13px/1.4 ui-monospace,monospace}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin-top:10px}
+#grid button{padding:0;overflow:hidden;background:var(--paper);color:var(--ink);text-align:left}
+#grid button[aria-current=true]{outline:2px solid var(--hint);outline-offset:1px;color:var(--hint)}
+#grid img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}
+#grid span{display:block;padding:6px 10px;font-size:14px}
+#grid .badge{font-size:12px;color:var(--accent);padding-top:0}
+#route{font-size:14px;color:var(--accent)}
+#more{display:flex;flex-wrap:wrap;gap:8px;margin:15px 0}
+#more button{font-size:14px}
+@media(max-width:820px){
+main{width:94vw;padding-top:10px}
+#stage:not(.slide):not(.one){display:block}
+#stage:not(.slide):not(.one) figure+figure{margin-top:5px}
+#grid{grid-template-columns:1fr 1fr}
+button,select,input[type=search]{font-size:14px;padding:6px 9px}
+header{gap:6px}
+nav,.set,.controls{gap:7px}
+#grid span{font-size:13px;padding:5px 7px}
+#zoom{display:none}
+#stage.slide{width:100%}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div><h1>澜湾群岛 <span> / 实景复核</span></h1>
+<div class="kicker">UE 5.6.1　Linux Vulkan SM5　·　水平视场 78°　·　14 时　·　手动曝光补偿 −0.14 EV</div></div>
+<nav><a href="聚落总图.jpg">聚落分布</a><a href="楼层清单.csv">楼层清单</a><a href="聚落清单.csv">村镇清单</a><a href="按街区与资产族.csv">街区覆盖</a><a href="机位.csv">相机参数</a></nav>
+</header>
+<div class="controls">
+<div class="switch" id="series">
+<button data-value="rooms">室内与遗址</button>
+<button data-value="island">全岛</button>
+<button data-value="all">全部</button>
+</div>
+<select id="filter" aria-label="场景类别"></select>
+<input type="search" id="keyword" aria-label="搜索" placeholder="楼名、村名或构件">
+<span id="count" class="badge"></span>
+</div>
+<div class="row">
+<div class="set"><button id="prev" aria-label="上一处">←</button><span id="number"></span><h2 id="title" aria-live="polite"></h2><button id="next" aria-label="下一处">→</button></div>
+<div class="set">
+<div class="switch" id="material"><button data-value="lit">材质</button><button data-value="clay">灰模</button></div>
+<div class="switch" id="compare"><button data-value="pair">并排</button><button data-value="slide">拖动对比</button><button data-value="one">只看改后</button></div>
+<label id="zoom">放大 <input type="range" min="1" max="3" step=".1" id="zoomer" value="1"><span id="scale">1.0×</span></label>
+</div>
+</div>
+<div id="stage">
+<figure><img id="a" alt="对照图"><figcaption id="base"></figcaption></figure>
+<figure><img id="b" alt="改后图"><figcaption>改造后</figcaption></figure>
+</div>
+<input type="range" id="ruler" min="0" max="100" value="50" step=".1" aria-label="对比分界">
+<footer>
+<div><p id="context"></p><p id="coord"></p></div>
+<nav><a id="first" target="_blank" rel="noopener">单看改前</a><a id="last" target="_blank" rel="noopener">单看改后</a><a id="wet"></a></nav>
+</footer>
+<p class="tip" id="footnote"></p>
+<p class="tip">方向键翻页，空格切换灰模和材质。放大后移动指针可查看同一区域。灰模统一替换岛上流送网格的材质，玻璃也会变成不透明灰色。动态人物、车辆、天空等保留原材质，位置可能改变。</p>
+<section id="grid" aria-label="相机缩略图"></section>
+</main>
+<script>
+"use strict";
+const views=__VIEWS__;
+const $=id=>document.getElementById(id);
+const keys=Object.keys(views);
+let series="rooms",type="lit",layout="pair",active=__START__,filtered=[];
+const imagePath=(key,code)=>"图/"+key+"_"+code+".webp";
+function buttons(id,value){
+  for (const el of $(id).querySelectorAll('button')) el.setAttribute('aria-pressed',String(el.dataset.value===value));
+}
+function categories(){
+  const tags=new Set(keys.filter(k=>series==="all"||views[k].series===series).map(k=>views[k].group));
+  $('filter').replaceChildren(...['全部类别',...tags].map(x=>new Option(x,x)));
+}
+function matching(){
+  const q=$('keyword').value.trim().toLowerCase(),cat=$('filter').value;
+  return keys.filter(k=>{
+    const f=views[k];
+    return (series==="all"||series===f.series)&&(!cat||cat==="全部类别"||cat===f.group)
+      &&(f.title+" "+f.message+" "+f.group+" "+k).toLowerCase().includes(q);
+  });
+}
+function catalogue(){
+  filtered=matching();
+  $('grid').replaceChildren();
+  $('count').textContent=filtered.length+" 处";
+  buttons('series',series);
+  $('next').disabled=$('prev').disabled=filtered.length<2;
+  for(const key of filtered){
+    const view=views[key];
+    const item=document.createElement("button");item.dataset.view=key;
+    const image=document.createElement("img");image.loading="lazy";image.alt="";image.src=imagePath(key,"s");
+    const label=document.createElement("span");label.textContent=key+"　"+view.title;
+    const group=document.createElement("span");group.className="badge";group.textContent=view.group;
+    item.append(image,label,group);item.onclick=()=>{show(key);window.scrollTo(0,0)};
+    $('grid').append(item);
+  }
+  if(!filtered.length)$('count').textContent='未找到符合条件的相机，仍显示上一次选择';
+}
+function writeHash(){
+  try { history.replaceState(null,"","#"+active+"/"+type+"/"+layout) }
+  catch { location.hash=active+"/"+type+"/"+layout }
+}
+function show(key,save=true){
+  if(!views[key])return;
+  if(!filtered.includes(key)){
+    series=views[key].series;$('keyword').value='';categories();catalogue();
+  }
+  active=key;
+  const v=views[key];
+  const room=v.series==="rooms";
+  $('number').textContent=key;
+  $('title').textContent=v.title;
+  $('context').textContent=v.message;
+  const [x,y,z,h,p]=v.place;
+  $('coord').textContent="XYZ "+[x,y,z].map(a=>a.toFixed(2)).join(", ")+" m  ·  "+h.toFixed(1)+"° / "+p.toFixed(1)+"°";
+  $('base').textContent=room?"聚落扩展后 · 室内改造前":"全图重构前";
+  $('footnote').textContent=(room?"这组以 53 个聚落和两处遗址已经合入的工程为起点。":"这组以本次地图重建前的工程为起点。航拍用于核对分布。")+
+    "同一机位的两侧共用相同曝光、天气和光源设置。"+(v.wet?"这里启用地表潮湿参数。":"");
+  $('a').src=$('first').href=imagePath(key,"a_"+type);
+  $('b').src=$('last').href=imagePath(key,"b_"+type);
+  $('a').alt=v.title+"改前，"+(type==="lit"?"材质":"灰模");
+  $('b').alt=v.title+"改后，"+(type==="lit"?"材质":"灰模");
+  $('wet').hidden=!v.other;
+  if(v.other){$('wet').href="#"+v.other+"/"+type+"/"+layout;$('wet').textContent=v.wet?"同视角干面":"同视角湿面"}
+  $('stage').className=layout+(Number($('zoomer').value)>1?' zoom':'');
+  buttons('material',type);buttons('compare',layout);
+  for(const el of $('grid').children)el.setAttribute('aria-current',String(el.dataset.view===active));
+  if(save)writeHash();
+}
+function select(){
+  catalogue();
+  if(filtered.length)show(filtered.includes(active)?active:filtered[0]);
+}
+function readHash(){
+  const [key,t,l]=location.hash.slice(1).split("/");
+  if(key&&views[key]){
+    type=t==="clay"?"clay":"lit";
+    layout=["slide","one"].includes(l)?l:"pair";
+    show(key,false);
+  }else show(active,false);
+}
+function step(i){
+  if(!filtered.length)return;
+  show(filtered[(filtered.indexOf(active)+filtered.length+i)%filtered.length]);
+}
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
+$('keyword').oninput=select;$('filter').onchange=select;
+function group(id,handler){
+  for(const el of $(id).querySelectorAll("button"))el.onclick=()=>handler(el.dataset.value);
+}
+group("series",v=>{series=v;$('keyword').value="";categories();select()});
+group("material",v=>{type=v;show(active)});
+group("compare",v=>{layout=v;show(active)});
+$('zoomer').oninput=()=>{
+  let v=Number($('zoomer').value);
+  $('stage').style.setProperty('--scale',v);
+  $('stage').classList.toggle("zoom",v>1);
+  $('scale').textContent=v.toFixed(1)+"×";
+};
+$('ruler').oninput=()=>$('stage').style.setProperty("--cut",$('ruler').value+"%");
+function point(e,drag){
+  const stage=$("stage");
+  const box=(layout==="pair"?e.target.closest('figure'):stage);
+  if(!box)return;
+  const r=box.getBoundingClientRect();
+  const x=(e.clientX-r.left)*100/r.width,y=(e.clientY-r.top)*100/r.height;
+  if(layout==="slide"&&drag){
+    $('ruler').value=x;$('ruler').oninput();
+  }
+  if(!drag&&Number($('zoomer').value)>1){
+    stage.style.setProperty("--pos",Math.min(100,Math.max(0,x))+"% "+Math.min(100,Math.max(0,y))+"%");
+  }
+}
+$('stage').onpointerdown=e=>{if(layout==="slide"){$('stage').setPointerCapture(e.pointerId);point(e,true)}};
+$('stage').onpointermove=e=>point(e,!!e.buttons);
+document.onkeydown=e=>{
+  if(/^(SELECT|INPUT|BUTTON)$/.test(e.target.tagName)&&e.code==="Space")return;
+  if(/^(SELECT|INPUT)$/.test(e.target.tagName))return;
+  if(e.key==="ArrowLeft")step(-1);
+  if(e.key==="ArrowRight")step(1);
+  if(e.code==="Space"){e.preventDefault();type=type==="lit"?"clay":"lit";show(active)}
+};
+categories();catalogue();readHash();window.onhashchange=readHash;
+</script>
+</body>
+</html>

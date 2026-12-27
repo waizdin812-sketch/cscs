@@ -40,7 +40,7 @@ void FLanwan::Populate(ARidgePawn& P)
 }
 void FLanwan::WildTick(ARidgePawn& P,float Dt)
 {
-    WildClock+=Dt;if(WildClock<.033f)return;
+    WildClock+=Dt;if(WildClock<.016f)return;
     double Step=FMath::Min(.12f,WildClock);WildClock=0;
     const FVector Here=P.GetActorLocation(),Lift(0,0,96);
     auto* Scene=P.GetWorld();auto* Map=P.Island.Get();
@@ -51,6 +51,12 @@ void FLanwan::WildTick(ARidgePawn& P,float Dt)
     {
         auto& Z=World.Wild[I];auto& B=Bodies[I];
         if(!B.Hit.IsValid()||!ZombieMoves[Z.Kind].Num())continue;
+        if(Now<Z.RiseAt)continue;
+        if(Z.RiseAt>0)
+        {
+            Z.RiseAt=0;
+            if(Z.HP)B.Hit->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+        }
         const auto& Stats=Strains[Z.Kind];
         double D=FVector::Dist2D(Here,Z.Position);
         auto Pose=[&](int A)
@@ -108,7 +114,12 @@ void FLanwan::WildTick(ARidgePawn& P,float Dt)
             }
             if(Dist<1100)Z.Resting=false;
             if(!Sight)Dist+=1050;
-            if(Sight&&Key>=0&&!Guard&&Dist<1600)Fear.Add(Key,Now+162);
+            if(Sight&&Key>=0&&!Guard&&Dist<1600)
+            {
+                if(Fear.FindRef(Key)<Now+162||Dist<FVector::Dist(Aim,Threat.FindRef(Key)))
+                    Threat.Add(Key,Eye);
+                Fear.Add(Key,Now+162);
+            }
             if(Dist>=Best||Z.Resting)return;
             Best=Dist;Victim=Key;Clear=Sight;Z.Goal=Aim;Z.Alert=Now+180;
         };
@@ -130,6 +141,7 @@ void FLanwan::WildTick(ARidgePawn& P,float Dt)
                     auto& New=Turned.AddDefaulted_GetRef();New.Position=Z.Goal-FVector(0,0,133);
                     New.Goal=Here;Type(New,Bodies.Num()+Turned.Num());New.Kind=Z.Kind;New.HP=Stats.Health;
                     World.Converted.Add(Victim);Wound(Victim,100);
+                    New.RiseAt=Now+BodyDuration(Victim);
                 }
                 else Wound(Victim,34);
                 CueAt(P,FString::Printf(TEXT("Z%02dhit"),Z.Kind),Z.Goal,.64f);
@@ -180,7 +192,7 @@ void FLanwan::WildTick(ARidgePawn& P,float Dt)
             if(B.Path.Num())Target=FVector(B.Path[0],Eye.Z);
         }
         bool Run=Now<Z.Alert;
-        Pose(Stun?0:Run?2:1);
+        const FVector Previous=Z.Position;
         if(!Stun)Z.Heading=(Target-Eye).Rotation().Yaw;
         for(int Angle:{0,42,-42,82,-82})
         {
@@ -194,7 +206,8 @@ void FLanwan::WildTick(ARidgePawn& P,float Dt)
             if(World.Wild.ContainsByPredicate([&](const auto& O){return &O!=&Z&&O.HP&&FVector::DistSquared(O.Position,Next)<61.*61.&&FVector::DistSquared(O.Position,Next)<FVector::DistSquared(O.Position,Z.Position);}))continue;
             Z.Position=Next;B.Hit->SetWorldLocation(Next+FVector(0,0,86));break;
         }
-        B.Push*=.76;
+        Pose(Stun||Previous.Equals(Z.Position,.01)?0:Run?2:1);
+        B.Push*=FMath::Pow(.76,Step*30.);
     }
     if(Turned.Num()){World.Wild.Append(Turned);InitWild(P);}
 }

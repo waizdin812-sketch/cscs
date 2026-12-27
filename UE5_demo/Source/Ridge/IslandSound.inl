@@ -261,6 +261,35 @@ void FLanwan::Soundscape(ARidgePawn& P,float Dt)
         }
     }
     const float Hour=FMath::Fmod(World.Time,86400.)/3600.;
+    // Only the listener inside the audible perimeter keeps a loop alive.
+    for(int Site=0;Site<2;++Site)
+    {
+        const bool Graves=Site==0;
+        const FVector Centre=Graves?FVector(-46000,132200,850):FVector(283400,69200,865);
+        const double Distance=FVector::Dist(Here,Centre);
+        const int Channel=-5-Site;
+        if(Distance>=5600.)continue;
+        const float Night=FMath::Clamp(float(FMath::Abs(Hour-12.f)-5.f)*.5f,0.f,1.f);
+        const float Proximity=1.f-FMath::SmoothStep(1250.f,5600.f,float(Distance));
+        const FVector WindAt=Here+(Centre-Here)*.125;
+        Loop(Channel,Graves?TEXT("HollowPines"):TEXT("FlueDraft"),WindAt,
+            Proximity*(.158f+.139f*Night+.051f*Wet),1.f-.092f*Night,4800,.4f*Enclosure);
+        FEmitter* Bed=Sources.Find(Channel);
+        if(!Bed||Distance>2150.||Now<Bed->CallAt)continue;
+        if(Bed->CallAt==0.)
+        {
+            Bed->CallAt=Now+FMath::FRandRange(1.2f,3.3f);
+            continue;
+        }
+        Bed->CallAt=Now+FMath::FRandRange(8.f,19.f)*(1.f-.35f*Night);
+        const int Choice=(Bed->Frame+1+FMath::RandRange(0,1))%3;
+        Bed->Frame=Choice;
+        const TCHAR* Sounds[]={TEXT("GateKnock"),TEXT("Whisper0"),TEXT("Whisper1"),
+                               TEXT("RustHinge"),TEXT("Clatter0"),TEXT("Clatter1")};
+        const FVector Offset=Graves?(Choice?FVector(Choice==1?-660:560,280,0):FVector(0,-900,170)):
+            (Choice?FVector(Choice==1?640:-730,-320,-70):FVector(-410,0,230));
+        CueAt(P,Sounds[Site*3+Choice],Centre+Offset,.35f+.23f*Night,1.f-.11f*Night);
+    }
     if(Now>=RoomAt)
     {
         RoomAt=Now+FMath::FRandRange(6.f,14.f);
@@ -288,7 +317,7 @@ void FLanwan::Soundscape(ARidgePawn& P,float Dt)
             ThunderAt=Now+FMath::FRandRange(43.f,115.f);
             CueAt(P,TEXT("Storm"),Here+Dir*710.+FVector(0,0,610),.39f);
         }
-        else if(P.Atmosphere.Precip<.15f&&P.Atmosphere.Temperature>5&&Enclosure<.52f&&StreetLevel<.38f)
+        else if(!Active.Contains(-5)&&!Active.Contains(-6)&&P.Atmosphere.Precip<.15f&&P.Atmosphere.Temperature>5&&Enclosure<.52f&&StreetLevel<.38f)
         {
             const FVector V=Here+Dir*FMath::FRandRange(470.f,1080.f);
             const int X=FMath::FloorToInt(V.X*.01+1024),Y=FMath::FloorToInt(V.Y*.01+1024);

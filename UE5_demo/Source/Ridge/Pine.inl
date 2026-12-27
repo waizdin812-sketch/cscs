@@ -164,6 +164,15 @@ void ARidgeIsland::PineLife(APlayerController* PC)
         float T=FMath::Fmod(Age+7.f,80.f);
         FVector Site(Walking?(T>=40?566.-1.4*(T-40):510.+1.4*T):S.X,S.Y,S.Z);
         double Dist=FVector::Dist(P,Site);
+        auto& Life=Walker->Lan;
+        if(Clerks[J]&&Life.World.Injuries.FindRef(10000+J)>=100&&Life.Moves.Num()&&
+           Life.World.Time-Life.World.FatalAt.FindRef(10000+J)<Life.BodyDuration(10000+J))
+        {
+            const FVector At=Life.CabinFeet[J];
+            StreetPose(Clerks[J],S.Id,At,Walking&&T>=40?180:S.Yaw,Life.Moves.GetData(),
+                       Life.FallFrame(*Walker.Get(),10000+J,40+J,At),true);
+            continue;
+        }
         Walker->Lan.CabinFeet[J]=FVector::ZeroVector;
         bool Show=Walker->Lan.World.Injuries.FindRef(10000+J)<100&&InTown&&Dist<43&&Hour>=S.From&&Hour<S.Until&&(!Walking||Walker->Atmosphere.Precip<.85f);
         if(!Show)

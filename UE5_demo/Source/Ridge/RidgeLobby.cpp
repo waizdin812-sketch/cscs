@@ -265,6 +265,8 @@ bool ARidgeLobby::Open(ARidgePawn* OwnerPawn)
             UE_LOG(LogTemp,Warning,TEXT("Missing AnRen support pose for %s; using local grip"),*Gun.Key.ToString());
     Player->Lan.Open(*Player);
     Player->Lan.Stand=this;
+    Player->LanFigure=Matte;
+    Player->LanStudio=Image(TEXT("Studio.jpg"));
     if(Player->Lan.World.InRaid())Kit->Id=Player->Lan.World.Owner;
     Selected=FMath::Max(0,Roster.IndexOfByPredicate([&](auto& R){return R.Id==Kit->Id&&Player->Lan.IsOpen(R.Id);}));
     FilterBy(0);
@@ -413,7 +415,9 @@ void ARidgeLobby::Pose(bool Init)
                 Rest[To*12+R*4+C]=Bones[From*12+R*4+C]*((R==0)!=(C==0)?-1.f:1.f);
         };
         for(int I=5;I<=8;++I)Mirror(I+8,I);
-        Mirror(30,21);
+        // The two biceps, two forearm supports and elbow fold must all
+        // follow the free arm. Leaving the helpers posed twists male sleeves.
+        for(int I=21;I<=25;++I)Mirror(I+9,I);
         for(int I=42;I<=51;++I)Mirror(I+11,I);
         Bones=Rest;
     }
@@ -507,13 +511,13 @@ FVector2D ARidgeLobby::Pointer() const
 void ARidgeLobby::Press(){Click(Pointer());}
 void ARidgeLobby::Click(FVector2D P)
 {
-    if(!Started||Player->Lan.Panel)return;
+    if(!Started||Player->Lan.Panel||Boarding)return;
     auto In=[&](int X,int Y,int W,int H){return P.X>=X && P.X<X+W && P.Y>=Y && P.Y<Y+H;};
     if(In(1490,959,350,83)){if(auto* PC=Cast<APlayerController>(Player->GetController()))PC->ConsoleCommand(TEXT("quit"));return;}
     if(In(1260,959,206,84)||In(960,22,229,79)){Player->Lan.Panel=6;return;}
     if(Player->Lan.World.InRaid())
     {
-        if(In(890,959,342,84)&&Ready&&!Player->Lan.Blocked){Player->SurvivalLaunch=true;Enter();}
+        if(In(890,959,342,84))Board();
         return;
     }
     if(In(1565,734,66,54)||In(1791,734,66,54))
@@ -522,8 +526,8 @@ void ARidgeLobby::Click(FVector2D P)
         W.Agents=FMath::Clamp(W.Agents+(P.X<1700?-5:5),5,60);
         W.Save();return;
     }
-    if(In(635,959,228,84)){Player->Lan.Panel=4;Player->Lan.Cursor=0;return;}
-    if(In(890,959,342,84)&&Ready&&!Player->Lan.Blocked){Player->SurvivalLaunch=true;Enter();return;}
+    if(In(635,959,228,84)){Pose(false);Player->Lan.Panel=4;Player->Lan.Cursor=0;return;}
+    if(In(890,959,342,84)){Board();return;}
 
     for(int I=0;I<3;++I)if(In(500+I*230,22,229,79))
     {
@@ -564,8 +568,21 @@ void ARidgeLobby::Click(FVector2D P)
     if(Panel==2)for(int I=0;I<3;++I)if(In(80,230+I*197,555,181)){Kit->Gear^=1<<I;return;}
     if(In(745,120,853,800)){Drag=true;LastX=P.X;}
 }
+void ARidgeLobby::Board()
+{
+    if(Ready&&!Player->Lan.Blocked&&Player->Lan.IsOpen(Kit->Id))
+    {
+        Drag=false;
+        Boarding=1;
+    }
+}
 void ARidgeLobby::Advance(APlayerController* PC,float Delta)
 {
+    if(Boarding)
+    {
+        if(++Boarding>=4){Boarding=0;Enter();}
+        return;
+    }
     if(!Started)
     {
         PC->bShowMouseCursor=true;
@@ -579,7 +596,7 @@ void ARidgeLobby::Advance(APlayerController* PC,float Delta)
     Player->Lan.Update(*Player,*PC,Delta);
     if(Overlay)return;
     if(Player->Lan.Panel)return;
-    if(Key(EKeys::Enter)){Enter();return;}
+    if(Key(EKeys::Enter)){Board();return;}
     if(Key(EKeys::Tab)&&!Player->Lan.World.InRaid()&&!Player->Lan.Blocked)
     {Player->Lan.Panel=7;Player->Lan.Locker=false;Player->Lan.Offer=Player->Lan.FilterShop=Player->Lan.PageShop=0;return;}
     if(Key(EKeys::MouseScrollDown)||Key(EKeys::PageDown)||Key(EKeys::Right))Page(1);
@@ -748,6 +765,14 @@ void ARidgeLobby::Paint(UCanvas* C)
     auto Num=[](int V){return FString::Printf(TEXT("%02d"),V);};
     Rect(-Origin.X/UiScale,-Origin.Y/UiScale,C->SizeX/UiScale,C->SizeY/UiScale,Ink);
     Pic(TEXT("Studio.jpg"),0,0,1920,1080);
+    if(Boarding)
+    {
+        Rect(0,0,1920,1080,FLinearColor(.002,.008,.014,.78));
+        Txt(TEXT("LANWAN    /    LOADING"),560,474,32,White,1,3);
+        Rect(560,550,800,8,Slate);
+        Rect(560,550,Boarding*40,8,Blue);
+        return;
+    }
     const auto& Who=Roster[Selected];
     const auto& Gun=RidgeArmory()[Kit->Slots[Kit->Active]];
     Txt(Who.Id.ToUpper(),1192,285,204,FLinearColor(.8,.94,1,.065),1,10,950,.5);

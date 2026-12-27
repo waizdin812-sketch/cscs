@@ -78,6 +78,8 @@ private:
     FVector2D Origin=FVector2D::ZeroVector;
     int Panel=0,WeaponPage=0,Filter=0,First=0,Selected=0,Group=3,Tour=-1;
     bool Drag=false,Ready=false,Started=false;
+    int32 Boarding=0;
+    void Board();
     FVector2D Pointer() const;
     void Choose(int Id);
     void FilterBy(int Mode);

@@ -1,5 +1,11 @@
 #include "Lanwan.h"
 #include "Misc/ScopeExit.h"
+#include "MoviePlayer.h"
+#include "Widgets/Layout/SBorder.h"
+#include "Widgets/Layout/SBox.h"
+#include "Widgets/Notifications/SProgressBar.h"
+#include "Widgets/Text/STextBlock.h"
+#include "Styling/CoreStyle.h"
 #include "Components/TextRenderComponent.h"
 #include "Components/BoxComponent.h"
 #include "Algo/Reverse.h"
@@ -1256,6 +1262,23 @@ namespace Lan
         R.Vault.RemoveAt(I);return true;
     }
 }
+bool FLanWorld::FinishLoss()
+{
+    FLanRunner* R=People.Find(Owner);
+    if(!R||(!R->Down&&!R->Return&&R->Hp>0))return false;
+    // End the local run without granting extraction rewards or moving field items to the vault.
+    FLanRunner NextRun;
+    NextRun.Bank=R->Bank;
+    NextRun.Vault=MoveTemp(R->Vault);
+    NextRun.Trust=R->Trust;
+    NextRun.Done=R->Done;
+    *R=MoveTemp(NextRun);
+    Contacts.Reset();
+    Exits.Reset();
+    Contracts.Remove(-1);
+    if(Driver==Owner)Driver.Reset();
+    return true;
+}
 bool FLanWorld::CanChoose(const FString& Skin) const
 {
     if(InRaid())return Owner==Skin;
@@ -2035,6 +2058,7 @@ void FLanwan::Guide(ARidgePawn& P)
                 }
             }
         }
+#include "VillageExit.inl"
         bool Found=Best<4500;
         if(Found!=HasExit||(Found&&ExitDoor!=Door))
         {
@@ -2223,18 +2247,90 @@ void FLanwan::Open(ARidgePawn& P)
         if(Col.Num()==7){KeysAI.Add(Col[0]);Names.Add(Col[0],Col[1]);}
     }
     World.Roster(KeysAI);Id=World.Owner;
-    if(!World.Revision&&!World.Save())Blocked=true;
+    // Also recover old lobby saves made during the three-day return timer.
+    const bool Ended=World.FinishLoss();
+    if((Ended||!World.Revision)&&!World.Save())Blocked=true;
 }
 void FLanwan::Enter(ARidgePawn& P)
 {
     Id=P.OperatorId;
     if(Blocked || Id.IsEmpty())return;
+    // MoviePlayer keeps Slate drawing while world creation blocks the game thread.
+    // Its callbacks may outlive this stack, so share just the atomic checkpoint.
+    auto Percent=MakeShared<TAtomic<int32>,ESPMode::ThreadSafe>(15);
+    bool OwnScreen=false;
+    if(IsMoviePlayerEnabled()&&!GIsEditor&&!IsRunningCommandlet()&&FApp::CanEverRender()&&
+       !FParse::Param(FCommandLine::Get(),TEXT("nullrhi"))&&!GetMoviePlayer()->IsMovieCurrentlyPlaying())
+    {
+        FLoadingScreenAttributes Screen;
+        Screen.bAutoCompleteWhenLoadingCompletes=false;
+        Screen.bMoviesAreSkippable=false;
+        Screen.bWaitForManualStop=true;
+        Screen.WidgetLoadingScreen=SNew(SBorder)
+            .BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+            .BorderBackgroundColor(FLinearColor(.005f,.013f,.021f))
+            .HAlign(HAlign_Center).VAlign(VAlign_Center)
+            [SNew(SBox).WidthOverride(540)
+             [SNew(SVerticalBox)
+              +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,20)
+                [SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Bold",22))
+                 .Text_Lambda([Percent](){return FText::FromString(FString::Printf(TEXT("LANWAN    /    LOADING     %d%%"),Percent->Load()));})]
+              +SVerticalBox::Slot().AutoHeight()
+                [SNew(SBox).HeightOverride(9)
+                 [SNew(SProgressBar).FillColorAndOpacity(FLinearColor(.15f,.9f,.79f))
+                  .Percent_Lambda([Percent](){return TOptional<float>(Percent->Load()*.01f);})]]
+             ]];
+        GetMoviePlayer()->SetupLoadingScreen(Screen);
+        OwnScreen=GetMoviePlayer()->PlayMovie();
+    }
+    ON_SCOPE_EXIT
+    {
+        if(OwnScreen)
+        {
+            GetMoviePlayer()->StopMovie();
+            GetMoviePlayer()->WaitForMovieToFinish(false);
+        }
+    };
     FString BaseDir=FPaths::ProjectContentDir()/TEXT("RidgeData/Lanwan");
     TArray<uint8> ChartBytes;
     Cost=MakeShared<TArray<uint8>,ESPMode::ThreadSafe>();
     if(FFileHelper::LoadFileToArray(ChartBytes,*(BaseDir/TEXT("Chart.png"))))P.LanChart=FImageUtils::ImportBufferAsTexture2D(ChartBytes);
     FFileHelper::LoadFileToArray(Roof,*(BaseDir/TEXT("Navigator/Roof.bin")));
     if(Roof.Num()!=Lan::N*Lan::N){Blocked=true;return;}
+    // Optional vector overlay. A partial install must not disable the base map.
+    Contours.Reset();
+    TArray<uint8> Cartography;
+    if(FFileHelper::LoadFileToArray(Cartography,*(BaseDir/TEXT("Contours.bin")))&&Cartography.Num()>=8)
+    {
+        FMemoryReader DataReader(Cartography);
+        int Format=0,Curves=0;DataReader<<Format<<Curves;
+        bool Valid=Format==13301&&Curves>0&&Curves<=8192;
+        for(int J=0;Valid&&J<Curves;++J)
+        {
+            int Kind=0,Points=0;
+            if(DataReader.Tell()+8>DataReader.TotalSize()){Valid=false;break;}
+            DataReader<<Kind<<Points;
+            if(Kind<0||Kind>4||Points<2||Points>32768||DataReader.Tell()+4*Points>DataReader.TotalSize())
+            {Valid=false;break;}
+            // Small runs keep distant coasts out of the close-up drawing loop.
+            FVector2D Prev=FVector2D::ZeroVector;
+            for(int I=0;I<Points;++I)
+            {
+                uint16 U=0,V=0;DataReader<<U<<V;
+                if(U>16384||V>16384){Valid=false;break;}
+                if(I%32==0)
+                {
+                    auto& Run=Contours.AddDefaulted_GetRef();
+                    Run.Kind=Kind;
+                    if(I){Run.Path.Add(Prev);Run.Bounds+=Prev;}
+                }
+                Prev=FVector2D(U*25.-102400.,V*25.-102400.);
+                Contours.Last().Path.Add(Prev);
+                Contours.Last().Bounds+=Prev;
+            }
+        }
+        if(!Valid||DataReader.IsError()||DataReader.Tell()!=DataReader.TotalSize())Contours.Reset();
+    }
     TArray<uint8> BlockBytes;
     if(!FFileHelper::LoadFileToArray(BlockBytes,*(BaseDir/TEXT("Relief/Blocks.bin")))){Blocked=true;return;}
     FMemoryReader Reader(BlockBytes);
@@ -2260,6 +2356,7 @@ void FLanwan::Enter(ARidgePawn& P)
     Playing=true;
     if(!P.LanChart||!FFileHelper::LoadFileToArray(*Cost,*(BaseDir/TEXT("Route.bin")))||Cost->Num()!=Lan::N*Lan::N){Blocked=true;return;}
     if(!World.CanChoose(Id)){Blocked=true;return;}
+    Percent->Store(30);
     auto& R=World.Account(Id);
     bool Fresh=!World.InRaid();
     if(Fresh)
@@ -2280,6 +2377,7 @@ void FLanwan::Enter(ARidgePawn& P)
     P.Atmosphere.Elapsed=World.Elapsed;P.Atmosphere.Wet=World.Wet;P.Atmosphere.Frost=World.Frost;
     P.ChangeMap(true);
     if(!P.Island.IsValid()){Blocked=true;return;}
+    Percent->Store(72);
     if(R.Spawn<0)
     {
         if(!World.Landing)Land(P,R);
@@ -2327,7 +2425,9 @@ void FLanwan::Enter(ARidgePawn& P)
         FindParking();
     }
     OpenLife();if(Blocked)return;
+    Percent->Store(86);
     OpenStreet();if(Blocked)return;
+    Percent->Store(94);
     InitWild(P);
     SyncGun(P);
     if(World.Tracking>=0)
@@ -2338,6 +2438,7 @@ void FLanwan::Enter(ARidgePawn& P)
     else if(World.Contracts.Contains(-1))TrackPersonal(-1);
     Say(World.Lessons==0?TEXT("初次登岛   打开地图选择新手任务"):TEXT("澜湾群岛   城区调度已连接"));
     Store(P);
+    Percent->Store(100);
 }
 bool FLanwan::Store(ARidgePawn& P)
 {
@@ -2356,6 +2457,13 @@ bool FLanwan::Store(ARidgePawn& P)
     }
     Interval=0;
     if(!World.Save()){Say(TEXT("保存失败，请重试"));return false;}
+    return true;
+}
+bool FLanwan::LeaveAfterLoss(ARidgePawn& P)
+{
+    if(!Playing||P.Health>0||!Store(P))return false;
+    Playing=false;
+    UGameplayStatics::OpenLevel(&P,TEXT("/Game/Ridge"));
     return true;
 }
 void FLanwan::Hurt(ARidgePawn& P,int Damage,bool Head,bool Front)
@@ -2634,6 +2742,11 @@ void FLanwan::Update(ARidgePawn& P,APlayerController& PC,float Dt)
     bool Click=Key(EKeys::LeftMouseButton);
     auto Hit=[&](int L,int T,int W,int H){return Click&&Lan::In(Mouse,L,T,W,H);};
     bool Closing=Panel&&Hit(1758,58,76,64);
+    if(Playing&&!P.Health&&!Panel&&(Key(EKeys::Enter)||Hit(1100,527,290,65)))
+    {
+        LeaveAfterLoss(P);
+        return;
+    }
     if(Panel!=1)Workshop=false;
     if(Panel==7)
     {
@@ -2793,10 +2906,15 @@ void FLanwan::Update(ARidgePawn& P,APlayerController& PC,float Dt)
     {
         if(Torch.IsValid())Torch->SetVisibility(false);
         if(Panel&&Panel!=6)Menu(P,PC,0);
+        if(!PC.bShowMouseCursor)
+        {
+            PC.bShowMouseCursor=true;
+            PC.SetInputMode(FInputModeGameAndUI().SetHideCursorDuringCapture(false));
+        }
         if(R.Down&&Key(EKeys::H)&&(R.Find(2)>=0||R.Bank>=50))
         {
             int I=R.Find(2);if(I>=0)R.Bag.RemoveAt(I);else R.Bank-=50;
-            P.Health=40;R.Down=0;Store(P);
+            P.Health=40;R.Down=0;Menu(P,PC,0);Store(P);
         }
         SyncGun(P);if(Interval>10)Store(P);
         return;
@@ -3847,8 +3965,9 @@ void FLanwan::Paint(ARidgePawn& P,UCanvas* C)
         if(R.Down||R.Return)
         {
             Box(486,435,948,180,Base);
-            Text(R.Down?TEXT("倒地    /    可使用急救箱或支付 50 求助"):TEXT("已死亡    /    等待岛内复苏"),530,465,36,Red);
-            Text(FString::Printf(TEXT("剩余 %.1f 岛内分钟"),((R.Down?R.Down:R.Return)-World.Time)/60),530,542,28,White);return;
+            Text(R.Down?TEXT("倒地    /    可使用急救箱或支付 50 求助"):TEXT("已死亡    /    本次行动结束"),530,465,36,Red);
+            Text(TEXT("返回后失去随身物品，保留仓库和存款"),530,542,22,White,545);
+            Button(1100,527,290,65,TEXT("返回大厅"),true);return;
         }
     }
     else if(Panel==3)
@@ -3872,14 +3991,14 @@ void FLanwan::Paint(ARidgePawn& P,UCanvas* C)
         Box(92,157,444,821,Card);
         Box(557,157,571,821,Card);
         Box(1149,157,679,821,Card);
-        if(Playing&&P.LanFigure)
+        if(P.LanFigure)
         {
             if(P.LanStudio)C->K2_DrawTexture(P.LanStudio,O+V(92,157)*S,V(444,577)*S,{.48,.07},{.32,.84},Color(.36,.42,.39));
             // Crop only the transparent margins of the square lobby capture.
             C->K2_DrawMaterial(P.LanFigure,O+V(92,157)*S,V(444,577)*S,{.16,.058},{.68,.884});
         }
         else if(P.Portrait)C->K2_DrawTexture(P.Portrait,O+V(105,294)*S,V(418,280)*S,{0,0},{1,1},White);
-        Text(Id.ToUpper(),112,175,28,Lime,145);
+        Text((!Playing&&Stand.IsValid()?Stand->Kit->Id:Id).ToUpper(),112,175,28,Lime,145);
         Text(TEXT("模型预览"),112,207,17,Grey);
         Text(TEXT("身体状态"),115,747,25,White);
         const TCHAR* Labels[]={TEXT("生命"),TEXT("体力"),TEXT("饱食"),TEXT("精神"),TEXT("寒冷"),TEXT("负重")};
@@ -4196,7 +4315,13 @@ void FLanwan::Encounter(ARidgePawn& P)
     auto& W=World;auto* Map=P.Island.Get();
     if(!W.Site||!W.SuspectHP||!Map)
     {
-        if(Bandit&&Map)Map->StreetPose(Bandit,FString(),W.Suspect,0,nullptr,0,false);
+        if(Bandit&&Map)
+        {
+            const auto* Stamp=W.FatalAt.Find(10020);
+            if(!W.SuspectHP&&Stamp&&W.Time-*Stamp<BodyDuration(10020)&&Moves.Num())
+                Map->StreetPose(Bandit,TEXT("Q23"),W.Suspect,BanditYaw,Moves.GetData(),FallFrame(P,10020,23,W.Suspect),true);
+            else Map->StreetPose(Bandit,FString(),W.Suspect,0,nullptr,0,false);
+        }
         Robbed=-1;return;
     }
     if(!Bandit)
@@ -4223,7 +4348,7 @@ void FLanwan::Encounter(ARidgePawn& P)
                 Cover.Add(Other.Key,W.Time+46);GuardFire.Add(Other.Key,W.Time+36);
                 CueAt(P,TEXT("Guard"),Other.Feet+Lift,.65f);
                 W.SuspectHP=FMath::Max(0,W.SuspectHP-45);
-                if(!W.SuspectHP){W.Site=0;++W.Closed;return;}
+                if(!W.SuspectHP){W.FatalAt.Add(10020,W.Time);W.Site=0;++W.Closed;return;}
             }
         }
         else if(Gap<Range){Range=Gap;Target=&Other;}
@@ -4266,6 +4391,7 @@ void FLanwan::Encounter(ARidgePawn& P)
     }
     else if(!Bandit)return;
     const int Pose=StrideFrame(P,10020,23,W.Suspect,Clip,ClipStart[Clip]+int(W.Time*1.25)%ClipCount[Clip]);
+    BanditYaw=Facing;
     Map->StreetPose(Bandit,TEXT("Q23"),W.Suspect,Facing,Moves.GetData(),Pose,true);
 }
 
@@ -4426,7 +4552,8 @@ void FLanwan::InitWild(ARidgePawn& P)
         if(Z.Kind<0)Type(Z,I);
         if(!Z.HP||Bodies[I].Hit.IsValid())continue;
         auto* H=NewObject<UCapsuleComponent>(Map);H->InitCapsuleSize(31,85);
-        H->SetCollisionEnabled(ECollisionEnabled::QueryOnly);H->SetCollisionResponseToAllChannels(ECR_Ignore);
+        H->SetCollisionEnabled(Z.RiseAt>World.Time?ECollisionEnabled::NoCollision:ECollisionEnabled::QueryOnly);
+        H->SetCollisionResponseToAllChannels(ECR_Ignore);
         H->SetCollisionResponseToChannel(ECC_Visibility,ECR_Block);H->RegisterComponent();
         H->SetWorldLocation(Z.Position+FVector(0,0,86));Bodies[I].Hit=H;
         UE_LOG(LogTemp,Display,TEXT("LAN_WILD %d %s"),I,*Z.Position.ToString());

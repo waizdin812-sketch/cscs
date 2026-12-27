@@ -41,12 +41,23 @@ private:
     {
         int32 Kind,X,Y,Count,Offset;
         TArray<TWeakObjectPtr<UPrimitiveComponent>> Parts;
+        TArray<FIntPoint> Slices;
         bool Loaded=false,Solid=false;
     };
     struct FModel { int32 Count,Indices,Offset; };
     TArray<uint8> Bytes;
     TArray<FTile> Tiles;
     TArray<FModel> Models;
+    struct FOpenPorch
+    {
+        FVector Sill;
+        FVector2D Outward;
+        FVector Upper=FVector::ZeroVector;
+        FVector Lower=FVector::ZeroVector;
+    };
+    TArray<FOpenPorch> VillagePorches;
+    int32 FabricBase=0;
+    UPROPERTY() TMap<int32,TObjectPtr<UMaterialInstanceDynamic>> IslandFinishes;
     TArray<FVector> Lamps;
     TWeakObjectPtr<ARidgePawn> Walker;
     UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> Surfaces;

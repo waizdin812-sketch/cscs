@@ -48,7 +48,7 @@ struct FLanPeer
 struct FLanInfected
 {
     FVector Position=FVector::ZeroVector,Goal=FVector::ZeroVector;
-    double NextHit=0,Alert=0;
+    double NextHit=0,Alert=0,RiseAt=0;
     float Heading=0;
     int HP=90;
     int Kind=-1;
@@ -190,6 +190,7 @@ struct FLanWorld
     TMap<int64,FString> Models,Contacts;
     TArray<int> Exits;
     bool InRaid() const {return Exits.Num()==10;}
+    bool FinishLoss();
     void Extra(FArchive& A){A<<Owner<<Unlocked<<Models<<Contacts<<Exits;}
     bool Snapshot() const;
     FLanRunner& Account(const FString& Skin);
@@ -251,6 +252,20 @@ struct FLanwan
     TArray<int> NearbyRooms,LocalTraffic;
     TArray<FIslandLocal> Locals;
     TMap<int,double> Fear,Hail,Cover,GuardFire;
+    TMap<int,FVector> Threat;
+    FVector Escape(int Key,FVector Feet,FVector Goal) const
+    {
+        const auto* From=Threat.Find(Key);
+        if(!From||Fear.FindRef(Key)<=World.Time)return Goal;
+        const FVector Away=(Feet-*From).GetSafeNormal2D();
+        if(FVector::DistSquared2D(Feet,*From)>1000.*1000.||Away.IsNearlyZero())return Goal;
+        const FVector Planned=(Goal-Feet).GetSafeNormal2D();
+        if((Planned|Away)>.35)return Goal;
+        const FVector Side(-Away.Y,Away.X,0);
+        const double Sign=FMath::Abs(Planned|Side)>.1?FMath::Sign(Planned|Side):(Key%2?1.:-1.);
+        return Feet+(Away+Side*Sign*.56)*170.;
+    }
+    float BanditYaw=0;
     TSharedPtr<struct FPineClerk> Bandit;
     double Punch=0;
     int Robbed=-1,Listener=-1,OfferFrom=-1,OfferBook=-1;
@@ -261,6 +276,12 @@ struct FLanwan
     double NextTrip=0;
     TArray<FVector2D> Outing(ARidgePawn&,FVector,FVector);
     TMap<int,TWeakObjectPtr<class UCapsuleComponent>> PersonalSpace;
+    TMap<int,double> LastDeathSound;
+    int FallFrame(ARidgePawn& P,int Key,int Art,FVector Feet);
+    double BodyDuration(int Key) const
+    {
+        return World.Converted.Contains(Key)?FMath::Max(36.,ClipCount[ResidentPose::Dead]*.8):480.;
+    }
     void Separate(ARidgePawn&);
     void OpenLife();
     void Daily(ARidgePawn&,float);
@@ -401,6 +422,13 @@ struct FLanwan
         int Height=0;
     };
     TArray<FMapBlock> Blocks;
+    struct FContourRun
+    {
+        FBox2D Bounds=FBox2D(ForceInit);
+        TArray<FVector2D> Path;
+        int Kind=0;
+    };
+    TArray<FContourRun> Contours;
     TArray<uint8> Roof;
     float ScreenYaw=0;
     bool HeadingSet=false,Indoors=false,HasExit=false;
@@ -466,6 +494,7 @@ struct FLanwan
     void Update(ARidgePawn& P,APlayerController& PC,float Dt);
     void Paint(ARidgePawn& P,UCanvas* C);
     bool Store(ARidgePawn& P);
+    bool LeaveAfterLoss(ARidgePawn& P);
     void Hurt(ARidgePawn& P,int Damage,bool Head=false,bool Front=false);
     void Say(const FString& S){Notice=S;MessageTime=5;}
     void Action(FLanRunner& R,int Key);

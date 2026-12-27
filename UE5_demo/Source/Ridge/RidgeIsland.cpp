@@ -424,6 +424,9 @@ bool ARidgeIsland::Decode()
         UE_LOG(LogTemp,Display,TEXT("STREETCRAFT models=%d pages=%d"),ModelCount,PageCount);
     }
 
+    FabricBase=Models.Num();
+#include "IslandFabric.inl"
+#include "IslandBatches.inl"
     TArray<uint8> Solids;
     if(!FFileHelper::LoadFileToArray(Solids,*(FPaths::ProjectContentDir()/(Tide?TEXT("RidgeData/Union/Town.hulls"):TEXT("RidgeData/Pine.hulls")))))return false;
     Bytes.Append(Solids);
@@ -496,9 +499,19 @@ void ARidgeIsland::Load(FTile& Page,bool Collision)
         Hinge->OpenDegrees=-102;
         Hinge->FinishSpawning(Pose);
     }
-    for(int32 j=Hinge?1:0;j<Page.Count;j++)
+    int32 Slice=0,Remaining=Page.Count-(Hinge?1:0);
+    if(Hinge)++Rec;
+    while(Remaining>0||Slice<Page.Slices.Num())
     {
-        const auto& R=Rec[j];
+        if(!Remaining)
+        {
+            const FIntPoint& Span=Page.Slices[Slice++];
+            Rec=reinterpret_cast<const FRecord*>(Bytes.GetData()+Span.X);
+            Remaining=Span.Y;
+            continue;
+        }
+        --Remaining;
+        const auto& R=*Rec++;
         const float* V=R.V;
         const FVector O(V[3],V[11],V[7]);
         if(R.Model<0)
@@ -526,6 +539,14 @@ void ARidgeIsland::Load(FTile& Page,bool Collision)
         FVector A(V[0],V[8],V[4]),B(V[1],V[9],V[5]),C(V[2],V[10],V[6]);
         const bool Mirror=FVector::DotProduct(A^B,C)>0;
         FVector NA=A/FMath::Max(A.SizeSquared(),.000001),NB=B/FMath::Max(B.SizeSquared(),.000001),NC=C/FMath::Max(C.SizeSquared(),.000001);
+        const double LengthA=A.Size(),LengthB=B.Size(),LengthC=C.Size();
+        const FVector Anchor=Model.Count?O+A*Points[0].X+B*Points[0].Y+C*Points[0].Z:O;
+        const FVector2D PavingOrigin(FMath::GridSnap(Anchor.X,24.),FMath::GridSnap(Anchor.Y,24.));
+        const bool StandardWall=Tide&&Page.Kind==10&&(R.Finish==1||R.Finish==3)&&
+            (Model.Count==480||Model.Count==456)&&FMath::IsNearlyEqual(Points[0].X,-7.f,.001f);
+        const double DrainEdge=StandardWall&&Points[1].X<-6.8f?
+            FMath::Max(0.,double(Points[24].X+5.6f)):0.;
+        const bool EntryLanding=Tide&&Page.Kind==14&&R.Model>=FabricBase&&R.Finish==0&&Model.Count==120;
         for(int32 k=0;k<Model.Count;k++)
         {
             const auto& P=Points[k];
@@ -552,13 +573,7 @@ void ARidgeIsland::Load(FTile& Page,bool Collision)
                 W.UV2=FVector2D(.76*Pos.X-.65*Pos.Y+2.41*FMath::Cos(Pos.Y*.21),.65*Pos.X+.76*Pos.Y+2.18*FMath::Sin(Pos.X*.15))/9.67;
                 if(!Tide)Tint*=.84f+.14f*FMath::Sin(.14f*P.X)*FMath::Cos(.09f*P.Z);
             }
-            if(Tide && (Page.Kind==10||Page.Kind==11) && (R.Finish==0||R.Finish==1||R.Finish==3||R.Finish==6))
-            {
-                const float Patina=.92f+.067f*FMath::Sin(O.X*.52+O.Y*.43+R.Model*.711);
-                const float Skirt=FMath::Clamp(float((Pos.Z-O.Z)*3.),0.f,1.f);
-                Tint*=Patina*(.82f+.18f*Skirt);
-                W.UV0+=FVector2D(FMath::Frac(O.X*.387),FMath::Frac(O.Y*.165));
-            }
+#include "IslandFinish.inl"
             W.Color=Tint.ToFColor(false);
             Section.SectionLocalBox+=W.Position;
         }
@@ -610,7 +625,11 @@ void ARidgeIsland::Load(FTile& Page,bool Collision)
             }
             else if(Physical)Solids.Add(Index);
             Batch.Value.bEnableCollision=Physical&&Last;
-            Part->SetMaterial(Index,Surfaces[Batch.Key<0?-1-Batch.Key:Batch.Key]);
+            const int32 Slot=Batch.Key<0?-1-Batch.Key:Batch.Key;
+            // Keep legacy surfaces for vehicles, scanned objects, pane interaction and UI.
+            auto* Built=IslandFinishes.Find(Slot);
+            if(Tide&&Slot==32)Batch.Value.bSectionVisible=false;
+            Part->SetMaterial(Index,Built?Built->Get():Surfaces[Slot].Get());
             Part->SetProcMeshSection(Index++,Batch.Value);
         }
     }
@@ -712,6 +731,27 @@ bool ARidgeIsland::Enter(ARidgePawn* Player,bool UseTide)
         auto* Rug=UMaterialInstanceDynamic::Create(Parent,this);
         Rug->SetTextureParameterValue(TEXT("Albedo"),Cloth);
         Surfaces.Add(Rug);
+        Image.Reset();
+        if(!FFileHelper::LoadFileToArray(Image,*(FPaths::ProjectContentDir()/TEXT("RidgeData/Union/Shops.png"))))return false;
+        auto* Boards=FImageUtils::ImportBufferAsTexture2D(Image);
+        if(!Boards)return false;
+        auto* Market=UMaterialInstanceDynamic::Create(Parent,this);
+        Market->SetTextureParameterValue(TEXT("Albedo"),Boards);
+        Surfaces.Add(Market);
+        Surfaces.Add(Surfaces[0].Get()); // 32 is a hidden collision surface for stairs.
+        static const struct { int32 Slot; const TCHAR* Label; } Finishes[]={
+            {0,TEXT("Masonry")},{1,TEXT("Brick")},{3,TEXT("Plaster")},{4,TEXT("Timber")},
+            {5,TEXT("Tile")},{6,TEXT("Oak")},{7,TEXT("Setts")},{8,TEXT("Tar")},{9,TEXT("Metal")},
+            {16,TEXT("Tide")},{20,TEXT("Satin")},{22,TEXT("Porcelain")},{26,TEXT("Graphite")},
+            {28,TEXT("Roadbed")}
+        };
+        for(const auto& Finish:Finishes)
+        {
+            FString Asset=FString::Printf(TEXT("/Game/Cape/Lanwan/M_%sBuilt.M_%sBuilt"),Finish.Label,Finish.Label);
+            auto* Source=LoadObject<UMaterialInterface>(nullptr,*Asset);
+            if(!Source)return false;
+            IslandFinishes.Add(Finish.Slot,UMaterialInstanceDynamic::Create(Source,this));
+        }
     }
     for(const TCHAR* N:{TEXT("Spruce0"),TEXT("Spruce1"),TEXT("Brush"),TEXT("Spruce2"),TEXT("Tuft")})
         Trees.Add(LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Field/%s.%s"),N,N)));
@@ -904,6 +944,8 @@ void ARidgeIsland::Climate(float Delta)
     if(Fog)Fog->SetFogDensity(Tour?.034f+Rain*.085f+Mist*.53f:.034f+Walker->Atmosphere.Precip*.05f+Mist*.37f+.51f*FMath::Square(Walker->Atmosphere.Snow)+.09f*Rain*Rain);
     Surfaces[11]->SetScalarParameterValue(TEXT("Glow"),.091f+(1-Day)*.27f);
     Surfaces[12]->SetScalarParameterValue(TEXT("Glow"),1.25f+(1-Day)*3.3);
+    for(auto& Finish:IslandFinishes)
+        Finish.Value->SetScalarParameterValue(TEXT("Dry"),(Finish.Key==16?.8f:1.f)*(1-.62f*(Tour?Rain:Walker->Atmosphere.Wet)));
     for(int i:{0,1,2,3,4,5,6,7,8,9,10,13,14,16})
         Surfaces[i]->SetScalarParameterValue(TEXT("Dry"),(i==16?.8f:1.f)*(1-.62f*(Tour?Rain:Walker->Atmosphere.Wet)));
 }
