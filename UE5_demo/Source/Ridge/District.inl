@@ -221,7 +221,8 @@ void FLanwan::OpenStreet()
     {
         auto& C=World.Town[I];auto& S=Street[I];
         if(I<Count)C.Skin=FString::Printf(TEXT("Q%02d"),I<Count?I:24+(I-Count)%16);
-        if(C.Feet.ContainsNaN()||Hub(C.Stop)<0||Hub(C.Target)<0||(I>=Count&&!Names.Contains(C.Skin))||Used.Contains(C.Skin)){Blocked=true;return;}
+        const bool LocalPeer=World.PeerHomes.IsValidIndex(I-Count);
+        if(C.Feet.ContainsNaN()||(!LocalPeer&&(Hub(C.Stop)<0||Hub(C.Target)<0))||(I>=Count&&!Names.Contains(C.Skin))||Used.Contains(C.Skin)){Blocked=true;return;}
         Used.Add(C.Skin);
         if(I>=Count)
         {
@@ -270,6 +271,7 @@ void FLanwan::TownTick(ARidgePawn& P,float Dt)
     for(auto& Space:PersonalSpace)if(Space.Value.IsValid())Query.AddIgnoredComponent(Space.Value.Get());
     UWorld* Scene=P.GetWorld();
     FocusTown=-1;
+    int SearchBudget=320;
     double Best=.92;
     bool Loaded=false;
     auto Floor=[&](FVector& At)
@@ -281,6 +283,20 @@ void FLanwan::TownTick(ARidgePawn& P,float Dt)
     for(int I=0;I<Street.Num();++I)
     {
         auto& C=World.Town[I];auto& S=Street[I];
+        const bool Regional=I>=Count;
+        if(Regional&&(World.Sortie(C.Skin).Exited||World.Driver==C.Skin))
+        {
+            if(S.Performer)Island->StreetPose(S.Performer,FString(),C.Feet,0,nullptr,0,false);
+            continue;
+        }
+        float StepSeconds=Dt;
+        if(Regional&&FVector::DistSquared2D(Here,C.Feet)>6200.*6200.&&!S.Performer)
+        {
+            S.AwayAge+=Dt;
+            if(S.AwayAge<.34f+.013f*(I%13))continue;
+            StepSeconds=FMath::Min(.6f,S.AwayAge);
+        }
+        S.AwayAge=0;
         const auto Job=I<Count?Posts[I].Job:EJob::Courier;
         if(Guests.Contains(I)||World.Community.Away(I,Now))
         {
@@ -317,7 +333,7 @@ void FLanwan::TownTick(ARidgePawn& P,float Dt)
         Danger|=Fear.FindRef(I)>Now;
         if(Danger&&Job!=EJob::Police&&Job!=EJob::Thief)C.Alarm=Now+200;
         S.Running=C.Alarm>Now||Flee;
-        if(!Talking)
+        if(!Talking&&!Regional)
         {
             if(Flee)
             {
@@ -388,7 +404,11 @@ void FLanwan::TownTick(ARidgePawn& P,float Dt)
         const bool Near=D<5500;
         if(!Near)C.Feet.Z=Island->Elevation(C.Feet.X*.01,C.Feet.Y*.01)*100+2;
         if(Near&&!S.Performer&&!Floor(C.Feet)){C.Feet.Z=Island->Elevation(C.Feet.X*.01,C.Feet.Y*.01)*100+2;if(!Floor(C.Feet))continue;}
-        if(!Talking&&C.Target!=C.Stop&&Now>=S.PlanAt)
+        if(Regional)
+        {
+            if(!Talking&&ChooseAction(P,I,StepSeconds,Near,Flee,Query))StepPeer(P,I,StepSeconds,Near,Flee,SearchBudget,Query);
+        }
+        else if(!Talking&&C.Target!=C.Stop&&Now>=S.PlanAt)
         {
             int K=Cell(C.Feet);
             if(K<0||K>=Size)continue;
@@ -468,7 +488,7 @@ void FLanwan::TownTick(ARidgePawn& P,float Dt)
             if(S.Performer)Island->StreetPose(S.Performer,FString(),C.Feet,0,nullptr,0,false);
             continue;
         }
-        const FString Art=World.Community.Outfit(I,I<Count?I:24+(I-Count)%16);
+        const FString Art=Regional?C.Skin:World.Community.Outfit(I,I);
         bool Visible=D<1950||((C.Feet-Here).GetSafeNormal2D()|Look)>.28;
         if(!S.Performer)
         {
@@ -519,6 +539,9 @@ void FLanwan::Converse(ARidgePawn& P,FLanRunner& R,int I)
     S.ChatUntil=Now+144;
     if(I>=Count)
     {
+        const auto& Profile=World.Sortie(C.Skin);
+        if(!Profile.Bonds.Contains(TEXT("@player"))&&GetTypeHash(C.Skin)%5==0&&World.Peers[S.Peer].Trust<1)
+        {Say(TEXT("我现在还不想交换名片。"));return;}
         if(!Second){Say(TEXT("一起跑单吗？  再交谈一次交换名片"));return;}
         if(!Befriend(R,S.Peer))Say(TEXT("我们已经认识了。请保管好名片。"));
         return;
@@ -622,7 +645,17 @@ bool FLanwan::CitizenHit(ARidgePawn& P,FVector Origin,FVector Forward,double Max
     if(Victim<0)return false;
     auto& W=World;
     int& Loss=W.Injuries.FindOrAdd(Victim);
-    Loss=FMath::Min(100,Loss+(Melee?55:P.Ballistics.Loss(Travel+MaxRange,Zone,Power)));
+    int ImpactLoss=Melee?55:P.Ballistics.Loss(Travel+MaxRange,Zone,Power);
+    if(Victim>=Quay::Count&&Street.IsValidIndex(Victim))
+    {
+        auto& Run=W.Sortie(W.Town[Victim].Skin);
+        if(Run.Exited)return false;
+        Run.Bonds.Remove(TEXT("@player"));
+        Threat.Add(Victim,P.GetActorLocation());Fear.Add(Victim,W.Time+160);
+        Run.Rival=-1;
+        ImpactLoss=Run.Absorb(ImpactLoss,Zone==4);
+    }
+    Loss=FMath::Min(100,Loss+ImpactLoss);
     P.Confirm(Origin+Forward*MaxRange,Forward,!Melee&&Zone==4,Loss>=100,true);
     ReactionUntil.Add(Victim,P.GetWorld()->GetTimeSeconds()+.24f);
     if(Loss>=100)
@@ -631,8 +664,21 @@ bool FLanwan::CitizenHit(ARidgePawn& P,FVector Origin,FVector Forward,double Max
         W.FatalAt.Add(Victim,W.Time);
         ++W.Fatalities;
         if(Victim<Street.Num())Street[Victim].ChatUntil=0;
+        if(Victim>=Quay::Count&&Street.IsValidIndex(Victim))
+        {
+            auto& Fallen=W.Town[Victim];
+            W.Sortie(Fallen.Skin).Settle(W.Peers[Street[Victim].Peer],W.Drops,Fallen.Feet,false);
+            W.Contracts.Remove(Victim);
+            if(W.Driver==Fallen.Skin)W.Driver.Reset();
+        }
     }
     W.Community.Damage(Victim,Loss,true);
+    if(Loss<100)if(const auto* B=Guests.Find(Victim);B&&B->Figure)
+    {
+        Fear.Add(Victim,W.Time+192.);
+        Threat.Add(Victim,Origin);
+        W.Community.LeaveDanger(Victim,B->Feet,W.Time+192.);
+    }
     const FVector Impact=Origin+Forward*MaxRange;
     for(const auto& Other:Locals)
     {
@@ -867,7 +913,9 @@ void FLanwan::LoadCommuters(ARidgePawn& P)
             Car.Parked=Car.Police=true;
             Car.Reserved=Bay.Door==2311; // retain the traveller ID when the motor pool owns the bay
         }
+        for(auto& Rider:Travellers)Rider.Identity=World.TravelKey(Rider.Index);
         StartServices(P);
+        if(Travellers.Num()>9800){Blocked=true;return;}
         UE_LOG(LogTemp,Display,TEXT("ISLAND_TRIPS routes=%d agents=%d"),Trips.Num(),Travellers.Num());
     }
 }
@@ -1568,21 +1616,22 @@ void FLanwan::StartRequest(int Who,int FromPerson,int Story)
     Job.First=Rng.RandRange(1,238);Job.Last=Rng.RandRange(1,238);
     if(Who>=0)
     {
-        int Best=MAX_int32;
-        for(int K=0;K<12;++K)
+        // Public jobs are offered near the applicant, not always downtown.
+        auto NearbyDoor=[&](FVector From,int Skip)
         {
-            const int Candidate=Quay::Hubs[K];
-            if(Candidate==World.Town[Who].Stop)continue;
-            int Score=Rng.RandRange(0,11);
-            for(const auto& Pair:World.Contracts)if(Pair.Key!=Who)
+            double Best=MAX_dbl;int Pick=Skip==1?2:1;
+            for(int K=1;K<Doors.Num();++K)
             {
-                if(Candidate==Pair.Value.First)Score+=13;
-                if(Candidate==Pair.Value.Last)Score+=6;
+                if(K==Skip||Doors[K].IsZero())continue;
+                double D=FVector::Dist2D(From,Doors[K]);
+                if(D<1200)continue;
+                D*=Rng.FRandRange(.5f,1.f);
+                if(D<Best){Best=D;Pick=K;}
             }
-            if(Score<Best){Best=Score;Job.First=Candidate;}
-        }
-        if(Job.First==World.Town[Who].Stop)Job.First=Quay::Hubs[(Quay::Hub(Job.First)+1)%12];
-        Job.Last=Quay::Hubs[(Quay::Hub(Job.First)+1+Story%11)%12];
+            return Pick;
+        };
+        Job.First=NearbyDoor(World.Town[Who].Feet,World.Town[Who].Stop);
+        Job.Last=NearbyDoor(Doors[Job.First],Job.First);
     }
     else
     {
@@ -1603,9 +1652,9 @@ void FLanwan::StartRequest(int Who,int FromPerson,int Story)
     }
     if(Who<0&&FromPerson>=0&&FromPerson<24&&Job.First!=Quay::Posts[FromPerson].Work)
         Job.Last=Quay::Posts[FromPerson].Work;
-    if(Who<0&&Travellers.IsValidIndex(FromPerson-100))
+    if(Who<0&&Travellers.IsValidIndex(World.TravelSlot(FromPerson)))
     {
-        const auto& Host=Travellers[FromPerson-100];
+        const auto& Host=Travellers[World.TravelSlot(FromPerson)];
         if(Host.Home>0&&Doors.IsValidIndex(Host.Home)&&Host.Destination>0&&Doors.IsValidIndex(Host.Destination))
         {
             Job.Last=Host.Destination;
@@ -1628,7 +1677,9 @@ void FLanwan::Finish(int Who)
     else
     {
         auto& Peer=World.Peers[Street[Who].Peer];
-        Peer.Cash+=Fee;++Peer.Jobs;++Peer.Trust;World.ShopAI(Peer);
+        Peer.Cash+=Fee;++Peer.Jobs;++Peer.Trust;
+        auto& Run=World.Sortie(Peer.Id);
+        ++Run.Completed;Run.Goal=0;
     }
     ++World.Memories.FindOrAdd(Job.Source);
     if(Who<0)EndPersonal(Who);else World.Contracts.Remove(Who);
@@ -1639,41 +1690,10 @@ void FLanwan::AskResident(ARidgePawn& P,int I)
     auto& C=World.Town[I];
     auto& Agent=World.Peers[Street[I].Peer];
     C.Until=World.Time+95;
-    const int Citizen=World.Community.Index(I);
-    if(Citizen>=0&&!World.Contracts.Contains(I))
-    {
-        const auto& Identity=World.Community.People[Citizen];
-        const int Post=Identity.AtWork(World.Community.Minute)?Identity.Work:Identity.Home;
-        if(Quay::Hub(Post)>=0)Agent.To=C.Target=Post;
-        return;
-    }
-    const int Hour=int(World.Time/3600)%24;
-    if(Hour>=20||Hour<6)
-    {
-        for(int J=0;J<Rooms.Num();++J)if(Rooms[J].Role==0&&Rooms[J].Door==C.Stop&&AtHome(J)&&Invite(J,I))
-        {
-            C.Until=World.Hosted.FindRef(J);VisitUntil.Add(I,C.Until);
-            if(auto* Flat=Flats.FindRef(J).Get())
-            {
-                if(!Flat->Opening)Flat->Toggle();
-                Hail.Add(20000+J,World.Time+110);
-                CueAt(P,FString::Printf(TEXT("Tap%d"),J%4),Flat->Leaf->GetComponentLocation(),.48f);
-            }
-            return;
-        }
-    }
-    double& Meal=World.Meals.FindOrAdd(I,World.Time);
-    if(World.Time-Meal>14400)
-    {
-        if(Agent.Cash>=9){Agent.Cash-=9;Meal=World.Time;World.Purses.FindOrAdd(-C.Stop)+=9;}
-        else if(C.Wallet>=9){C.Wallet-=9;Meal=World.Time;}
-        else if(World.Time-Meal>16200){Wound(I,5);Meal+=1500;}
-    }
     auto* Task=World.Contracts.Find(I);
     if(Task&&World.Time>=Task->Deadline){World.Contracts.Remove(I);Task=nullptr;}
     if(!Task)
     {
-        if(Citizen>=0)return;
         int Contact=-1;double Distance=580;
         for(int J=0;J<24;++J)
         {
@@ -1794,8 +1814,15 @@ void FLanwan::Wound(int Key,int Damage)
 {
     int& HealthLost=World.Injuries.FindOrAdd(Key);
     if(HealthLost>=100)return;
+    FIslandRun* Run=World.Town.IsValidIndex(Key)?World.ActiveRun(World.Town[Key].Skin):nullptr;
+    if(Run&&Run->Exited)return;
+    if(Run)Damage=Run->Absorb(Damage,false);
     HealthLost=FMath::Min(100,HealthLost+Damage);
+    if(Run&&HealthLost>=100&&Street.IsValidIndex(Key)&&Street[Key].Peer>=0)
+        Run->Settle(World.Peers[Street[Key].Peer],World.Drops,World.Town[Key].Feet,false);
     World.Community.Damage(Key,HealthLost);
+    if(HealthLost<100&&Fear.FindRef(Key)>World.Time)
+        if(const auto* B=Guests.Find(Key);B&&B->Figure)World.Community.LeaveDanger(Key,B->Feet,Fear.FindRef(Key));
     if(HealthLost>=100)
     {
         ++World.Fatalities;World.FatalAt.Add(Key,World.Time);
@@ -1864,8 +1891,8 @@ void FLanwan::Separate(ARidgePawn& P)
     for(const auto& Local:Locals)
     {
         if(FVector::DistSquared(P.GetActorLocation(),Local.Feet)>740.*740.)continue;
-        if(Local.Key>=100&&Local.Key<10000&&Travellers.IsValidIndex(Local.Key-100)&&
-           Travellers[Local.Key-100].Vehicle.IsValid()&&!Travellers[Local.Key-100].Figure)continue;
+        if(Local.Key>=100&&Local.Key<10000&&Travellers.IsValidIndex(World.TravelSlot(Local.Key))&&
+           Travellers[World.TravelSlot(Local.Key)].Vehicle.IsValid()&&!Travellers[World.TravelSlot(Local.Key)].Figure)continue;
         FVector At=Local.Feet+FVector(0,0,85);
         auto& Barrier=PersonalSpace.FindOrAdd(Local.Key);
         if(!Barrier.IsValid())

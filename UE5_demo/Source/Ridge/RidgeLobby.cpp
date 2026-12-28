@@ -526,7 +526,7 @@ void ARidgeLobby::Click(FVector2D P)
     if(In(1565,734,66,54)||In(1791,734,66,54))
     {
         auto& W=Player->Lan.World;
-        W.Agents=FMath::Clamp(W.Agents+(P.X<1700?-5:5),5,60);
+        W.Agents=FMath::Clamp(W.Agents+(P.X<1700?-5:5),5,FLanWorld::MaxAgents);
         W.Save();return;
     }
     if(In(635,959,228,84)){Pose(false);Player->Lan.Panel=4;Player->Lan.Cursor=0;return;}

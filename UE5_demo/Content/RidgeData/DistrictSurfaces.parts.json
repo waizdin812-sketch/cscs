@@ -1,0 +1,12 @@
+[
+  {
+    "path": "UE5_demo/Content/RidgeData/DistrictSurfaces.bin",
+    "size": 101339680,
+    "sha256": "e35b259e0cbd81e433545b6cf9669dc85b144d5fe1432f3be7fb1eb7faaf75fd",
+    "parts": [
+      "fa5433f9e4d9f0dc1fa323bbdc3249d17e2e01b4c3dcf4e29f58255e03b73516.gz",
+      "5a5ca6463c4cb22275b4ff01a32b6cbf54ffa04d16eac54f16103cb1da39607f.gz",
+      "423aa820f20903ce2e71dc9d27e2061f390137938dfec30a19609eaa8ab97a6a.gz"
+    ]
+  }
+]

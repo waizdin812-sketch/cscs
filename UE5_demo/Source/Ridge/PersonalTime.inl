@@ -21,12 +21,32 @@ int FCommunity::SeatDelay(int Place,int Seat,bool Game,int Start,int Duration)co
 {
     constexpr int Clear=3;
     const auto* Queue=Tables.Find(TableKey(Place,Seat,Game));
-    if(!Queue)return 0;
+    const auto* Counter=Game?nullptr:Site(Place);
+    // Two service positions share the last stretch of the same aisle.
+    // Leave a minute between simultaneous arrivals and departures. A
+    // delay at the second position must also respect the first one.
+    const auto* Other=Counter&&Counter->Takeaway.Num()==2&&Counter->Takeaway[0].Way>=0?
+        Tables.Find(TableKey(Place,1-Seat,false)):nullptr;
     int Free=Start;
-    for(const auto& Booking:*Queue)
+    for(;;)
     {
-        if(Free+Duration+Clear<=Booking.X)break;
-        Free=FMath::Max(Free,Booking.Y+Clear);
+        if(Queue)for(const auto& Booking:*Queue)
+        {
+            if(Free+Duration+Clear<=Booking.X)break;
+            Free=FMath::Max(Free,Booking.Y+Clear);
+        }
+        if(!Other||Free-Start>55)break;
+        const int Prior=Free;
+        for(const auto& Booking:*Other)
+        {
+            if(Booking.X>Free+Duration)break;
+            if(Free==Booking.X||Free+Duration==Booking.Y||Free==Booking.Y||Free+Duration==Booking.X)
+            {
+                ++Free;
+                break;
+            }
+        }
+        if(Prior==Free)break;
     }
     return Free-Start;
 }
@@ -66,31 +86,45 @@ void FCommunity::PlanBreaks()
             return A<P->Finish()+78&&B>P->DecisionAt();
         };
         const int Spare=C.Cash-C.Arrears-C.Living;
-        auto Select=[&](bool Game,int Start,int Length,int Enthusiasm)
+        auto Select=[&](bool Game,int Start,int Preferred,int Enthusiasm)
         {
             const auto& List=Game?Job->GamesOnFoot:Job->MealsOnFoot;
             if(List.IsEmpty())return;
             FBreak Candidate;
             int Score=MIN_int32;
+            const FMemory* Trouble=nullptr;
+            for(int K=C.Past.Num()-1;K>=0;--K)
+            {
+                const auto& M=C.Past[K];
+                if(M.Event==EMemory::Alarm&&M.Activity==(Game?EActivity::Internet:EActivity::Lunch)&&
+                   Today-M.When/Day<3+int(C.Patient<45)){Trouble=&M;break;}
+            }
             for(const auto& Stop:List)
             {
-                const int Id=Stop.Place,Walk=Stop.Minutes;
+                const int Id=Stop.Place;
+                if(Trouble&&Trouble->Place==Id)continue;
                 const auto& V=Places.FindChecked(Id);
+                const int Inside=Game?V.ArcadeCm:V.LunchCm;
+                const int Walk=WalkingTime(*Job,V,O.WorkCm,Inside,Stop.Minutes);
                 const int HomeWalk=Game?FMath::CeilToInt(FVector::Dist2D(V.Point,House->Point)/386.)+4:Walk;
-                const int Back=Game?FMath::Clamp(HomeWalk,5,72):Walk;
-                const int Arrive=Start+Walk,Leave=Arrive+Length,End=Leave+Back;
+                const int Back=Game?WalkingTime(V,*House,Inside,C.Home==O.Home?O.HomeCm:0,FMath::Clamp(HomeWalk,5,72)):Walk;
+                const int Arrive=Start+Walk;
+                // A shorter session can be worthwhile. Protect the journey
+                // home and the next night's sleep before accepting a machine.
+                const int Latest=Game?FMath::Min(Base+1390,C.SleepWindow(Base+Day+O.Begin).X+10):0;
+                const int Length=Game?FMath::Min(Preferred,Latest-Arrive-Back):Preferred;
+                if(Game&&Length<FMath::Max(35,Preferred/2))continue;
+                const int Leave=Arrive+Length,End=Leave+Back;
                 // When all the nearby machines are taken, a keen player can
                 // walk further. Count the detour relative to going straight
                 // home. Keep enough time for sleep and the next shift.
-                if(Game&&Walk>FVenue::NearbyWalk)
+                if(Game&&Stop.Minutes>FVenue::NearbyWalk)
                 {
-                    const int Extra=FMath::Max(0,Walk+HomeWalk-O.Journey-45);
+                    const int Extra=FMath::Max(0,Walk+FMath::Max(Back,HomeWalk)-O.Journey-45);
                     if(Candidate.Place)break;
-                    if(HomeWalk>76||Walk-FVenue::NearbyWalk+Extra/3>Enthusiasm||
-                       End+5>C.SleepWindow(Base+Day+O.Begin).X+15)continue;
+                    if(HomeWalk>76||Stop.Minutes-FVenue::NearbyWalk+Extra/3>Enthusiasm)continue;
                 }
                 if(Start<Base+120||End>=Base+Day-8||(!Game&&End>=Close-15)||Conflict(Start,End))continue;
-                if(Game&&Close+Length+Walk+Back>Base+1390)continue;
                 const int Count=V.Seats(Game);
                 for(int Trial=0;Trial<Count;++Trial)
                 {
@@ -113,8 +147,8 @@ void FCommunity::PlanBreaks()
                             if(Reservations.FindRef(Group(Id,Arrive+Delay)+K)>V.Bays.Num()-1-Seat)OccupiedByFriends=true;
                         if(OccupiedByFriends)continue;
                     }
-                    int Value=100-Walk*4-Back-Delay*3+(Id==C.Work?24:0);
-                    if(!Game&&V.Name.Contains(TEXT("面包")))Value+=C.Tired>45?11:4;
+                    int Value=100-Walk*4-Back-Delay*3+(Id==C.Work?24:0)-(Preferred-Length);
+                    if(!Game&&(V.LobbyBakery||V.Name.Contains(TEXT("面包"))))Value+=C.Tired>45?11:4;
                     if(Value>Score)
                     {
                         Score=Value;

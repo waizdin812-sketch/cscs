@@ -14,7 +14,7 @@ static bool InMap(FVector P)
 bool FServices::Load(const FString& Root,int Buildings,int Lots)
 {
     TArray<uint8> Packed,Buffer;
-    if(!FFileHelper::LoadFileToArray(Packed,*(Root/TEXT("Union/Services.rdg")))||Packed.Num()<20)return false;
+    if(!FFileHelper::LoadFileToArray(Packed,*(Root/(IslandLayout::Survey()?TEXT("Survey/Services.rdg"):TEXT("Union/Services.rdg"))))||Packed.Num()<20)return false;
     int32 Size=0;
     FMemory::Memcpy(&Size,Packed.GetData(),4);
     if(Size<=32||Size>80*1024*1024)return false;
@@ -29,7 +29,8 @@ bool FServices::Load(const FString& Root,int Buildings,int Lots)
     {
         uint32 Expected=0;In<<Expected;
         TArray<uint8> Source;
-        if(!FFileHelper::LoadFileToArray(Source,*(Root/Name))||FCrc::MemCrc32(Source.GetData(),Source.Num())!=Expected)
+        const TCHAR* File=IslandLayout::Survey()&&FCString::Strcmp(Name,TEXT("Lanwan/Route.bin"))==0?TEXT("Classic/Route.bin"):Name;
+        if(!FFileHelper::LoadFileToArray(Source,*(Root/File))||FCrc::MemCrc32(Source.GetData(),Source.Num())!=Expected)
         {
             UE_LOG(LogTemp,Warning,TEXT("TRANSIT incompatible layer %s"),Name);
             return false;
@@ -234,7 +235,7 @@ FFrame FServices::Sample(const FSchedule& S,double Clock)const
     return Result;
 }
 
-FVector FServices::OnFoot(const FSchedule& S,double& Facing)const
+FVector FServices::OnFoot(const FSchedule& S,double& Facing,float* Flight)const
 {
     const auto& Place=Stops[S.Where];
     const auto& Work=S.Legs[S.Leg];
@@ -244,6 +245,15 @@ FVector FServices::OnFoot(const FSchedule& S,double& Facing)const
     const int32 I=Prior(Place.Walk,Distance,[](float V){return V;});
     const double Phase=(Distance-Place.Walk[I])/(Place.Walk[I+1]-Place.Walk[I]);
     const FVector A(Place.Line[I]),B(Place.Line[I+1]);
+    if(Flight)
+    {
+        *Flight=0;
+        // Only use a measured flight, never a kerb or a sloping road.
+        const double Rise=FMath::Abs(B.Z-A.Z);
+        if(Place.Interior&&I>=Place.Entrance&&FMath::Abs(Rise-190.)<=3.&&
+           FMath::Abs(FVector::Dist2D(A,B)-596.)<=5.)
+            *Flight=float(((B.Z>A.Z)==Arriving?1.:-1.)*(1.+(Arriving?Phase:1.-Phase)));
+    }
     Facing=S.Boarding()?Place.Heading+90.:(Arriving?B-A:A-B).Rotation().Yaw;
     return FMath::Lerp(A,B,Phase);
 }

@@ -1,6 +1,20 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 class ARidgeDoor;
+namespace IslandLayout
+{
+    constexpr int Classic=8132,Coast=13253,Roads=13254;
+    inline int Requested()
+    {
+        return FParse::Param(FCommandLine::Get(),TEXT("ClassicIsland"))?Classic:
+            FParse::Param(FCommandLine::Get(),TEXT("RoadSurvey"))?Roads:Coast;
+    }
+    inline int& Active(){static int Layout=Requested();return Layout;}
+    inline bool Survey(){return Active()==Roads;}
+    inline bool Expanded(){return Active()!=Classic;}
+}
 
 // The atlas, patrol network, and saved citizens retain their original IDs.
 // Transit stop numbers are private to this file and never become quest targets.
@@ -71,6 +85,13 @@ struct FSchedule
 
 struct FServices
 {
+    struct FLiftQuote48
+    {
+        int32 Index=-1,Date=-1,Leg=-1,Driver=-1,Cost=0;
+        double Created=0,Until=0;
+    };
+    FLiftQuote48 Lift48;
+
     TArray<int32> Deck;
     TArray<FStop> Stops;
     TArray<FLink> Links;
@@ -82,7 +103,7 @@ struct FServices
     bool Load(const FString& Root,int Buildings,int Lots);
     void Seek(FSchedule& S,double When,int32 Seed)const;
     FFrame Sample(const FSchedule& S,double Clock)const;
-    FVector OnFoot(const FSchedule& S,double& Facing)const;
+    FVector OnFoot(const FSchedule& S,double& Facing,float* Flight=nullptr)const;
     const FSchedule* For(int32 Key)const
     {
         const int32* I=ByKey.Find(Key);

@@ -8,7 +8,8 @@ void FLanwan::OpenOffices(ARidgePawn& P)
     const FString Directory=FPaths::ProjectContentDir()/
         (Map->ClassicFittings?TEXT("RidgeData/Citizens"):TEXT("RidgeData/Union"));
     TArray<uint8> Motion;
-    if(!FFileHelper::LoadFileToArray(Motion,*(Directory/TEXT("OfficeMotion.bin"))))return;
+    const FString Bank=IslandLayout::Survey()?FPaths::ProjectContentDir()/TEXT("RidgeData/Survey/OfficeMotion.bin"):Directory/TEXT("OfficeMotion.bin");
+    if(!FFileHelper::LoadFileToArray(Motion,*Bank))return;
     FMemoryReader Frames(Motion);
     int32 Codec=0,Clips=0;
     Frames<<Codec<<Clips;

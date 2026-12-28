@@ -1,0 +1,165 @@
+// The map exposes doors and exits. Items enter memory only after a local sight check.
+bool FLanwan::ChooseAction(ARidgePawn& P,int I,float Dt,bool Near,bool Panic,const FCollisionQueryParams& Query)
+{
+    auto& C=World.Town[I];auto& S=Street[I];auto& Peer=World.Peers[S.Peer];
+    auto& Run=World.Sortie(C.Skin);auto& R=Run.Kit;
+    const auto& Sky=P.Atmosphere;
+    const double Now=World.Time;
+    const int Nerve=GetTypeHash(C.Skin)%100;
+    R.Position=C.Feet;R.Cash=Peer.Cash;
+    const bool Rest=Run.Pause>Now&&!Panic;
+    if(Rest)IslandVitals::Sleep(R,Dt/150.f);
+    else
+    {
+        int Loss=IslandVitals::Tick(R,Dt,S.Running,Sky.Temperature,Sky.Precip,Sky.Speed,1.f,Run.Debt);
+        if(Loss)Wound(I,Loss);
+    }
+    if(Run.Dead)return false;
+    R.Hp=100-World.Injuries.FindRef(I);
+    R.Energy=FMath::Clamp(R.Energy+Dt*(S.Running&&R.Energy>0?-13.f:Rest?6.f:1.f),0.f,100.f);
+    S.Running=S.Running&&R.Energy>3;
+    auto Sound=[&](const TCHAR* Key){if(Near)CueAt(P,Key,C.Feet,.48f);};
+    if(Now>=Run.Think)
+    {
+        Run.Think=Now+12+I%9;
+        if(!Panic&&R.Rest<25&&!Rest){Run.Pause=Now+5400;Sound(TEXT("SleepAir"));}
+        for(int J=R.Bag.Num()-1;J>=0;--J)
+        {
+            auto& Item=R.Bag[J];int K=Item.Kind;
+            if((K==6||K==4)&&!R.Equipped)R.Equipped=Item.Id;
+            if(K==1&&R.Food<65){R.Food=FMath::Min(100.f,R.Food+42);R.Energy=FMath::Min(100.f,R.Energy+21);Sound(TEXT("Bite"));}
+            else if((K==2||K==30)&&R.Hp<70)
+            {
+                R.Hp=FMath::Min(100,R.Hp+(K==2?45:30));World.Injuries.Add(I,100-R.Hp);
+                R.Illness=0;Sound(TEXT("ZipBag"));
+            }
+            else if((K==7||K==8)&&R.Find(K==7?4:6)>=0)R.Bag[R.Find(K==7?4:6)].Spare+=K==7?12:30;
+            else if(K>=19&&K<=24&&K>18+R.Size){R.SwapPack(J);break;}
+            else continue;
+            if(--Item.Count<=0)R.Bag.RemoveAt(J);
+            break;
+        }
+        if(!Panic&&Now>=Run.Social)
+        {
+            Run.Social=Now+240;
+            for(int J=0;J<World.Town.Num();++J)
+            {
+                const auto& Other=World.Town[J];
+                if(J==I||World.Injuries.FindRef(J)>=100||FVector::Dist(C.Feet,Other.Feet)>360||
+                   P.GetWorld()->LineTraceTestByChannel(C.Feet+FVector(0,0,120),Other.Feet+FVector(0,0,120),ECC_Visibility,Query))continue;
+                auto* Friend=World.ActiveRun(Other.Skin);
+                if(Friend&&(Friend->Exited||Friend->Dead))continue;
+                if(Friend&&Nerve>90&&R.Equipped&&Run.Seen&&Run.Seen==Friend->Seen&&!Run.Bonds.Contains(World.OperatorCode(Other.Skin)))
+                {
+                    Run.Rival=J;Fear.Add(I,Now+96);Threat.Add(I,Other.Feet);break;
+                }
+                if(GetTypeHash(C.Skin+Other.Skin)%5&&GetTypeHash(Other.Skin+C.Skin)%5)
+                {
+                    ++Run.Bonds.FindOrAdd(Friend?World.OperatorCode(Other.Skin):TEXT("NPC:")+Other.Skin);
+                    if(Friend)++Friend->Bonds.FindOrAdd(World.OperatorCode(C.Skin));
+                    if(Friend&&Friend->Kit.Food<40&&R.Food>65&&R.Find(1)>=0)
+                    {
+                        int Food=R.Find(1);
+                        if(Friend->Kit.Put(R.Bag[Food])){R.Bag.RemoveAt(Food);Sound(TEXT("ZipBag"));}
+                    }
+                    S.ChatUntil=Now+32;
+                }
+                break;
+            }
+        }
+        if(auto* Task=World.Contracts.Find(I))if(Now>=Task->Deadline){World.Contracts.Remove(I);Run.Goal=0;}
+        if(R.Hp<35||R.Food<12||R.Mass()>25000||Run.Completed||Now-Run.Since>18000+Nerve*90||
+           R.Bag.Num()>=Run.StartItems+4)Run.Leaving=true;
+        if(Run.Leaving)
+        {
+            double Best=MAX_dbl;
+            for(int Door:World.Exits)if(Doors.IsValidIndex(Door))
+            {
+                double D=FVector::DistSquared2D(C.Feet,Doors[Door]);
+                if(D<Best){Best=D;Run.Goal=Door;}
+            }
+        }
+        else if(!World.Contracts.Contains(I)&&(!Run.Goal||Now-Run.Since>300+Run.Search*600||Now>=C.Until))
+        {
+            if(Now>=C.Until)AskResident(P,I);
+            if(!World.Contracts.Contains(I)&&(!Run.Goal||Now-Run.Since>300+Run.Search*600))
+            {
+                // Pick a public building without consulting its contents.
+                double Best=MAX_dbl;
+                for(int J=1;J<Doors.Num();++J)
+                {
+                    double D=FVector::DistSquared2D(C.Feet,Doors[J]);
+                    if(D<900.*900.||J==Run.Goal||Doors[J].IsZero())continue;
+                    D*=1.+(HashCombineFast(J+I,Run.Search)%300)*.01;
+                    if(D<Best){Best=D;Run.Goal=J;}
+                }
+                ++Run.Search;
+            }
+        }
+        if(!Panic&&!Run.Leaving)
+        {
+            const int64 OldSeen=Run.Seen;
+            Run.Seen=0;
+            const FVector Eye=C.Feet+FVector(0,0,147);
+            const FVector Look=FRotator(0,C.Facing,0).Vector();
+            for(int J=0;J<World.Drops.Num();++J)
+            {
+                const auto& D=World.Drops[J];
+                const FVector To=D.Pos-C.Feet;
+                if(To.SizeSquared()>800.*800.||FMath::Abs(To.Z)>140||(To.GetSafeNormal2D()|Look)<.35||
+                   P.GetWorld()->LineTraceTestByChannel(Eye,D.Pos+FVector(0,0,15),ECC_Visibility,Query))continue;
+                if(To.Size()<175){if(Recover(R,J))Sound(TEXT("ZipBag"));}
+                else {Run.Seen=D.Item.Id;Run.Last=D.Pos;}
+                break;
+            }
+            if(OldSeen!=Run.Seen)PeerWalks.Remove(I);
+        }
+    }
+    if(!Panic)Run.Rival=-2;
+    if(Panic&&Near&&Nerve>=35&&R.Hp>30&&R.Equipped)
+    {
+        for(auto& Gun:R.Bag)if(Gun.Id==R.Equipped&&(Gun.Kind==4||Gun.Kind==6)&&(Gun.Loaded||Gun.Spare))
+        {
+            for(int J=-1;J<FMath::Min(World.Wild.Num(),Bodies.Num());++J)
+            {
+                FVector A=C.Feet+FVector(0,0,140),B;
+                FCollisionQueryParams Sight=Query;
+                if(J>=0)
+                {
+                    if(!World.Wild[J].HP)continue;
+                    B=World.Wild[J].Position+FVector(0,0,120);
+                    if(Bodies[J].Hit.IsValid())Sight.AddIgnoredComponent(Bodies[J].Hit.Get());
+                }
+                else if(Run.Rival==-1&&P.Health>0)B=P.GetActorLocation()+FVector(0,0,36);
+                else if(Street.IsValidIndex(Run.Rival)&&Run.Rival>=Quay::Count&&World.Injuries.FindRef(Run.Rival)<100
+                     &&!World.Sortie(World.Town[Run.Rival].Skin).Exited)
+                    B=World.Town[Run.Rival].Feet+FVector(0,0,120);
+                else continue;
+                if(FVector::Dist(A,B)>2400||P.GetWorld()->LineTraceTestByChannel(A,B,ECC_Visibility,Sight))continue;
+                C.Facing=(B-A).Rotation().Yaw;Cover.Add(I,Now+12);
+                if(Now<Run.Fire)return false;
+                const int Code=Lan::Code(World,Gun);
+                if(!Gun.Loaded)
+                {
+                    Gun.Loaded=FMath::Min(Gun.Spare,Code<0?int(RidgeArmory()[-1-Code].Rounds):(Gun.Kind==4?12:30));
+                    Gun.Spare-=Gun.Loaded;Run.Fire=Now+48;Sound(TEXT("ZipBag"));return false;
+                }
+                const auto Profile=Code<0?FRidgeBallistics::For(RidgeArmory()[-1-Code].Key,RidgeArmory()[-1-Code].Group):
+                    FRidgeBallistics::For(Gun.Kind==4?TEXT("usp"):TEXT("ak47"),0);
+                --Gun.Loaded;Run.Fire=Now+(Gun.Kind==4?9:5);Sound(TEXT("UspReport"));
+                const int Damage=Profile.Loss(FVector::Dist(A,B),1.f,1.f);
+                if(J>=0)HitInfected(P,J,B-A,Profile,Damage,I);
+                else if(Run.Rival==-1)Hurt(P,Damage);
+                else
+                {
+                    auto& Target=World.Sortie(World.Town[Run.Rival].Skin);
+                    Target.Rival=I;Fear.Add(Run.Rival,Now+120);Threat.Add(Run.Rival,C.Feet);
+                    Wound(Run.Rival,Damage);
+                }
+                return false;
+            }
+        }
+    }
+    return Panic||(!Rest&&S.ChatUntil<=Now);
+}
+

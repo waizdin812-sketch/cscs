@@ -338,3 +338,6 @@ Desktop.ini
 /assets/hd/lciay_base.glb
 /island/world/beds.bin
 /island/world/land.bin
+
+# Restored by tools/asset_parts.py
+/UE5_demo/Content/RidgeData/DistrictSurfaces.bin

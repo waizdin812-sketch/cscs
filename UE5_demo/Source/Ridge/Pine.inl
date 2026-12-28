@@ -102,11 +102,30 @@ struct FPineClerk
     int DisplayFrame=-1;
     TWeakObjectPtr<UProceduralMeshComponent> CaseMesh;
     int CaseKind=0;
+    TWeakObjectPtr<UProceduralMeshComponent> Pocket[2];
+    void StowPass(const float* Values)
+    {
+        for(int J=0;J<2;++J)
+        {
+            auto* Item=Pocket[J].Get();
+            if(!Item)continue;
+            const float* Pin=Values+(62-J)*12;
+            const float Scale=FMath::Clamp(Values[63*12+7+J*4],0.f,1.f);
+            Item->SetRelativeLocationAndRotation(FVector(Pin[3],Pin[7],Pin[11]),FRotator(0.,-4.,J?4.5:-5.));
+            Item->SetRelativeScale3D(FVector(Scale));
+            Item->SetVisibility(Scale>.03f);
+        }
+    }
     FVector CaseAt=FVector::ZeroVector;
     void PackUp()
     {
         if(CaseMesh.IsValid())CaseMesh->DestroyComponent();
         CaseMesh.Reset();CaseKind=0;
+        for(auto& Part:Pocket)
+        {
+            if(Part.IsValid())Part->DestroyComponent();
+            Part.Reset();
+        }
     }
     void LeavePC()
     {
@@ -711,9 +730,15 @@ void ARidgeIsland::StreetPose(TSharedPtr<FPineClerk>& Actor,const FString& Skin,
             if(!Hidden&&Actor->Throttled)Actor->Blend=0;
             Actor->Elevation=FMath::Clamp(AimPitch,-32.f,30.f);
             Actor->Animate(Data,Frame);
+            if(Actor->LastClip==ResidentPose::Prepare&&Actor->Variant>=0&&VisualRange<1110.*1110.)
+            {
+                WorkCase(Actor,3,Ground,Heading);
+                Actor->StowPass(Data+Frame*ResidentPose::Width+Actor->Variant*ResidentPose::Palette);
+            }
+            else if(Actor->CaseKind==3)Actor->PackUp();
             // The foot minimum is accumulated while touching the vertices.
             // The run's flight and the bed's offset are authored in the clip.
-            if(Actor->LastClip==ResidentPose::Cabin||Actor->LastClip==ResidentPose::Bed||
+            if(Actor->LastClip==ResidentPose::Cabin||Actor->LastClip==ResidentPose::Bed||Actor->LastClip==ResidentPose::Stairs||
                 (Actor->LastClip==ResidentPose::Run&&Actor->Blend==0))Actor->Grounding=0;
         }
         Actor->Throttled=Hidden;

@@ -41,17 +41,18 @@ static void Customers(TArray<Neighbours::FVenue>& Places,const TMap<int,int>& Lo
         Reader<<Door<<Mode<<Anchor.X<<Anchor.Y<<Anchor.Z<<Feet.X<<Feet.Y<<Feet.Z<<Yaw;
         Reader<<Panel.X<<Panel.Y<<Panel.Z<<View<<W<<H;
         if(Reader.IsError()||Anchor.ContainsNaN()||Feet.ContainsNaN()||!FMath::IsFinite(Yaw)||
-           (Mode!=0&&Mode!=1)||FVector3f::Dist(Feet,Anchor)>2600.f)return;
-        if(Mode&&(Panel.ContainsNaN()||!FMath::IsFinite(View)||!(W>40.f&&W<65.f&&H>25.f&&H<40.f)||
+           (Mode!=0&&Mode!=1&&!(Classic&&Mode==2))||FVector3f::Dist(Feet,Anchor)>2600.f)return;
+        if(Mode==1&&(Panel.ContainsNaN()||!FMath::IsFinite(View)||!(W>40.f&&W<65.f&&H>25.f&&H<40.f)||
                   FVector3f::Dist(Panel,Feet)>180.f))return;
         const int* Site=Lookup.Find(Door);
         if(!Site){++Skipped;continue;}
         auto& V=Places[*Site];
-        if(!V.Point.Equals(FVector(Anchor),15.)||(Mode&&!V.Name.Contains(TEXT("网吧"))))
+        if(!V.Point.Equals(FVector(Anchor),15.)||(Mode==1&&!V.Name.Contains(TEXT("网吧"))))
         {++Skipped;continue;}
-        auto& PlacesForOne=Mode?V.Computers:V.Takeaway;
+        if(Mode==2)V.LobbyBakery=true;
+        auto& PlacesForOne=Mode==1?V.Computers:V.Takeaway;
         PlacesForOne.Add({FVector(Feet),Yaw,FVector(Panel),View,W,H});
-        if(Mode)++Game;else ++Food;
+        if(Mode==1)++Game;else ++Food;
     }
     UE_LOG(LogTemp,Display,TEXT("RESIDENTS counters=%d pcs=%d skipped=%d"),Food,Game,Skipped);
 }
@@ -220,7 +221,7 @@ void FLanwan::FurnishOffices(uint32 Expected)
         auto& C=Life.People[I];
         auto& O=C.Origin;
         const int J=O.Key-20000;
-        if(!O.FixedPost||O.Transit||!Rooms.IsValidIndex(J)||O.Skin.Len()!=3||O.Skin[0]!='W'||
+        if(!O.FixedPost||O.Transit||!Rooms.IsValidIndex(J)||(O.Skin.Len()!=3&&O.Skin.Len()!=4)||O.Skin[0]!='W'||
            O.HomePost!=(Pass==0)||O.Work==O.Home)continue;
         auto& R=Rooms[J];
         // A save may be reopened without reconstructing the fixed rooms.
@@ -235,6 +236,8 @@ void FLanwan::FurnishOffices(uint32 Expected)
         {return Seat.Style==int(!O.HomePost);});
         if(Pick<0)Pick=0;
         auto Seat=(*Row)[Pick];
+        O.WorkWay=EntryWays.Target(Seat.Feet,C.Work,FEntryWays::Office);
+        O.WorkCm=EntryWays.Effort(O.WorkWay);
         Row->RemoveAt(Pick,1,EAllowShrinking::No);
         if(O.HomePost)
         {
@@ -249,6 +252,7 @@ void FLanwan::FurnishOffices(uint32 Expected)
             R.Activity=Seat.Style?0:1;
             R.Heading=R.StationYaw=Seat.Heading;
             R.ClassicUniform=(O.Skin[1]-'0')*10+(O.Skin[2]-'0');
+            R.ClassicTone=O.Skin.Len()==4?O.Skin[3]:0;
             R.ActivitySound=TEXT("Keys");
             R.WorkOffset=C.Persistent%67;
             ++Staff;
@@ -266,6 +270,34 @@ void FLanwan::OpenCommunity(ARidgePawn& P)
     auto* Map=P.Island.Get();
     if(!Map)return;
     auto& Life=World.Community;
+    // A few original home markers are registered to the adjacent building.
+    // Resolve them by the actual bed and its verified kit, before assigning
+    // households. Preserve the former door only for recognising older saves.
+    for(const auto& Row:LegacyDoors)
+        if(Rooms.IsValidIndex(Row.Key)&&Rooms[Row.Key].Role==0)Rooms[Row.Key].Door=Row.Value;
+    LegacyDoors.Reset();
+    EntryWays.Load(Map->ClassicFittings?Map->ClassicKit:0,Doors);
+    EntryWays.LoadMotion();
+    if(!EntryWays.Legs.IsEmpty())
+    {
+        IndoorWays::Thresholds(*this,P);
+    }
+    Bedrooms=FIslandBedrooms{};
+    Bedrooms.Load(*this,*Map);
+    if(Map->ClassicFittings&&!EntryWays.ByRoom.IsEmpty())
+    {
+        for(auto& Bed:Bedrooms.Beds)
+        {
+            const int* Id=EntryWays.ByRoom.Find(Bed.Room);
+            if(!Id||Bed.Path.IsEmpty())continue;
+            const auto& Way=EntryWays.Legs[*Id];
+            if(!Way.Anchor.Equals(Bed.Path[0],1.)||Bed.Address==Way.Door)continue;
+            auto& R=Rooms[Bed.Room];
+            if(R.Village||R.Role!=0||R.Door!=Bed.Address)continue;
+            LegacyDoors.Add(Bed.Room,Bed.Address);
+            R.Door=Bed.Address=Way.Door;
+        }
+    }
     MealPoses.Reset();
     if((Map->FabricVersion==8133||Map->ClassicFittings)&&!OfficeMoves.IsEmpty())
     {
@@ -411,18 +443,7 @@ void FLanwan::OpenCommunity(ARidgePawn& P)
             O.InitialCash=World.Town[I].Wallet;O.OwnCar=O.Trade==ETrade::Driver;
             O.Weekend=5;
         }
-        else
-        {
-            int K=Street[I].Peer;
-            int Home=4+K%3,Work=Quay::Hubs[(K+2)%12];
-            auto& O=Person(I,1000000+K,Home,Work,ETrade::Courier,TEXT("配送员"),
-                360+(K%11)*52,480,24+(I-Quay::Count)%16);
-            // Town stores the unlockable operator id. Its label can name
-            // an entire unit, so derive the resident's personal name from
-            // the persistent peer, independently of the current street slot.
-            O.Name=Resident(35000+K);
-            O.InitialCash=World.Town[I].Wallet;
-        }
+        // Operators have raid profiles, not jobs, beds or resident schedules.
     }
     auto AssignRoute=[&](FOrigin& O,const IslandTransit::FSchedule& S)
     {
@@ -466,17 +487,17 @@ void FLanwan::OpenCommunity(ARidgePawn& P)
                 TEXT("配送员"),TEXT("客运司机"),TEXT("夜班职员"),TEXT("照护者")};
             const ETrade Trades[]={ETrade::Office,ETrade::Mechanic,ETrade::Household,ETrade::Farmer,
                 ETrade::Merchant,ETrade::Courier,ETrade::Driver,ETrade::Office,ETrade::Care};
-            auto& O=Person(S.Key,S.Key,0,0,Trades[S.Job],JobsAt[S.Job],480,510,A.Art);
+            auto& O=Person(S.Key,100+A.Index,0,0,Trades[S.Job],JobsAt[S.Job],480,510,A.Art);
             AssignRoute(O,S);
             continue;
         }
         if(A.Parked)continue;
         const auto& R=Trips[A.Trip];
         if(!A.Home&&R.Motor)continue;
-        const int Key=100+A.Index;
+        const int Key=A.PersonKey();
         if(A.Home)
         {
-            auto& O=Person(Key,Key,A.Home,A.Work,A.Police?ETrade::Security:ETrade::Driver,
+            auto& O=Person(Key,100+A.Index,A.Home,A.Work,A.Police?ETrade::Security:ETrade::Driver,
                 A.Police?TEXT("巡逻警员"):TEXT("车队司机"),360+int(A.Phase*154),565,A.Police?17:A.Art);
             O.OwnCar=true;O.Weekend=(12-A.Index%7)%7;
         }
@@ -485,7 +506,7 @@ void FLanwan::OpenCommunity(ARidgePawn& P)
             const TCHAR* Roles[]={TEXT("送货员"),TEXT("店员"),TEXT("文员"),TEXT("快递员"),TEXT("学徒"),TEXT("夜班厨师")};
             const ETrade Trades[]={ETrade::Courier,ETrade::Merchant,ETrade::Office,ETrade::Courier,ETrade::Student,ETrade::Kitchen};
             const int Starts[]={5,7,9,12,16,21};
-            auto& O=Person(Key,Key,R.Start,R.End,Trades[A.Task],Roles[A.Task],Starts[A.Task]*60+int(A.Phase*115),455,A.Art);
+            auto& O=Person(Key,100+A.Index,R.Start,R.End,Trades[A.Task],Roles[A.Task],Starts[A.Task]*60+int(A.Phase*115),455,A.Art);
             O.OwnCar=A.Index%7==1;
         }
     }
@@ -540,9 +561,25 @@ void FLanwan::OpenCommunity(ARidgePawn& P)
             if(J%5==3){Trade=ETrade::Artist;Job=TEXT("画师");}
         }
         auto& O=Person(Key,Persistent,Home,Work,Trade,Job,Start*60,Length*60,Art);
+        // Stable flex-time for civilian flats and offices. Stagger people
+        // sharing a landing, keep the same number of paid minutes, and
+        // leave all staffed services and transport timetables alone.
+        const bool Flexible=Map->ClassicFittings&&!R.Village&&!R.OnGuard&&R.Service<0&&
+            R.Appearance<0&&(R.Role==0||R.Role==1);
+        if(Flexible)
+        {
+            O.FlexStart=O.Begin;
+            O.Begin+=((Persistent%31)*7+(Door%31)*5)%31-15;
+        }
         if(R.Village)O.Name=Resident(Persistent);
         O.Flat=Map->ClassicFittings&&R.Role==0?J:R.FlatOrder;
         O.FixedPost=true;O.Station=R.A;O.HomePost=House;O.OwnCar=Persistent%9==2;
+        if(House&&Map->ClassicFittings&&!R.Village)
+        {
+            O.HomeWay=EntryWays.Front(J,Home);
+            O.HomeCm=EntryWays.Effort(O.HomeWay);
+            O.FormerDoor=LegacyDoors.FindRef(J);
+        }
         if(R.Service>=0)AssignRoute(O,Transit.Plans[R.Service]);
         if(R.OnGuard){O.Art=17;O.Skin=TEXT("Q17");}
         else if(R.Appearance>=0)O.Skin=R.WorkSkin();
@@ -553,6 +590,7 @@ void FLanwan::OpenCommunity(ARidgePawn& P)
             O.Art=12+Model;
             const int Cut=R.Role==3?1:R.Role==5?2:R.Role==1?J%2:1+(J+R.Door)%2;
             O.Skin=FString::Printf(TEXT("W%d%d"),Model,Cut);
+            if(Flexible)O.Skin.AppendChar(TCHAR('a'+((uint32(O.Persistent)*2654435761u)>>29)));
         }
     }
     if((Map->FabricVersion==8133||Map->ClassicFittings)&&!OfficeMoves.IsEmpty())
@@ -577,6 +615,8 @@ void FLanwan::OpenCommunity(ARidgePawn& P)
         }
     }
     IslandRoster::SharePavement(*this,Sites,Origins);
+    UE_LOG(LogTemp,Display,TEXT("ISLAND layout=%d passage=%d motion=%d"),Map->FabricVersion,EntryWays.Legs.Num(),EntryWays.Motion.Num());
+    EntryWays.Connect(Sites,Lookup);
     const int Expect=Origins.Num();
     Life.Bind(World.Seed,MoveTemp(Origins),MoveTemp(Sites),World.Injuries,World.Converted);
     for(auto& A:Travellers)if(!A.Police&&!A.Parked)
@@ -584,14 +624,13 @@ void FLanwan::OpenCommunity(ARidgePawn& P)
         int I=Life.Index(A.PersonKey());
         if(I>=0)A.Art=Life.People[I].Origin.Art;
     }
-    Life.Advance(World.Time);
     FurnishOffices(Map->ClassicFittings?Map->ClassicKit:0);
+    if(!EntryWays.Legs.IsEmpty())Life.RebuildTravel();
+    Life.Advance(World.Time);
     RoomIndex.Cells.Reset();
     for(int J=0;J<Rooms.Num();++J)RoomIndex.Add(Rooms[J].A,J);
     LastHouse=FVector(1.e8,1.e8,1.e8);
-    Bedrooms=FIslandBedrooms{};
     WaitingForDoor=-1;
-    Bedrooms.Load(*this,*Map);
     if(!Bedrooms.Beds.IsEmpty())AssignBeds(*Map);
     Map->PrepareResidents(!OfficeMoves.IsEmpty()&&(Map->FabricVersion==8133||Map->ClassicFittings),!Bedrooms.Beds.IsEmpty());
     LastWorkMinute=Life.Minute;

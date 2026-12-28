@@ -9,6 +9,7 @@ void ARidgeIsland::WorkCase(const TSharedPtr<FPineClerk>& Figure,int Kind,const 
         if(Figure->CaseKind)Figure->PackUp();
         return;
     }
+    if(Kind==3&&Figure->CaseKind==3)return;
     const int Fabric=ClassicFittings?20:34;
     if(!IslandFinishes.Contains(Fabric))return;
     const FRotator Angle(0,Heading,0);
@@ -22,10 +23,10 @@ void ARidgeIsland::WorkCase(const TSharedPtr<FPineClerk>& Figure,int Kind,const 
     FCollisionQueryParams Probe(NAME_None,false);
     if(Walker.IsValid())Probe.AddIgnoredActor(Walker.Get());
     FHitResult Floor;
-    if(!GetWorld()->LineTraceSingleByChannel(Floor,Centre+FVector(0,0,48),Centre-FVector(0,0,25),ECC_WorldStatic,Probe)||
-       Floor.ImpactNormal.Z<.965||FMath::Abs(Floor.ImpactPoint.Z-Feet.Z)>7.)return;
-    const FVector At=Floor.ImpactPoint+FVector(0,0,.35);
-    if(GetWorld()->OverlapBlockingTestByChannel(At+FVector(0,0,20),Angle.Quaternion(),
+    if(Kind!=3&&(!GetWorld()->LineTraceSingleByChannel(Floor,Centre+FVector(0,0,48),Centre-FVector(0,0,25),ECC_WorldStatic,Probe)||
+       Floor.ImpactNormal.Z<.965||FMath::Abs(Floor.ImpactPoint.Z-Feet.Z)>7.))return;
+    const FVector At=Kind==3?Feet:Floor.ImpactPoint+FVector(0,0,.35);
+    if(Kind!=3&&GetWorld()->OverlapBlockingTestByChannel(At+FVector(0,0,20),Angle.Quaternion(),
         ECC_WorldStatic,FCollisionShape::MakeBox(FVector(15,28,15)),Probe))return;
 
     TArray<FVector> V,N;
@@ -56,6 +57,50 @@ void ARidgeIsland::WorkCase(const TSharedPtr<FPineClerk>& Figure,int Kind,const 
         Face(Mid+Z,X,Y,Tint);Face(Mid-Z,-X,Y,Tint);
     };
     const FColor Iron(36,42,52),Steel(125,142,148),Shadow(16,18,21);
+    if(Kind==3)
+    {
+        // Two tiny attachments. Allocate once near the owner. Their transforms
+        // come from the same palette and LOD as both hands.
+        auto Item=[&](int Slot)
+        {
+            auto* Piece=NewObject<UProceduralMeshComponent>(this);
+            Piece->SetCanEverAffectNavigation(false);
+            Piece->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            Piece->SetMobility(EComponentMobility::Movable);
+            Piece->SetupAttachment(Figure->Body.Get());
+            Piece->SetCastShadow(false);
+            Piece->SetMaterial(0,IslandFinishes.FindChecked(Fabric).Get());
+            Piece->CreateMeshSection(0,V,Indices,N,UV,Ink,T,false);
+            Piece->RegisterComponent();
+            Figure->Pocket[Slot]=Piece;
+            V.Reset();N.Reset();T.Reset();Indices.Reset();Ink.Reset();UV.Reset();
+        };
+        const FColor Canvas(28,85,91),Edge(13,40,49),Cord(172,113,54),Gold(233,174,74);
+        Box({0,0,0},{8.6,2.45,5.3},Canvas);
+        for(const double Side:{1.,-1.})
+        {
+            Box({0,2.46*Side,0},{7.5,.08,4.1},Edge);
+            Box({0,2.56*Side,-1},{7.3,.085,2.61},Canvas);
+            Box({0,2.66*Side,1.5},{7.45,.075,.33},Cord);
+            Box({1,2.69*Side,-.44},{1.62,.06,.88},Gold);
+            Box({Side*8.55,0,0},{.28,2.7,5.47},Cord);
+            Box({0,1.53*Side,5.29},{8.25,.874,.29},Cord);
+            Box({-4,1.5*Side,5.7},{2.4,.18,.42},Edge);
+        }
+        Box({0,0,5.33},{8.15,.68,.19},Shadow);
+        Box({6.42,-.68,5.68},{.48,1.2,.33},Gold);
+        Item(0);
+        const FColor Paper(235,225,187);
+        Box({0,0,0},{4.85,.098,3.34},Paper);
+        for(const double Side:{1.,-1.})
+        {
+            Box({0,.11*Side,2.37},{4.85,.035,.62},FColor(41,79,128));
+            Box({-2.36,.122*Side,-.13},{1.5,.04,1.38},Canvas);
+            for(int J=0;J<3;++J)Box({1.77,.138*Side,1.05-J*.81},{2.,.036,.136},Iron);
+        }
+        Item(1);
+        return;
+    }
     if(Kind==1)
     {
         const FColor Red(167,32,16),Blue(20,67,84),Brass(214,126,19);

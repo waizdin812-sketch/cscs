@@ -733,5 +733,332 @@ bool FRidgeResidentInteriors::RunTest(const FString&)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRidgeIslandSafetyWalk,"Ridge.Neighbours.RouteAfterDanger",
+    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FRidgeIslandSafetyWalk::RunTest(const FString&)
+{
+    FCommunity Life;
+    Tests::Streets(Life);
+    Life.Advance(0);
+    const int Now=1338;
+    Life.Advance(Now*60.);
+    int I=Life.Index(502);
+    if(!TestTrue(TEXT("Known owner"),Life.Alive(I)))return false;
+    auto& C=Life.People[I];
+    const int Key=Life.Key(I);
+    C.Games=FBreak{4,0,1175,1210,1300,1360,true,false};
+    C.Plan=-1;
+    C.Cash=43;
+    FVector Street=Life.Site(C.Home)->Point+FVector(3280,1850,0);
+    FVisit V;
+    TestTrue(TEXT("Paid visit on the way back"),Life.VisitAt(I,Now*60.,V)&&V.State==EPlaceState::Returning&&V.What==EActivity::Internet);
+    Life.Damage(Key,56,false);
+    Life.LeaveDanger(Key,Street,Now*60.+220.);
+    Life.Disturb(Key);
+    TestTrue(TEXT("Payment retained and trip interrupted"),C.Games.Paid&&C.Games.Cancelled&&C.Cash==43);
+    const int Count=C.Past.FilterByPredicate([](const FMemory& M){return M.Event==EMemory::Alarm;}).Num();
+    TestEqual(TEXT("One alarm, no extra memories per frame"),Count,1);
+    TestTrue(TEXT("A bystander is not blamed"),C.LastPlayer<0);
+    TestTrue(TEXT("Names the place when asked in ordinary conversation"),Life.Speak(I,1).Contains(Life.PlaceName(4)));
+    if(!TestTrue(TEXT("Safety supersedes shift and leisure"),Life.VisitAt(I,Now*60.,V)&&
+        V.What==EActivity::Recover&&V.From==C.Home&&V.Seat.Equals(Street,.1)&&V.Depart==Now+4))return false;
+    const int Arrival=V.Arrive;
+    TestTrue(TEXT("Arrive before sleep"),C.HomeAfter>=Arrival&&Arrival>Now+4);
+    TestTrue(TEXT("Validate active exception"),Life.Validate());
+    TestTrue(TEXT("Isolated save streams carry the same interrupted trip"),Tests::Data(Life)==Tests::PeriodicData(Life));
+    TArray<int> Visible;
+    Life.FindTravellers(Visible);
+    TestEqual(TEXT("Only one walking identity"),Visible.FilterByPredicate([I](int J){return I==J;}).Num(),1);
+    if(!TestTrue(TEXT("Reload of the exceptional route"),Tests::Reload(Life)))return false;
+    TestTrue(TEXT("Physical departure survives reordered roster"),Life.VisitAt(Life.Index(Key),(Now+6)*60.,V)&&
+        V.Seat.Equals(Street,.1)&&V.Arrive==Arrival&&V.What==EActivity::Recover);
+    FCommunity Failed=Life;
+    Failed.Damage(Key,100,false);
+    TestTrue(TEXT("A dead person cannot continue the trip"),Failed.Retreats.IsEmpty()&&!Failed.VisitAt(Failed.Index(Key),(Now+6)*60.,V));
+    Life.Advance((Arrival+1)*60.);
+    TestTrue(TEXT("Expired routes cost nothing after a skip"),Life.Retreats.IsEmpty()&&!Life.Away(Key,(Arrival+1)*60.));
+    TestEqual(TEXT("Never charge twice"),Life.People[Life.Index(Key)].Cash,43);
+    TestTrue(TEXT("Return to ordinary save layout"),Tests::Data(Life)==Tests::ReferenceData(Life));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRidgeResidentApproaches,"Ridge.Neighbours.MeasuredTrip",
+    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FRidgeResidentApproaches::RunTest(const FString&)
+{
+    FCommunity Life;
+    Tests::Streets(Life);
+    Life.Advance(0);
+    const int I=Life.Index(500);
+    if(!TestTrue(TEXT("Commuter exists"),Life.Alive(I)))return false;
+    auto& C=Life.People[I];
+    auto& O=C.Origin;
+    O.Begin=541;O.Duration=450;O.Weekend=4;
+    O.FixedPost=true;O.HomePost=true;O.Transit=false;O.HomeWay=5;O.WorkWay=6;O.Skin=TEXT("W12");
+    O.HomeCm=5500;O.WorkCm=4580;
+    auto& A=Life.Places.FindChecked(C.Home);
+    auto& B=Life.Places.FindChecked(C.Work);
+    B.Point=A.Point+FVector(4300.,0.,0.);
+    A.Roads.Add(C.Work,10350);
+    Life.RebuildTravel();
+    FVisit V;
+    const int Prep=O.Begin-O.Journey-C.Preparing();
+    TestEqual(TEXT("Stair and street time both count"),O.Journey,47);
+    TestTrue(TEXT("Still home before preparing"),!Life.VisitAt(I,(Prep-1)*60.,V));
+    TestTrue(TEXT("Two minutes to check the pass"),C.Preparing()==2&&Life.VisitAt(I,Prep*60.,V)&&
+        V.Depart==Prep&&V.Arrive==O.Begin&&V.What==EActivity::Duty);
+    TestTrue(TEXT("No home preparation on the return leg"),Life.VisitAt(I,(O.Begin+O.Duration)*60.,V)&&
+        V.State==EPlaceState::Returning&&V.Arrive-V.Depart==O.Journey);
+    C.Home=3;
+    TestEqual(TEXT("Do not depart from an old bedroom"),C.Preparing(),0);
+    return true;
+}
+
+// Both lunch and the desk occupy one address but different floors. The
+// trip, hold and return must survive absence and reloading halfway through.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRidgeLobbyLunch,"Ridge.Neighbours.LobbyLunch",
+    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FRidgeLobbyLunch::RunTest(const FString&)
+{
+    FOrigin O;
+    O.Key=O.Persistent=12000;O.InitialCash=110;O.Trade=ETrade::Office;
+    O.Home=2;O.Work=1;O.Begin=650;O.Duration=515;O.WorkCm=4350;
+    FVenue Shop,House;
+    Shop.Id=1;Shop.Type=ESpot::Work;Shop.Point=FVector(530.,140.,11.);
+    Shop.LobbyBakery=true;Shop.FoyerCm=280;Shop.LunchCm=1530;
+    const FVector Position=Shop.Point+FVector(101.,1075.,1.);
+    Shop.Takeaway.Add({Position,30.f});
+    House.Id=2;House.Type=ESpot::Housing;House.Point=FVector(1023.,622.,11.);
+    auto Bind=[&](FCommunity& State)
+    {
+        State.Bind(44273,{O},{Shop,House},{},{});
+    };
+    FCommunity Life;
+    Bind(Life);
+    Life.Advance(0.);
+    auto& C=Life.People[0];
+    C.Ties.Reset();C.OnShift=true;C.Tired=19;C.Patient=68;C.Sociable=89;
+    C.Interest=EInterest::Cooking;C.Cash=110;
+    Life.Advance(81*60.);
+    const FBreak B=C.Lunch;
+    if(!TestTrue(TEXT("An eligible worker books a bakery at the same address"),
+        B.Place==C.Work&&B.Seat==0&&!B.Paid))return false;
+    TestEqual(TEXT("Time does not include going outside and back through the door"),B.Arrive-B.Out,13);
+    FVisit V;
+    Life.Advance((B.Out+4)*60.);
+    TestTrue(TEXT("Downstairs, not at the counter yet"),
+        Life.VisitAt(0,(B.Out+4)*60.,V)&&V.State==EPlaceState::Outward&&!V.Indoor&&
+        C.Cash==110&&V.From==V.Place&&V.What==EActivity::Lunch);
+    auto Bytes=Tests::Data(Life);
+    FMemoryReader Reader(Bytes);
+    FCommunity Restored;Restored.Archive(Reader);
+    if(!TestTrue(TEXT("Resume while on the stairs"),!Reader.IsError()&&Reader.AtEnd()))return false;
+    Bind(Restored);
+    Restored.Advance(B.Arrive*60.);
+    TestTrue(TEXT("The same serving position and only one charge"),
+        Restored.People[0].Lunch.Paid&&Restored.People[0].Cash==104&&
+        Restored.VisitAt(0,B.Arrive*60.,V)&&V.Indoor&&V.Seat.Equals(Position,.1));
+    Restored.Advance((B.Leave+1)*60.);
+    TestTrue(TEXT("Back upstairs after the meal"),
+        Restored.VisitAt(0,(B.Leave+1)*60.,V)&&V.State==EPlaceState::Returning&&!V.Indoor);
+    Restored.Advance(B.End*60.);
+    Life.Advance(B.End*60.);
+    TestTrue(TEXT("Skipping lunch and following it give the same person at work"),
+        Restored.People[0].AtWork(B.End)&&!Restored.VisitAt(0,B.End*60.,V)&&
+        Tests::Data(Restored)==Tests::Data(Life));
+    return true;
+}
+
+// A long trip after overtime can run past the appointment it displaced.
+// Restore at three points, including after the normal commute has ended.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRidgeLateCommute,"Ridge.Neighbours.LateCommute",
+    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FRidgeLateCommute::RunTest(const FString&)
+{
+    FOrigin O;
+    O.Key=O.Persistent=601;O.Home=11;O.Work=12;O.Begin=480;O.Duration=540;
+    O.Trade=ETrade::Office;O.FixedPost=true;O.WorkCm=7000;O.HomeCm=8000;
+    FVenue A,B;
+    A.Id=11;A.Type=ESpot::Housing;A.Point=FVector(1100.,1100.,70.);
+    B.Id=12;B.Type=ESpot::Work;B.Point=FVector(41700.,1100.,70.);
+    auto Bind=[&](FCommunity& L){L.Bind(2800,{O},{A,B},{},{});};
+    FCommunity Seed;
+    Bind(Seed);
+    Seed.Advance(955.*60.);
+    auto& C=Seed.People[0];
+    C.ExtraFrom=1020;C.ExtraTo=1133;C.LastExtra=0;
+    const int Arrival=1133+C.Origin.Journey;
+    if(!TestTrue(TEXT("Long route includes upstairs travel"),Arrival>1240))return false;
+    for(int Snapshot:{1000,1140,1239})
+    {
+        Seed.Advance(Snapshot*60.);
+        auto Buffer=Tests::Data(Seed);
+        FCommunity L;
+        FMemoryReader Load(Buffer);
+        L.Archive(Load);
+        if(!TestTrue(TEXT("Read overnight roster"),Load.AtEnd()&&!Load.IsError()))return false;
+        Bind(L);
+        TArray<int> Near;
+        FVisit V;
+        for(int N=FMath::Max(Snapshot,1133);N<Arrival;++N)
+        {
+            L.Advance(N*60.);
+            L.FindTravellers(Near);
+            if(!TestTrue(TEXT("Returned from late shift exactly once"),
+                 Near.Num()==1&&Near[0]==0&&L.VisitAt(0,N*60.,V)&&V.Depart==1133&&
+                 V.Arrive==Arrival&&V.State==EPlaceState::Returning&&V.What==EActivity::Duty))return false;
+        }
+        L.Advance(Arrival*60.);
+        TestFalse(TEXT("Trip ends when the person gets home"),L.VisitAt(0,Arrival*60.,V));
+    }
+    return true;
+}
+
+// Workplaces agree on windows once, before play. The order used to load
+// the flats and the day on which the player returns must not re-time them.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRidgeLanding,"Ridge.Neighbours.Landing",
+    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FRidgeLanding::RunTest(const FString&)
+{
+    TArray<FOrigin> Team;
+    for(int I=0;I<11;++I)
+    {
+        auto& O=Team.AddDefaulted_GetRef();
+        O.Persistent=O.Key=610+31*I;
+        O.Home=1;O.Work=2;O.Trade=ETrade::Office;O.FixedPost=true;
+        O.Begin=480;O.Duration=540;O.WorkCm=4380;
+        O.FlexStart=I==10?-1:480;
+    }
+    FVenue A,B;
+    A.Id=1;A.Point=FVector(2230.,2200.,180.);
+    B.Id=2;B.Point=FVector(7630.,5200.,220.);
+    FCommunity Base,Reversed;
+    Base.Bind(517,Team,{A,B},{},{});
+    Base.RebuildTravel();
+    Base.Advance(1440.*60.);
+    TSet<int> Turns;
+    for(int I=0;I<10;++I)
+    {
+        const auto& O=Base.People[I].Origin;
+        Turns.Add(O.Begin);
+        TestTrue(TEXT("Bounded flex-time with a full working day"),
+            O.Begin>=465&&O.Begin<=495&&O.Duration==540);
+    }
+    TestEqual(TEXT("Separate starts from the same landing"),Turns.Num(),10);
+    TestEqual(TEXT("Fixed shifts keep their opening time"),Base.People[10].Origin.Begin,480);
+    auto Data=Tests::Data(Base);
+    FMemoryReader Load(Data);
+    Reversed.Archive(Load);
+    if(!TestTrue(TEXT("Read flex-time snapshot"),Load.AtEnd()&&!Load.IsError()))return false;
+    Algo::Reverse(Team);
+    Reversed.Bind(517,Team,{B,A},{},{});
+    Reversed.RebuildTravel();
+    Reversed.RebuildTravel();
+    for(int I=0;I<Team.Num();++I)
+        TestEqual(TEXT("Repeatable roster on reload"),Reversed.People[I].Origin.Begin,Base.People[I].Origin.Begin);
+    return true;
+}
+
+// An apology, a borrowed favour and a home visit have different rules
+// from hiring a second pair of hands. Exercise both missed and kept plans.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRidgePersonalCommitment,"Ridge.Neighbours.PersonalCommitment",
+    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FRidgePersonalCommitment::RunTest(const FString&)
+{
+    FCommunity Fixture;
+    Tests::Streets(Fixture);
+    Fixture.Advance(0);
+    const int Host=Fixture.Active[0];
+    auto& H=Fixture.People[Host];
+    H.Origin.Weekend=0;
+    H.Loyal=98;H.Patient=86;H.OnShift=false;
+    for(auto& T:H.Ties)
+    {
+        T.LastAsked=-10;T.CoolUntil=-1;
+        T.Owed=0;T.Broken=0;T.Grudge=false;
+        auto& G=Fixture.People[T.Other];
+        G.Sociable=90;G.Loyal=90;G.Tired=0;G.OnShift=false;
+        G.Origin.Weekend=0;
+        auto& R=*G.Tie(Host);
+        R.Affinity=90;R.Faith=90;R.Broken=0;R.Owed=0;
+        R.CoolUntil=-1;R.Grudge=false;
+    }
+    const int Guest=H.Ties[0].Other;
+    H.Tie(Guest)->Broken=1;
+    FCommunity Refusal=Fixture;
+    Refusal.People[Guest].Hurt=67;
+    Refusal.Advance(6.*60.);
+    const auto& Wait=Refusal.People[Host];
+    TestTrue(TEXT("Keep an apology addressed to the injured friend"),
+        Wait.RetryFriend==Guest&&Wait.RetryWhat==EActivity::MakePeace&&Wait.RetryDay==1);
+    TestFalse(TEXT("Nobody can accept an apology on their behalf"),
+        Refusal.Plans.ContainsByPredicate([&](const FPlan& P)
+           {return P.Host==Host&&P.What==EActivity::MakePeace&&P.Guest!=Guest;}));
+    FCommunity Visit=Fixture;
+    auto& A=*Visit.People[Host].Tie(Guest);
+    auto& B=*Visit.People[Guest].Tie(Host);
+    A.Broken=0;A.Owed=1;B.Owed=-1;
+    Visit.Advance(50.*60.);
+    const auto* Plan=Visit.Booking(Host);
+    if(!TestTrue(TEXT("Plan to repay at the friend's home"),
+        Plan&&Plan->Host==Host&&Plan->Guest==Guest&&Plan->Place==Visit.People[Guest].Home&&
+        Plan->What==EActivity::Visit&&Plan->Why==EReason::Owes))return false;
+    const int Done=Plan->Finish();
+    Visit.Advance(double(Done-1)*60.);
+    TestTrue(TEXT("Calling ahead does not settle a favour"),A.Owed==1&&B.Owed==-1);
+    Visit.Advance(double(Done)*60.);
+    TestTrue(TEXT("A kept visit settles one favour in both memories"),
+        A.Owed==0&&B.Owed==0&&Visit.Booking(Host)->Result==EOutcome::Kept);
+    Fixture.People[Guest].RetryWhat=EActivity::MakePeace;
+    Fixture.People[Guest].RetryFriend=Host;
+    Fixture.People[Guest].RetryDay=2;
+    Fixture.Advance(1439.*60.);
+    TestTrue(TEXT("Calling first cancels the same apology in the other direction"),
+        Fixture.People[Guest].RetryDay<0&&Fixture.People[Guest].RetryFriend<0);
+    const auto* Heard=Fixture.Booking(Host);
+    TestTrue(TEXT("The apology reached the correct person"),
+        Heard&&Heard->Host==Host&&Heard->Guest==Guest&&Heard->Result==EOutcome::Reconciled&&
+        Fixture.People[Host].Tie(Guest)->Repairs==1&&Fixture.People[Host].Tie(Guest)->Broken==0);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRidgeVisits,"Ridge.Neighbours.VisitAddress",
+    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FRidgeVisits::RunTest(const FString&)
+{
+    FCommunity Local;
+    Tests::Streets(Local,false,6);
+    Local.Advance(0);
+    int Changed=0,Visits=0,Resolved=0,Errors=0,Offers=0;
+    for(int D=0;D<14;++D)
+    {
+        Local.Advance((D*Day+1439)*60.);
+        for(const auto& P:Local.Plans)
+        {
+            if(P.Guest<0)continue;
+            if(P.What==EActivity::MakePeace)
+            {
+                Errors+=P.Guest!=P.Invited;
+                Resolved+=P.Result==EOutcome::Reconciled;
+            }
+            if(P.What==EActivity::Visit)
+            {
+                ++Visits;
+                Changed+=P.Guest!=P.Invited;
+                if(P.Need!=ENeed::FareMoney)
+                    Errors+=P.Place!=Local.People[P.Guest].Home;
+                else Errors+=P.Place!=Local.People[P.Host].Home;
+            }
+            Offers+=P.What!=EActivity::Visit&&P.Guest!=P.Invited;
+        }
+    }
+    AddInfo(FString::Printf(TEXT("Visits %d, new addresses %d, apologies %d, other replacements %d"),
+        Visits,Changed,Resolved,Offers));
+    TestTrue(TEXT("Exercise visits, personal apologies and ordinary replacements"),
+        Visits>0&&Resolved>0&&Offers>0);
+    TestEqual(TEXT("No redirected reconciliation or stale visitor address"),Errors,0);
+    return true;
+}
+
 }
 #endif

@@ -60,8 +60,10 @@ struct FOfficeWardrobe
     bool Load(const FCitizenRig& Resident,int Model,int Detail,bool AtRest=false,bool Classic=false)
     {
         TArray<uint8> File;
-        const FString Bare=Model==1&&!AtRest?FPaths::ProjectContentDir()/TEXT("RidgeData/Citizens")/
-            FString::Printf(TEXT("Indoor1_%d.bin"),Detail):FString();
+        // Thread masks are indexed by the citizen mesh, including its LOD.
+        const FString Bare=!AtRest?FPaths::ProjectContentDir()/TEXT("RidgeData/Citizens")/
+            (Model==1?FString::Printf(TEXT("Indoor1_%d.bin"),Detail):
+                      FString::Printf(TEXT("Wardrobe%d_%d.bin"),Model,Detail)):FString();
         const FString Path=!Bare.IsEmpty()&&FPaths::FileExists(Bare)?Bare:AtRest?FPaths::ProjectContentDir()/TEXT("RidgeData/Citizens")/
             FString::Printf(TEXT("Home%d_%d.bin"),Model,Detail):
             FPaths::ProjectContentDir()/(Classic?TEXT("RidgeData/Citizens"):TEXT("RidgeData/Union"))/

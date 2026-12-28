@@ -43,7 +43,22 @@ if(R.Activity>=0&&!OfficeMoves.IsEmpty())
         const int Tick=int(Seconds*(15.+.27*(R.WorkOffset%5))+R.WorkOffset);
         const int Pose=OfficeStart[State]+Tick%OfficeLength[State];
         R.Timer-=Dt;
-        Map->StreetPose(R.Figure,R.WorkSkin(),R.Feet,R.Heading,OfficeMoves.GetData(),Pose,
+        // Use time at the actual stop so streaming a desk in never restarts a sit.
+        double SeatedFor=MAX_dbl;
+        if(!Serve&&R.Activity<2&&Transit.Plans.IsValidIndex(R.Service)&&!EntryWays.Motion.IsEmpty())
+        {
+            const auto& Plan=Transit.Plans[R.Service];
+            if(Plan.AtWork()&&Plan.Legs.IsValidIndex(Plan.Leg))
+                SeatedFor=Plan.Offset-Plan.Legs[Plan.Leg].Total;
+        }
+        if(SeatedFor>=0.&&SeatedFor<64./30.)
+        {
+            const int FrameInSeat=FMath::RoundToInt(SeatedFor*30.);
+            if(!R.AtDesk&&SeatedFor<.15)CueAt(P,TEXT("Caster"),R.Feet,.21f);
+            Map->StreetPose(R.Figure,R.WorkSkin(),R.Feet,R.Heading,EntryWays.Motion.GetData(),
+                EntryWays.Start[R.Activity==0?2:4]+FrameInSeat,R.Timer<=0);
+        }
+        else Map->StreetPose(R.Figure,R.WorkSkin(),R.Feet,R.Heading,OfficeMoves.GetData(),Pose,
                         R.Timer<=0||Serve);
         if(R.Timer<=0)R.Timer=Dist<870?.044f:Dist<1610?.086f:.158f;
         R.AtDesk=true;

@@ -3,7 +3,8 @@
 if(Tide)
 {
     TArray<uint8> Pack;
-    const FString Path=FPaths::ProjectContentDir()/TEXT("RidgeData/Union/Fabric.rdg");
+    const FString Path=FPaths::ProjectContentDir()/(IslandLayout::Survey()?TEXT("RidgeData/Survey/Fabric.rdg"):
+        IslandLayout::Expanded()?TEXT("RidgeData/Union/Fabric.rdg"):TEXT("RidgeData/Classic/Fabric.rdg"));
     if(!FFileHelper::LoadFileToArray(Pack,*Path)||Pack.Num()<8)return false;
     int32 Size=0;
     FMemory::Memcpy(&Size,Pack.GetData(),4);

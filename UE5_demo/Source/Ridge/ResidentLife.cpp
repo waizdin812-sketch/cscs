@@ -208,10 +208,26 @@ FArchive& operator<<(FArchive& A,FPlan& Item){return Fields(A,Item);}
 void FCommunity::Archive(FArchive& A,TArray<TArray<uint8>>* Tail)
 {
     if(Tail)Tail->Reset();
-    int Tag=13805;
+    int Tag=Retreats.IsEmpty()?13805:13824;
     A<<Tag;
-    if(Tag!=13805){A.SetError();return;}
+    if(Tag!=13805&&Tag!=13824){A.SetError();return;}
     A<<Seed<<Minute<<Taken<<PlayerMeet;
+    if(A.IsLoading())Retreats.Reset();
+    if(Tag==13824)
+    {
+        TArray<int> Keys;
+        if(A.IsSaving()){Retreats.GetKeys(Keys);Keys.Sort();}
+        int N=Keys.Num();A<<N;
+        if(A.IsError()||N<0||N>50000){A.SetError();return;}
+        for(int J=0;J<N;++J)
+        {
+            int I=A.IsSaving()?Keys[J]:-1;
+            A<<I;
+            if(A.IsError()||I<0||(A.IsLoading()&&Retreats.Contains(I))){A.SetError();return;}
+            auto& R=Retreats.FindOrAdd(I);
+            A<<R.Begin<<R.End<<R.Destination<<R.Start;
+        }
+    }
     auto Roster=[&](auto& Stream)
     {
         Rows(Stream,People,50000);Rows(Stream,Plans,50000);Rows(Stream,Mail,24);
@@ -270,6 +286,13 @@ bool FCommunity::Validate()const
     auto Optional=[this](int I){return I==-1||People.IsValidIndex(I);};
     auto PlanId=[this](int K){return K==-1||Plans.IsValidIndex(K);};
     if(!PlanId(Taken)||!PlanId(PlayerMeet))return false;
+    for(const auto& Row:Retreats)
+    {
+        const auto& R=Row.Value;
+        if(!People.IsValidIndex(Row.Key)||R.Begin<0||R.Begin>Minute+20||
+           R.End<=R.Begin||R.End-R.Begin>134||R.Destination<=0||R.Start.ContainsNaN()||
+           R.Start.GetAbsMax()>=500000.)return false;
+    }
     TSet<int> Ids;
     for(int I=0;I<People.Num();++I)
     {
@@ -499,7 +522,8 @@ void FCommunity::Bind(int WorldSeed,TArray<FOrigin> Origins,TArray<FVenue> Sites
         C.Origin=MoveTemp(O);
         if(Old)
         {
-            if(!Places.Contains(C.Home))C.Home=C.Origin.Home;
+            if(!Places.Contains(C.Home)||(C.Origin.FormerDoor>0&&C.Home==C.Origin.FormerDoor&&C.Origin.HomePost))
+                C.Home=C.Origin.Home;
             if(!Places.Contains(C.Work))C.Work=C.Origin.Work;
             if(!Places.Contains(C.NextHome))C.NextHome=0;
             auto Valid=[&](const FBreak& B,bool Game)
@@ -937,6 +961,17 @@ void FCommunity::PlanDay()
         {
             J=H.RetryFriend;What=H.RetryWhat;Why=EReason::KeepWord;
             H.RetryDay=-1;H.RetryFriend=-1;
+            // The friend may have reached out first during the postponement.
+            // Only the host's own recollection is needed, even on old saves.
+            if(What==EActivity::MakePeace)
+            {
+                const auto* Unsettled=H.Tie(J);
+                if(!Unsettled||(!Unsettled->Grudge&&!Unsettled->Broken))
+                {
+                    H.Attempts=0;
+                    continue;
+                }
+            }
         }
         else
         {
@@ -980,6 +1015,11 @@ void FCommunity::PlanDay()
             }
             What=EActivity::Viewing;
         }
+        // An apology or a promise to visit has an addressee. Only a
+        // fresh, open-ended visit can start with a different relative.
+        const bool Personal=What==EActivity::MakePeace||
+            (What==EActivity::Visit&&(Retry||Why==EReason::Owes));
+        if(Personal&&!Alive(J)){H.Attempts=0;continue;}
         if(!Alive(J))J=Alternative(I,-1,false,What,Start+1170);
         if(J<0&&!Supper)continue;
         const int FirstOffer=J;
@@ -1017,14 +1057,22 @@ void FCommunity::PlanDay()
         H.Motive=Why;
         if(J>=0&&!Invite(I,J,What,Begin,Place,false))
         {
-            J=Alternative(I,J,false,What,Begin);
-            if(J>=0&&!Invite(I,J,What,Begin,Place,true))J=-1;
+            const int Next=Personal?-1:Alternative(I,J,false,What,Begin);
+            J=-1;
+            if(Next>=0)
+            {
+                // A different relative lives at a different address. If
+                // their door is full, keep the original invitation pending.
+                const int There=What==EActivity::Visit?ChooseSite(I,Next,What,Begin):Place;
+                if(There&&Invite(I,Next,What,Begin,There,true)){J=Next;Place=There;}
+            }
         }
         if(J<0&&!Supper&&What!=EActivity::Move&&What!=EActivity::Repair)
         {
             if(H.Attempts<2&&FirstOffer>=0)
             {
                 ++H.Attempts;H.RetryDay=Today+1;H.RetryFriend=FirstOffer;H.RetryWhat=What;
+                if(const auto* Tie=H.Tie(FirstOffer))H.RetryDay=FMath::Max(H.RetryDay,Tie->CoolUntil);
                 Remember(I,FirstOffer,EMemory::Postponed,What,Place,EReason::Fallback);
             }
             else H.Attempts=0;
@@ -1069,6 +1117,120 @@ int EventAt(const FPlan& P,int StepNumber)
 }
 }
 
+// Climbing, crossing the lobby and getting in/out of a chair cost time
+// whether or not the player is at this door. One minute on the island is
+// 2.5 seconds on foot. A route may require an earlier departure. Never
+// change already booked times when the level streams or a save is loaded.
+int FCommunity::WalkingTime(const FVenue& A,const FVenue& B,int BeginCm,int EndCm,int Usual)
+{
+    if(BeginCm<=0&&EndCm<=0)return Usual;
+    int Road=A.Id==B.Id?0:A.Roads.FindRef(B.Id);
+    if(!Road&&A.Id!=B.Id)
+        Road=FMath::CeilToInt(FVector::Dist2D(A.Point,B.Point)*1.16);
+    // Retain the local access legs for a long motorised transfer.
+    if(Road>49000)Road=FMath::Min(Road,Usual*385);
+    if(A.Id==B.Id&&A.FoyerCm>0&&BeginCm>=A.FoyerCm&&EndCm>=A.FoyerCm)
+        Road=-2*A.FoyerCm;
+    return FMath::Min(142,FMath::Max(Usual,1+(Road+BeginCm+EndCm+449)/450));
+}
+
+// Book normal flex-time starts once when fitting the map. This is a
+// property of a room and its original roster. Moving home, taking overtime,
+// loading in a different order or missing a shift cannot re-time the team.
+// Use a tiny local calendar per landing. The game never runs a pairwise
+// search over the population or adjusts an arrival while it is in progress.
+static void StaggerShifts(FCommunity& L)
+{
+    struct FPass { double Door,Mid; };
+    struct FPair { FPass In,Out; };
+    TMap<int,TArray<FPair>> Crossings;
+    for(int I:L.Active)
+    {
+        const auto& Person=L.People[I];
+        auto& O=L.People[I].Origin;
+        if(O.FlexStart<0||O.Transit||!O.FixedPost||O.Home==O.Work)continue;
+        const auto* A=L.Site(O.Home);
+        const auto* B=L.Site(O.Work);
+        if(!A||!B||(!O.HomeCm&&!O.WorkCm))continue;
+        const double Direct=FVector::Dist2D(A->Point,B->Point);
+        const int Nominal=FMath::Clamp(FMath::CeilToInt(Direct/385.)+4,7,76);
+        const int Trip=FCommunity::WalkingTime(*A,*B,O.HomeCm,O.WorkCm,Nominal);
+        const int Link=O.HomeCm>0&&O.WorkCm>0?A->Roads.FindRef(B->Id):0;
+        const int Interior=O.HomeCm+O.WorkCm;
+        const double Street=Link?double(Link):FMath::Clamp(Direct*1.16,0.,FMath::Max(0.,Trip*425.-.7*Interior));
+        const double Scale=Trip/(Street+Interior);
+        const int Early=O.FlexStart,Late=Early+O.Duration;
+        const double House=FMath::Min(1710.,O.HomeCm*.66)*Scale;
+        const double Office=FMath::Min(1710.,O.WorkCm*.66)*Scale;
+        const double HomePart=Trip-O.HomeCm*Scale,WorkPart=O.WorkCm*Scale;
+        const FPair Home={{Late+HomePart,Late+HomePart+House},{Early-HomePart,Early-HomePart-House}};
+        const FPair Work={{Early-WorkPart,Early-WorkPart+Office},{Late+WorkPart,Late+WorkPart-Office}};
+        // Add entries before borrowing pointers. A map growth can move them.
+        if(O.HomeCm)Crossings.FindOrAdd(O.Home);
+        if(O.WorkCm)Crossings.FindOrAdd(O.Work);
+        auto* Lobby=O.HomeCm?Crossings.Find(O.Home):nullptr;
+        auto* Studio=O.WorkCm?Crossings.Find(O.Work):nullptr;
+        const int Want=FMath::Clamp((O.Persistent%31*7+(O.HomePost?O.Home:O.Work)%31*5)%31-15+
+                                   (55-int(Person.Drive))/14,-15,15);
+        auto Risk=[](FPass First,FPass Other,int Offset,bool Same)
+        {
+            double Gap=FMath::Abs(First.Door+Offset-Other.Door);
+            if(Gap>720.)Gap=FMath::Abs(Gap-1440.);
+            if(Gap>17.)return 0.;
+            if(!Same)
+            {
+                const double From=First.Door+Offset-Other.Door;
+                const double To=First.Mid+Offset-Other.Mid;
+                return From*To<=0.?9.:FMath::Max(0.,1.-Gap)*12.;
+            }
+            Gap=FMath::Min(Gap,FMath::Abs(First.Mid+Offset-Other.Mid));
+            return Gap>=1.4?0.:Gap>=.65?(1.4-Gap)*12.:(.65-Gap)*100.+10.;
+        };
+        auto Conflicts=[&](const FPair& Arrival,const TArray<FPair>* Queue,int Offset)
+        {
+            if(!Queue)return 0.;
+            double Cost=0;
+            for(const auto& Seen:*Queue)
+                Cost+=Risk(Arrival.In,Seen.In,Offset,true)+Risk(Arrival.Out,Seen.Out,Offset,true)+
+                      Risk(Arrival.In,Seen.Out,Offset,false)+Risk(Arrival.Out,Seen.In,Offset,false);
+            return Cost;
+        };
+        int Pick=Want;
+        double Best=MAX_dbl;
+        for(int Trial=0;Trial<=60;++Trial)
+        {
+            const int Diff=(Trial+1)/2;
+            if(Diff>=Best)break;
+            const int Offset=Want+(Trial%2?-Diff:Diff);
+            if(Offset<-15||Offset>15)continue;
+            const double Cost=Diff+Conflicts(Home,Lobby,Offset)+Conflicts(Work,Studio,Offset);
+            if(Cost<Best){Best=Cost;Pick=Offset;}
+        }
+        auto Reserve=[Pick](FPair Row,TArray<FPair>* Queue)
+        {
+            if(!Queue)return;
+            Row.In.Door+=Pick;Row.In.Mid+=Pick;
+            Row.Out.Door+=Pick;Row.Out.Mid+=Pick;
+            Queue->Add(Row);
+        };
+        O.Begin=Early+Pick;
+        Reserve(Home,Lobby);
+        Reserve(Work,Studio);
+    }
+}
+
+void FCommunity::RebuildTravel()
+{
+    StaggerShifts(*this);
+    for(auto& Slice:Trips)Slice.Reset();
+    for(int I:Active)
+    {
+        const int Before=People[I].Origin.Journey;
+        CacheTravel(I);
+        if(People[I].Origin.Journey>Before)CacheLateTrip(I);
+    }
+}
+
 void FCommunity::CacheTravel(int I)
 {
     auto& C=People[I];
@@ -1076,9 +1238,24 @@ void FCommunity::CacheTravel(int I)
     const auto* A=Site(C.Home);const auto* B=Site(C.Work);
     O.Journey=A&&B&&A!=B?FMath::Clamp(FMath::CeilToInt(FVector::Dist2D(A->Point,B->Point)/385.)+4,7,76):0;
     if(!O.Journey||!O.FixedPost||O.Transit)return;
-    for(const int T:{O.Begin-O.Journey,O.Begin+O.Duration})
-        for(int J=(Day+T)/30;J<=(Day+T+O.Journey)/30;++J)Trips[J%Trips.Num()].Add(I);
+    O.Journey=WalkingTime(*A,*B,C.Home==O.Home?O.HomeCm:0,C.Work==O.Work?O.WorkCm:0,O.Journey);
+    const int Ready=C.Preparing();
+    for(int J=(Day+O.Begin-O.Journey-Ready)/30;J<=(Day+O.Begin)/30;++J)Trips[J%Trips.Num()].Add(I);
+    const int T=Day+O.Begin+O.Duration;
+    for(int J=T/30;J<=(T+O.Journey)/30;++J)Trips[J%Trips.Num()].Add(I);
 }
+// An overtime trip can outlast the meeting it replaced. Include its
+// actual end in the daily index even if another guest has since joined.
+void FCommunity::CacheLateTrip(int I)
+{
+    const auto& C=People[I];
+    if(C.ExtraFrom<0||C.ExtraTo<=C.ExtraFrom||Meetings.Num()!=Day/30)return;
+    const int End=C.ExtraTo+(C.Origin.FixedPost&&!C.Origin.Transit?C.Origin.Journey:0);
+    if(End<=Minute)return;
+    for(int J=FMath::Max(Minute,C.ExtraFrom)/30;J<=(End-1)/30;++J)
+        Meetings[J%Meetings.Num()].Add(I);
+}
+
 void FCommunity::CacheMeeting(int I,int Begin)
 {
     if(I<0)return;
@@ -1093,6 +1270,7 @@ void FCommunity::FindTravellers(TArray<int>& Out)const
     TBitArray<> Seen(false,People.Num());
     for(const auto* Slice:{&Trips[Block],&Meetings[Block]})
         for(int I:*Slice)if(!Seen[I]){Out.Add(I);Seen[I]=true;}
+    for(const auto& Pair:Retreats)if(!Seen[Pair.Key]&&Pair.Value.End>Minute)Out.Add(Pair.Key);
 }
 
 #include "PersonalTime.inl"
@@ -1121,13 +1299,7 @@ void FCommunity::Schedule()
     for(int I:Active)
     {
         const auto& C=People[I];
-        // A former guest may have accepted after the first invitation
-        // failed. Rebuild the overtime trip of the actual earner on load.
-        if(C.ExtraFrom>=0&&Plans.IsValidIndex(C.Plan))
-        {
-            const auto& Previous=Plans[C.Plan];
-            if(I!=Previous.Guest&&I!=Previous.Host)CacheMeeting(I,Previous.Begin);
-        }
+        if(C.ExtraFrom>=0)CacheLateTrip(I);
         if(C.OnShift)++Demand.FindOrAdd(C.Work);
         auto IndexBreak=[&](const FBreak& B,bool Game)
         {
@@ -1193,6 +1365,8 @@ void FCommunity::Advance(double Clock)
         else StepPlan(Plans[Code/4]);
     }
     Minute=End;
+    if(!Retreats.IsEmpty())for(auto It=Retreats.CreateIterator();It;++It)
+        if(It.Value().End<=End||!Alive(It.Key()))It.RemoveCurrent();
 }
 
 void FCommunity::StepPlan(FPlan& P)
@@ -1339,6 +1513,7 @@ void FCommunity::StartExtra(int I,int From,int Duration)
     const int Until=From+Duration;
     const int End=Normal+Day*FMath::FloorToInt((Until-Normal)/double(Day));
     C.ExtraFrom=FMath::Max(End,From);C.ExtraTo=Until;
+    CacheLateTrip(I);
     C.LastExtra=Minute/Day;
     C.Motive=Duration<100?EReason::LateShift:EReason::ShortCash;
     C.Aim=EActivity::ExtraShift;
@@ -1435,7 +1610,9 @@ void FCommunity::Decide(FPlan& P)
             if(P.Announced)
             {
                 const int StandIn=P.Alternative;
-                if(Alive(StandIn)&&Invite(P.Host,StandIn,P.What,P.Begin,P.Place,true))
+                // The day planner also records a replacement who already
+                // accepted. Do not call the same guest again for their own shift.
+                if(StandIn!=Original&&Alive(StandIn)&&Invite(P.Host,StandIn,P.What,P.Begin,P.Place,true))
                 {
                     auto& S=People[StandIn];
                     S.Plan=H.Plan;P.Guest=StandIn;P.GuestComes=true;
@@ -1556,7 +1733,16 @@ void FCommunity::Settle(FPlan& P)
         auto& G=People[P.Guest];
         FBond* A=H.Tie(P.Guest);
         FBond* B=G.Tie(P.Host);
-        G.LastSuccess=Today;G.Attempts=0;
+        G.LastSuccess=Today;
+        // Mutual invitations may have been deferred independently. Only
+        // one side managed to host, but both heard the same apology.
+        if(Peace&&G.RetryWhat==EActivity::MakePeace&&G.RetryFriend==P.Host)
+        {
+            G.RetryDay=-1;G.RetryFriend=-1;
+        }
+        // Accepting an unrelated meeting does not reset the number of
+        // attempts on a pending promise.
+        if(G.RetryDay<0)G.Attempts=0;
         G.Tired=FMath::Clamp(G.Tired+(P.What==EActivity::Move?12:-6),0,100);
         if(P.What==Project(G.Wish)&&P.What!=EActivity::Move)++G.Practice;
         if(A&&B)
@@ -1573,7 +1759,15 @@ void FCommunity::Settle(FPlan& P)
                 T->Broken=FMath::Max(0,T->Broken-1);
             }
             const bool Help=P.What==EActivity::Repair||P.What==EActivity::Move||P.What==EActivity::Lesson;
-            if(Help||B->Owed>0)
+            if(P.What==EActivity::Visit&&P.Place==G.Home&&A->Owed>0&&
+               (P.Why==EReason::Owes||P.Why==EReason::KeepWord))
+            {
+                // Repay a visit only once the two really met. A promise or
+                // a wait at an empty front door does not settle a favour.
+                --A->Owed;
+                B->Owed=FMath::Min(3,B->Owed+1);
+            }
+            else if(Help||B->Owed>0)
             {
                 A->Owed=FMath::Min(3,A->Owed+1);
                 B->Owed=FMath::Max(-3,B->Owed-1);
@@ -1776,13 +1970,56 @@ bool FCommunity::Attend(int Host)
     return true;
 }
 
+void FCommunity::LeaveDanger(int KeyValue,const FVector& SafePoint,double ClearAt)
+{
+    if(!Bound||Minute<0||SafePoint.ContainsNaN()||SafePoint.GetAbsMax()>=500000.||
+       !FMath::IsFinite(ClearAt)||ClearAt<Minute*60.-5.)return;
+    const int I=Index(KeyValue);
+    if(!Alive(I))return;
+    auto& C=People[I];
+    const int At=FMath::Clamp(FMath::CeilToInt(ClearAt/60.),Minute,Minute+20);
+    // A minor scare on the lunch trip still leaves a shift to finish.
+    // An injured person heads for home. Never dispatch a second commuter.
+    const bool BackToWork=C.Hurt<55&&C.AtWork(At)&&C.AtWork(At+25);
+    const int EndPoint=BackToWork?C.Work:C.Home;
+    const auto* Door=Site(EndPoint);
+    if(!Door)return;
+    const double Meters=FVector::Dist2D(SafePoint,Door->Point);
+    const int Inside=BackToWork?C.Origin.WorkCm:C.Home==C.Origin.Home?C.Origin.HomeCm:0;
+    const int Rate=C.Hurt>=55?325:413;
+    const int Lead=FMath::Clamp(FMath::CeilToInt((Meters*1.2+Inside)/Rate)+1,3,134);
+    auto& Back=Retreats.FindOrAdd(I);
+    Back.Begin=At;Back.End=At+Lead;Back.Destination=EndPoint;Back.Start=SafePoint;
+    if(!BackToWork)C.ReturnAt(Back.End+2);
+}
+
+bool FCommunity::RetreatAt(int I,int At,FVisit& V)const
+{
+    if(Retreats.IsEmpty())return false;
+    const auto* Back=Retreats.Find(I);
+    if(!Back||At>=Back->End||At<Back->Begin-20||!Alive(I)||!Site(Back->Destination))return false;
+    V=FVisit{};
+    V.Person=I;
+    V.From=Back->Destination;
+    V.What=EActivity::Recover;
+    V.State=EPlaceState::Returning;
+    V.Seat=Back->Start;
+    V.Depart=Back->Begin;V.Arrive=Back->End;
+    return true;
+}
+
 void FCommunity::Disturb(int KeyValue)
 {
     int I=Index(KeyValue);
     if(People.IsValidIndex(I))
     {
         auto& C=People[I];
-        for(FBreak* B:{&C.Lunch,&C.Games})if(B->Active(Minute))B->Cancelled=true;
+        for(FBreak* B:{&C.Lunch,&C.Games})if(B->Active(Minute))
+        {
+            B->Cancelled=true;
+            Remember(I,-1,EMemory::Alarm,B==&C.Games?EActivity::Internet:EActivity::Lunch,B->Place,EReason::Safety);
+            C.Tired=FMath::Min(100,C.Tired+7);
+        }
     }
     auto* P=Booking(I);
     if(!P||P->Result!=EOutcome::Pending||P->Finish()<=Minute||P->Begin-100>Minute||
@@ -1811,6 +2048,7 @@ void FCommunity::Damage(int KeyValue,int Total,bool PlayerHit)
         }
         Disturb(KeyValue);
     }
+    if(Total>=100)Retreats.Remove(I);
     if((Total>=100)!=(C.Hurt>=100))MarkHousehold(C.Home);
     C.Hurt=FMath::Clamp(Total,0,100);
     if(Total>=55)
@@ -1929,6 +2167,7 @@ void FCommunity::SettleMove(int I,int Destination)
 
 bool FCommunity::VisitAt(int I,double At,FVisit& Out)const
 {
+    if(!Retreats.IsEmpty()&&RetreatAt(I,FMath::FloorToInt(At/60.),Out))return true;
     if(Appointment(I,At,Out))return true;
     if(!Alive(I))return false;
     const auto& C=People[I];
@@ -1937,7 +2176,8 @@ bool FCommunity::VisitAt(int I,double At,FVisit& Out)const
     if(!C.Origin.FixedPost||C.Origin.Transit||C.Home==C.Work||C.Hurt>=55)return false;
     const int Lead=C.Origin.Journey;
     if(!Lead)return false;
-    const int Start=FMath::FloorToInt((Time-C.Origin.Begin+Lead)/double(Day))*Day+C.Origin.Begin;
+    const int Ready=C.Preparing();
+    const int Start=FMath::FloorToInt((Time-C.Origin.Begin+Lead+Ready)/double(Day))*Day+C.Origin.Begin;
     int End=Start+C.Origin.Duration;
     // A worker closing up later than usual takes the same trip home,
     // unless a shorter shift leads directly to a meeting.
@@ -1957,7 +2197,7 @@ bool FCommunity::VisitAt(int I,double At,FVisit& Out)const
     Out.Seat=Job->Bays.Num()?Job->Bays[I%Job->Bays.Num()]:Job->Point;
     if(Time<Start)
     {
-        Out.State=EPlaceState::Outward;Out.Depart=Start-Lead;Out.Arrive=Start;
+        Out.State=EPlaceState::Outward;Out.Depart=Start-Lead-Ready;Out.Arrive=Start;
     }
     else
     {

@@ -84,17 +84,272 @@ static void Route(const FLanwan& L,FNeighbourBody& Body,FVector2D From,FVector2D
         Body.Arc.Add(Body.Arc.Last()+(Body.Walk[J]-Body.Walk[J-1]).Size());
 }
 
-static bool Walk(const FLanwan& L,const Neighbours::FVisit& V,FNeighbourBody& Body,FVector& Goal,int& RouteBudget,bool MustSee)
+
+// A line can hit a vertical face on the seam between two floor
+// triangles. Ask under both sides of a foot, not over a gap or a ledge.
+// Only measured street paths can use the fallback.
+static bool Footing(UWorld* Scene,const FVector& At,double Rise,double Drop,
+                    const FCollisionQueryParams& Probe,FHitResult& Floor,bool Measured)
 {
-    using Neighbours::EPlaceState;
+    auto Trace=[&](FVector From,FHitResult& Hit)
+    {
+        return Scene->LineTraceSingleByChannel(Hit,From+FVector(0,0,Rise),From-FVector(0,0,Drop),ECC_WorldStatic,Probe)&&
+            Hit.ImpactNormal.Z>.74;
+    };
+    if(Trace(At,Floor))return true;
+    if(Measured)for(FVector Edge:{FVector(4.,2.,0),FVector(-2.,4.,0),
+        FVector(12.,0.,0),FVector(0.,12.,0),FVector(9.,9.,0),FVector(-9.,9.,0)})
+    {
+        FHitResult Other;
+        if(Trace(At+Edge,Floor)&&Trace(At-Edge,Other)&&FMath::Abs(Floor.ImpactPoint.Z-Other.ImpactPoint.Z)<21.&&
+            FMath::Abs(Floor.ImpactPoint.Z-At.Z)<30.&&FMath::Abs(Other.ImpactPoint.Z-At.Z)<30.)
+        {
+            Floor.ImpactPoint.Z=FMath::Max(Floor.ImpactPoint.Z,Other.ImpactPoint.Z);
+            return true;
+        }
+    }
+    return false;
+}
+
+// Sample one of the shared access paths in either direction. The same
+// arc-length parameter drives scheduling, presentation and tests after a skip.
+static void Portion(const FEntryWays& Library,const FEntryWays::FLeg& Leg,double Along,
+                    bool Enter,FVector& Goal,FPassageSample& Sample)
+{
+    const auto* Nodes=Library.Nodes.GetData()+Leg.First;
+    int Lo=0,Hi=Leg.Count-1;
+    while(Lo+1<Hi)
+    {
+        const int Mid=(Lo+Hi)/2;
+        if(Nodes[Mid].Arc<Along)Lo=Mid;
+        else Hi=Mid;
+    }
+    const FVector A(Nodes[Lo].Point),B(Nodes[Hi].Point);
+    const double Ratio=FMath::Clamp((Along-Nodes[Lo].Arc)/(Nodes[Hi].Arc-Nodes[Lo].Arc),0.,1.);
+    const bool Flight=B.Z>A.Z+90.;
+    Goal=FMath::Lerp(A,B,Ratio);
+    Sample.Direction=(Enter?B-A:A-B).GetSafeNormal2D();
+    if(Leg.Use==FEntryWays::Street)return;
+    // Keep right on the measured treads. Adjacent flats blend the offset
+    // away before the landing turns. The longitudinal coordinate stays
+    // locked to the same eleven risers in both directions.
+    if(Flight)
+    {
+        Goal+=FVector(-Sample.Direction.Y,Sample.Direction.X,0.)*30.;
+    }
+    else
+    {
+        double Side=0.;
+        FVector Rail;
+        if(Lo>0&&A.Z>Nodes[Lo-1].Point.Z+90.)
+        {
+            Side=1.-Ratio;
+            Rail=A-FVector(Nodes[Lo-1].Point);
+        }
+        else if(Hi+1<Leg.Count&&Nodes[Hi+1].Point.Z>B.Z+90.)
+        {
+            Side=Ratio;
+            Rail=FVector(Nodes[Hi+1].Point)-B;
+        }
+        if(Side>0.)
+        {
+            Rail=Rail.GetSafeNormal2D();
+            Goal+=FVector(-Rail.Y,Rail.X,0.)*((Enter?30.:-30.)*Side);
+        }
+    }
+    // A lobby lunch can reverse direction at node three. Keep this
+    // junction as well as each outside connection on the shared centre.
+    if(Hi<=3)
+    {
+        const FVector Entry=(FVector(Nodes[3].Point)-FVector(Nodes[0].Point)).GetSafeNormal2D();
+        const double Weight=Lo==0?Ratio:Hi==3?1.-Ratio:1.;
+        Goal+=FVector(-Entry.Y,Entry.X,0.)*((Enter?28.:-28.)*Weight);
+    }
+    Sample.Stage=Flight?2:1;
+    Sample.Entering=Enter;
+    Sample.Phase=Enter?Ratio:1.-Ratio;
+    if(Flight)Sample.Clip=Enter?0:1;
+    if(Along<=465.)Sample.Door=Leg.Door;
+}
+
+static void Inside(const FLanwan& L,const Neighbours::FVisit& V,int Id,double Along,bool Enter,
+                   FVector& Goal,FPassageSample& Step)
+{
+    const auto& Library=L.EntryWays;
+    const auto& Leg=Library.Legs[Id];
+    const bool Seat=Leg.Seat();
+    Step.Leg=Id;
+    Portion(Library,Leg,Along,Enter,Goal,Step);
+    if(!Seat||Along<Leg.Length-65.)return;
+    const auto& C=L.World.Community.People[V.Person];
+    const bool Playing=Leg.Use==FEntryWays::Arcade;
+    bool Keys=false;
+    float Heading=0;
+    if(Playing)Heading=V.Facing.Rotation().Yaw;
+    else if(const auto* Studio=L.Studios.Find(V.Person))
+    {
+        Heading=Studio->Heading;
+        Keys=C.Origin.Trade!=Neighbours::ETrade::Artist;
+    }
+    else if(L.Rooms.IsValidIndex(C.Origin.Key-20000))
+    {
+        const auto& Room=L.Rooms[C.Origin.Key-20000];
+        Heading=Room.StationYaw;
+        Keys=Room.Activity==0;
+    }
+    else return;
+    const FVector Front=FRotator(0,Heading,0).Vector();
+    if(Along<Leg.Length)
+    {
+        if(Enter)Step.Direction=FMath::Lerp(Step.Direction,Front,
+            FMath::SmoothStep(-65.,0.,Along-Leg.Length)).GetSafeNormal2D();
+        return;
+    }
+    const double T=FMath::Clamp((Along-Leg.Length)/IndoorWays::SeatTime,0.,1.);
+    const FVector Offset=Library.Point(Leg,Leg.Count-1)-Leg.Anchor;
+    const FVector Depth=Front*FVector::DotProduct(Offset,Front);
+    const FVector Side=Offset-Depth;
+    const bool Left=FVector::DotProduct(Side,FVector(Front.Y,-Front.X,0))>0.;
+    // Match the root offsets removed by entry_motion.py. Both feet and
+    // the camera finish in the same place even on a left-side approach.
+    Goal=Leg.Anchor+Side*(1.-FMath::SmoothStep(.22,.66,T))+Depth*(1.-FMath::SmoothStep(.015,.53,T));
+    Step.Stage=3;Step.Heading=Heading;
+    Step.Clip=(Keys?2:4)+int(Left);
+    Step.Direction=Front;
+    Step.Phase=T;
+}
+
+struct FWalk
+{
+    FVector A,B;
+    double Began=0,End=0;
+    int First=-1,Last=-1,Road=-1;
+
+    // Reconstruct only a visit's booked endpoints. For example, an evening
+    // outing leaves from work but ends at home. A former flat is off limits.
+    bool Prepare(const FLanwan& L,const Neighbours::FVisit& V)
+    {
+        using namespace Neighbours;
+        const auto& Life=L.World.Community;
+        const auto* Origin=Life.Site(V.From);
+        if(!Origin)return false;
+        Began=V.Depart;End=V.Arrive;
+        A=Origin->Point;B=V.Seat;
+        const auto& Library=L.EntryWays;
+        if(!Library.Legs.IsEmpty())
+        {
+            const auto& C=Life.People[V.Person];
+            const auto& O=C.Origin;
+            const int Flat=C.Home==O.Home?O.HomeWay:-1,Desk=C.Work==O.Work?O.WorkWay:-1;
+            const bool Game=V.What==EActivity::Internet;
+            First=V.From==C.Work&&V.What!=EActivity::Duty?Desk:V.From==C.Home?Flat:-1;
+            if(V.What==EActivity::Duty)Last=Desk;
+            else if(Game||V.What==EActivity::Lunch)
+            {
+                if(const auto* Place=Life.Site(V.Place))
+                {
+                    const int Slot=Game?C.Games.Seat:C.Lunch.Seat;
+                    const auto& Chairs=Game?Place->Computers:Place->Takeaway;
+                    if(Chairs.IsValidIndex(Slot))Last=Chairs[Slot].Way;
+                }
+            }
+            else if(Library.Effort(First)>(End-Began)*384.)First=-1;
+            if(First>=0)A=Library.Point(Library.Legs[First]);
+            if(Last>=0)B=Library.Point(Library.Legs[Last]);
+            if(First>=0&&Last>=0)Road=Library.Link(V.From,V.Place);
+        }
+        if(V.State==EPlaceState::Returning){Swap(First,Last);Swap(A,B);}
+        return End>Began;
+    }
+
+    // If a route has an uncharted portion, leave FWalk clipped to just
+    // that portion for the incremental street search. Cross-island transit
+    // keeps the same local access legs.
+    bool Locate(const FLanwan& L,const Neighbours::FVisit& V,FVector& Goal,FPassageSample& Step)
+    {
+        if(First<0&&Last<0)return false;
+        const auto& Library=L.EntryWays;
+        if(First>=0&&V.What==Neighbours::EActivity::Duty&&V.State==Neighbours::EPlaceState::Outward)
+        {
+            const int Ready=L.World.Community.People[V.Person].Preparing();
+            if(Ready>0&&L.World.Time/60.<Began+Ready)
+            {
+                const auto& Home=Library.Legs[First];
+                Step.Leg=First;
+                Step.Direction=(Library.Point(Home,Home.Count-2)-Library.Point(Home,Home.Count-1)).GetSafeNormal2D();
+                Goal=Library.Point(Home,Home.Count-1);
+                Step.Stage=4;Step.Clip=6;
+                Step.Phase=FMath::Clamp((L.World.Time/60.-Began)/Ready,0.,1.);
+                return true;
+            }
+            Began+=Ready;
+        }
+        int Lobby=0;
+        if(V.From==V.Place&&V.What==Neighbours::EActivity::Lunch&&First>=0&&Last>=0)
+        {
+            const auto& StartLeg=Library.Legs[First];
+            const auto& EndLeg=Library.Legs[Last];
+            if(StartLeg.Count>=4&&EndLeg.Count>=4&&StartLeg.Door==EndLeg.Door&&
+               Library.Point(StartLeg,3).Equals(Library.Point(EndLeg,3),1.))
+                Lobby=FMath::FloorToInt(Library.Nodes[StartLeg.First+3].Arc);
+        }
+        const double StartCost=Library.Effort(First)-Lobby,FinishCost=Library.Effort(Last)-Lobby;
+        const bool Shared=Road>=0;
+        const double Street=Shared?Library.Legs[Road].Length:
+            V.From==V.Place?FVector::Dist2D(A,B):
+            FMath::Min(FVector::Dist2D(A,B)*1.16,(End-Began)*425.-.70*(StartCost+FinishCost));
+        const double Cost=StartCost+FinishCost+FMath::Max(0.,Street);
+        if(Cost<1.)return false;
+        const double Now=L.World.Time/60.;
+        const double Unit=(End-Began)/Cost;
+        const double At=FMath::Clamp((Now-Began)/Unit,0.,Cost);
+        if(First>=0&&At<StartCost)
+        {
+            Inside(L,V,First,Lobby+StartCost-At,false,Goal,Step);
+            if(Lobby)Step.Door=0;
+            return true;
+        }
+        if(Last>=0&&At>=Cost-FinishCost)
+        {
+            Inside(L,V,Last,Lobby+At-(Cost-FinishCost),true,Goal,Step);
+            if(Lobby)Step.Door=0;
+            return true;
+        }
+        if(First>=0&&At<StartCost+205.)Step.Door=Library.Legs[First].Door;
+        if(Last>=0&&At>Cost-FinishCost-205.)Step.Door=Library.Legs[Last].Door;
+        if(!Shared)
+        {
+            Began+=StartCost*Unit;
+            End-=FinishCost*Unit;
+            return false;
+        }
+        const auto& Outside=Library.Legs[Road];
+        const bool Forward=Library.Legs[First].Door==Outside.Door;
+        const double Distance=At-StartCost;
+        Portion(Library,Outside,Forward?Distance:Street-Distance,Forward,Goal,Step);
+        Step.Leg=Road;
+        return true;
+    }
+};
+
+static bool Walk(const FLanwan& L,const Neighbours::FVisit& V,FNeighbourBody& Body,FVector& Goal,
+                 int& RouteBudget,bool MustSee,FPassageSample& Step)
+{
+    FWalk Path;
+    if(!Path.Prepare(L,V))return false;
+    if(V.What==Neighbours::EActivity::Recover&&L.World.Time<=Path.Began*60.)
+    {Goal=V.Seat;Body.Leg=0;Body.Search.Reset();return true;}
+    if(Path.Locate(L,V,Goal,Step))
+    {
+        Body.Search.Reset();
+        Body.Leg=7;
+        return true;
+    }
     const auto& Life=L.World.Community;
-    const auto* Origin=Life.Site(V.From);
-    if(!Origin)return false;
-    const bool Back=V.State==EPlaceState::Returning;
-    FVector A=Back?V.Seat:Origin->Point,B=Back?Origin->Point:V.Seat;
-    double Began=V.Depart,End=V.Arrive;
+    FVector A=Path.A,B=Path.B;
+    double Began=Path.Began,End=Path.End;
     const double Now=L.World.Time/60.;
-    int Leg=Back?2:1;
+    int Leg=V.State==Neighbours::EPlaceState::Returning?2:1;
     const double Distance=FVector::Dist2D(A,B);
     if(Distance>25000.||Distance>510.*(End-Began))
     {
@@ -205,29 +460,35 @@ void FLanwan::Gatherings(ARidgePawn& P,float Dt)
             if(V.Indoor&&FMath::Abs(Here.Z-V.Seat.Z-88.)>365.)continue;
             // Fixed workers stay at their own counter or desk on overtime.
             if(V.State==EPlaceState::Working&&C.Origin.HasStation())continue;
-            bool Close=FVector::DistSquared2D(V.Seat,Here)<5750.*5750.;
-            if(!Close&&(V.State==EPlaceState::Outward||V.State==EPlaceState::Returning))
+            FVector Target=V.Seat;
+            bool Close=FVector::DistSquared2D(Target,Here)<5750.*5750.;
+            if(V.State==EPlaceState::Outward||V.State==EPlaceState::Returning)
             {
-                const auto* Home=Life.Site(V.From);
-                if(Home)
+                OnTheWay::FWalk Path;
+                FPassageSample Sample;
+                if(!Path.Prepare(*this,V))continue;
+                if(Path.Locate(*this,V,Target,Sample))
                 {
-                    const FVector A=Home->Point,B=V.Seat;
-                    if(FVector::DistSquared2D(A,B)>25000.*25000.)
-                        Close=FVector::DistSquared2D(A,Here)<9600.*9600.||FVector::DistSquared2D(B,Here)<9600.*9600.;
-                    else Close=FMath::PointDistToSegment(FVector(Here.X,Here.Y,A.Z),A,B)<8300.;
+                    // A street can detour around a whole block. Admit by the
+                    // actual path, including its floor, never the door chord.
+                    Close=FVector::DistSquared2D(Target,Here)<5750.*5750.&&
+                        (!Sample.Stage||FMath::Abs(Target.Z+88.-Here.Z)<704.);
+                }
+                else
+                {
+                    const FVector A=Path.A,B=Path.B;
+                    if(!Close)
+                    {
+                        if(FVector::DistSquared2D(A,B)>25000.*25000.)
+                            Close=FVector::DistSquared2D(A,Here)<9600.*9600.||FVector::DistSquared2D(B,Here)<9600.*9600.;
+                        else Close=FMath::PointDistToSegment(FVector(Here.X,Here.Y,A.Z),A,B)<8300.;
+                    }
+                    const double Part=FMath::Clamp((Now/60.-Path.Began)/FMath::Max(1.,Path.End-Path.Began),0.,1.);
+                    Target=FMath::Lerp(A,B,Part);
                 }
             }
             if(!Close)continue;
             Around.Add(I);
-            FVector Target=V.Seat;
-            if(V.State==EPlaceState::Outward||V.State==EPlaceState::Returning)
-            {
-                if(const auto* Home=Life.Site(V.From))
-                {
-                    const double Part=FMath::Clamp((Now/60.-V.Depart)/FMath::Max(1,V.Arrive-V.Depart),0.,1.);
-                    Target=FMath::Lerp(Home->Point,V.Seat,V.State==EPlaceState::Returning?1.-Part:Part);
-                }
-            }
             const auto* Meeting=Life.Booking(I);
             const bool Expected=Meeting&&(Meeting->ToldPlayer||Meeting->What==EActivity::Supper);
             const auto* Seen=Guests.Find(C.Origin.Key);
@@ -335,6 +596,7 @@ void FLanwan::Gatherings(ARidgePawn& P,float Dt)
         if(!Scheduled&&!Panic){Hide();continue;}
         const bool Walking=V.State==EPlaceState::Outward||V.State==EPlaceState::Returning;
         FVector At=V.Seat;
+        FPassageSample Step;
         const bool AtWorkstation=V.Indoor&&V.State==EPlaceState::Working;
         const bool Seated=!Panic&&V.Indoor&&(V.What==EActivity::Internet||AtWorkstation);
         const bool Indoor=V.Indoor&&!Panic;
@@ -342,27 +604,38 @@ void FLanwan::Gatherings(ARidgePawn& P,float Dt)
         {
             if(!B.Figure)continue;
             At=Escape(Key,B.Feet,B.Feet);
-            if(Scheduled)Life.Disturb(Key);
+            if(Scheduled&&!B.Fleeing)Life.Disturb(Key);
         }
         else if(Walking)
         {
             if(!B.Figure&&(NewBodies<=0||Visible>=20))continue;
             const auto* Meeting=Life.Booking(I);
-            if(!OnTheWay::Walk(*this,V,B,At,RouteBudget,Meeting&&Meeting->ToldPlayer)){Hide();continue;}
+            if(!OnTheWay::Walk(*this,V,B,At,RouteBudget,Meeting&&Meeting->ToldPlayer,Step)){Hide();continue;}
         }
         else {B.Leg=0;B.Search.Reset();}
-        if((Indoor&&FMath::Abs(Here.Z-At.Z-88.)>224.)||
+        const bool Inside=Step.Stage>0;
+        if((Inside&&FMath::Abs(Here.Z-At.Z-88.)>430.)||
+           (Indoor&&FMath::Abs(Here.Z-At.Z-88.)>224.)||
            FVector::DistSquared2D(At,Here)>4300.*4300.||FMath::Abs(Here.Z-At.Z)>1300.)
         {Hide();continue;}
         if(!B.Figure&&(NewBodies<=0||Visible>=20))continue;
         const FVector Last=B.Feet;
         const bool Entered=B.Sitting!=Indoor;
         const bool Fresh=!B.Figure||Now-B.Stamp>=75.||B.Stamp>Now;
-        const bool MovingFromHere=!Fresh&&!Indoor&&!B.Sitting&&FVector::Dist2D(At,Last)<1850.;
+        const bool CanContinue=!Fresh&&!Indoor&&!B.Sitting&&FVector::Dist2D(At,Last)<1850.;
+        const bool MovingFromHere=CanContinue&&!Inside;
+        if(Step.Door||Inside)IndoorWays::Pass(*this,Key,Step,At);
         B.Sitting=Indoor;
-        if(Fresh||Entered||Walking){B.LastBite=-1;B.EffectTime=Now;}
-        const double Speed=Panic?334.:185.+(I%5)*8.;
-        const bool PassBy=Walking&&!Panic&&Talking>=0&&I!=Talking&&I!=Second&&
+        if(Fresh||Entered||B.Stage!=Step.Stage||(Walking&&Step.Stage!=4)){B.LastBite=-1;B.EffectTime=Now;}
+        // Recover a little time after giving way, using the actual stride.
+        // Do not lock a late walker to the next anchor at a doorway.
+        double Speed=Panic?334.:185.+(I%5)*8.;
+        if(MovingFromHere&&Walking&&!Panic&&Step.Leg>=0)
+        {
+            const double Behind=FVector::Dist2D(At,Last)-Speed*Dt;
+            if(Behind>12.)Speed=FMath::Max(Speed,FMath::Min(241.,185.+Behind*.76));
+        }
+        const bool PassBy=Walking&&!Panic&&!Inside&&Talking>=0&&I!=Talking&&I!=Second&&
             FMath::Abs(At.Z+90.-Here.Z)<155.&&FVector::DistSquared2D(At,Here)<594.*594.;
         if(PassBy)
         {
@@ -378,37 +651,49 @@ void FLanwan::Gatherings(ARidgePawn& P,float Dt)
             }
         }
         if(MovingFromHere)At=Last+(At-Last).GetClampedToMaxSize2D(Speed*FMath::Min(.08f,Dt));
+        else if(CanContinue&&Step.Stage==1&&Step.Entering)
+            At=Last+(At-Last).GetClampedToMaxSize2D(237.*FMath::Min(.08f,Dt));
         B.Stamp=Now;
         auto Safe=[&](FVector& Candidate)
         {
             const double Clearance=Walking&&!Panic?91.:68.;
-            if(FVector::DistSquared2D(Candidate,Here)<Clearance*Clearance)return false;
+            if(P.GetActorEnableCollision()&&FMath::Abs(Candidate.Z+88.-Here.Z)<166.&&
+               FVector::DistSquared2D(Candidate,Here)<Clearance*Clearance&&
+               (!MovingFromHere||FVector::DistSquared2D(Candidate,Here)<=FVector::DistSquared2D(Last,Here)))return false;
             if(PassBy&&!MovingFromHere&&FMath::PointDistToSegment(
                 FVector(Candidate.X,Candidate.Y,Here.Z),Here,Line)<82.)return false;
             FHitResult Ground;
             // A rendezvous is on the entrance level. Casting down from
             // above the next storey could put both guests in an attic.
             const bool ByDoor=!Walking&&!Panic;
-            const double Range=MovingFromHere?95.:ByDoor?115.:410.;
+            const double Range=MovingFromHere||Step.Leg>=0?95.:ByDoor||Step.Door?115.:410.;
             const double Drop=MovingFromHere?185.:500.;
-            if(!Scene->LineTraceSingleByChannel(Ground,Candidate+FVector(0,0,Range),Candidate-FVector(0,0,Drop),
-                ECC_WorldStatic,Probe)||Ground.ImpactNormal.Z<.74||
+            const bool Paved=Step.Leg>=0&&Walking&&!Panic;
+            if(!OnTheWay::Footing(Scene,Candidate,Range,Drop,Probe,Ground,Paved)||
                (MovingFromHere&&FMath::Abs(Ground.ImpactPoint.Z-Last.Z)>36.))return false;
             Candidate.Z=Ground.ImpactPoint.Z+1.4;
-            if(MovingFromHere&&Scene->SweepTestByChannel(Last+Lift,Candidate+Lift,FQuat::Identity,ECC_Pawn,
-               FCollisionShape::MakeCapsule(24,77),Probe))return false;
-            if(!MovingFromHere&&Scene->OverlapBlockingTestByChannel(Candidate+Lift,FQuat::Identity,ECC_Pawn,
-               FCollisionShape::MakeCapsule(ByDoor?37:25,ByDoor?85:78),Probe))return false;
-            for(const auto& Other:Guests)if(Other.Key!=Key&&Other.Value.Figure&&
-                FVector::DistSquared(Other.Value.Feet,Candidate)<
-                    FMath::Square(Walking&&!Panic&&Other.Value.Leg==0&&
-                        Other.Key!=Life.Key(V.Partner)?(MovingFromHere?115.:143.):86.))return false;
+            // Allow one kerb (22 cm) under the leading shoe. The upper
+            // capsule still checks clearance from shins to crown.
+            const FVector Torso=Paved?FVector(0,0,98):Lift;
+            if(MovingFromHere&&Scene->SweepTestByChannel(Last+Torso,Candidate+Torso,FQuat::Identity,ECC_Pawn,
+               FCollisionShape::MakeCapsule(24,Paved?74:77),Probe))return false;
+            if(!MovingFromHere&&Scene->OverlapBlockingTestByChannel(Candidate+Torso,FQuat::Identity,ECC_Pawn,
+               FCollisionShape::MakeCapsule(ByDoor?37:25,ByDoor?85:Paved?74:78),Probe))return false;
+            // Several shifts can end at the same doorway. Once inside
+            // another person's space accept only a step that separates.
+            for(const auto& Other:Guests)if(Other.Key!=Key&&Other.Value.Figure)
+            {
+                const double Gap=FVector::DistSquared(Other.Value.Feet,Candidate);
+                const double Need=Walking&&!Panic&&Other.Value.Leg==0&&
+                    Other.Key!=Life.Key(V.Partner)?(MovingFromHere?115.:143.):86.;
+                if(Gap<Need*Need&&(!MovingFromHere||Gap<=FVector::DistSquared(Other.Value.Feet,Last)))return false;
+            }
             return true;
         };
         // The stool and counter are permanent colliders. Their floor heights
         // were measured when the room was fitted, not on the top of a stool.
         if(Indoor&&FVector::DistSquared(Here,At+Lift)<52.*52.){Hide();continue;}
-        if(!Indoor&&!Safe(At))
+        if(!Indoor&&!Inside&&!Safe(At))
         {
             if(MovingFromHere)
             {
@@ -431,9 +716,9 @@ void FLanwan::Gatherings(ARidgePawn& P,float Dt)
                 if(!Found){Hide();continue;}
             }
         }
-        const bool Moving=MovingFromHere&&FVector::DistSquared2D(Last,At)>.25;
+        const bool Moving=CanContinue&&FVector::DistSquared2D(Last,At)>.25;
         const bool Interacting=Hail.FindRef(Key)>Now&&!Panic;
-        FVector Face=Moving?(At-Last):Interacting?Here-At:V.Facing;
+        FVector Face=Inside?Step.Direction:Moving?(At-Last):Interacting?Here-At:V.Facing;
         const int FriendKey=Life.Key(V.Partner);
         const auto* FriendBody=Guests.Find(FriendKey);
         const bool Pair=V.State==EPlaceState::Together&&FriendBody&&FriendBody->Figure&&
@@ -464,7 +749,10 @@ void FLanwan::Gatherings(ARidgePawn& P,float Dt)
             --NewBodies;B.Facing=Face.Rotation().Yaw;
         }
         B.Feet=At;
-        B.Facing=Seated?V.Facing.Rotation().Yaw:FMath::FixedTurn(B.Facing,Face.Rotation().Yaw,Dt*310.);
+        if(Panic)Life.LeaveDanger(Key,At,Fear.FindRef(Key));
+        B.Fleeing=Panic;
+        B.Facing=Seated?V.Facing.Rotation().Yaw:Step.Stage==3?Step.Heading:
+            Step.Stage==2?Step.Direction.Rotation().Yaw:FMath::FixedTurn(B.Facing,Face.Rotation().Yaw,Dt*310.);
         B.Cadence-=Dt;
         const int Frame=ClipStart[Clip]+(WorkingFrame>=0?WorkingFrame:int(FMath::Fmod(Now*1.25+I*37,ClipCount[Clip])));
         int Pose=0;
@@ -476,7 +764,30 @@ void FLanwan::Gatherings(ARidgePawn& P,float Dt)
         if(Entered&&!Fresh&&Indoor&&Now>=V.Arrive*60.&&Now<V.Arrive*60.+5.&&
            (V.What==EActivity::Internet||V.What==EActivity::Lunch))
             Play(TEXT("Register"),Seated?.19f:.23f);
-        if(Seated&&!OfficeMoves.IsEmpty())
+        if(Step.Clip>=0&&!EntryWays.Motion.IsEmpty()&&Wear.StartsWith(TEXT("W"))&&ResidentPose::Model(Art)<3)
+        {
+            const bool Stair=Step.Stage==2;
+            Anim=EntryWays.Motion.GetData();
+            const int Time=FMath::RoundToInt(Step.Phase*(Stair?132.f:Step.Stage==4?150.f:64.f));
+            Pose=EntryWays.Start[Step.Clip]+Time;
+            if(Step.Stage==4)
+            {
+                for(int Mark:{19,49,83,103})
+                {
+                    if(B.LastBite>=Mark||Time<Mark)continue;
+                    B.LastBite=Mark;
+                    if(!Fresh&&Time-Mark<7)Play(Mark==103?TEXT("ZipBag"):TEXT("PaperSlide"),Mark==103?.24f:.16f);
+                }
+            }
+            else if(Stair)
+            {
+                const int Gait=ClipCount[ResidentPose::Walk];
+                const int Stride=int(Step.Phase*(5.5f*Gait))%Gait;
+                StepSound(P,Key,At,ResidentPose::Walk,ClipStart[ResidentPose::Walk]+Stride);
+            }
+            else if(!Fresh&&B.Stage!=3&&!Step.Entering)Play(TEXT("Caster"),.21f);
+        }
+        else if(Seated&&!OfficeMoves.IsEmpty())
         {
             // Keep the hips in the seat even when turning to acknowledge a hail.
             const bool Keyboard=AtWorkstation&&C.Origin.Trade!=Neighbours::ETrade::Artist;
@@ -528,11 +839,20 @@ void FLanwan::Gatherings(ARidgePawn& P,float Dt)
             Pose=StrideFrame(P,Key,Art,At,Clip,Frame);
         }
         Island->StreetPose(B.Figure,Wear,HitPose(Key,At,B.Facing,Scene->GetTimeSeconds()),B.Facing,
-                           Anim,Pose,B.Cadence<=0||Entered);
+                           Anim,Pose,B.Cadence<=0||Entered||B.Stage!=Step.Stage);
+        B.Stage=Step.Stage;
         if(B.Cadence<=0)B.Cadence=FVector::DistSquared(Here,At)<1480.*1480.?.025f:.057f;
         ++Visible;
         if(!B.Figure)continue;
         if(!Walking&&!Indoor&&!Panic)MeetingFeet.Add(B.Feet);
+        // Give the home actor the final approach heading, including on a
+        // diagonal last step. Its normal turn limit takes over at arrival.
+        if(!Panic&&Step.Entering&&Step.Stage==1&&Step.Leg==C.Origin.HomeWay&&Step.Leg>=0&&
+           C.Origin.HomePost&&C.Home==C.Origin.Home&&Rooms.IsValidIndex(Key-20000))
+        {
+            auto& Flat=Rooms[Key-20000];
+            if(FVector::DistSquared(Flat.A,B.Feet)<95.*95.)Flat.Heading=B.Facing;
+        }
         if(Kit||B.Kind)
         {
             Island->WorkCase(B.Figure,Kit,At,V.Facing.Rotation().Yaw);

@@ -1278,6 +1278,7 @@ bool FLanWorld::FinishLoss()
     NextRun.Trust=R->Trust;
     NextRun.Done=R->Done;
     *R=MoveTemp(NextRun);
+    CancelSorties();
     Contacts.Reset();
     Exits.Reset();
     Contracts.Remove(-1);
@@ -1363,7 +1364,9 @@ FString FLanWorld::WarehouseText() const
     for(int J=0;J<Peers.Num();++J)
     {
         const auto& B=Peers[J];
-        Text+=FString::Printf(TEXT("%s\n\"%s\":{\"cash\":%d,\"vault\":%s}"),J?TEXT(","):TEXT(""),*B.Id,B.Cash,*Items(B.Collection));
+        const auto* Run=Runs.Find(OperatorCodes.FindRef(B.Id));
+        FString Bag=Run?Items(Run->Kit.Bag):TEXT("[]");
+        Text+=FString::Printf(TEXT("%s\n\"%s\":{\"code\":\"%s\",\"cash\":%d,\"vault\":%s,\"bag\":%s}"),J?TEXT(","):TEXT(""),*B.Id,*OperatorCodes.FindRef(B.Id),B.Cash,*Items(B.Collection),*Bag);
     }
     Text+=TEXT("}}\n");
     return Text;
@@ -1510,6 +1513,7 @@ bool FLanwan::Befriend(FLanRunner& R,int Peer)
     if(!World.InRaid()||!World.Peers.IsValidIndex(Peer)||Peer!=Meet(R.Position)||R.Down||R.Return)return false;
     auto& B=World.Peers[Peer];
     if(!R.Put({World.Serial+1,Lan::Pass})){Say(TEXT("请为好友卡留出一格"));return false;}
+    ++World.Runs.FindOrAdd(World.OperatorCode(B.Id)).Bonds.FindOrAdd(TEXT("@player"));
     ++B.Trust;World.Contacts.Add(++World.Serial,B.Id);
     Say(Names.FindRef(B.Id)+TEXT("   交友成功，携卡撤离后可选用"));return true;
 }
@@ -1519,6 +1523,9 @@ bool FLanwan::Depart(FLanRunner& R,FVector Location)
     for(const auto& I:R.Bag)if(I.Kind==Lan::Pass)
         if(const auto* Key=World.Contacts.Find(I.Id))World.Unlocked.AddUnique(*Key);
     R.Bag.RemoveAll([](const auto& I){return I.Kind==Lan::Pass;});
+    // A human closing the island cancels unfinished sorties. Return only
+    // surviving pre-raid equipment, never unextracted finds.
+    World.CancelSorties();
     World.Contacts.Reset();World.Exits.Reset();R.Spawn=-1;
     return true;
 }
@@ -1567,12 +1574,12 @@ bool FLanWorld::Save(bool Background)
     TArray<TArray<uint8>> Parts;
     Data.Reserve(Background?262144:65536+Community.People.Num()*700+Community.Plans.Num()*128);
     FMemoryWriter A(Data);
-    uint32 Version=0x4C570010;
+    uint32 Version=0x4C570014;
     ++Revision; A<<Version;Archive(A);A<<Drops;Extra(A);A<<Town;Crime(A);Life(A);Outbreak(A);Journal(A);ArchiveDispatch(A);
     // Keep the old runner record width and store fever separately by stable player id.
     TMap<FString,float> Illnesses;
     for(const auto& Pair:People)if(Pair.Value.Illness>0)Illnesses.Add(Pair.Key,Pair.Value.Illness);
-    A<<Illnesses;
+    A<<Illnesses<<PeerHomes<<Runs<<OperatorCodes<<RaidLayout;
     Community.Archive(A,Background?&Parts:nullptr);
     if(A.IsError()){--Revision;return false;}
     auto Commit=[Path,Bytes=MoveTemp(Data),Json=WarehouseText(),Tail=MoveTemp(Parts)]() mutable
@@ -1613,7 +1620,7 @@ bool FLanWorld::Load()
         FMemory::Memcpy(&Sum,Data.GetData()+Data.Num()-4,4);
         if(FCrc::MemCrc32(Data.GetData(),Data.Num()-4)!=Sum)continue;
         FMemoryReader A(Data);uint32 Version=0;A<<Version;
-        if(Version<0x4C570005||Version>0x4C570010)continue;
+        if(Version<0x4C570005||Version>0x4C570014)continue;
         FLanWorld W;W.Archive(A);
         if(Version>=0x4C570006)A<<W.Drops;
         if(Version>=0x4C570007)W.Extra(A);
@@ -1661,6 +1668,24 @@ bool FLanWorld::Load()
         }
         TMap<FString,float> Illnesses;
         if(Version>=0x4C570010)A<<Illnesses;
+        if(Version>=0x4C570011)A<<W.PeerHomes;
+        if(Version>=0x4C570012)A<<W.Runs;
+        if(Version>=0x4C570013)A<<W.OperatorCodes;
+        if(Version>=0x4C570014)
+        {
+            A<<W.RaidLayout;
+            if(W.RaidLayout!=IslandLayout::Classic&&W.RaidLayout!=IslandLayout::Coast&&
+               W.RaidLayout!=IslandLayout::Roads)continue;
+        }
+        if(!W.RegisterOperators())continue;
+        if(Version==0x4C570012)
+        {
+            auto Legacy=MoveTemp(W.Runs);
+            for(auto& Pair:Legacy)if(auto* Code=W.OperatorCodes.Find(Pair.Key))
+                W.Runs.Add(*Code,MoveTemp(Pair.Value));
+        }
+        if(!W.InRaid())W.PeerHomes.Reset();
+        else if(W.PeerHomes.Num()&&W.PeerHomes.Num()!=W.Agents)continue;
         for(auto& Pair:W.People)
         {
             auto& Person=Pair.Value;
@@ -1672,7 +1697,7 @@ bool FLanWorld::Load()
             W.Community.Archive(A);
             if(A.IsError()||W.Community.Minute>W.Time/60.+1)continue;
         }
-        if(W.Agents<5||W.Agents>60)continue;
+        if(W.Agents<5||W.Agents>FLanWorld::MaxAgents)continue;
         if(W.Exits.Num()&&(!W.InRaid()||!W.People.Contains(W.Owner)))continue;
         if(W.Exits.ContainsByPredicate([](int J){return J<1||J>FLanwan::Built;}))continue;
         for(auto& Pair:W.People)Lan::FillRack(Pair.Value);
@@ -1811,7 +1836,7 @@ void FLanwan::PlanWalks()
     for(auto& A:Travellers)
     {
         if(Trips[A.Trip].Motor||World.Time<A.Replan)continue;
-        const int Who=World.Community.Index(A.Index+100);
+        const int Who=World.Community.Index(A.PersonKey());
         if(Who>=0)
         {
             const auto& C=World.Community.People[Who];
@@ -1914,7 +1939,7 @@ void FLanwan::DriveDay(FIslandTraveller& A)
 {
     const double Now=World.Time;
     const int Today=FMath::FloorToInt(Now/86400.);
-    const int Key=A.Index+100;
+    const int Key=A.PersonKey();
     if(A.Day!=Today)
     {
         A.Day=Today;A.Agenda.Reset();A.Leg=0;A.Pause=0;A.Driving=false;A.Destination=A.Home;
@@ -2010,7 +2035,7 @@ void FLanwan::AdvanceTrips()
     NextRoster=World.Time+6;
     PlanWalks();
     for(int I:Drivers)
-        if(World.Injuries.FindRef(I+100)<100)DriveDay(Travellers[I]);
+        if(World.Injuries.FindRef(Travellers[I].PersonKey())<100)DriveDay(Travellers[I]);
     for(int32 I=0;I<Transit.Plans.Num();++I)ServiceAt(I);
     for(auto It=Transit.AutoClose.CreateIterator();It;++It)
     {
@@ -2023,8 +2048,8 @@ void FLanwan::AdvanceTrips()
 FString FLanwan::DestinationText(int Key)const
 {
     if(Transit.For(Key))return JourneyName(Key);
-    if(!Travellers.IsValidIndex(Key-100))return {};
-    const auto& A=Travellers[Key-100];
+    if(!Travellers.IsValidIndex(World.TravelSlot(Key)))return {};
+    const auto& A=Travellers[World.TravelSlot(Key)];
     if(A.Destination<1||!Addresses.IsValidIndex(A.Destination))return {};
     if(!A.Home)
     {
@@ -2043,9 +2068,13 @@ FString FLanwan::DestinationText(int Key)const
 #include "VillageLife.inl"
 #include "IslandTransit.inl"
 #include "Journal.inl"
+#include "InteriorPaths.inl"
+#include "EntryMotion.inl"
 #include "Population.inl"
 #include "Resting.inl"
 #include "Gatherings.inl"
+#include "Decide.inl"
+#include "PeerIsland.inl"
 #include "NeighbourInteraction.inl"
 void FLanwan::Navigate(FVector2D To,int Door)
 {
@@ -2417,6 +2446,7 @@ void FLanwan::Open(ARidgePawn& P)
         if(Col.Num()==7){KeysAI.Add(Col[0]);Names.Add(Col[0],Col[1]);}
     }
     World.Roster(KeysAI);Id=World.Owner;
+    if(!World.RegisterOperators()){Blocked=true;return;}
     // Also recover old lobby saves made during the three-day return timer.
     const bool Ended=World.FinishLoss();
     if((Ended||!World.Revision)&&!World.Save())Blocked=true;
@@ -2463,10 +2493,15 @@ void FLanwan::Enter(ARidgePawn& P)
         }
     };
     FString BaseDir=FPaths::ProjectContentDir()/TEXT("RidgeData/Lanwan");
+    // The saved positions refer to one layout for the whole sortie.
+    if(!World.InRaid())World.RaidLayout=IslandLayout::Requested();
+    IslandLayout::Active()=World.RaidLayout;
+    const FString GridDir=World.RaidLayout==IslandLayout::Coast?BaseDir:FPaths::ProjectContentDir()/TEXT("RidgeData/Classic");
+    const FString ChartDir=IslandLayout::Survey()?FPaths::ProjectContentDir()/TEXT("RidgeData/Survey"):GridDir;
     TArray<uint8> ChartBytes;
     Cost=MakeShared<TArray<uint8>,ESPMode::ThreadSafe>();
-    if(FFileHelper::LoadFileToArray(ChartBytes,*(BaseDir/TEXT("Chart.png"))))P.LanChart=FImageUtils::ImportBufferAsTexture2D(ChartBytes);
-    FFileHelper::LoadFileToArray(Roof,*(BaseDir/TEXT("Navigator/Roof.bin")));
+    if(FFileHelper::LoadFileToArray(ChartBytes,*(ChartDir/TEXT("Chart.png"))))P.LanChart=FImageUtils::ImportBufferAsTexture2D(ChartBytes);
+    FFileHelper::LoadFileToArray(Roof,*(GridDir/TEXT("Navigator/Roof.bin")));
     if(Roof.Num()!=Lan::N*Lan::N){Blocked=true;return;}
     // Optional vector overlay. A partial install must not disable the base map.
     Contours.Reset();
@@ -2503,7 +2538,7 @@ void FLanwan::Enter(ARidgePawn& P)
         if(!Valid||DataReader.IsError()||DataReader.Tell()!=DataReader.TotalSize())Contours.Reset();
     }
     TArray<uint8> BlockBytes;
-    if(!FFileHelper::LoadFileToArray(BlockBytes,*(BaseDir/TEXT("Relief/Blocks.bin")))){Blocked=true;return;}
+    if(!FFileHelper::LoadFileToArray(BlockBytes,*(ChartDir/TEXT("Relief/Blocks.bin")))){Blocked=true;return;}
     FMemoryReader Reader(BlockBytes);
     int Count=0;Reader<<Count;
     if(Count<=0||Count>200000){Blocked=true;return;}
@@ -2525,7 +2560,7 @@ void FLanwan::Enter(ARidgePawn& P)
         for(uint8 K:Block.Indices)if(K>=N){Blocked=true;return;}
     }
     Playing=true;
-    if(!P.LanChart||!FFileHelper::LoadFileToArray(*Cost,*(BaseDir/TEXT("Route.bin")))||Cost->Num()!=Lan::N*Lan::N){Blocked=true;return;}
+    if(!P.LanChart||!FFileHelper::LoadFileToArray(*Cost,*(GridDir/TEXT("Route.bin")))||Cost->Num()!=Lan::N*Lan::N){Blocked=true;return;}
     if(!World.CanChoose(Id)){Blocked=true;return;}
     Percent->Store(30);
     auto& R=World.Account(Id);
@@ -2535,11 +2570,12 @@ void FLanwan::Enter(ARidgePawn& P)
     World.ForgetFinds();
     if(Fresh)
     {
+        const int Previous=World.PeerHomes.Num();World.PeerHomes.Reset();
         if(World.Town.Num()>24)World.Town.SetNum(24);
-        for(int I=24;I<84;++I){World.Injuries.Remove(I);World.FatalAt.Remove(I);World.Meals.Remove(I);}
+        for(int I=24;I<24+FMath::Max(World.Agents,Previous);++I){World.Converted.Remove(I);World.Injuries.Remove(I);World.FatalAt.Remove(I);World.Meals.Remove(I);}
         World.Contracts.Reset();World.Taken.Reset();
         World.Edition=FMath::Rand();
-        // Respect the selected AI count. A new profile already defaults to forty.
+        // Respect the selected AI count. A new profile already defaults to one hundred.
     }
     OfferEnd=0;RefreshJournal();
     ChooseExits();if(Blocked)return;
@@ -2599,6 +2635,7 @@ void FLanwan::Enter(ARidgePawn& P)
     }
     OpenLife();if(Blocked)return;
     Percent->Store(86);
+    PeerWalks.Reset();RoomSearches.Reset();
     OpenStreet();if(Blocked)return;
     Percent->Store(94);
     LoadPoliceRoads(P);
@@ -2607,6 +2644,37 @@ void FLanwan::Enter(ARidgePawn& P)
     OpenHomes(P);
     OpenVillages(P);
     LoadCommuters(P);
+    if(Fresh)PlacePeers(P);
+    for(int I=Quay::Count;I<Street.Num();++I)
+    {
+        auto& B=World.Peers[Street[I].Peer];
+        if(Fresh||!World.ActiveRun(B.Id))
+        {
+            auto& Run=World.Runs.FindOrAdd(World.OperatorCode(B.Id));
+            Run.Start(B,World.Time);
+            if(World.Injuries.FindRef(I)>=100)Run.Settle(B,World.Drops,World.Town[I].Feet,false);
+        }
+    }
+    if(World.RaidLayout==IslandLayout::Coast&&Doors.Num()==2380)
+    {
+        auto Add48=[&](const TCHAR* Name48,double X48,double Y48,double Z48,double,double){
+            Doors.Emplace(X48*100,Y48*100,Z48*100);
+            Addresses.Add(Name48);
+        };
+        auto Staff48=[&](int Num48,double X48,double Y48,double Z48,double XX48,double YY48,double Heading48,int K48){
+            auto& Post48=Rooms.AddDefaulted_GetRef();
+            Post48.Door=Num48;
+            const auto& Address48=Addresses[Num48];
+            const bool Clinic48=Address48.Contains(TEXT("卫生"))||Address48.Contains(TEXT("诊所"))||Address48.Contains(TEXT("急救"));
+            Post48.OnGuard=K48<2||Address48.Contains(TEXT("消防"));
+            Post48.Role=Post48.OnGuard?4:Clinic48?3:1;
+            Post48.A=FVector(X48,Y48,Z48)*100.;Post48.B=FVector(XX48,YY48,Z48)*100.;
+            Post48.Landing=Doors[Num48];Post48.Heading=Post48.StationYaw=Heading48;
+            Post48.Appearance=Post48.Role==1?K48%3:-1;Post48.Outfit=K48%3;
+        };
+#include "Posts48.inl"
+    }
+    UE_LOG(LogTemp,Display,TEXT("POSTS48 doors=%d rooms=%d"),Doors.Num(),Rooms.Num());
     OpenCommunity(P);
     if(World.OutbreakAt<=0)World.ScheduleOutbreak();
     if(Fresh)
@@ -2692,7 +2760,7 @@ void FLanwan::Search()
 }
 void FLanwan::Action(FLanRunner& R,int Key)
 {
-    auto Near=[&](int Stop){return FVector::Dist2D(R.Position,Doors[Stop])<1150 && FMath::Abs(R.Position.Z-Doors[Stop].Z)<360;};
+    auto Near=[&](int Stop){return Doors.IsValidIndex(Stop)&&FVector::Dist2D(R.Position,Doors[Stop])<1150 && FMath::Abs(R.Position.Z-Doors[Stop].Z)<360;};
     auto Add=[&](int Kind)
     {
         if(!R.Put({World.Serial+1,Kind})){Say(TEXT("背包空间不足"));return false;}
@@ -3143,6 +3211,8 @@ void FLanwan::Update(ARidgePawn& P,APlayerController& PC,float Dt)
     if(DropTime<=0){Scatter(P);RefreshDrops(P);DropTime=.4f;}
     if(Motion.Action<0)Car(P,PC,Dt);
     Commute(P,Dt);
+    Resort48(P);
+#include "Lift.inl"
     Patrol(P,Dt);
     Soundscape(P,Dt);
     R.Position=P.GetActorLocation();
@@ -3634,7 +3704,7 @@ void FLanwan::Paint(ARidgePawn& P,UCanvas* C)
                 {
                     auto& To=World.Peers[Recipient].Id;
                     Button(1274,792,70,64,TEXT("<"));Button(1722,792,70,64,TEXT(">"));
-                    FaceCard(To,1352,792,64);Text(Names.FindRef(To),1430,810,24,White,275);
+                    FaceCard(To,1352,792,64);Text(World.OperatorCode(To)+TEXT("  ")+Names.FindRef(To),1430,810,19,White,275);
                     Button(1274,880,518,66,TEXT("赠送给所选同行"));
                 }
             }
@@ -4474,9 +4544,9 @@ void FLanwan::Paint(ARidgePawn& P,UCanvas* C)
             else if(Listener>=10010&&Listener<10013)Title=TEXT("巡警");
             else if(Listener==10020)Title=TEXT("嫌疑人");
             else if(Listener>=10000)Title=Listener==10005?TEXT("路人"):TEXT("店员");
-            else if(Travellers.IsValidIndex(Listener-100))
+            else if(Travellers.IsValidIndex(World.TravelSlot(Listener)))
             {
-                const auto& TravellerInfo=Travellers[Listener-100];
+                const auto& TravellerInfo=Travellers[World.TravelSlot(Listener)];
                 const TCHAR* Roles[]={TEXT("快递员"),TEXT("店员"),TEXT("职员"),TEXT("司机"),TEXT("学生"),TEXT("居民")};
                 Title=TravellerInfo.Police?TEXT("巡警"):Roles[TravellerInfo.Task%6];
                 if(const auto* S=Transit.For(Listener))
@@ -4496,7 +4566,7 @@ void FLanwan::Paint(ARidgePawn& P,UCanvas* C)
             }
             else
             {
-                Text(Listener<100?Title:Resident(Listener)+TEXT("   /   ")+Title,1202,328,23,Lime,635);
+                Text(World.Town.IsValidIndex(Listener)?Title:Resident(Listener)+TEXT("   /   ")+Title,1202,328,23,Lime,635);
                 Text(TEXT("询问居民"),1202,369,20,Sky);
             }
         }
@@ -4790,7 +4860,7 @@ void FLanwan::Car(ARidgePawn& P,APlayerController& PC,float Dt)
     {
         if(!Lamps[L].IsValid())continue;
         float Power=L%2?(PC.IsInputKeyDown(EKeys::SpaceBar)?950.f:210.f):56000.f;
-        Lamps[L]->SetIntensity(Driver?Power:0.f);
+        Lamps[L]->SetIntensity(!W.Driver.IsEmpty()?Power:0.f);
     }
     bool Use=PC.WasInputKeyJustPressed(EKeys::V)&&!Panel;
     auto* Scene=P.GetWorld();
@@ -4819,7 +4889,47 @@ void FLanwan::Car(ARidgePawn& P,APlayerController& PC,float Dt)
         R.Cash-=20;W.Driver=Id;Driver=true;R.Equipped=0;SyncGun(P);Use=false;
         Store(P);
     }
-    if(!Driver)return;
+    if(!Driver)
+    {
+        if(W.Driver.IsEmpty())return;
+        int Index=W.Town.IndexOfByPredicate([&](const FLanCitizen& C){return C.Skin==W.Driver;});
+        auto* Run=W.ActiveRun(W.Driver);
+        if(!Run||Run->Exited||Run->Dead||Index<Quay::Count)
+        {W.Driver.Reset();CarSpeed=0;return;}
+        auto& Person=W.Town[Index];
+        // Use a rental for a clear stretch. Stop at obstructions rather than
+        // bypassing collisions or continuing a pedestrian route in a vehicle.
+        int Goal=Run->Goal;
+        if(!Run->Leaving)if(const auto* Job=W.Contracts.Find(Index))Goal=Job->Stage==1?Job->Last:Job->First;
+        FVector Delta=Doors.IsValidIndex(Goal)&&Goal>0?Doors[Goal]-W.CarPos:FVector::ZeroVector;
+        float Angle=FMath::FindDeltaAngleDegrees(float(W.Yaw),float(Delta.Rotation().Yaw));
+        FRotator Heading(0,W.Yaw+FMath::Clamp(Angle,-45.f*Dt,45.f*Dt),0);
+        CarSpeed=FMath::FInterpConstantTo(CarSpeed,720.f,Dt,350.f);
+        float Step=CarSpeed*FMath::Min(.07f,Dt);
+        FVector Next,Lift(0,0,91);
+        if(Delta.Size2D()>1050&&FMath::Abs(Angle)<65&&W.Fuel>0&&Fear.FindRef(Index)<=W.Time&&
+           FloorAt(W.CarPos+Heading.Vector()*Step,Next)&&FMath::Abs(Next.Z-W.CarPos.Z)<32&&
+           FVector::Dist2D(Next,P.GetActorLocation())>365&&
+           !Scene->SweepTestByChannel(W.CarPos+Lift,Next+Lift,Heading.Quaternion(),ECC_Pawn,FCollisionShape::MakeBox(FVector(230,98,67)),Q))
+        {
+            W.CarPos=Next;W.Yaw=Heading.Yaw;
+            W.Fuel=FMath::Max(0.f,W.Fuel-Step*.00014f);
+            Mesh->SetWorldLocationAndRotation(Next,Heading);
+            Person.Feet=Next;Person.Facing=W.Yaw;
+            return;
+        }
+        CarSpeed=0;
+        for(int Side:{-1,1})
+        {
+            FVector Exit;
+            if(!FloorAt(W.CarPos+FRotator(0,W.Yaw,0).RotateVector(FVector(0,188*Side,0)),Exit)||
+               Scene->OverlapBlockingTestByChannel(Exit+Lift,FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(34,88),Q))continue;
+            Person.Feet=Exit;W.Driver.Reset();PeerWalks.Remove(Index);
+            CueAt(P,TEXT("Shut"),Exit,.48f);
+            break;
+        }
+        return;
+    }
     if(!Motion.Transfer&&Use && FMath::Abs(CarSpeed)<55)
     {
         for(int Side:{Motion.Side,-Motion.Side})
@@ -4978,3 +5088,6 @@ bool FLanwan::Shot(ARidgePawn& P,const FHitResult& Hit,FVector Direction,float D
     }
     return Changed;
 }
+
+#include "ProceduralMeshComponent.h"
+#include "Resort.inl"

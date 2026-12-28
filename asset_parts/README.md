@@ -1,10 +1,12 @@
 # 087 大素材分片
 
-[清单](manifest.json)目前记录 21 个素材的相对路径、字节数、SHA-256 和分片顺序。原件共 1,299,652,086 字节，压缩后共 699,955,536 字节，见 [092 校验记录](../tmp/任务tasks/092_M4精简/verify.log)。087 初始清单曾有 101 个素材。每片独立 gzip 压缩。分片为项目源数据，请与清单一起保留。Godot 不应导入此目录。
+地表数据的三个 gzip 分片和[独立清单](../UE5_demo/Content/RidgeData/DistrictSurfaces.parts.json)随 UE5 工程保存在 RidgeData 目录。缺少 DistrictSurfaces.bin 时，游戏直接从同目录读取分片。
+
+[清单](manifest.json)记录各素材的相对路径、字节数、SHA-256 和分片顺序。历史统计见 [092 校验记录](../tmp/任务tasks/092_M4精简/verify.log)。087 初始清单曾有 101 个素材。每片独立 gzip 压缩。分片为项目源数据，请与清单一起保留。Godot 不应导入此目录。
 
 Windows 的编译 CSCS、编译 UE5 和打开 UE5 编辑器三个批处理会在启动前自动还原对应的缺失文件，跳过已有文件。更新分片前请妥善保存本地修改。跨版本切换前可用下述收起命令，避免沿用旧文件。
 
-直接开工程或用 Linux 时，从项目根目录运行 Python 3.11 以上版本的 `python tools/asset_parts.py`。程序还原并校验原件，对已有不同内容报错并保留。全量还原的原件大小共 1,299,652,086 字节。用 `--output 目录` 可以还原到独立目录。
+直接开工程或用 Linux 时，从项目根目录运行 Python 3.11 以上版本的 `python tools/asset_parts.py`。程序还原并校验原件，对已有不同内容报错并保留。用 `--output 目录` 可以还原到独立目录。
 
 编辑过素材后，用 `python tools/asset_parts.py --pack 素材路径` 更新分片和清单。新增路径还需加入根目录 .gitignore。修改过的原件受忽略规则保护，务必更新分片才能交付修改。
 

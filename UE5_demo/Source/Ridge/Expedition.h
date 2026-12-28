@@ -1,0 +1,75 @@
+// Runtime state is keyed by roster id, never by the transient street slot.
+struct FIslandRun
+{
+    FLanRunner Kit;
+    int Rival=-2;
+    int Absorb(int Damage,bool Head)
+    {
+        if(Damage>=8)for(auto& Item:Kit.Bag)
+            if(Item.Id==(Head?Kit.Helmet:Kit.Armor)&&Item.Durability>0)
+            {
+                float Rate=Head?(Item.Kind==10?.62f:.34f):(Item.Kind==11?.23f:.44f);
+                Damage-=FMath::RoundToInt(FMath::Min(Damage,Item.Durability)*Rate);
+                Item.Durability=FMath::Max(0,Item.Durability-Damage);
+                break;
+            }
+        return Damage;
+    }
+    TSet<int64> Issued;
+    TMap<FString,int> Bonds;
+    int Goal=0,Completed=0,Search=0,StartItems=0;
+    bool Leaving=false,Exited=false,Dead=false;
+    float Debt=0;
+    double Since=0,Think=0,Fire=0,Social=0,Pause=0;
+    int64 Seen=0;
+    FVector Last=FVector::ZeroVector;
+    friend FArchive& operator<<(FArchive& A,FIslandRun& X)
+    {
+        return A<<X.Kit<<X.Kit.Illness<<X.Issued<<X.Bonds<<X.Goal<<X.Completed<<X.Search<<X.StartItems
+          <<X.Leaving<<X.Exited<<X.Dead<<X.Debt<<X.Since<<X.Think<<X.Fire<<X.Social<<X.Pause<<X.Seen<<X.Last;
+    }
+    void Start(FLanPeer& Peer,double Now)
+    {
+        auto Old=MoveTemp(Bonds);
+        *this=FIslandRun{};
+        Bonds=MoveTemp(Old);Since=Now;Kit.Cash=Peer.Cash;
+        // Stock is the only source of equipment. Failed placements stay in stock.
+        for(int Pass=0;Pass<2;++Pass)
+        for(int J=Peer.Collection.Num()-1;J>=0;--J)
+        {
+            const auto Item=Peer.Collection[J];
+            int K=Item.Kind;
+            if(K>=19&&K<=24&&Kit.Size==0&&!Pass)
+            {
+                Kit.Size=K-18;Kit.PackId=Item.Id;Peer.Collection.RemoveAt(J);continue;
+            }
+            if(!Pass)continue;
+            bool Gun=K==4||K==6;
+            if(Gun?Kit.Equipped!=0:!(K==1||K==2||K==7||K==8||(K>=9&&K<=12)||K==30))continue;
+            if(!Gun&&Kit.Find(K)>=0)continue;
+            if(!Kit.Put(Item))continue;
+            if(Gun)Kit.Equipped=Item.Id;
+            Peer.Collection.RemoveAt(J);
+        }
+        StartItems=Kit.Bag.Num();
+        if(Kit.Size)Issued.Add(Kit.PackId);
+        for(const auto& Item:Kit.Bag)Issued.Add(Item.Id);
+    }
+    void Settle(FLanPeer& Peer,TArray<FLanDrop>& Drops,FVector Feet,bool Success)
+    {
+        if(Exited||Dead)return;
+        Exited=Success;Dead=!Success;
+        if(Kit.Size)Kit.Bag.Add({Kit.PackId,Kit.Size+18});
+        for(auto Item:Kit.Bag)
+        {
+            if(Success)Peer.Collection.Add(Item);
+            else
+            {
+                auto& D=Drops.AddDefaulted_GetRef();
+                D.Item=Item;D.Pos=Feet+FRotator(0,Drops.Num()*137.,0).Vector()*38.;
+            }
+        }
+        Kit=FLanRunner{};
+    }
+};
+

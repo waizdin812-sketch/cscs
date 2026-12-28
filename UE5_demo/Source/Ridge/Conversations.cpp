@@ -68,7 +68,7 @@ FString FCommunity::MemoryText(EMemory What)
         TEXT("如约碰面"),TEXT("没能赴约"),TEXT("白等了一场"),TEXT("迟到了"),TEXT("拌了嘴"),TEXT("把话说开了"),
         TEXT("改约"),TEXT("另找了帮手"),TEXT("花钱请人"),TEXT("钱不够"),TEXT("借到了车"),TEXT("替我收了尾"),
         TEXT("出手帮了忙"),TEXT("婉拒了求助"),TEXT("答应了却没来"),TEXT("受了伤"),TEXT("目睹伤人"),
-        TEXT("当面道谢"),TEXT("一起吃了饭"),TEXT("接了加班"),TEXT("完成阶段目标"),TEXT("接到消息"),TEXT("临时换地方"),TEXT("休息时吃面包"),TEXT("下班去了网吧")};
+        TEXT("当面道谢"),TEXT("一起吃了饭"),TEXT("接了加班"),TEXT("完成阶段目标"),TEXT("接到消息"),TEXT("临时换地方"),TEXT("休息时吃面包"),TEXT("下班去了网吧"),TEXT("途中遇险")};
     static_assert(UE_ARRAY_COUNT(Words)==int(EMemory::Count));
     return Words[int(What)];
 }
@@ -95,8 +95,17 @@ FString FCommunity::AimText(int I)const
     const auto& C=People[I];
     if(C.Hurt>=55)return TEXT("伤没好，今天哪儿也不去了。");
     if(C.Lunch.Active(Minute))
+    {
+        const auto* Counter=Site(C.Lunch.Place);
+        if(Counter&&Counter->LobbyBakery&&C.Lunch.Place==C.Work&&C.Origin.Work==C.Work&&C.Origin.WorkCm>0)
+        {
+            if(Minute<C.Lunch.Arrive)return TEXT("我去楼下买个面包，今天就不往外跑了。");
+            if(Minute>=C.Lunch.Leave)return TEXT("吃好了，我先上楼。下午还有活儿。");
+            return FString::Printf(TEXT("就在一楼吃点。%s得回楼上上班了。"),*ClockText(C.Lunch.End));
+        }
         return Minute<C.Lunch.Arrive?FString::Printf(TEXT("我去%s买个面包，吃完还得回去。"),*PlaceName(C.Lunch.Place)):
             FString::Printf(TEXT("就买了个面包。%s还得回%s上班。"),*ClockText(C.Lunch.End),*PlaceName(C.Work));
+    }
     if(C.Games.Active(Minute))
         return Minute<C.Games.Leave?FString::Printf(TEXT("今天空得早，去%s玩几局。%s就走。"),*PlaceName(C.Games.Place),*ClockText(C.Games.Leave)):
             TEXT("玩够了，得回家睡觉了。");
@@ -211,7 +220,20 @@ FString FCommunity::Explain(int I)const
         if(P->What==EActivity::Supper)return TEXT("上次是你替我解了围。今天我做东。");
         if(P->Guest>=0&&P->Guest!=P->Invited&&P->Invited>=0)
             return FString::Printf(TEXT("%s来不了。我又问了%s，这回约上了。"),*Name(P->Invited),*Name(P->Guest));
-        if(P->What==EActivity::MakePeace)return TEXT("再不见面，只怕这点误会要带到明年了。");
+        if(P->What==EActivity::MakePeace)
+        {
+            if(P->Result==EOutcome::Reconciled)
+                return FString::Printf(TEXT("刚跟%s把话说开了，心里轻松多了。"),*Name(P->Guest));
+            if(const auto* Relation=C.Tie(P->Guest);Relation&&Relation->Broken>0)
+                return FString::Printf(TEXT("上回让%s白等了，我得当面道个歉。"),*Name(P->Guest));
+            return TEXT("再不见面，只怕这点误会要带到明年了。");
+        }
+        if(P->What==EActivity::Visit&&P->Why==EReason::Owes)
+        {
+            if(P->Result==EOutcome::Kept||P->Result==EOutcome::Late)
+                return FString::Printf(TEXT("之前多亏%s照应，今天总算当面道了谢。"),*Name(P->Guest));
+            return FString::Printf(TEXT("%s帮过我，今天想登门道谢。"),*Name(P->Guest));
+        }
         if(P->Why==EReason::KeepWord)return TEXT("上回没约成。这次专门把这段时间留了出来。");
         if(P->What==EActivity::Trial&&C.Wish==EWish::Stall)return TEXT("想开自己的摊，得先听听熟客觉得这菜值多少钱。");
         if(P->What==EActivity::Move)return TEXT("新房的押金攒够了，就差把柜子搬过去。");
@@ -260,18 +282,30 @@ FString FCommunity::RecallText(int I,const FMemory& M)const
     case EMemory::Kept:return FString::Printf(TEXT("那天我和%s在%s碰了头。"),*Who,*Where);
     case EMemory::Replacement:return FString::Printf(TEXT("临时少个人，是%s来救的急。"),*Who);
     case EMemory::Declined:return FString::Printf(TEXT("%s找过我。%s，我推了。"),*Who,*WhyText(M.Why));
-    case EMemory::Rebuffed:return FString::Printf(TEXT("问过%s，没答应。我换个人问问。"),*Who);
+    case EMemory::Rebuffed:
+        if(M.Activity==EActivity::MakePeace)return FString::Printf(TEXT("想和%s把话说开，没约上。再等等吧。"),*Who);
+        if(M.Activity==EActivity::Visit)return FString::Printf(TEXT("那天问了%s，没约好上门的时间。"),*Who);
+        return FString::Printf(TEXT("问过%s，没答应。我换个人问问。"),*Who);
     case EMemory::Hired:return TEXT("实在凑不齐人，最后只好出钱雇了人。");
     case EMemory::CouldNotPay:return TEXT("算了算钱，凑不齐，只能再等等。");
     case EMemory::Ride:
         return M.Why==EReason::Loyalty?FString::Printf(TEXT("上回%s出门，我把车借给了对方。"),*Who):
             FString::Printf(TEXT("上回没车出门，幸好%s把车借给我了。"),*Who);
-    case EMemory::Postponed:return FString::Printf(TEXT("%s，上回%s只好改期。"),*WhyText(M.Why),*ActivityText(M.Activity));
+    case EMemory::Postponed:
+        if(M.Other>=0&&M.Activity==EActivity::MakePeace)
+            return FString::Printf(TEXT("上次没和%s碰上，那件事我还想当面谈谈。"),*Who);
+        if(M.Other>=0&&M.Activity==EActivity::Visit)
+            return FString::Printf(TEXT("说好去串个门，和%s没凑上时间。"),*Who);
+        return FString::Printf(TEXT("%s，上回%s只好改期。"),*WhyText(M.Why),*ActivityText(M.Activity));
     case EMemory::Milestone:return FString::Printf(TEXT("那阵子一直忙着%s，总算办成了。"),*ActivityText(M.Activity));
     case EMemory::TookShift:return TEXT("为了多攒点钱，前些天我还接了加班。");
     case EMemory::ChangedPlace:return FString::Printf(TEXT("出门没车，最后改在%s见面。"),*Where);
     case EMemory::Injury:return People[I].Hurt?TEXT("伤口还没好，我想先歇两天。"):TEXT("那阵子受了伤，好几天没法上班。");
-    case EMemory::MealOut:return FString::Printf(TEXT("上回趁休息去了%s，买了个面包就回工位了。"),*Where);
+    case EMemory::MealOut:
+        if(const auto* Shop=Site(M.Place);Shop&&Shop->LobbyBakery)
+            return FString::Printf(TEXT("上回午休，在%s一楼买了面包，省了一趟路。"),*Where);
+        return FString::Printf(TEXT("上回趁休息去了%s，买了个面包就回工位了。"),*Where);
+    case EMemory::Alarm:return FString::Printf(TEXT("上回去%s那趟，路上出了事。这几天我想避开那边。"),*Where);
     case EMemory::GameNight:return FString::Printf(TEXT("那天下了班，去%s玩了几局。今天得省着花。"),*Where);
     case EMemory::Told:return FString::Printf(TEXT("%s之前打过电话，说有事得安排一下。"),*Who);
     default:return FString::Printf(TEXT("和%s说好了，要一起%s。"),*Who,*ActivityText(M.Activity));
@@ -286,6 +320,11 @@ FString FCommunity::Speak(int I,int Page)const
     if(C.LastPlayer>=0&&C.AvoidPlayerUntil>Minute)return RecallText(I,C.PlayerMemory);
     if(Page==0&&C.LastPlayer>=0&&C.LastPlayer<Minute&&Minute-C.LastPlayer<7*Day&&
        (C.PlayerMemory.Event!=EMemory::Accepted||Taken==C.Plan))return RecallText(I,C.PlayerMemory);
+    if(Page==1)for(int J=C.Past.Num()-1;J>=0;--J)
+    {
+        const auto& Event=C.Past[J];
+        if(Event.Event==EMemory::Alarm&&Minute/Day-Event.When/Day<3+int(C.Patient<45))return RecallText(I,Event);
+    }
     if(Page==1&&C.KnockMinute>=0&&Minute-C.KnockMinute<Day)
         return C.Tired>58?TEXT("你敲门那会儿我刚睡熟。今天得早点收工，实在撑不住。"):
             TEXT("你来敲门的时候我还在睡，起来后就没睡回去。");
@@ -305,8 +344,13 @@ FString FCommunity::Speak(int I,int Page)const
             const auto* L=Booking(C.Lead);
             if(L&&L->Open(Minute))
             {
+                // The caller can relay a planned time and address. The
+                // requester may have already left their home or day job.
+                if(L->Need==ENeed::ExtraHands)
+                    return FString::Printf(TEXT("%s说%s缺个帮手，%s到%s在%s。"),*Name(C.Lead),
+                        *ActivityText(L->What),*ClockText(L->Begin),*ClockText(L->Due()),*PlaceName(HelpPlace(*L)));
                 const auto& R=People[C.Lead];
-                const int Place=R.AtWork(Minute)?R.Work:R.Home;
+                const int Place=L->Need==ENeed::ShiftCover||R.AtWork(Minute)?R.Work:R.Home;
                 return FString::Printf(TEXT("%s来过电话，%s缺人帮忙。你可以去%s问问。"),
                     *Name(C.Lead),*ActivityText(L->What),*PlaceName(Place));
             }
@@ -370,7 +414,13 @@ FString FCommunity::Exchange(const FPlan& P,bool Second)const
     if(P.What==EActivity::Trial)return Second?TEXT("再少一点盐。要是真开张，我来捧场。"):TEXT("尝一口？这道我想放在招牌上。");
     if(P.What==EActivity::Repair)return Second?TEXT("扶好了，你慢慢来。"):TEXT("劳驾，替我扶住这头。");
     if(P.What==EActivity::Lesson)return Second?TEXT("先做会的，难的留到最后。"):TEXT("下次去考试，这道题得拿下。");
-    if(P.What==EActivity::Visit)return Second?TEXT("进来歇会儿，下回我去找你。"):TEXT("最近还好吗？一直想来看看你。");
+    if(P.What==EActivity::Visit)
+    {
+        if(P.Why==EReason::Owes)return Second?TEXT("这点忙还惦记着？快进来坐。"):TEXT("一直没顾上来看你，前阵子真是多亏你。");
+        if(P.Need==ENeed::FareMoney&&P.Choice==EReason::Fallback)
+            return Second?TEXT("走过来也挺快的，改在你家见正好。"):TEXT("车的事先放一放，来，坐会儿吧。");
+        return Second?TEXT("进来歇会儿，下回我去找你。"):TEXT("最近还好吗？一直想来看看你。");
+    }
     if(P.Driver>=0||P.PaidRide)return Second?TEXT("差点没车，好在还是赶上了。"):TEXT("车的事解决了？那就出发吧。");
     return Second?TEXT("难得都休息，今天不赶时间。"):TEXT("往哪儿走？要不先逛一圈？");
 }

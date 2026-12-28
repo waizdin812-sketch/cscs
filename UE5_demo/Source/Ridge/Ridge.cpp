@@ -315,6 +315,13 @@ void ARidgePawn::ChangeMap(bool Tide)
     if(City && City->Enter(this,Tide))
     {
         Island=City;
+        if(Tide && !Lan.LoadDistrictSurfaces(*this))
+        {
+            UE_LOG(LogTemp,Error,TEXT("Cannot load district geometry or finishes"));
+            Island.Reset();
+            City->Destroy();
+            return;
+        }
         if(Sentry.IsValid())Sentry->Destroy();
     }
     else

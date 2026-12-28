@@ -5,7 +5,7 @@ void FLanwan::StartServices(ARidgePawn& P)
     using namespace IslandTransit;
     if(!P.Island.IsValid()||!HomeParts||Trips.IsEmpty()||Drivers.IsEmpty())return;
     const FString Root=FPaths::ProjectContentDir()/TEXT("RidgeData");
-    if(!FPaths::FileExists(Root/TEXT("Union/Services.rdg")))return;
+    if(!IslandLayout::Expanded())return;
     auto Fleet=MakeShared<FStreetFleet>();
     FServices New;
     if(!New.Load(Root,Doors.Num(),P.Island->VillagePorches.Num())||!Fleet->Load(Root/TEXT("Union/Fleet.rdg")))
@@ -101,7 +101,7 @@ void FLanwan::StartServices(ARidgePawn& P)
             T.Phase=FMath::Frac(.418815*(I+3));
         }
         auto& A=Travellers[S.Car];
-        S.Key=S.Role>=0?S.Role+20000:100+S.Car;
+        S.Key=S.Role>=0?S.Role+20000:World.TravelKey(S.Car);
         A.Identity=S.Key;
         if(S.Role>=0){Rooms[S.Role].Service=I;++Transit.Linked;}
         A.Service=I;
@@ -210,6 +210,10 @@ FString FLanwan::JourneyName(int32 Key)const
 static double StreetPace(const FLanwan& L,const ARidgePawn& P,const FIslandTraveller& Self,
                          const IslandTransit::FSchedule& Plan)
 {
+    const auto& Fare48=L.Transit.Lift48;
+    if(Fare48.Index>=0&&Fare48.Driver==Plan.Key&&Fare48.Date==Plan.Date&&Fare48.Leg==Plan.Leg&&
+       L.World.Time<=Fare48.Until&&FVector::DistSquared2D(P.GetActorLocation(),Plan.Now.At)<FMath::Square(680.))return 0.;
+
     const auto& M=Plan.Now;
     const FVector U=M.Step, V(-U.Y,U.X,0.);
     const double Speed=M.Speed, Reaction=FMath::Clamp(.91*Speed,185.,1240.);
@@ -441,7 +445,8 @@ void FLanwan::StreetService(ARidgePawn& P,FIslandTraveller& A,float Dt,int& Load
     const bool Home=S.Stage==EStage::Home;
     if(InBed(S.Key)){Release();return;}
     const bool InFlat=Home&&S.Apartment>=0;
-    if(Walking||Transfer)Ground=Transit.OnFoot(S,Heading);
+    float Flight=0;
+    if(Walking||Transfer)Ground=Transit.OnFoot(S,Heading,&Flight);
     else if(InFlat)
     {
         const auto& Room=Rooms[S.Apartment];
@@ -564,7 +569,17 @@ void FLanwan::StreetService(ARidgePawn& P,FIslandTraveller& A,float Dt,int& Load
         Transfer?ResidentPose::Reach:Home?ResidentPose::Idle:S.Job==5?ResidentPose::Reach:ResidentPose::Talk;
     const int Sample=ClipStart[Pose]+int(Seconds*30.+7*Key)%ClipCount[Pose];
     A.Cadence-=Dt;
-    Map->StreetPose(A.Figure,Dress(),HitPose(Key,A.Feet,A.Facing,Seconds),A.Facing,Moves.GetData(),
+    const FString Outfit=Dress();
+    if(Flight!=0&&Pose==ResidentPose::Walk&&!EntryWays.Motion.IsEmpty()&&
+       Outfit.StartsWith(TEXT("W"))&&ResidentPose::Model(A.Art)<3)
+    {
+        const float Phase=FMath::Clamp(FMath::Abs(Flight)-1.f,0.f,1.f);
+        const int Gait=ClipCount[ResidentPose::Walk];
+        StepSound(P,Key,A.Feet,ResidentPose::Walk,ClipStart[ResidentPose::Walk]+int(Phase*5.5f*Gait)%Gait);
+        Map->StreetPose(A.Figure,Outfit,HitPose(Key,A.Feet,A.Facing,Seconds),A.Facing,EntryWays.Motion.GetData(),
+            EntryWays.Start[Flight>0?0:1]+FMath::RoundToInt(Phase*132.f),A.Cadence<=0);
+    }
+    else Map->StreetPose(A.Figure,Outfit,HitPose(Key,A.Feet,A.Facing,Seconds),A.Facing,Moves.GetData(),
         StrideFrame(P,Key,A.Art,A.Feet,Pose,Sample),A.Cadence<=0);
     if(A.Cadence<=0)A.Cadence=D<1600.*1600.?.031f:.061f;
     ++Visible;

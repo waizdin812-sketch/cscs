@@ -35,7 +35,7 @@ enum class EMemory : uint8
     Invite, Accepted, Declined, Rebuffed, Kept, Missed, LeftWaiting, Late,
     Dispute, Forgiven, Postponed, Replacement, Hired, CouldNotPay, Ride,
     Covered, Helped, TurnedDown, PlayerMissed, Injury, Witness, Thanks,
-    Shared, TookShift, Milestone, Told, ChangedPlace, MealOut, GameNight, Count
+    Shared, TookShift, Milestone, Told, ChangedPlace, MealOut, GameNight, Alarm, Count
 };
 enum class ENeed : uint8 { None, FareMoney, ShiftCover, ExtraHands, Count };
 enum class EReply : uint8 { Unasked, Offered, Yes, No, Done, Missed, Count };
@@ -52,6 +52,7 @@ struct FComputer
     float Heading=0;
     FVector Panel=FVector::ZeroVector;
     float View=0,Width=0,Height=0;
+    int Way=INDEX_NONE;
 };
 
 struct FVenue
@@ -71,6 +72,10 @@ struct FVenue
     static constexpr int NearbyWalk=42,LongestWalk=66;
     struct FStop {int Place,Minutes;};
     TArray<FStop> MealsOnFoot,GamesOnFoot;
+    // Shared access times in centimetres. A trip never depends on an actor.
+    TMap<int,int> Roads;
+    int LunchCm=0,ArcadeCm=0,FoyerCm=0;
+    bool LobbyBakery=false;
     bool Workshop=false;
     bool Serves()const {return !Takeaway.IsEmpty()||Type==ESpot::Food;}
     int Seats(bool Game)const {return Game?Computers.Num():!Takeaway.IsEmpty()?Takeaway.Num():FMath::Min(2,Bays.Num());}
@@ -87,6 +92,8 @@ struct FOrigin
     int Persistent=-1, Key=-1, Home=0, Work=0;
     int Begin=480, Duration=540, Weekend=5, Art=0;
     int Journey=0,Flat=-1;
+    int HomeWay=-1,WorkWay=-1,FormerDoor=0;
+    int HomeCm=0,WorkCm=0,FlexStart=-1;
     ETrade Trade=ETrade::Household;
     bool OwnCar=false, FixedPost=false, HomePost=false, Transit=false;
     FString Name, Job, Skin;
@@ -164,6 +171,10 @@ struct FCitizen
     bool AtWork(int Minute)const;
     FIntPoint SleepWindow(int When)const;
     void ReturnAt(int Arrival);
+    int Preparing()const
+    {
+        return Home==Origin.Home&&Origin.HomePost&&Origin.HomeWay>=0&&Origin.Skin.StartsWith(TEXT("W"))?2:0;
+    }
     int LostRest()const;
     bool OnCall(int Minute)const {return Minute>=ExtraFrom && Minute<ExtraTo;}
     int ExtraPay()const
@@ -210,6 +221,14 @@ struct FPlan
             LastHelp<=At&&At>=Begin&&At<Due()&&Result==EOutcome::Pending;
     }
     friend FArchive& operator<<(FArchive&,FPlan&);
+};
+
+// A trip already interrupted in the physical world has an actual point of
+// departure. Save only those exceptions. Steady-state commuters need none.
+struct FRetreat
+{
+    int Begin=0,End=0,Destination=0;
+    FVector Start=FVector::ZeroVector;
 };
 
 struct FVisit
@@ -261,6 +280,9 @@ struct FCommunity
     // Sparse half-hour buckets are only candidate filters. VisitAt is still
     // authoritative (appointments can change right up until a decision).
     TArray<TArray<int>> Trips,Meetings;
+    TMap<int,FRetreat> Retreats;
+    void LeaveDanger(int KeyValue,const FVector& SafePoint,double ClearAt);
+    bool RetreatAt(int I,int At,FVisit& V)const;
     int AddressVersion=0;
     TMap<int,TArray<int>> Households;
     TMap<int,int> HomeChanged;
@@ -303,6 +325,8 @@ struct FCommunity
     void Bind(int WorldSeed,TArray<FOrigin> Origins,TArray<FVenue> Sites,
               const TMap<int,int>& Injuries,const TSet<int>& Converted);
     void Advance(double Clock);
+    void RebuildTravel();
+    static int WalkingTime(const FVenue& A,const FVenue& B,int BeginCm,int EndCm,int Usual);
     // For periodic saves the last bytes of the archive can be returned as
     // ordered chunks. The I/O task joins them before writing the file.
     void Archive(FArchive& Ar,TArray<TArray<uint8>>* Tail=nullptr);
@@ -348,6 +372,7 @@ private:
     void Schedule();
     void CacheTravel(int I);
     void CacheMeeting(int I,int Begin);
+    void CacheLateTrip(int I);
     void StepPlan(FPlan& P);
     void Prepare(FPlan& P);
     void Decide(FPlan& P);

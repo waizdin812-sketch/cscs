@@ -11,6 +11,12 @@ ROOT = Path(__file__).resolve().parents[1]
 PARTS = ROOT / "asset_parts"
 INDEX = PARTS / "manifest.json"
 LIMIT = 50_000_000
+DISTRICT = "UE5_demo/Content/RidgeData/DistrictSurfaces.bin"
+DISTRICT_INDEX = (ROOT / DISTRICT).with_suffix(".parts.json")
+
+
+def index_for(name):
+    return DISTRICT_INDEX if name == DISTRICT else INDEX
 
 
 def digest(data):
@@ -29,9 +35,9 @@ def pack(name):
             if len(data) > LIMIT:
                 raise ValueError(name)
             part = digest(data) + ".gz"
-            path = PARTS / part
+            path = index_for(name).parent / part
             if not path.exists():
-                with tempfile.NamedTemporaryFile(dir=PARTS, delete=False) as tmp:
+                with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
                     tmp.write(data)
                 Path(tmp.name).chmod(0o644)
                 Path(tmp.name).replace(path)
@@ -59,7 +65,7 @@ def restore(entry, base):
         h = hashlib.sha256()
         with tmp.open("wb") as f:
             for name in entry["parts"]:
-                data = (PARTS / name).read_bytes()
+                data = (index_for(entry["path"]).parent / name).read_bytes()
                 if digest(data) + ".gz" != name:
                     raise ValueError(name)
                 block = gzip.decompress(data)
@@ -82,15 +88,18 @@ if __name__ == "__main__":
     mode.add_argument("--park", action="store_true", help="Remove only restored copies with verified parts")
     parser.add_argument("--output", type=Path, default=ROOT)
     args = parser.parse_args()
-    entries = {e["path"]: e for e in json.loads(INDEX.read_text())} if INDEX.exists() else {}
+    entries = {e["path"]: e for index in (INDEX, DISTRICT_INDEX) if index.exists()
+               for e in json.loads(index.read_text())}
     with ThreadPoolExecutor(6) as pool:
         if args.pack:
             paths = sorted({f.resolve().relative_to(ROOT).as_posix() for f in args.pack})
             for entry in pool.map(pack, paths):
                 entries[entry["path"]] = entry
-            temp = INDEX.with_suffix(".tmp")
-            temp.write_text(json.dumps([entries[k] for k in sorted(entries)], indent=2) + "\n")
-            temp.replace(INDEX)
+            for index in {index_for(path) for path in paths}:
+                group = [entries[k] for k in sorted(entries) if index_for(k) == index]
+                temp = index.with_suffix(".tmp")
+                temp.write_text(json.dumps(group, indent=2) + "\n")
+                temp.replace(index)
         elif args.park:
             for entry in entries.values():
                 dest = args.output / entry["path"]

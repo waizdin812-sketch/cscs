@@ -4,6 +4,11 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $parts = Join-Path $root 'asset_parts'
 $entries = Get-Content -LiteralPath (Join-Path $parts 'manifest.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+$district = 'UE5_demo/Content/RidgeData/DistrictSurfaces.bin'
+if ($Target -eq 'UE5') {
+    $localIndex = Join-Path $root 'UE5_demo/Content/RidgeData/DistrictSurfaces.parts.json'
+    $entries = @($entries) + @(Get-Content -LiteralPath $localIndex -Raw -Encoding UTF8 | ConvertFrom-Json)
+}
 foreach ($entry in $entries) {
     if (($entry.path -like 'UE5_demo/*') -ne ($Target -eq 'UE5')) { continue }
     if ($entry.path -notmatch '^(UE5_demo/Content|assets/hd|island/world)/' -or $entry.path.Contains('..')) {
@@ -19,7 +24,8 @@ foreach ($entry in $entries) {
         try {
             foreach ($name in $entry.parts) {
                 if ($name -notmatch '^[0-9a-f]{64}\.gz$') { throw "Invalid part name" }
-                $stream = [IO.File]::OpenRead((Join-Path $parts $name))
+                $source = if ($entry.path -eq $district) { $dir } else { $parts }
+                $stream = [IO.File]::OpenRead((Join-Path $source $name))
                 try {
                     $zip = [IO.Compression.GZipStream]::new($stream, [IO.Compression.CompressionMode]::Decompress)
                     try { $zip.CopyTo($out) } finally { $zip.Dispose() }

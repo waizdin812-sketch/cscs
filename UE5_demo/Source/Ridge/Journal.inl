@@ -112,9 +112,9 @@ int FLanwan::Specialty(int Key)const
         return Type[Key];
     }
     if(Rooms.IsValidIndex(Key-20000))return Rooms[Key-20000].Role==6?4:Rooms[Key-20000].Role;
-    if(Travellers.IsValidIndex(Key-100))
+    if(Travellers.IsValidIndex(World.TravelSlot(Key)))
     {
-        const auto& A=Travellers[Key-100];
+        const auto& A=Travellers[World.TravelSlot(Key)];
         const int Type[]={6,5,1,6,0,0};
         return A.Police?4:A.Home?6:Type[A.Task%6];
     }
@@ -218,7 +218,7 @@ FString FLanwan::History(int Key,int Story)const
     const auto& A=Arcs[Specialty(Key)];
     static const TCHAR* Means[]={TEXT("对照两处的记录"),TEXT("在原地等候信号"),TEXT("用手电确认暗记"),TEXT("找另一位居民作证"),TEXT("带一件普通物品作证"),TEXT("再走一次原路复核"),TEXT("避开追捕后再来"),TEXT("等到接应的人出现")};
     if(Key>=0&&Key<24)return FString(People[Key])+TEXT("请")+Means[Story%8]+TEXT("。");
-    const auto* Trip=Travellers.IsValidIndex(Key-100)?&Travellers[Key-100]:nullptr;
+    const auto* Trip=Travellers.IsValidIndex(World.TravelSlot(Key))?&Travellers[World.TravelSlot(Key)]:nullptr;
     int Door=Rooms.IsValidIndex(Key-20000)?Rooms[Key-20000].Door:Trip?(Trip->Home?Trip->Home:Trips[Trip->Trip].Start):1+Key%16;
     if(!Addresses.IsValidIndex(Door))Door=1;
     FString StreetName,Place;Addresses[Door].Split(TEXT(" "),&StreetName,&Place);
@@ -260,9 +260,9 @@ int FLanwan::PostStory(int Slot,int Serial)const
     if(Serial%3==0)Mode=(Mode+1+Slot%7)%8;
     return int(((Slot+int64(Serial)*397+World.Seed)*37)%1024)*8+Method(Source,Mode);
 }
-bool FLanwan::Available(int Slot,int Serial)const
+bool FLanwan::Available(int Slot,int Serial,bool OperatorRequest)const
 {
-    if(World.Community.Bound&&Slot<384)return false;
+    if(World.Community.Bound&&Slot<384&&!OperatorRequest)return false;
     if(Slot<0||Slot>386||Rooms.IsEmpty()||Tales.Num()<8192||Issue(Slot)!=Serial)return false;
     if(auto* Stamp=World.Claimed.Find(Slot);Stamp&&*Stamp==Serial)return false;
     if(Slot==386&&(!World.Town.IsValidIndex(21)||World.Injuries.FindRef(21)>=100||World.Converted.Contains(21)))return false;
@@ -354,7 +354,7 @@ FString FLanwan::Brief(int Key,int Story,int Kind)const
 }
 bool FLanwan::Take(int Who,int Slot,int Serial)
 {
-    if(Who<0||Slot>=384||World.Contracts.Contains(Who)||!Available(Slot,Serial))return false;
+    if(Who<Quay::Count||Slot>=384||World.Contracts.Contains(Who)||!Available(Slot,Serial,true))return false;
     StartRequest(Who,PostOwner(Slot),PostStory(Slot,Serial));
     World.Claimed.Add(Slot,Serial);
     return true;

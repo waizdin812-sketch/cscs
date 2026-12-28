@@ -561,7 +561,16 @@ void ARidgeIsland::Load(FTile& Page,bool Collision)
         const FVector O(V[3],V[11],V[7]);
         if(R.Model<0)
         {
-            int32 Id=-R.Model-1;if(!Trees.IsValidIndex(Id)||OnStreet(O))continue;
+            int32 Id=-R.Model-1;
+            static const TArray<uint8> Clear132=[](){
+                TArray<uint8> Result;
+                if(!FFileHelper::LoadFileToArray(Result,*(FPaths::ProjectContentDir()/TEXT("RidgeData/Cleared.bin"))) || Result.Num()!=4096*4096)
+                    UE_LOG(LogTemp,Error,TEXT("Invalid district tree mask"));
+                return Result;
+            }();
+            const int32 CX132=FMath::FloorToInt(O.X)+1024, CY132=FMath::FloorToInt(O.Y)+1024;
+            if(uint32(CX132)<4096 && uint32(CY132)<4096 && Clear132.Num()==4096*4096 && Clear132[CY132*4096+CX132])continue;
+            if(!Trees.IsValidIndex(Id)||OnStreet(O))continue;
             float S=FMath::Clamp(FMath::Abs(V[5]),.17f,1.68f);
             double Foot=Id==4?2.:6.;
             int32 Group=Id;
@@ -871,10 +880,21 @@ bool ARidgeIsland::Enter(ARidgePawn* Player,bool UseTide)
         for(const auto& Finish:Finishes)
         {
             if(Finish.Slot>=33 && FabricVersion!=IslandRooms::Version)continue;
-            FString Asset=FString::Printf(TEXT("/Game/Cape/Lanwan/M_%sBuilt.M_%sBuilt"),Finish.Label,Finish.Label);
+            const bool Ground=Finish.Slot==16 || Finish.Slot==28 || Finish.Slot==7 || Finish.Slot==8;
+            const FString Asset=Ground
+                ? FString::Printf(TEXT("/Game/Ground142/M_%s142.M_%s142"),Finish.Label,Finish.Label)
+                : FString::Printf(TEXT("/Game/Cape/Lanwan/M_%sBuilt.M_%sBuilt"),Finish.Label,Finish.Label);
             auto* Source=LoadObject<UMaterialInterface>(nullptr,*Asset);
             if(!Source)return false;
             IslandFinishes.Add(Finish.Slot,UMaterialInstanceDynamic::Create(Source,this));
+        }
+        for(const auto& Pair142 : {TPair<int32,FString>(60,TEXT("Apron")),TPair<int32,FString>(61,TEXT("Lane")),TPair<int32,FString>(62,TEXT("Furrow"))})
+        {
+            const FString Path142=FString::Printf(TEXT("/Game/Ground142/M_%s142.M_%s142"),*Pair142.Value,*Pair142.Value);
+            auto* Master142=LoadObject<UMaterialInterface>(nullptr,*Path142);
+            if(!Master142)return false;
+            IslandFinishes.Add(Pair142.Key,UMaterialInstanceDynamic::Create(Master142,this));
+            UE_LOG(LogTemp,Display,TEXT("GROUND142 loaded %s"),*Path142);
         }
     }
     for(const TCHAR* N:{TEXT("Spruce0"),TEXT("Spruce1"),TEXT("Brush"),TEXT("Spruce2"),TEXT("Tuft")})

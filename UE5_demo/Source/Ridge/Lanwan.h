@@ -104,6 +104,7 @@ struct FLanStreet
 {
     TSharedPtr<struct FPineClerk> Performer;
     int Peer=-1;
+    float AwayAge=0;
     double PlanAt=0,ChatUntil=0;
     float Phase=0,DisplayAt=0;
     bool Walking=false,Running=false;
@@ -134,8 +135,10 @@ struct FIslandRoom
     int32 WorkOrder=-1,FlatOrder=-1,Service=-1;
     int TillKey()const{return Village?-60000-FarmLot:-Door;}
     int ClassicUniform=INDEX_NONE;
+    TCHAR ClassicTone=0;
     FString WorkSkin()const
     {
+        if(ClassicUniform>=0&&ClassicTone)return FString::Printf(TEXT("W%02d%c"),ClassicUniform,ClassicTone);
         return ClassicUniform>=0?FString::Printf(TEXT("W%02d"),ClassicUniform):
                                  FString::Printf(TEXT("W%d%d"),Appearance,Outfit);
     }
@@ -156,8 +159,50 @@ struct FPoliceCall
     friend FArchive& operator<<(FArchive& A,FPoliceCall& C)
     {return A<<C.Route<<C.Order<<C.Crew<<C.Depart;}
 };
+#include "Expedition.h"
 struct FLanWorld
 {
+    int32 RaidLayout=IslandLayout::Classic;
+    TMap<FString,FIslandRun> Runs;
+    // Append-only profile directory. Street indices have no persistence.
+    TMap<FString,FString> OperatorCodes;
+    bool RegisterOperators()
+    {
+        TSet<FString> Unique;
+        int NextCode=0;
+        for(const auto& Pair:OperatorCodes)
+        {
+            int Number=FCString::Atoi(*Pair.Value+FMath::Min(2,Pair.Value.Len()));
+            if(Number<=0||Number>9999999||Pair.Value!=FString::Printf(TEXT("CC%03d"),Number)||Unique.Contains(Pair.Value))return false;
+            Unique.Add(Pair.Value);NextCode=FMath::Max(NextCode,Number);
+        }
+        TSet<FString> Registered;
+        for(const auto& B:Peers)
+        {
+            if(B.Id.IsEmpty()||Registered.Contains(B.Id))return false;
+            Registered.Add(B.Id);
+            if(!OperatorCodes.Contains(B.Id))OperatorCodes.Add(B.Id,FString::Printf(TEXT("CC%03d"),++NextCode));
+        }
+        return true;
+    }
+    const FString& OperatorCode(const FString& Skin)const{return OperatorCodes.FindChecked(Skin);}
+    FIslandRun& Sortie(const FString& Skin){return Runs.FindChecked(OperatorCode(Skin));}
+    FIslandRun* ActiveRun(const FString& Skin)
+    {
+        const auto* Code=OperatorCodes.Find(Skin);
+        return Code?Runs.Find(*Code):nullptr;
+    }
+    void CancelSorties()
+    {
+        for(auto& B:Peers)if(auto* Run=ActiveRun(B.Id))
+        {
+            if(Run->Dead||Run->Exited)continue;
+            Run->Kit.Bag.RemoveAll([&](const FLanItem& Item){return !Run->Issued.Contains(Item.Id);});
+            if(!Run->Issued.Contains(Run->Kit.PackId))Run->Kit.Size=0;
+            Run->Settle(B,Drops,FVector::ZeroVector,true);
+        }
+        if(ActiveRun(Driver))Driver.Reset();
+    }
     Neighbours::FCommunity Community;
     int64 Revision=0,Serial=0;
     FVector CarPos=FVector(231600,91400,750);
@@ -171,6 +216,7 @@ struct FLanWorld
     float Elapsed=0,Wet=0,Frost=0;
     TMap<FString,FLanRunner> People;
     TArray<FLanCitizen> Town;
+    TArray<FIntPoint> PeerHomes;
     TMap<int,int> Injuries;
     TMap<int,double> FatalAt;
     FVector LastCrime=FVector::ZeroVector;
@@ -200,7 +246,15 @@ struct FLanWorld
         if(A.IsLoading())for(const auto& Pair:Events)
             if(auto* Job=Contracts.Find(Pair.Key)){Job->Fight=Pair.Value.X;Job->CaseId=Pair.Value.Y;}
     }
-    int Agents=40,Edition=0,Wave=0;
+    static constexpr int MaxAgents=100;
+    int Agents=MaxAgents,Edition=0,Wave=0;
+    // Only the overlapping 24 traveller slots need relocation in larger raids.
+    int TravelKey(int Slot)const {return Agents>76&&Slot<24?9900+Slot:100+Slot;}
+    int TravelSlot(int Key)const
+    {
+        if(Agents>76&&Key>=9900&&Key<9924)return Key-9900;
+        return Key<(Agents>76?124:100)?-1:Key-100;
+    }
     TMap<int,FIslandRequest> Contracts;
     TMap<int,int> Memories;
     TSet<int64> Taken;
@@ -419,8 +473,50 @@ struct FNeighbourHands
         return FMath::Clamp(int(Frame),0,Length-1);
     }
 };
+// Footways are measured once against the fitted map. All actor positions
+// are sampled from the island clock, including when a floor streams back in.
+struct FEntryWays
+{
+    enum EUse : int32 { House, Office, Counter, Arcade, Street };
+    struct FNode {FVector3f Point;float Arc;};
+    struct FLeg
+    {
+        int Door=0,End=0,Use=0,First=0,Count=0;
+        float Length=0;
+        FVector Anchor=FVector::ZeroVector;
+        bool Seat()const{return Use==Office||Use==Arcade;}
+    };
+    TArray<FNode> Nodes;
+    TArray<FLeg> Legs;
+    TMap<FIntVector,int> ByAnchor;
+    TMap<int,int> ByRoom;
+    TMap<FIntPoint,int> Roads;
+    int Target(const FVector& Position,int Door,int Use)const;
+    int Front(int Room,int Door)const;
+    int Link(int A,int B)const;
+    FVector Point(const FLeg& Leg,int Offset=0)const{return FVector(Nodes[Leg.First+Offset].Point);}
+    int Effort(int Id)const;
+    bool Read(TArray<uint8>& Bytes,uint32 Expected,const TArray<FVector>& Doors);
+    void Load(uint32 Expected,const TArray<FVector>& Doors);
+    void Connect(TArray<Neighbours::FVenue>& Town,const TMap<int,int>& Lookup)const;
+    TArray<float> Motion;
+    int Start[7]={};
+    bool ReadMotion(TArray<uint8>& Bytes);
+    void LoadMotion();
+};
+
+struct FPassageSample
+{
+    // Stage is zero outdoors. Three is reserved for lowering into a chair.
+    int Stage=0,Leg=-1,Door=0,Clip=-1;
+    float Phase=0,Heading=0;
+    bool Entering=false;
+    FVector Direction=FVector::ZeroVector;
+};
+
 struct FNeighbourBody
 {
+    int Stage=0;
     FNeighbourHands Hands;
     int Kind=0;
     TSharedPtr<struct FPineClerk> Figure;
@@ -443,7 +539,15 @@ struct FNeighbourBody
 
 struct FLanwan
 {
+    bool LoadDistrictSurfaces(ARidgePawn&);
+    void Resort48(ARidgePawn&);
+    TArray<TSharedPtr<struct FPineClerk>> BeachGuests48;
+    TArray<TWeakObjectPtr<class UProceduralMeshComponent>> BeachParts48[3];
+    int BeachMode48=-1,LastBeachCount48=-1,LastFront48=-1,LastWind48=-2;
+    double NextBeach48=0,NextMine48=0;
     void LoadCommuters(ARidgePawn&);
+    FEntryWays EntryWays;
+    TMap<int,int> LegacyDoors;
     void OpenCommunity(ARidgePawn&);
     void Gatherings(ARidgePawn&,float);
     FIslandBedrooms Bedrooms;
@@ -640,6 +744,16 @@ struct FLanwan
     static constexpr int GaitSlices=8;
     int GaitStart[2]={INDEX_NONE,INDEX_NONE};
     void OpenStreet();
+    TMap<int,FNeighbourBody> PeerWalks;
+    struct FRoomSearch
+    {
+        double Until=0,LookAt=0;
+        FVector Aim=FVector::ZeroVector;
+    };
+    TMap<int,FRoomSearch> RoomSearches;
+    bool ChooseAction(ARidgePawn&,int,float,bool,bool,const FCollisionQueryParams&);
+    void PlacePeers(ARidgePawn&);
+    void StepPeer(ARidgePawn&,int,float,bool,bool,int&,const FCollisionQueryParams&);
     void TownTick(ARidgePawn& P,float Dt);
     void Converse(ARidgePawn& P,FLanRunner& R,int I);
     void InitWild(ARidgePawn& P);
@@ -759,7 +873,7 @@ struct FLanwan
     void Practice(ARidgePawn&,bool);
     int PostOwner(int Slot)const;
     int Issue(int Slot)const;
-    bool Available(int Slot,int Edition)const;
+    bool Available(int Slot,int Edition,bool OperatorRequest=false)const;
     bool Take(int Who,int Slot,int Edition);
     int Specialty(int Key)const;
     FString Resident(int Key)const;

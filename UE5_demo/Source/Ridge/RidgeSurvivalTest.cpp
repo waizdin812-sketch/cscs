@@ -7,6 +7,59 @@
 #include "Misc/Paths.h"
 #include "Serialization/MemoryReader.h"
 #include "Serialization/MemoryWriter.h"
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FIslandKitTest,"Ridge.Survival.Expedition",
+    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FIslandKitTest::RunTest(const FString&)
+{
+    FLanPeer A,B;
+    A.Id=TEXT("AnRen");B.Id=TEXT("Empty");
+    FLanWorld Directory;
+    Directory.Peers={A,B};
+    TestTrue(TEXT("Assign codes"),Directory.RegisterOperators());
+    Directory.Peers.Swap(0,1);
+    TestTrue(TEXT("Changing order does not move profiles"),Directory.RegisterOperators()&&
+        Directory.OperatorCode(A.Id)==TEXT("CC001")&&Directory.OperatorCode(B.Id)==TEXT("CC002"));
+    Directory.OperatorCodes[B.Id]=TEXT("CC001");
+    TestFalse(TEXT("Reject duplicate codes"),Directory.RegisterOperators());
+    A.Collection.Add({17,4});A.Collection[0].Loaded=12;
+    FIslandRun One,Two;
+    One.Start(A,0);Two.Start(B,0);
+    TestTrue(TEXT("No borrowed guns"),Two.Kit.Bag.IsEmpty()&&A.Collection.IsEmpty()&&One.Kit.Equipped==17);
+    TArray<uint8> Bytes;
+    FMemoryWriter Write(Bytes);Write<<One;
+    FMemoryReader Read(Bytes);FIslandRun Loaded;Read<<Loaded;
+    TArray<FLanDrop> Ground;
+    Loaded.Settle(A,Ground,FVector::ZeroVector,true);
+    Loaded.Settle(A,Ground,FVector::ZeroVector,true);
+    TestTrue(TEXT("Exactly one gun after reload and extraction"),A.Collection.Num()==1&&A.Collection[0].Id==17);
+    Loaded.Start(A,42);
+    Loaded.Settle(A,Ground,FVector::ZeroVector,false);
+    Loaded.Settle(A,Ground,FVector::ZeroVector,false);
+    Two.Start(A,99);
+    TestTrue(TEXT("No resurrection"),Ground.Num()==1&&Ground[0].Item.Id==17&&Two.Kit.Bag.IsEmpty());
+    return true;
+}
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRidgeTravellerKeys,"Ridge.Survival.TravellerKeys",
+    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FRidgeTravellerKeys::RunTest(const FString&)
+{
+    FLanWorld W;
+    TestEqual(TEXT("Default AI population"),W.Agents,100);
+    for(int Count:{5,40,60,75,76,77,80,100})
+    {
+        W.Agents=Count;
+        for(int I=0;I<24+Count;++I)
+            if(W.TravelSlot(I)>=0)return false;
+        for(int I=0;I<9800;++I)
+        {
+            const int Key=W.TravelKey(I);
+            if(Key<24+Count||Key>=10000||W.TravelSlot(Key)!=I)return false;
+            if(Count<=76&&Key!=100+I)return false;
+        }
+    }
+    return true;
+}
+
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRidgeDispatchArchiveTest,"Ridge.Survival.DispatchArchive",
     EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)

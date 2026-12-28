@@ -4,6 +4,20 @@ Windows 使用 [编译UE5.bat](../编译UE5.bat) 打包，或用 [打开UE5编�
 
 UE 5.6.1 单人第一人称射击原型。使用配好 C++ 工具链的图形工作站编译 RidgeEditor，打开 [Ridge.uproject](Ridge.uproject) 和默认关卡 Ridge，点击 Play。Linux 隔离环境执行 [build.sh](Tools/build.sh)，启动游戏时使用 -vulkan -sm5。项目共享代码机仅编辑文本，构建、运行及资源操作遵循上级 AGENTS.md。
 
+### 群岛布局与居民通勤
+
+新开一局默认进入 8133 城乡版。53 个村镇周边有农田、公共设施、基地、机场、车站和港口。新增 30 个门牌和对应岗位。夜间 21 点至次日 5 点可在符合条件的车辆旁按 F7 询价，等车停稳再按 F7 确认，F8 取消。搭车规则见 [Lift.inl](Source/Ridge/Lift.inl)。
+
+启动参数 `-RoadSurvey` 使用 8133 的跨区道路修订版，`-ClassicIsland` 使用 8132 和任务 138 的原始公寓、工位、店铺及室内步行路径。两者同时指定时优先 8132。未结束的登岛沿用存档布局，更新前的正式版局内存档按 8132 续玩。下一次新登岛才应用所选布局。回退旧程序前请保留升级前的存档。
+
+三个布局共用居民生活、人物动作与冒险者仓库逻辑。地图与通勤数据要按版本配套，保留 `Content/RidgeData` 下的 Union、Lanwan、Citizens、Classic 和 Survey。8132 使用家具校验码匹配 ClassicPassages，8133 使用各自的车位和进楼路径。更换某一套室内布置时需重新核对床位、门轴与工位。各地点可达性和岗位并不代表已经具备载客航班、航运或消防调度功能。
+
+### 群岛地表与近景
+
+进入群岛时 [ChangeMap](Source/Ridge/Ridge.cpp) 调用 [LoadDistrictSurfaces](Source/Ridge/DistrictSurfaces.cpp)，读取 `Content/RidgeData/DistrictSurfaces.bin`、七组底色和法线粗糙度图，以及海岸图集。[地表材质](Content/Ground142/) 用于全岛地形、道路、铺地和农田。[车场](Source/Ridge/Convoy142.inl) 使用 Field 的 Carrier、云杉、灌木和草丛。海滩开闭由 [Resort48](Source/Ridge/Resort.inl) 根据时间和天气控制。
+
+正式资源和 [生成工具](Tools/Ground142/) 随工程维护。普通启动和打包无需任务目录。历史截图和验收范围见 [任务 142](../tmp/任务tasks/142_城乡夜行质感优化/README.md)。
+
 ### 游戏音效约定
 
 新增物件、场所、动作或事件时，同步设计和接入对应音效。一次性声音随事件触发，持续声跟随声源移动，事件结束、远离或离场时淡出。检查距离、遮挡、多声源叠加、读档及重复触发。静音截图只验收画面，声音另用启用音频的场景检查。
@@ -14,7 +28,7 @@ UE 5.6.1 单人第一人称射击原型。使用配好 C++ 工具链的图形工
 
 [名册](Source/Ridge/Population.inl)把住处、工位、商铺、街坊、通勤车次和乡村住户按身份接进同一个[居民模型](Source/Ridge/ResidentLife.h)。[生活决定](Source/Ridge/ResidentLife.cpp)使用个人收支、储蓄目标、责任、性格和各自知道的往事。两个人对同一段关系的描述可以不同。一天优先安排一件主要约定，另外处理轮班、加班、[外出用餐和上网](Source/Ridge/PersonalTime.inl)、[入睡与起床](Source/Ridge/Resting.inl)。错过的事情可能改日、换人、自行解决或失败。[对话](Source/Ridge/Conversations.cpp)和[玩家的手记](Source/Ridge/NeighbourInteraction.inl)按当事人、时间、经历和知情范围显示。
 
-远处按岛钟分批做次日计划，白天只处理到期事件。每半小时段索引可能外出的居民，[附近行人](Source/Ridge/Gatherings.inl)才申请模型、路段搜索和蒙皮。切换街区、快进或读档沿用原约定。人物的详细记忆保留最近 12 条，长期欠账、履约记录、住房和目标进度另存。世界版本 0x4C57000F，居民记录 13805。兼容可读的旧世界，首次进入从当日建立居民记录。回退旧程序前保留一份原存档。
+远处按岛钟分批做次日计划，白天只处理到期事件。每半小时段索引可能外出的居民，[附近行人](Source/Ridge/Gatherings.inl)才申请模型、路段搜索和蒙皮。切换街区、快进或读档沿用原约定。人物的详细记忆保留最近 12 条，长期欠账、履约记录、住房和目标进度另存。世界版本 0x4C570014 在冒险者编号表后记录当局地图布局。居民记录由 FCommunity 单独管理。
 
 在已获授权的目标机独立输出目录运行[生活动作和家具烘焙](Tools/IslandPeople/Life/bake.py)，默认读取本工程 8132 地图，生成补充的 RidgeData。另有 8133 候选时，可同时传 --compiled 和 --fabric，分别指定匹配的 IslandFabric 编译目录和候选 RidgeData。两版的屋内位置分开保存。用三套兼容居民骨架的两级网格检查指尖、肩、踝、床垫和室内净空。卧室由实际床位决定，床侧受阻的房型从床尾上下。实际工程和 8133 候选的床位、办公家具、餐饮与可用电脑数量不同。
 

@@ -23,7 +23,7 @@ void FLanwan::OpenVillages(ARidgePawn& P)
     auto* Map=P.Island.Get();
     if(!Map||Map->FabricVersion!=8133||OfficeLength[15]==0||!HomeParts)return;
     TArray<uint8> Bytes;
-    const FString File=FPaths::ProjectContentDir()/TEXT("RidgeData/Union/Neighbours.bin");
+    const FString File=FPaths::ProjectContentDir()/(IslandLayout::Survey()?TEXT("RidgeData/Survey/Neighbours.bin"):TEXT("RidgeData/Union/Neighbours.bin"));
     if(!FFileHelper::LoadFileToArray(Bytes,*File))return;
     FMemoryReader Reader(Bytes);
     int32 Version=0,Lots=0,Count=0;

@@ -289,11 +289,11 @@ void FLanwan::Soundscape(ARidgePawn& P,float Dt)
         if(I<3&&D<2650)
             Loop(Key-1,Wet>.35f?TEXT("Tread1"):TEXT("Tread0"),Pos,(.27f+.17f*Wet)*V,(.76f+.31f*V)*Pitch,3000,Screen);
     }
-    if(World.Driver==Id&&!Id.IsEmpty())
+    if(!World.Driver.IsEmpty())
     {
         const float V=FMath::Min(1.f,float(FMath::Abs(CarSpeed)*.00052));
         Loop(-3,TEXT("Motor3"),World.CarPos+FVector(0,0,65),.32f,.63f+.75f*V,4200,0);
-        Loop(-4,Wet>.35f?TEXT("Tread1"):TEXT("Tread0"),Here,.21f*V,.7f+.56f*V,2000,0);
+        Loop(-4,Wet>.35f?TEXT("Tread1"):TEXT("Tread0"),World.CarPos,.21f*V,.7f+.56f*V,2000,0);
     }
     StreetLevel=FMath::FInterpTo(StreetLevel,FMath::Min(1.f,Density*.31f),Elapsed,1.25f);
     StreetDirection=FMath::VInterpTo(StreetDirection,Centre.GetSafeNormal2D(),Elapsed,1.6f);

@@ -13,7 +13,7 @@ namespace ResidentPose
         SeatRest, Count
     };
     // Bed clips have a separate bank and a mattress-relative vertical origin.
-    constexpr int Bed=84,Bread=85,Cabin=86;
+    constexpr int Bed=84,Bread=85,Cabin=86,Stairs=87,Chair=88,Prepare=89;
     constexpr int Styles=8;
     inline int Style(int Seed,int Key,int Clip)
     {
