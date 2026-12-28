@@ -1818,6 +1818,7 @@ void FLanwan::Wound(int Key,int Damage)
     if(Run&&Run->Exited)return;
     if(Run)Damage=Run->Absorb(Damage,false);
     HealthLost=FMath::Min(100,HealthLost+Damage);
+    if(Run)Run->Kit.Hp=100-HealthLost;
     if(Run&&HealthLost>=100&&Street.IsValidIndex(Key)&&Street[Key].Peer>=0)
         Run->Settle(World.Peers[Street[Key].Peer],World.Drops,World.Town[Key].Feet,false);
     World.Community.Damage(Key,HealthLost);

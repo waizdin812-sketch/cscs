@@ -192,14 +192,11 @@ struct FLanWorld
         const auto* Code=OperatorCodes.Find(Skin);
         return Code?Runs.Find(*Code):nullptr;
     }
-    void CancelSorties()
+    void SuspendSorties()
     {
         for(auto& B:Peers)if(auto* Run=ActiveRun(B.Id))
         {
-            if(Run->Dead||Run->Exited)continue;
-            Run->Kit.Bag.RemoveAll([&](const FLanItem& Item){return !Run->Issued.Contains(Item.Id);});
-            if(!Run->Issued.Contains(Run->Kit.PackId))Run->Kit.Size=0;
-            Run->Settle(B,Drops,FVector::ZeroVector,true);
+            Run->Suspend();
         }
         if(ActiveRun(Driver))Driver.Reset();
     }

@@ -12,6 +12,12 @@ UE 5.6.1 单人第一人称射击原型。使用配好 C++ 工具链的图形工
 
 三个布局共用居民生活、人物动作与冒险者仓库逻辑。地图与通勤数据要按版本配套，保留 `Content/RidgeData` 下的 Union、Lanwan、Citizens、Classic 和 Survey。8132 使用家具校验码匹配 ClassicPassages，8133 使用各自的车位和进楼路径。更换某一套室内布置时需重新核对床位、门轴与工位。各地点可达性和岗位并不代表已经具备载客航班、航运或消防调度功能。
 
+### 冒险者如何跨局行动
+
+玩家撤离或阵亡时，还在岛上的冒险者暂停行动，背包里的东西继续随身携带。下次上岛时，他们会在新落点继续搜索或寻找出口，保留伤势、饥饿和装备。上一局的委托和路线不再沿用。只有本人成功撤离才能把物品带回仓库，阵亡则掉落随身装备。
+
+冒险者会在视野内优先寻找急需的补给、适配弹药和武器，结合负重、收获价值、身体状况和委托进度决定何时离开。成功撤离后出售现金券和瓷器箱，用余额补齐缺少的物资。阵亡者再次出发前也会检查库存。详见[随身装备与结算](Source/Ridge/Expedition.h)和[岛上决策](Source/Ridge/Decide.inl)。
+
 ### 群岛地表与近景
 
 进入群岛时 [ChangeMap](Source/Ridge/Ridge.cpp) 调用 [LoadDistrictSurfaces](Source/Ridge/DistrictSurfaces.cpp)，读取 `Content/RidgeData/DistrictSurfaces.bin`、七组底色和法线粗糙度图，以及海岸图集。[地表材质](Content/Ground142/) 用于全岛地形、道路、铺地和农田。[车场](Source/Ridge/Convoy142.inl) 使用 Field 的 Carrier、云杉、灌木和草丛。海滩开闭由 [Resort48](Source/Ridge/Resort.inl) 根据时间和天气控制。

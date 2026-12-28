@@ -22,6 +22,19 @@ struct FIslandRun
     float Debt=0;
     double Since=0,Think=0,Fire=0,Social=0,Pause=0;
     int64 Seen=0;
+    int LootScore(const FLanItem& Item, float Distance) const;
+    bool HasProfit(int Nerve) const;
+    bool Eat();
+    static bool IsFood(int Kind);
+    // Only navigation and encounter state expire with the map.
+    // Keep the operator's own decision to search or head for an exit.
+    void Suspend()
+    {
+        if(Dead||Exited)return;
+        Goal=0;Seen=0;Rival=-2;
+        Think=Fire=Pause=Social=0;
+        Last=FVector::ZeroVector;
+    }
     FVector Last=FVector::ZeroVector;
     friend FArchive& operator<<(FArchive& A,FIslandRun& X)
     {
@@ -34,7 +47,7 @@ struct FIslandRun
         *this=FIslandRun{};
         Bonds=MoveTemp(Old);Since=Now;Kit.Cash=Peer.Cash;
         // Stock is the only source of equipment. Failed placements stay in stock.
-        for(int Pass=0;Pass<2;++Pass)
+        for(int Pass=0;Pass<3;++Pass)
         for(int J=Peer.Collection.Num()-1;J>=0;--J)
         {
             const auto Item=Peer.Collection[J];
@@ -45,7 +58,11 @@ struct FIslandRun
             }
             if(!Pass)continue;
             bool Gun=K==4||K==6;
-            if(Gun?Kit.Equipped!=0:!(K==1||K==2||K==7||K==8||(K>=9&&K<=12)||K==30))continue;
+            if((Pass==1)!=Gun)continue;
+            if(Gun?Kit.Equipped!=0:!(IsFood(K)||K==2||K==7||K==8||(K>=9&&K<=12)||K==30))continue;
+            if(IsFood(K)&&Kit.Bag.ContainsByPredicate([](const FLanItem& I){return IsFood(I.Kind);}))continue;
+            if((K==7||K==8)&&Kit.Find(K==7?4:6)<0)continue;
+            if(K>=9&&K<=12&&(!Item.Durability||(K<11?Kit.Helmet:Kit.Armor)))continue;
             if(!Gun&&Kit.Find(K)>=0)continue;
             if(!Kit.Put(Item))continue;
             if(Gun)Kit.Equipped=Item.Id;

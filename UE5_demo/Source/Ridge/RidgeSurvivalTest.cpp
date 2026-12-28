@@ -39,6 +39,57 @@ bool FIslandKitTest::RunTest(const FString&)
     TestTrue(TEXT("No resurrection"),Ground.Num()==1&&Ground[0].Item.Id==17&&Two.Kit.Bag.IsEmpty());
     return true;
 }
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FIslandReturnTest,"Ridge.Survival.OperatorReturn",
+    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FIslandReturnTest::RunTest(const FString&)
+{
+    FLanWorld W;
+    auto& Peer=W.Peers.AddDefaulted_GetRef();
+    Peer.Id=TEXT("Traveller");
+    if(!W.RegisterOperators())return false;
+    auto& Run=W.Runs.Add(W.OperatorCode(Peer.Id));
+    Peer.Collection.Add({++W.Serial,31});
+    Peer.Collection.Last().Count=2;
+    Run.Start(Peer,0);
+    Run.Kit.Food=15;
+    TestTrue(TEXT("Eat one pie"),Run.Eat()&&Run.Kit.Food==45&&Run.Kit.Bag.Num()==1&&Run.Kit.Bag[0].Count==1);
+    Run.Kit.Food=95;
+    TestFalse(TEXT("Save supplies when full"),Run.Eat());
+    Run.Kit.Hp=30;
+    TestTrue(TEXT("Prefer medicine over loot"),Run.LootScore({7,2},120)>Run.LootScore({8,17},120));
+    TestEqual(TEXT("Skip incompatible ammunition"),Run.LootScore({9,7},20),0);
+    TestFalse(TEXT("No profit from issued food"),Run.HasProfit(0));
+    FLanItem Gun{++W.Serial,6};
+    Gun.Loaded=12;
+    TestTrue(TEXT("Worth returning"),Run.Kit.Put(Gun)&&Run.HasProfit(99));
+    W.SuspendSorties();
+    TestFalse(TEXT("Player cannot force an early retreat"),Run.Leaving);
+    Run.Leaving=true;Run.Goal=17;Run.Seen=55;Run.Rival=4;
+    W.SuspendSorties();
+    TestTrue(TEXT("No rewards on player departure"),Peer.Collection.IsEmpty()&&!Run.Exited&&Run.Leaving
+        &&Run.Goal==0&&!Run.Seen&&Run.Rival==-2);
+    TArray<uint8> Bytes;
+    FMemoryWriter Out(Bytes);Out<<Run;
+    FMemoryReader In(Bytes);FIslandRun Next;In<<Next;
+    TestTrue(TEXT("Carry injuries and finds"),Next.Leaving&&Next.Kit.Hp==30&&Next.Kit.Find(6)>=0);
+    Next.Settle(Peer,W.Drops,FVector::ZeroVector,true);
+    Next.Settle(Peer,W.Drops,FVector::ZeroVector,true);
+    TestEqual(TEXT("Only one extraction"),Peer.Collection.Num(),2);
+    Peer.Cash=500;
+    W.ShopAI(Peer);
+    int Balance=Peer.Cash;
+    W.ShopAI(Peer);
+    TestTrue(TEXT("Buy missing supplies once"),Balance<500&&Balance>=0&&Balance==Peer.Cash);
+    for(int Round=1;Round<=30;++Round)
+    {
+        Next.Start(Peer,Round*100);
+        TestTrue(TEXT("Keep the same gun"),Next.Kit.Equipped==Gun.Id);
+        Next.Settle(Peer,W.Drops,FVector::ZeroVector,true);
+        W.ShopAI(Peer);
+    }
+    TestEqual(TEXT("No recurring purchase of owned gear"),Peer.Cash,Balance);
+    return true;
+}
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRidgeTravellerKeys,"Ridge.Survival.TravellerKeys",
     EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
 bool FRidgeTravellerKeys::RunTest(const FString&)

@@ -1278,7 +1278,7 @@ bool FLanWorld::FinishLoss()
     NextRun.Trust=R->Trust;
     NextRun.Done=R->Done;
     *R=MoveTemp(NextRun);
-    CancelSorties();
+    SuspendSorties();
     Contacts.Reset();
     Exits.Reset();
     Contracts.Remove(-1);
@@ -1328,20 +1328,99 @@ void FLanWorld::Roster(const TArray<FString>& Names)
         auto& B=Peers.AddDefaulted_GetRef();B.Id=Key;B.From=1+(GetTypeHash(Key)+Seed)%FLanwan::Built;B.Arrive=Time+60+Peers.Num()*35;
     }
 }
+bool FIslandRun::IsFood(int K)
+{
+    return K==1||(K>=31&&K<Lan::Pass&&Lan::Catalog[K].Food>0);
+}
+
+bool FIslandRun::Eat()
+{
+    if(Kit.Food>=65)return false;
+    int Best=INDEX_NONE;
+    float Priority=-1;
+    for(int J=0;J<Kit.Bag.Num();++J)
+    {
+        const int K=Kit.Bag[J].Kind;
+        if(!IsFood(K))continue;
+        const auto& Spec=Lan::Catalog[K];
+        const float Score=FMath::Min(100.f-Kit.Food,K==1?42.f:float(Spec.Food))
+            +(Kit.BodyC<37?Spec.Heat:0)+(Kit.Energy<40?Spec.Energy:0);
+        if(Score>Priority){Best=J;Priority=Score;}
+    }
+    if(Best==INDEX_NONE)return false;
+    auto& Item=Kit.Bag[Best];
+    const auto& Spec=Lan::Catalog[Item.Kind];
+    Kit.Food=FMath::Min(100.f,Kit.Food+(Item.Kind==1?42:Spec.Food));
+    Kit.Energy=FMath::Min(100.f,Kit.Energy+(Item.Kind==1?21.f:IslandActions::Nutrition(Spec.Food,Spec.Energy)));
+    if(Kit.BodyC<37&&Spec.Heat>0)Kit.BodyC=IslandVitals::Balance(Kit.BodyC,.035f*Spec.Heat);
+    if(--Item.Count<=0)Kit.Bag.RemoveAt(Best);
+    return true;
+}
+
+int FIslandRun::LootScore(const FLanItem& Item,float Distance) const
+{
+    const int K=Item.Kind;
+    if(K<=0||K>=Lan::Pass||K==18)return 0;
+    const auto& Spec=Lan::Catalog[K];
+    int Value=FMath::Min(180,Spec.Price*Item.Count);
+    if((K==4||K==6)&&!Kit.Equipped)Value+=Item.Loaded||Item.Spare?450:180;
+    if(IsFood(K))Value+=Kit.Food<40?550:Kit.Food<65?160:12;
+    if(K==2||K==30)Value+=Kit.Hp<55?600:Kit.Hp<85?220:50;
+    if(K==7||K==8)
+    {
+        int J=Kit.Find(K==7?4:6);
+        if(J<0)return 0;
+        Value+=Kit.Bag[J].Spare?60:260;
+    }
+    if(K>=19&&K<=24&&K>18+Kit.Size)Value+=150;
+    if(K>=9&&K<=12&&Item.Durability&&!(K<11?Kit.Helmet:Kit.Armor))Value+=100;
+    if(Item.Id==Seen)Value+=18;
+    return FMath::Max(1,Value*1000/(250+int(Distance)+Spec.Grams*Item.Count/10));
+}
+
+bool FIslandRun::HasProfit(int Nerve) const
+{
+    int Brought=0,Found=0;
+    auto CountValue=[&](int64 Id,int K,int Count)
+    {
+        if(K>0&&K<Lan::Pass)
+            (Issued.Contains(Id)?Brought:Found)+=Lan::Catalog[K].Price*Count;
+    };
+    for(const auto& Item:Kit.Bag)CountValue(Item.Id,Item.Kind,Item.Count);
+    if(Kit.Size)CountValue(Kit.PackId,18+Kit.Size,1);
+    return Found>=80+Nerve+FMath::Min(120,Brought/4);
+}
+
 void FLanWorld::ShopAI(FLanPeer& Peer)
 {
-    if(Peer.Jobs%2==1)
+    auto& Stock=Peer.Collection;
+    // Liquidate trade goods only. Keep equipment, crafting supplies and keepsakes.
+    for(int J=Stock.Num()-1;J>=0;--J)
     {
-        int A=(GetTypeHash(Peer.Id)+Peer.Jobs)%RidgeArmory().Num();
-        Lan::Trade(*this,Peer.Collection,Peer.Cash,-1-A,false);
+        const auto& Item=Stock[J];
+        if(Item.Kind!=16&&Item.Kind!=17)continue;
+        Peer.Cash+=Lan::Refund(Item.Kind)*Item.Count;
+        Stock.RemoveAt(J);
     }
-    else
+    auto Buy=[&](int K){return Lan::Trade(*this,Stock,Peer.Cash,K,false);};
+    if(!Stock.ContainsByPredicate([](const FLanItem& I){return FIslandRun::IsFood(I.Kind);}))Buy(1);
+    if(!Lan::Have(Stock,2)&&!Lan::Have(Stock,30))Buy(2);
+    if(!Lan::Have(Stock,4)&&!Lan::Have(Stock,6))
     {
-        int K=1+(GetTypeHash(Peer.Id)+Peer.Jobs)%920;
-        if(K==18||Lan::Weapon(K)>=0)K=13;
-        if(!Lan::Trade(*this,Peer.Collection,Peer.Cash,K,true))
-            Lan::Trade(*this,Peer.Collection,Peer.Cash,K,false);
+        int Best=0;
+        for(int J=0;J<RidgeArmory().Num();++J)
+        {
+            const int Code=-1-J;
+            if(Lan::Kind(Code)!=4&&Lan::Kind(Code)!=6)continue;
+            if(Lan::Price(Code)<=Peer.Cash&&(!Best||Lan::Price(Code)<Lan::Price(Best)))Best=Code;
+        }
+        if(Best)Buy(Best);
     }
+    if(!Stock.ContainsByPredicate([](const FLanItem& I){return I.Kind>=19&&I.Kind<=24;}))Buy(19);
+    const int Ammo=Lan::Have(Stock,6)?8:Lan::Have(Stock,4)?7:0;
+    if(Ammo&&!Lan::Have(Stock,Ammo))Buy(Ammo);
+    if(!Lan::Have(Stock,11)&&!Lan::Have(Stock,12))Buy(11);
+    if(!Lan::Have(Stock,9)&&!Lan::Have(Stock,10))Buy(9);
 }
 
 
@@ -1523,9 +1602,7 @@ bool FLanwan::Depart(FLanRunner& R,FVector Location)
     for(const auto& I:R.Bag)if(I.Kind==Lan::Pass)
         if(const auto* Key=World.Contacts.Find(I.Id))World.Unlocked.AddUnique(*Key);
     R.Bag.RemoveAll([](const auto& I){return I.Kind==Lan::Pass;});
-    // A human closing the island cancels unfinished sorties. Return only
-    // surviving pre-raid equipment, never unextracted finds.
-    World.CancelSorties();
+    World.SuspendSorties();
     World.Contacts.Reset();World.Exits.Reset();R.Spawn=-1;
     return true;
 }
@@ -2648,10 +2725,22 @@ void FLanwan::Enter(ARidgePawn& P)
     for(int I=Quay::Count;I<Street.Num();++I)
     {
         auto& B=World.Peers[Street[I].Peer];
-        if(Fresh||!World.ActiveRun(B.Id))
+        const auto* PreviousRun=World.ActiveRun(B.Id);
+        if(Fresh||!PreviousRun)
         {
+            const bool Continuing=PreviousRun&&!PreviousRun->Exited&&!PreviousRun->Dead;
             auto& Run=World.Runs.FindOrAdd(World.OperatorCode(B.Id));
-            Run.Start(B,World.Time);
+            if(Continuing)
+            {
+                Run.Suspend();
+                World.Injuries.Add(I,100-FMath::Clamp(Run.Kit.Hp,0,100));
+                B.From=B.To=0;
+            }
+            else
+            {
+                if(Run.Dead)World.ShopAI(B);
+                Run.Start(B,World.Time);
+            }
             if(World.Injuries.FindRef(I)>=100)Run.Settle(B,World.Drops,World.Town[I].Feet,false);
         }
     }

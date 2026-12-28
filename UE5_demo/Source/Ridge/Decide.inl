@@ -22,18 +22,24 @@ bool FLanwan::ChooseAction(ARidgePawn& P,int I,float Dt,bool Near,bool Panic,con
     if(Now>=Run.Think)
     {
         Run.Think=Now+12+I%9;
-        if(!Panic&&R.Rest<25&&!Rest){Run.Pause=Now+5400;Sound(TEXT("SleepAir"));}
+        if(!Panic&&!Run.Leaving&&R.Rest<25&&!Rest){Run.Pause=Now+5400;Sound(TEXT("SleepAir"));}
+        if(Run.Eat())Sound(TEXT("Bite"));
         for(int J=R.Bag.Num()-1;J>=0;--J)
         {
             auto& Item=R.Bag[J];int K=Item.Kind;
             if((K==6||K==4)&&!R.Equipped)R.Equipped=Item.Id;
-            if(K==1&&R.Food<65){R.Food=FMath::Min(100.f,R.Food+42);R.Energy=FMath::Min(100.f,R.Energy+21);Sound(TEXT("Bite"));}
-            else if((K==2||K==30)&&R.Hp<70)
+            if((K==2||K==30)&&R.Hp<70)
             {
                 R.Hp=FMath::Min(100,R.Hp+(K==2?45:30));World.Injuries.Add(I,100-R.Hp);
                 R.Illness=0;Sound(TEXT("ZipBag"));
             }
-            else if((K==7||K==8)&&R.Find(K==7?4:6)>=0)R.Bag[R.Find(K==7?4:6)].Spare+=K==7?12:30;
+            else if(K==7||K==8)
+            {
+                const int Gun=R.Find(K==7?4:6);
+                const int Rounds=K==7?12:30;
+                if(Gun<0||R.Bag[Gun].Spare>=2*Rounds)continue;
+                R.Bag[Gun].Spare+=Rounds;
+            }
             else if(K>=19&&K<=24&&K>18+R.Size){R.SwapPack(J);break;}
             else continue;
             if(--Item.Count<=0)R.Bag.RemoveAt(J);
@@ -57,10 +63,10 @@ bool FLanwan::ChooseAction(ARidgePawn& P,int I,float Dt,bool Near,bool Panic,con
                 {
                     ++Run.Bonds.FindOrAdd(Friend?World.OperatorCode(Other.Skin):TEXT("NPC:")+Other.Skin);
                     if(Friend)++Friend->Bonds.FindOrAdd(World.OperatorCode(C.Skin));
-                    if(Friend&&Friend->Kit.Food<40&&R.Food>65&&R.Find(1)>=0)
+                    if(Friend&&Friend->Kit.Food<40&&R.Food>65)
                     {
-                        int Food=R.Find(1);
-                        if(Friend->Kit.Put(R.Bag[Food])){R.Bag.RemoveAt(Food);Sound(TEXT("ZipBag"));}
+                        int Food=R.Bag.IndexOfByPredicate([](const FLanItem& Item){return FIslandRun::IsFood(Item.Kind);});
+                        if(Food>=0&&Friend->Kit.Put(R.Bag[Food])){R.Bag.RemoveAt(Food);Sound(TEXT("ZipBag"));}
                     }
                     S.ChatUntil=Now+32;
                 }
@@ -69,9 +75,11 @@ bool FLanwan::ChooseAction(ARidgePawn& P,int I,float Dt,bool Near,bool Panic,con
         }
         if(auto* Task=World.Contracts.Find(I))if(Now>=Task->Deadline){World.Contracts.Remove(I);Run.Goal=0;}
         if(R.Hp<35||R.Food<12||R.Mass()>25000||Run.Completed||Now-Run.Since>18000+Nerve*90||
-           R.Bag.Num()>=Run.StartItems+4)Run.Leaving=true;
+           Run.HasProfit(Nerve))Run.Leaving=true;
         if(Run.Leaving)
         {
+            if(Run.Seen)PeerWalks.Remove(I);
+            Run.Seen=0;Run.Pause=0;
             double Best=MAX_dbl;
             for(int Door:World.Exits)if(Doors.IsValidIndex(Door))
             {
@@ -99,18 +107,26 @@ bool FLanwan::ChooseAction(ARidgePawn& P,int I,float Dt,bool Near,bool Panic,con
         if(!Panic&&!Run.Leaving)
         {
             const int64 OldSeen=Run.Seen;
-            Run.Seen=0;
+            int BestScore=0,Choice=INDEX_NONE;
             const FVector Eye=C.Feet+FVector(0,0,147);
             const FVector Look=FRotator(0,C.Facing,0).Vector();
             for(int J=0;J<World.Drops.Num();++J)
             {
                 const auto& D=World.Drops[J];
                 const FVector To=D.Pos-C.Feet;
-                if(To.SizeSquared()>800.*800.||FMath::Abs(To.Z)>140||(To.GetSafeNormal2D()|Look)<.35||
-                   P.GetWorld()->LineTraceTestByChannel(Eye,D.Pos+FVector(0,0,15),ECC_Visibility,Query))continue;
-                if(To.Size()<175){if(Recover(R,J))Sound(TEXT("ZipBag"));}
+                if(To.SizeSquared()>800.*800.||FMath::Abs(To.Z)>140||(To.GetSafeNormal2D()|Look)<.35)continue;
+                const int Score=Run.LootScore(D.Item,To.Size());
+                if(Score<=BestScore||P.GetWorld()->LineTraceTestByChannel(Eye,D.Pos+FVector(0,0,15),ECC_Visibility,Query))continue;
+                FLanRunner Trial=R;
+                if(!Trial.Put(D.Item))continue;
+                BestScore=Score;Choice=J;
+            }
+            Run.Seen=0;
+            if(Choice!=INDEX_NONE)
+            {
+                const auto& D=World.Drops[Choice];
+                if(FVector::Dist(D.Pos,C.Feet)<175){if(Recover(R,Choice))Sound(TEXT("ZipBag"));}
                 else {Run.Seen=D.Item.Id;Run.Last=D.Pos;}
-                break;
             }
             if(OldSeen!=Run.Seen)PeerWalks.Remove(I);
         }
