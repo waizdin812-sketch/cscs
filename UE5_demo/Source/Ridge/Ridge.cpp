@@ -209,6 +209,7 @@ FString ARidgePawn::Title() const
 
 void ARidgePawn::Deploy()
 {
+    Portrait=nullptr;
     auto* Loadout=GetGameInstance()->GetSubsystem<URidgeLoadout>();
     if(!Loadout->Id.IsEmpty())
     {
@@ -1646,12 +1647,6 @@ void ARidgePawn::EmptyView(float Dt)
         EmptyRig->SetAnimationMode(EAnimationMode::AnimationSingleNode);
         EmptyRig->SetVisibility(false);
         EmptyRig->RegisterComponent();
-        auto* Source=URidgeActions::WeaponMesh(TEXT("knife"),true,false);
-        auto* Clip=URidgeActions::WeaponAction(TEXT("knife"),true,false,TEXT("idle"));
-        auto* HandsOnly=LoadObject<USkeletalMesh>(nullptr,TEXT("/Game/CSCS/BareHands/SK_Bare_knife"));
-        if(!Clip||!Source||!HandsOnly||HandsOnly->GetSkeleton()!=Source->GetSkeleton())return;
-        EmptyRig->SetSkeletalMesh(Source);
-        EmptyRig->PlayAnimation(Clip,true);
         EmptyRig->SetRelativeScale3D(FVector(-1,-1,1));
         Palms=NewObject<USkeletalMeshComponent>(this);
         Palms->SetupAttachment(EmptyRig);
@@ -1659,16 +1654,34 @@ void ARidgePawn::EmptyView(float Dt)
         Palms->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Palms->SetCastShadow(false);
         Palms->SetBoundsScale(5.f);
-        Palms->SetSkeletalMesh(HandsOnly);
-        Palms->SetLeaderPoseComponent(EmptyRig,true);
+        Palms->SetVisibility(false);
         Palms->RegisterComponent();
     }
     if(!Palms)return;
+    if(EmptyStyle!=int(HandStyle))
+    {
+        Palms->SetVisibility(false);
+        const bool Female=HandStyle!=Male;
+        auto* Source=URidgeActions::WeaponMesh(TEXT("knife"),Female,false);
+        auto* Clip=URidgeActions::WeaponAction(TEXT("knife"),Female,false,TEXT("idle"));
+        auto* Skin=Female?LoadObject<USkeletalMesh>(nullptr,TEXT("/Game/CSCS/BareHands/SK_Bare_knife")):Source;
+        auto* Mask=Female?nullptr:LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/CSCS/BareHands/M_GloveOff"));
+        if(!Source||!Clip||!Skin||(!Female&&!Mask)||Skin->GetSkeleton()!=Source->GetSkeleton())return;
+        Palms->SetLeaderPoseComponent(nullptr);
+        Palms->EmptyOverrideMaterials();
+        EmptyRig->SetSkeletalMesh(Source);
+        EmptyRig->PlayAnimation(Clip,true);
+        Palms->SetSkeletalMesh(Skin);
+        // The male knife rig has the blade in slot 0 and hands in slot 1.
+        if(Mask)Palms->SetMaterial(0,Mask);
+        Palms->SetLeaderPoseComponent(EmptyRig,true);
+        EmptyStyle=int(HandStyle);
+    }
     const float Pace=FMath::Clamp(float(GetVelocity().Size2D()/570.),0.f,1.f);
     PalmWeight=FMath::FInterpTo(PalmWeight,Pace,Dt,9);
     PalmTime+=Dt*(1.8+PalmWeight*9.);
     EmptyRig->SetRelativeLocationAndRotation(FVector(1.+PalmWeight*1.3,1.4*PalmWeight*FMath::Sin(PalmTime),
-        -6.+(.25+PalmWeight*.85)*FMath::Cos(2.*PalmTime)),FRotator(-2.+PalmWeight*2.,0,PalmWeight*3.*FMath::Sin(PalmTime)));
+        (HandStyle==Male?-1.5:-6.)+(.25+PalmWeight*.85)*FMath::Cos(2.*PalmTime)),FRotator(-2.+PalmWeight*2.,0,PalmWeight*3.*FMath::Sin(PalmTime)));
     Palms->SetVisibility(true);
 }
 

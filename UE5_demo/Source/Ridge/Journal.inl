@@ -426,7 +426,7 @@ void FLanwan::ResolveFight(int Kind)
 
 bool FLanwan::BulletinInput(ARidgePawn& P,bool Click,bool Released)
 {
-    if(Click&&Lan::In(Mouse,146,152,492,50))
+    if(Click&&Lan::In(Mouse,146,152,492,32))
     {
         ChartTab=FMath::Clamp(int(Mouse.X-146)/164,0,2);ConfirmDrop=false;Dragging=false;
         if(ChartTab==2)RefreshJournal();

@@ -8,13 +8,9 @@ bool IslandMuffled(ARidgePawn& P,FVector From,FVector To)
     FCollisionQueryParams Query(NAME_None,true,&P);
     return P.GetWorld()->LineTraceTestByChannel(From,To,ECC_WorldStatic,Query);
 }
-UAudioComponent* IslandVoice(ARidgePawn& P,FVector At,const uint8* Data,int Bytes,int Rate,float Gain,float Pitch,float Range,bool Loop=false)
+UAudioComponent* IslandEmitter(ARidgePawn& P,FVector At,float Range)
 {
-    if(!Data||!Bytes||!P.GetWorld()->AllowAudioPlayback())return nullptr;
     auto* Voice=NewObject<UAudioComponent>(&P);
-    auto* Wave=NewObject<USoundWaveProcedural>(Voice);
-    Wave->SetSampleRate(Rate);Wave->NumChannels=1;Wave->Duration=Loop?INDEFINITELY_LOOPING_DURATION:Bytes/(2.f*Rate);
-    Wave->QueueAudio(Data,Bytes);
     Voice->bAutoActivate=false;Voice->bAutoDestroy=true;Voice->bStopWhenOwnerDestroyed=true;
     Voice->bOverrideAttenuation=true;
     auto& Att=Voice->AttenuationOverrides;
@@ -22,7 +18,17 @@ UAudioComponent* IslandVoice(ARidgePawn& P,FVector At,const uint8* Data,int Byte
     Att.AttenuationShapeExtents=FVector(95,0,0);Att.FalloffDistance=Range;
     Att.DistanceAlgorithm=EAttenuationDistanceModel::NaturalSound;
     Att.dBAttenuationAtMax=-38;
-    Voice->SetSound(Wave);Voice->SetWorldLocation(At);
+    Voice->SetWorldLocation(At);
+    return Voice;
+}
+UAudioComponent* IslandVoice(ARidgePawn& P,FVector At,const uint8* Data,int Bytes,int Rate,float Gain,float Pitch,float Range,bool Loop=false)
+{
+    if(!Data||!Bytes||!P.GetWorld()->AllowAudioPlayback())return nullptr;
+    auto* Voice=IslandEmitter(P,At,Range);
+    auto* Wave=NewObject<USoundWaveProcedural>(Voice);
+    Wave->SetSampleRate(Rate);Wave->NumChannels=1;Wave->Duration=Loop?INDEFINITELY_LOOPING_DURATION:Bytes/(2.f*Rate);
+    Wave->QueueAudio(Data,Bytes);
+    Voice->SetSound(Wave);
     Voice->RegisterComponent();Voice->SetVolumeMultiplier(Gain);Voice->SetPitchMultiplier(Pitch);Voice->Play();
     if(!Loop)
     {
@@ -41,6 +47,51 @@ void FLanwan::CueAt(ARidgePawn& P,FString Key,FVector At,float Gain,float Pitch,
     if(!PCM.Num()&&!FFileHelper::LoadFileToArray(PCM,*(FPaths::ProjectContentDir()/TEXT("RidgeData/Citizens")/(Key+TEXT(".pcm")))))return;
     auto* V=IslandVoice(P,At,PCM.GetData(),PCM.Num(),24000,Gain*(Wall?.32f:1.f),Pitch*FMath::FRandRange(.96f,1.04f),Range);
     if(Wall&&V){V->SetLowPassFilterEnabled(true);V->SetLowPassFilterFrequency(1230);}
+}
+
+void FLanwan::OperatorVoice(ARidgePawn& P,int Key,bool Dead)
+{
+    if(Key!=-1&&!World.Town.IsValidIndex(Key))return;
+    const double Now=P.GetWorld()->GetTimeSeconds();
+    if(!Dead&&Now<NextPain.FindRef(Key))return;
+    NextPain.Add(Key,Now+.26);
+    const bool Male=MaleOperators.Contains(Key==-1?Id:World.Town[Key].Skin);
+    const FVector At=Key==-1?P.Eye->GetComponentLocation():World.Town[Key].Feet+FVector(0,0,110);
+    const TCHAR* Prefix=Dead?(Male?TEXT("die"):TEXT("f_die")):(Male?TEXT("pl_pain"):TEXT("f_bhit_flesh-"));
+    static constexpr int Pain[]={2,4,5};
+    const int Pick=FMath::RandRange(0,2);
+    CueAt(P,FString::Printf(TEXT("Actor_%s%d"),Prefix,Male&&!Dead?Pain[Pick]:1+Pick),At,Dead?.74f:.57f);
+}
+
+void FLanwan::PeerGunSound(ARidgePawn& P,FVector At,int Code,bool Pistol,bool Reloading)
+{
+    const float Range=Reloading?2200.f:7200.f;
+    const FVector Ear=P.Eye->GetComponentLocation();
+    if(FVector::DistSquared(At,Ear)>Range*Range||!P.GetWorld()->AllowAudioPlayback())return;
+    const float Gain=Reloading?.42f:.72f;
+    const auto* Spec=Code<0?FRidgeHeritage::Find(RidgeArmory()[-1-Code].Key):nullptr;
+    if(Spec)
+    {
+        const FName Clip=Reloading?(Spec->Magazine.IsEmpty()?NAME_None:Spec->Magazine[0].Sound):Spec->Report;
+        const auto* Motion=Spec->MotionSource();
+        if(!Clip.IsNone()&&Motion)
+        {
+            const FString Path=((Spec->IsRevival()||Spec->IsFrontier())?Motion->Directory():FString(TEXT("/Game/CSCS/University/Sounds/")))+Clip.ToString();
+            auto& Wave=P.PeerAudio.FindOrAdd(Path);
+            if(!Wave)Wave=LoadObject<USoundBase>(nullptr,*Path);
+            if(Wave)
+            {
+                const bool Wall=IslandMuffled(P,Ear,At);
+                auto* Voice=IslandEmitter(P,At,Range);
+                Voice->SetSound(Wave.Get());Voice->RegisterComponent();
+                Voice->SetVolumeMultiplier(Gain*(Wall?.32f:1.f));
+                if(Wall){Voice->SetLowPassFilterEnabled(true);Voice->SetLowPassFilterFrequency(1230);}
+                Voice->Play();return;
+            }
+        }
+    }
+    CueAt(P,Pistol?(Reloading?TEXT("UspMagazine"):TEXT("UspReport")):
+        (Reloading?TEXT("Actor_m4a1_clipout"):TEXT("Actor_m4a1_unsil-1")),At,Gain,1.f,Range);
 }
 
 void FLanwan::GunReflection(ARidgePawn& P,float Gain)
@@ -138,7 +189,7 @@ void FLanwan::StepSound(ARidgePawn& P,int Key,FVector Feet,int Clip,int Frame)
         Bytes=Echo.Num();
     }
     const bool Wall=IslandMuffled(P,P.Eye->GetComponentLocation(),Feet+FVector(0,0,70));
-    auto* Voice=IslandVoice(P,Feet,Echo.Num()?Echo.GetData():Data+8,Bytes,Rate,(Clip==2?.76f:.56f)*(Wall?.33f:1.f),FMath::FRandRange(.92f,1.07f),2100);
+    auto* Voice=IslandVoice(P,Feet,Echo.Num()?Echo.GetData():Data+8,Bytes,Rate,Map->StepGain(Group)*(Clip==2?1.08f:.8f)*(Wall?.33f:1.f),1.f,2100);
     if(Wall&&Voice){Voice->SetLowPassFilterEnabled(true);Voice->SetLowPassFilterFrequency(1350);}
 }
 // The acoustic clock uses real gameplay seconds. Changing the island day rate

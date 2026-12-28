@@ -230,7 +230,7 @@ if(Navigating&&Path.IsValidIndex(StepIndex)&&(Indoors?HasExit:!Steering.IsNearly
 Flush();
 // Give the route and map controls first choice of screen space.
 TArray<FBox2D> Occupied;
-Occupied.Emplace(A,V(650,218));
+Occupied.Emplace(A,V(650,188));
 Occupied.Emplace(V(96,912),V(158+Grid,982));
 Occupied.Emplace(V(1040,921),B);
 if(Inside(Self))Occupied.Emplace(Self-V(23,23),Self+V(23,23));
@@ -290,6 +290,13 @@ auto LabelAt=[&](V At,FString Name,Color Accent)
         return;
     }
 };
+// Reserve the three regional hubs before placing district and daily exit labels.
+for(int HubDoor:{2380,2382,2384})
+{
+    if(!CoastPost(HubDoor)||(Navigating&&HubDoor==TargetDoor))continue;
+    const V Pt=Project(V(Doors[HubDoor]));
+    if(Inside(Pt,8))LabelAt(Pt,HubDoor==2380?FString(TEXT("西北军事基地")):MarkerName(HubDoor),Cyan);
+}
 // A district is the area nearest its precinct. Dispatch separately uses the road graph.
 const FIslandPrecinct* CurrentDistrict=nullptr;
 const Color PoliceBlue(.13,.57,1.);
@@ -348,12 +355,13 @@ if(Navigating&&Inside(Project(Goal)))
     }
     Disc(Dest,19,Color(1,.55,.04,.23));Disc(Dest,11,Gold);Disc(Dest,8,Ink);Disc(Dest,4,Gold);
     FString StreetName,Name;
-    if(TargetDoor>0&&Addresses.IsValidIndex(TargetDoor))Addresses[TargetDoor].Split(TEXT(" "),&StreetName,&Name);
+    if(TargetDoor<0||CoastPost(TargetDoor))Name=MarkerName(TargetDoor);
+    else if(TargetDoor>0&&Addresses.IsValidIndex(TargetDoor))Addresses[TargetDoor].Split(TEXT(" "),&StreetName,&Name);
     LabelAt(Dest,Name.IsEmpty()?FString(TEXT("自定义目的地")):Name,Gold);
 }
 for(int J:World.Exits)
 {
-    V Pt=Project(V(Doors[J]));
+    V Pt=Project(V(Marker(J)));
     if(!Inside(Pt,14))continue;
     Color Mint(.09,1,.63);
     Disc(Pt,12,Ink);
@@ -363,22 +371,24 @@ for(int J:World.Exits)
         Stroke(End,Pt+V(0,-6),2,Mint);Stroke(End,Pt+V(0,6),2,Mint);
     }
     Occupied.Emplace(Pt-V(12,12),Pt+V(12,12));
-    if(Detail)LabelAt(Pt,TEXT("撤离"),Mint);
+    LabelAt(Pt,MarkerName(J),Mint);
 }
 for(int Pass=0;Pass<2;++Pass)
 for(int I:LocalDoors)
 {
     if(Stations.ContainsByPredicate([&](const auto& Place){return Place.Door==I;}))continue;
     V At=Project(V(Doors[I]));
-    bool Important=I==1||I==39||I==68||I==140||I==R.Destination;
+    const bool Landmark=CoastPost(I)&&(I==2380||I==2382||I==2384);
+    bool Important=Landmark||I==1||I==39||I==68||I==140||I==R.Destination;
     if(Important!=(Pass==0)||!Inside(At,8)||World.Exits.Contains(I)||(Navigating&&I==TargetDoor))continue;
-    Color Tint=I==Hover?Gold:I>Built?Quiet:Important?Cyan:Ice;
+    Color Tint=I==Hover?Gold:Important?Cyan:I>Built?Quiet:Ice;
     double Size=Important?5:Detail?3.:1.5;
     Disc(At,Size+2,Ink);Disc(At,Size,Tint);
     if(Important)Disc(At,2,Ink);
-    if(I==Hover||(!Important&&MapRadius>65000))continue;
+    if(Landmark||I==Hover||(!Important&&MapRadius>65000))continue;
     if(!Important&&MapRadius>30000&&NamesOnMap.Num()>=16)continue;
-    FString StreetName,Name;Addresses[I].Split(TEXT(" "),&StreetName,&Name);
+    FString StreetName,Name;
+    if(!Addresses[I].Split(TEXT(" "),&StreetName,&Name))Name=MarkerName(I);
     if(Name.EndsWith(TEXT("无铭旧楼"))&&MapRadius>22000)continue;
     if(Name.Len()>8&&Name.Contains(TEXT("号")))
     {
@@ -462,14 +472,15 @@ for(int J=0;J<4;++J)
 if(Hover&&Inside(Mouse))
 {
     double X=FMath::Min(Mouse.X+15,B.X-431),Y=FMath::Max(Mouse.Y-65,A.Y+66);
-    Box(X,Y,426,54,Ink);Box(X,Y,4,54,Gold);Text(Addresses[Hover],X+12,Y+12,24,Gold,400);
+    Box(X,Y,426,54,Ink);Box(X,Y,4,54,Gold);Text(MarkerName(Hover),X+12,Y+12,24,Gold,400);
 }
 const TCHAR* Tabs121[]={TEXT("地点索引"),TEXT("新手任务"),TEXT("我的委托")};
 for(int J=0;J<3;++J)
 {
     int X=146+164*J;
     bool On=ChartTab==J;
-    Box(X,152,160,50,On?Color(.018,.145,.245):Lan::In(Mouse,X,152,160,50)?High:Ink);
-    Box(X,200,160,2,On?Cyan:Rule);
-    Text(Tabs121[J],X+36,165,22,On?White:Grey);
+    // Leave the northwest base marker clear at full-island zoom.
+    Box(X,152,160,32,On?Color(.018,.145,.245):Lan::In(Mouse,X,152,160,32)?High:Ink);
+    Box(X,182,160,2,On?Cyan:Rule);
+    Text(Tabs121[J],X+36,155,22,On?White:Grey);
 }

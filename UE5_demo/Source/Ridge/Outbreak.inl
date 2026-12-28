@@ -220,10 +220,10 @@ void FLanwan::WildTick(ARidgePawn& P,float Dt)
                     auto& New=Turned.AddDefaulted_GetRef();New.Position=Z.Goal-FVector(0,0,133);
                     New.Goal=New.Position;Type(New,Bodies.Num()+Turned.Num());New.Kind=Z.Kind;New.HP=Stats.Health;
                     New.Decide=Now;New.DispatchRoute=Z.DispatchRoute;
-                    World.Converted.Add(Victim);Wound(Victim,100);
+                    World.Converted.Add(Victim);Wound(P,Victim,100);
                     New.RiseAt=Now+BodyDuration(Victim);
                 }
-                else Wound(Victim,34);
+                else Wound(P,Victim,34);
                 if(Victim>=0&&World.Injuries.FindRef(Victim)>=100)
                 {
                     // Leave the body and search ahead unless a new target is in sight.

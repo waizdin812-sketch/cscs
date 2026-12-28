@@ -73,6 +73,7 @@ public:
     float OrbitYaw=0,OrbitPitch=0,OrbitDistance=372,PalmTime=0,PalmWeight=0;
     UPROPERTY() TObjectPtr<class USkeletalMeshComponent> EmptyRig;
     UPROPERTY() TObjectPtr<class USkeletalMeshComponent> Palms;
+    int EmptyStyle=INDEX_NONE;
     void FieldJump(){if(!Lan.Motion.Busy()&&!Lan.Inspect&&!Lobby && (!Lan.Playing || (Lan.World.Driver!=Lan.Id && !Lan.Panel && Health>0 && Lan.World.People.FindChecked(Lan.Id).Energy>12)))Jump();}
     int TourEnd=0;
     void LobbyFrame();
@@ -161,6 +162,7 @@ private:
     void Five(){Select(4);}
     UPROPERTY() TMap<FName,TObjectPtr<USoundBase>> PistolAudio;
     UPROPERTY() TMap<FName,TObjectPtr<USoundBase>> HeritageAudio;
+    UPROPERTY() TMap<FString,TObjectPtr<USoundBase>> PeerAudio;
     void HeritageCue(FName Id);
     void PistolCue(FName Key);
     void Sound(int Index);

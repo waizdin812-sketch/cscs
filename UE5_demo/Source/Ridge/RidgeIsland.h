@@ -96,6 +96,7 @@ private:
     UPROPERTY() TObjectPtr<class UExponentialHeightFogComponent> Fog;
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> Drops;
     int StepGroup(const UPrimitiveComponent* Floor,const FVector& At) const;
+    static float StepGain(int Group){return Group==1?.55f:Group==5?.7f:.5f;}
     void Footstep(float Gain);
     float WalkDistance=0;
     FVector PreviousStep=FVector::ZeroVector;

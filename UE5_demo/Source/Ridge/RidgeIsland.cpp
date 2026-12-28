@@ -1285,7 +1285,7 @@ void ARidgeIsland::Footstep(float Gain)
     auto* Sample=NewObject<USoundWaveProcedural>(this);
     Sample->SetSampleRate(Rate);Sample->NumChannels=1;Sample->Duration=BytesCount/(2.f*Rate);
     Sample->QueueAudio(Data+8,BytesCount);
-    if(auto* Voice=UGameplayStatics::SpawnSound2D(this,Sample,Gain*(Group==1?.55f:Group==5?.7f:.5f)))
+    if(auto* Voice=UGameplayStatics::SpawnSound2D(this,Sample,Gain*StepGain(Group)))
     {
         FTimerHandle Stop;
         GetWorld()->GetTimerManager().SetTimer(Stop,Voice,&UAudioComponent::Stop,Sample->Duration+.08f,false);

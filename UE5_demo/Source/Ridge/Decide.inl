@@ -12,7 +12,7 @@ bool FLanwan::ChooseAction(ARidgePawn& P,int I,float Dt,bool Near,bool Panic,con
     else
     {
         int Loss=IslandVitals::Tick(R,Dt,S.Running,Sky.Temperature,Sky.Precip,Sky.Speed,1.f,Run.Debt);
-        if(Loss)Wound(I,Loss);
+        if(Loss)Wound(P,I,Loss);
     }
     if(Run.Dead)return false;
     R.Hp=100-World.Injuries.FindRef(I);
@@ -81,9 +81,9 @@ bool FLanwan::ChooseAction(ARidgePawn& P,int I,float Dt,bool Near,bool Panic,con
             if(Run.Seen)PeerWalks.Remove(I);
             Run.Seen=0;Run.Pause=0;
             double Best=MAX_dbl;
-            for(int Door:World.Exits)if(Doors.IsValidIndex(Door))
+            for(int Door:World.Exits)
             {
-                double D=FVector::DistSquared2D(C.Feet,Doors[Door]);
+                double D=FVector::DistSquared2D(C.Feet,Marker(Door));
                 if(D<Best){Best=D;Run.Goal=Door;}
             }
         }
@@ -158,11 +158,13 @@ bool FLanwan::ChooseAction(ARidgePawn& P,int I,float Dt,bool Near,bool Panic,con
                 if(!Gun.Loaded)
                 {
                     Gun.Loaded=FMath::Min(Gun.Spare,Code<0?int(RidgeArmory()[-1-Code].Rounds):(Gun.Kind==4?12:30));
-                    Gun.Spare-=Gun.Loaded;Run.Fire=Now+48;Sound(TEXT("ZipBag"));return false;
+                    Gun.Spare-=Gun.Loaded;Run.Fire=Now+48;
+                    PeerGunSound(P,A,Code,Gun.Kind==4,true);return false;
                 }
                 const auto Profile=Code<0?FRidgeBallistics::For(RidgeArmory()[-1-Code].Key,RidgeArmory()[-1-Code].Group):
                     FRidgeBallistics::For(Gun.Kind==4?TEXT("usp"):TEXT("ak47"),0);
-                --Gun.Loaded;Run.Fire=Now+(Gun.Kind==4?9:5);Sound(TEXT("UspReport"));
+                --Gun.Loaded;Run.Fire=Now+(Gun.Kind==4?9:5);
+                PeerGunSound(P,A,Code,Gun.Kind==4,false);
                 const int Damage=Profile.Loss(FVector::Dist(A,B),1.f,1.f);
                 if(J>=0)HitInfected(P,J,B-A,Profile,Damage,I);
                 else if(Run.Rival==-1)Hurt(P,Damage);
@@ -170,7 +172,7 @@ bool FLanwan::ChooseAction(ARidgePawn& P,int I,float Dt,bool Near,bool Panic,con
                 {
                     auto& Target=World.Sortie(World.Town[Run.Rival].Skin);
                     Target.Rival=I;Fear.Add(Run.Rival,Now+120);Threat.Add(Run.Rival,C.Feet);
-                    Wound(Run.Rival,Damage);
+                    Wound(P,Run.Rival,Damage);
                 }
                 return false;
             }

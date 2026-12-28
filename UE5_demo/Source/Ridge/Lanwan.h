@@ -160,6 +160,19 @@ struct FPoliceCall
     {return A<<C.Route<<C.Order<<C.Crew<<C.Depart;}
 };
 #include "Expedition.h"
+struct FIslandRoomSearch
+{
+    double Until=0,LookAt=0;
+    FVector Aim=FVector::ZeroVector;
+    friend FArchive& operator<<(FArchive& A,FIslandRoomSearch& R){return A<<R.Until<<R.LookAt<<R.Aim;}
+};
+struct FIslandFatality
+{
+    FVector Feet=FVector::ZeroVector;
+    float Facing=0;
+    double Until=0;
+    friend FArchive& operator<<(FArchive& A,FIslandFatality& F){return A<<F.Feet<<F.Facing<<F.Until;}
+};
 struct FLanWorld
 {
     int32 RaidLayout=IslandLayout::Classic;
@@ -192,14 +205,6 @@ struct FLanWorld
         const auto* Code=OperatorCodes.Find(Skin);
         return Code?Runs.Find(*Code):nullptr;
     }
-    void SuspendSorties()
-    {
-        for(auto& B:Peers)if(auto* Run=ActiveRun(B.Id))
-        {
-            Run->Suspend();
-        }
-        if(ActiveRun(Driver))Driver.Reset();
-    }
     Neighbours::FCommunity Community;
     int64 Revision=0,Serial=0;
     FVector CarPos=FVector(231600,91400,750);
@@ -220,7 +225,7 @@ struct FLanWorld
     double WantedUntil=0,CallAt=0,OutbreakAt=0,OutbreakStart=0;
     int Fatalities=0;
     void Crime(FArchive& A){A<<Injuries<<FatalAt<<LastCrime<<WantedUntil<<CallAt<<Fatalities<<OutbreakAt;}
-    // One human profile regardless of chosen skin. Never copied into the AI roster.
+    // Island objectives are shared. Inventory and finances belong to each profile.
     int Lessons=0,Tracking=-1,Landing=0;
     TMap<int,int> Claimed;
 
@@ -286,12 +291,38 @@ struct FLanWorld
         for(auto& Z:Wild)A<<Z.Kind<<Z.Carrier<<Z.Resting<<Z.Decide;
         A<<Converted<<Hosted;
     }
-    // One local account, keyed by its current appearance for legacy island code.
+    // Owner selects one of the independent human profiles in People.
     FString Owner;
     TArray<FString> Unlocked;
     TMap<int64,FString> Models,Contacts;
     TArray<int> Exits;
-    bool InRaid() const {return Exits.Num()==10;}
+    int ExitDay=-1;
+    TArray<FVector> ExitSites;
+    static constexpr double Recovery=3.*86400.;
+    TMap<FString,FIslandFatality> Fallen;
+    TMap<FString,double> RecoveryUntil;
+    bool Refilling=false;
+    void IslandDay(FArchive& A){A<<ExitDay<<ExitSites<<Fallen<<RecoveryUntil<<Refilling;}
+    bool RestingOperator(const FString& Skin) const {return RecoveryUntil.FindRef(Skin)>Time;}
+    bool CanDeploy(const FString& Skin) const {return CanChoose(Skin)&&!RestingOperator(Skin);}
+    double WaitForRoster() const;
+    // The human can return to the lobby without ending the island simulation.
+    bool PlayerAway=false;
+    bool HasIsland() const {return Exits.Num()==10;}
+    bool InRaid() const {return HasIsland()&&!PlayerAway;}
+    TMap<int,FIslandRoomSearch> Searches;
+    TMap<int,double> AlarmUntil,CoverUntil;
+    TMap<int,FVector> Danger;
+    void Checkpoint(FArchive& A)
+    {
+        A<<PlayerAway<<Searches<<AlarmUntil<<CoverUntil<<Danger;
+        TMap<FString,int> Rivals;
+        if(A.IsSaving())for(const auto& Pair:Runs)
+            if(Pair.Value.Rival!=-2)Rivals.Add(Pair.Key,Pair.Value.Rival);
+        A<<Rivals;
+        if(A.IsLoading())for(const auto& Pair:Rivals)
+            if(auto* Run=Runs.Find(Pair.Key))Run->Rival=Pair.Value;
+    }
     bool FinishLoss();
     void Extra(FArchive& A){A<<Owner<<Unlocked<<Models<<Contacts<<Exits;}
     bool Snapshot() const;
@@ -302,7 +333,7 @@ struct FLanWorld
     void Advance(double Seconds);
     void Archive(FArchive& A);
     TSharedPtr<struct FLanWrite> PendingWrite;
-    FString WarehouseText() const;
+    FString WarehouseText(bool AI) const;
     bool FinishWrite(bool Wait);
     bool Save(bool Background=false);
     bool Load();
@@ -642,7 +673,7 @@ struct FLanwan
     int32 OfficeStart[16]={},OfficeLength[16]={};
     void Daily(ARidgePawn&,float);
     void Wave(ARidgePawn&);
-    void Wound(int,int);
+    void Wound(ARidgePawn&,int,int);
     void AskResident(ARidgePawn&,int);
     void Inquiry(ARidgePawn&);
     void StartRequest(int,int,int);
@@ -676,7 +707,8 @@ struct FLanwan
     FIslandResponse Responders[3];
     TArray<FIslandTrip> PoliceRoads;
     TArray<FIslandPrecinct> Stations;
-    bool VisibleDoor(int Index)const{return Planned||Index<=Built||(Stations.Num()>1&&Index>=Stations[1].Door);}
+    bool CoastPost(int Index)const{return World.RaidLayout==IslandLayout::Coast&&Index>=2380&&Doors.IsValidIndex(Index);}
+    bool VisibleDoor(int Index)const{return Planned||Index<=Built||CoastPost(Index)||(Stations.Num()>1&&Index>=Stations[1].Door);}
     TArray<FPoliceUnit> Units;
     FIslandTraveller MotorPool[3];
     const FIslandPrecinct* MotorStation()const
@@ -715,6 +747,10 @@ struct FLanwan
     };
     TMap<int,FEmitter> Sources;
     TMap<FString,TArray<uint8>> Samples;
+    TSet<FString> MaleOperators;
+    TMap<int,double> NextPain;
+    void OperatorVoice(ARidgePawn&,int,bool);
+    void PeerGunSound(ARidgePawn&,FVector,int,bool,bool);
     float Enclosure=0,StreetLevel=0,SoundClock=0;
     double MurmurAt=0,AcousticProbeAt=0,HornAt=0,NatureAt=0,ThunderAt=0,RoomAt=0,ScuffAt=0,GrowlAt=0,ReportAt=0;
     float Shelter=0,Facades=0;
@@ -742,12 +778,7 @@ struct FLanwan
     int GaitStart[2]={INDEX_NONE,INDEX_NONE};
     void OpenStreet();
     TMap<int,FNeighbourBody> PeerWalks;
-    struct FRoomSearch
-    {
-        double Until=0,LookAt=0;
-        FVector Aim=FVector::ZeroVector;
-    };
-    TMap<int,FRoomSearch> RoomSearches;
+    TMap<int,FIslandRoomSearch> RoomSearches;
     bool ChooseAction(ARidgePawn&,int,float,bool,bool,const FCollisionQueryParams&);
     void PlacePeers(ARidgePawn&);
     void StepPeer(ARidgePawn&,int,float,bool,bool,int&,const FCollisionQueryParams&);
@@ -798,6 +829,7 @@ struct FLanwan
     bool Recover(FLanRunner& R,int Index);
     int FilterShop=0,PageShop=0,Offer=0,Recipient=0;
     bool Locker=false;
+    bool ShowCarry=false;
     TMap<FString,FString> Names;
     TArray<int> Listing() const;
     void MarketInput(ARidgePawn& P,APlayerController& PC);
@@ -806,7 +838,16 @@ struct FLanwan
     bool Depart(FLanRunner& R,FVector Location);
     int Meet(FVector Position) const;
     bool Befriend(FLanRunner& R,int Peer);
-    void ChooseExits();
+    void ChooseExits(ARidgePawn& P);
+    FVector Marker(int Key) const;
+    FString MarkerName(int Key) const;
+    void OperatorTick(ARidgePawn& P);
+    void ReportOperator(int Slot,bool Dead);
+    TMap<FString,TSharedPtr<FPineClerk>> FallenMeshes;
+    struct FReport { FString Text; bool Dead; float Seconds; };
+    TArray<FReport> ReportsHUD;
+    double NextRosterCheck=0;
+    TArray<FVector> OutdoorSites(ARidgePawn& P,FRandomStream& Draw,int Stride,int Margin) const;
     bool IsOpen(const FString& Skin) const {return World.CanChoose(Skin);}
     int Grab=-1;
     FLanItem Ghost;

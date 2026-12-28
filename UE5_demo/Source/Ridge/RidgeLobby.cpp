@@ -267,7 +267,7 @@ bool ARidgeLobby::Open(ARidgePawn* OwnerPawn)
     Player->Lan.Stand=this;
     Player->LanFigure=Matte;
     Player->LanStudio=Image(TEXT("Studio.jpg"));
-    if(Player->Lan.World.InRaid())Kit->Id=Player->Lan.World.Owner;
+    if(Player->Lan.World.Revision)Kit->Id=Player->Lan.World.Owner;
     Selected=FMath::Max(0,Roster.IndexOfByPredicate([&](auto& R){return R.Id==Kit->Id&&Player->Lan.IsOpen(R.Id);}));
     FilterBy(0);
     Choose(Selected);
@@ -326,6 +326,11 @@ void ARidgeLobby::Choose(int Id)
     ReadLobbyPoses(Profile.Id,GripPoses,N,Skin.GetData(),&GripWeights);
     ShareSupportArm(SupportTemplate,GripPoses);
     Kit->Id=Profile.Id;
+    if(Tour<0&&!Player->Lan.World.InRaid())
+    {
+        Player->Lan.World.Account(Profile.Id);
+        Player->Lan.Id=Profile.Id;
+    }
     Kit->Hands=Profile.Hands;
     Ready=true;
     Turn=-10;
@@ -523,13 +528,7 @@ void ARidgeLobby::Click(FVector2D P)
         if(In(890,959,342,84))Board();
         return;
     }
-    if(In(1565,734,66,54)||In(1791,734,66,54))
-    {
-        auto& W=Player->Lan.World;
-        W.Agents=FMath::Clamp(W.Agents+(P.X<1700?-5:5),5,FLanWorld::MaxAgents);
-        W.Save();return;
-    }
-    if(In(635,959,228,84)){Pose(false);Player->Lan.Panel=4;Player->Lan.Cursor=0;return;}
+    if(In(635,959,228,84)){Pose(false);Player->Lan.Panel=4;Player->Lan.ShowCarry=false;Player->Lan.Cursor=0;return;}
     if(In(890,959,342,84)){Board();return;}
 
     for(int I=0;I<3;++I)if(In(500+I*230,22,229,79))
@@ -573,6 +572,17 @@ void ARidgeLobby::Click(FVector2D P)
 }
 void ARidgeLobby::Board()
 {
+    auto& W=Player->Lan.World;
+    if(W.RestingOperator(Kit->Id))
+    {
+        const double Delay=W.WaitForRoster();
+        if(Delay>0&&!W.InRaid())
+        {
+            W.Advance(Delay);
+            if(!W.Save())Player->Lan.Blocked=true;
+        }
+        return;
+    }
     if(Ready&&!Player->Lan.Blocked&&Player->Lan.IsOpen(Kit->Id))
     {
         Drag=false;
@@ -645,7 +655,7 @@ void ARidgeLobby::ShowLoadout(int Index)
 
 void ARidgeLobby::Enter()
 {
-    if(!Ready||!Player->Lan.IsOpen(Kit->Id))return;
+    if(!Ready||!Player->Lan.World.CanDeploy(Kit->Id))return;
     if(Player->Lan.Blocked)return;
     Player->SurvivalLaunch=true;
     auto* PC=Cast<APlayerController>(Player->GetController());

@@ -76,6 +76,7 @@ struct FIslandRun
     {
         if(Exited||Dead)return;
         Exited=Success;Dead=!Success;
+        if(!Success)Peer.Cash=0;
         if(Kit.Size)Kit.Bag.Add({Kit.PackId,Kit.Size+18});
         for(auto Item:Kit.Bag)
         {

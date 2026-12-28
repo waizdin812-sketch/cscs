@@ -190,7 +190,7 @@ void FLanwan::OpenStreet()
         if(Door!=Hubs[I]||!Doors.IsValidIndex(Door)||SeedCell<0||SeedCell>=Size||Block[8+SeedCell]!=5)
         {Blocked=true;return;}
     }
-    if(World.Town.Num()<=Count)
+    if(World.Town.Num()<Count+World.Agents)
     {
         auto Add=[&](const FString& Skin,int Door)
         {
@@ -204,9 +204,10 @@ void FLanwan::OpenStreet()
         }
         TArray<FString> Pool;
         for(const auto& Candidate:World.Peers)
-            if(Candidate.Id!=Id&&Names.Contains(Candidate.Id))Pool.AddUnique(Candidate.Id);
+            if(Candidate.Id!=Id&&Names.Contains(Candidate.Id)&&!World.Fallen.Contains(Candidate.Id)&&
+                !World.Town.ContainsByPredicate([&](const auto& Existing){return Existing.Skin==Candidate.Id;}))Pool.AddUnique(Candidate.Id);
         FRandomStream Select(World.Edition);
-        for(int J=0;J<World.Agents&&!Pool.IsEmpty();++J)
+        for(int J=World.Town.Num()-Count;J<World.Agents&&!Pool.IsEmpty();++J)
         {
             int Chosen=Select.RandRange(0,Pool.Num()-1);
             Add(Pool[Chosen],Hubs[J%12]);
@@ -260,10 +261,17 @@ int FLanwan::FallFrame(ARidgePawn& P,int Key,int Art,FVector Feet)
     }
     return ClipStart[ResidentPose::Dead]+FMath::Min(ClipCount[ResidentPose::Dead]-1,int(Age*30));
 }
+// StreetPose uses resident rig IDs. Keep the rig stable across slot reuse and saves.
+static FString OperatorRig(const FString& Skin)
+{
+    return FString::Printf(TEXT("Q%02d"),24+int(FCrc::StrCrc32(*Skin)%16));
+}
+
 void FLanwan::TownTick(ARidgePawn& P,float Dt)
 {
     using namespace Quay;
     auto* Island=P.Island.Get();if(!Island||Street.IsEmpty())return;
+    OperatorTick(P);
     const FVector Here=P.GetActorLocation(),Look=P.GetControlRotation().Vector();
     const double Now=World.Time;
     const FVector Lift(0,0,90);
@@ -284,7 +292,7 @@ void FLanwan::TownTick(ARidgePawn& P,float Dt)
     {
         auto& C=World.Town[I];auto& S=Street[I];
         const bool Regional=I>=Count;
-        if(Regional&&(World.Sortie(C.Skin).Exited||World.Driver==C.Skin))
+        if(Regional&&(World.Sortie(C.Skin).Exited||World.Sortie(C.Skin).Dead||World.Driver==C.Skin))
         {
             if(S.Performer)Island->StreetPose(S.Performer,FString(),C.Feet,0,nullptr,0,false);
             continue;
@@ -488,7 +496,7 @@ void FLanwan::TownTick(ARidgePawn& P,float Dt)
             if(S.Performer)Island->StreetPose(S.Performer,FString(),C.Feet,0,nullptr,0,false);
             continue;
         }
-        const FString Art=Regional?C.Skin:World.Community.Outfit(I,I);
+        const FString Art=Regional?OperatorRig(C.Skin):World.Community.Outfit(I,I);
         bool Visible=D<1950||((C.Feet-Here).GetSafeNormal2D()|Look)>.28;
         if(!S.Performer)
         {
@@ -656,6 +664,7 @@ bool FLanwan::CitizenHit(ARidgePawn& P,FVector Origin,FVector Forward,double Max
         ImpactLoss=Run.Absorb(ImpactLoss,Zone==4);
     }
     Loss=FMath::Min(100,Loss+ImpactLoss);
+    if(ImpactLoss>0&&Victim>=Quay::Count&&Street.IsValidIndex(Victim))OperatorVoice(P,Victim,Loss>=100);
     P.Confirm(Origin+Forward*MaxRange,Forward,!Melee&&Zone==4,Loss>=100,true);
     ReactionUntil.Add(Victim,P.GetWorld()->GetTimeSeconds()+.24f);
     if(Loss>=100)
@@ -668,6 +677,7 @@ bool FLanwan::CitizenHit(ARidgePawn& P,FVector Origin,FVector Forward,double Max
         {
             auto& Fallen=W.Town[Victim];
             W.Sortie(Fallen.Skin).Settle(W.Peers[Street[Victim].Peer],W.Drops,Fallen.Feet,false);
+            ReportOperator(Victim,true);
             W.Contracts.Remove(Victim);
             if(W.Driver==Fallen.Skin)W.Driver.Reset();
         }
@@ -1810,7 +1820,7 @@ void FLanwan::Inquiry(ARidgePawn& P)
 }
 
 
-void FLanwan::Wound(int Key,int Damage)
+void FLanwan::Wound(ARidgePawn& P,int Key,int Damage)
 {
     int& HealthLost=World.Injuries.FindOrAdd(Key);
     if(HealthLost>=100)return;
@@ -1819,8 +1829,12 @@ void FLanwan::Wound(int Key,int Damage)
     if(Run)Damage=Run->Absorb(Damage,false);
     HealthLost=FMath::Min(100,HealthLost+Damage);
     if(Run)Run->Kit.Hp=100-HealthLost;
+    if(Run&&Damage>0)OperatorVoice(P,Key,HealthLost>=100);
     if(Run&&HealthLost>=100&&Street.IsValidIndex(Key)&&Street[Key].Peer>=0)
+    {
         Run->Settle(World.Peers[Street[Key].Peer],World.Drops,World.Town[Key].Feet,false);
+        ReportOperator(Key,true);
+    }
     World.Community.Damage(Key,HealthLost);
     if(HealthLost<100&&Fear.FindRef(Key)>World.Time)
         if(const auto* B=Guests.Find(Key);B&&B->Figure)World.Community.LeaveDanger(Key,B->Feet,Fear.FindRef(Key));

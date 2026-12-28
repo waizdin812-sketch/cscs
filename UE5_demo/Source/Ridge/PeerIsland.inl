@@ -56,20 +56,21 @@ void FLanwan::StepPeer(ARidgePawn& P,int I,float Dt,bool Near,bool Panic,int& Bu
     if(Run.Leaving&&ExitAtPosition(C.Feet))
     {
         World.Contracts.Remove(I);Run.Settle(Peer,World.Drops,C.Feet,true);
+        ReportOperator(I,false);
         World.ShopAI(Peer);Peer.To=0;Peer.From=0;
         if(Near)CueAt(P,TEXT("ZipBag"),C.Feet,.4f);
         return;
     }
     int Goal=Run.Goal;
     if(!Run.Leaving)if(auto* Job=World.Contracts.Find(I))Goal=Job->Stage==1?Job->Last:Job->First;
-    if(!Doors.IsValidIndex(Goal)||Goal<=0){Run.Goal=0;return;}
+    if(!Goal||(!Doors.IsValidIndex(Goal)&&!(Run.Leaving&&World.Exits.Contains(Goal)))){Run.Goal=0;return;}
     const bool EscapeNow=Panic&&Threat.Contains(I);
     if(Walk.To!=Goal||Walk.Fleeing!=EscapeNow)
     {
         Walk=FNeighbourBody{};Walk.To=Goal;Walk.Fleeing=EscapeNow;S.PlanAt=0;
     }
     if(Now<S.PlanAt)return;
-    FVector2D Here(C.Feet),Destination(Doors[Goal]);
+    FVector2D Here(C.Feet),Destination(Marker(Goal));
     if(auto* Sweep=RoomSearches.Find(I))
     {
         if(!Near||Panic||Run.Leaving||World.Contracts.Contains(I)||Now>=Sweep->Until)
@@ -112,7 +113,7 @@ void FLanwan::StepPeer(ARidgePawn& P,int I,float Dt,bool Near,bool Panic,int& Bu
     if(Near&&!Panic&&!Run.Seen&&World.Driver.IsEmpty()&&World.Fuel>0&&Peer.Cash>=20&&
        CarModel.IsValid()&&FVector::Dist(World.CarPos,C.Feet)<365&&
        FVector::Dist2D(P.GetActorLocation(),World.CarPos)>600&&(Destination-Here).Size()>6000&&
-       (FRotator(0,World.Yaw,0).Vector()|(Doors[Goal]-World.CarPos).GetSafeNormal2D())>.8)
+       (FRotator(0,World.Yaw,0).Vector()|(Marker(Goal)-World.CarPos).GetSafeNormal2D())>.8)
     {
         FVector Local=FRotator(0,World.Yaw,0).UnrotateVector(C.Feet-World.CarPos);
         if(FMath::Abs(Local.X-10)<125&&FMath::Abs(Local.Y)>104&&FMath::Abs(Local.Y)<247)

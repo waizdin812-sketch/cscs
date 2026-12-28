@@ -33,10 +33,11 @@ bool FIslandKitTest::RunTest(const FString&)
     Loaded.Settle(A,Ground,FVector::ZeroVector,true);
     TestTrue(TEXT("Exactly one gun after reload and extraction"),A.Collection.Num()==1&&A.Collection[0].Id==17);
     Loaded.Start(A,42);
+    A.Cash=90;
     Loaded.Settle(A,Ground,FVector::ZeroVector,false);
     Loaded.Settle(A,Ground,FVector::ZeroVector,false);
     Two.Start(A,99);
-    TestTrue(TEXT("No resurrection"),Ground.Num()==1&&Ground[0].Item.Id==17&&Two.Kit.Bag.IsEmpty());
+    TestTrue(TEXT("No resurrection"),Ground.Num()==1&&Ground[0].Item.Id==17&&Two.Kit.Bag.IsEmpty()&&!A.Cash);
     return true;
 }
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FIslandReturnTest,"Ridge.Survival.OperatorReturn",
@@ -62,12 +63,16 @@ bool FIslandReturnTest::RunTest(const FString&)
     FLanItem Gun{++W.Serial,6};
     Gun.Loaded=12;
     TestTrue(TEXT("Worth returning"),Run.Kit.Put(Gun)&&Run.HasProfit(99));
-    W.SuspendSorties();
+    W.Owner=TEXT("AnRen");W.Exits.SetNum(10);
+    W.People.Add(W.Owner).Hp=0;
+    TestTrue(TEXT("Only the player lost"),W.FinishLoss()&&W.HasIsland()&&!W.InRaid());
     TestFalse(TEXT("Player cannot force an early retreat"),Run.Leaving);
     Run.Leaving=true;Run.Goal=17;Run.Seen=55;Run.Rival=4;
-    W.SuspendSorties();
+    W.PlayerAway=false;
+    W.People.FindChecked(W.Owner).Hp=0;
+    W.FinishLoss();
     TestTrue(TEXT("No rewards on player departure"),Peer.Collection.IsEmpty()&&!Run.Exited&&Run.Leaving
-        &&Run.Goal==0&&!Run.Seen&&Run.Rival==-2);
+        &&Run.Goal==17&&Run.Seen==55&&Run.Rival==4);
     TArray<uint8> Bytes;
     FMemoryWriter Out(Bytes);Out<<Run;
     FMemoryReader In(Bytes);FIslandRun Next;In<<Next;
@@ -88,6 +93,36 @@ bool FIslandReturnTest::RunTest(const FString&)
         W.ShopAI(Peer);
     }
     TestEqual(TEXT("No recurring purchase of owned gear"),Peer.Cash,Balance);
+    return true;
+}
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FIslandPauseTest,"Ridge.Survival.IslandPause",
+    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FIslandPauseTest::RunTest(const FString&)
+{
+    auto Game=MakeUnique<FLanwan>();
+    auto& W=Game->World;
+    W.Owner=Game->Id=TEXT("AnRen");
+    auto& Player=W.People.Add(W.Owner);
+    Player.Spawn=90;
+    Game->Doors.SetNum(11);
+    for(int I=1;I<=10;++I){W.Exits.Add(I);Game->Doors[I]=FVector(I*2000,0,0);}
+    const auto Points=W.Exits;
+    W.Time=360;W.Driver=TEXT("Other");
+    W.Town.AddDefaulted_GetRef().Feet=FVector(110,220,330);
+    W.Contracts.Add(24).Deadline=1500;
+    W.Runs.Add(TEXT("CC001")).Rival=25;
+    W.AlarmUntil.Add(24,420);
+    W.Searches.Add(24).Aim=FVector(1,2,3);
+    TestFalse(TEXT("Outside extraction zone"),Game->Depart(Player,FVector::ZeroVector));
+    TestTrue(TEXT("Player extracts alone"),Game->Depart(Player,Game->Doors[3]));
+    TestTrue(TEXT("World retained"),W.HasIsland()&&!W.InRaid()&&W.Exits==Points&&W.Time==360&&
+        W.Contracts.FindChecked(24).Deadline==1500&&W.Driver==TEXT("Other")&&W.Town[0].Feet==FVector(110,220,330));
+    TArray<uint8> Bytes;
+    FMemoryWriter Out(Bytes);W.Checkpoint(Out);
+    FLanWorld Copy;Copy.Runs.Add(TEXT("CC001"));
+    FMemoryReader In(Bytes);Copy.Checkpoint(In);
+    TestTrue(TEXT("Encounter and search"),Copy.PlayerAway&&Copy.Runs.FindChecked(TEXT("CC001")).Rival==25&&
+        Copy.AlarmUntil.FindRef(24)==420&&Copy.Searches.FindChecked(24).Aim==FVector(1,2,3));
     return true;
 }
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRidgeTravellerKeys,"Ridge.Survival.TravellerKeys",
@@ -305,8 +340,13 @@ bool FRidgeLossTest::RunTest(const FString&)
         for(const TCHAR* Id:{TEXT("Gign"),TEXT("Gsg9"),TEXT("HarperLane"),TEXT("AnRen")})
         {
             TestTrue(TEXT("Base appearance"),World.CanChoose(Id));
-            TestEqual(TEXT("Shared account after changing appearance"),World.Account(Id).Bank,374);
+            TestEqual(TEXT("Independent deposits"),World.Account(Id).Bank,FString(Id)==TEXT("AnRen")?374:0);
+            TestEqual(TEXT("Independent vault"),World.Account(Id).Vault.Num(),FString(Id)==TEXT("AnRen")?1:0);
         }
+        TestFalse(TEXT("Fallen skin must wait"),World.CanDeploy(TEXT("AnRen")));
+        TestTrue(TEXT("Different operator can deploy"),World.CanDeploy(TEXT("Gign")));
+        World.Time+=FLanWorld::Recovery;
+        TestTrue(TEXT("Return on day three"),World.CanDeploy(TEXT("AnRen")));
     }
     return true;
 }
