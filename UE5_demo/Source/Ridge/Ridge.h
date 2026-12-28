@@ -61,10 +61,19 @@ public:
     virtual void CalcCamera(float Dt,FMinimalViewInfo& Out) override;
     void InspectView(bool Enable);
     void EmptyView(float Dt);
+    void DriveView();
+    UPROPERTY() TObjectPtr<class UProceduralMeshComponent> DashMesh;
+    UPROPERTY() TObjectPtr<class UProceduralMeshComponent> RimMesh;
+    UPROPERTY() TObjectPtr<class UPoseableMeshComponent> DriverHands;
+    UPROPERTY() TObjectPtr<class UPointLightComponent> DashLight;
+    TArray<FTransform> DrivingPose;
+    int DriveIndices[39]={};
+    int DrivingStyle=-1,LastStyle=-1;
+    float LastSteer=360;
     float OrbitYaw=0,OrbitPitch=0,OrbitDistance=372,PalmTime=0,PalmWeight=0;
     UPROPERTY() TObjectPtr<class USkeletalMeshComponent> EmptyRig;
     UPROPERTY() TObjectPtr<class USkeletalMeshComponent> Palms;
-    void FieldJump(){if(!Lan.Inspect&&!Lobby && (!Lan.Playing || (Lan.World.Driver!=Lan.Id && !Lan.Panel && Health>0 && Lan.World.People.FindChecked(Lan.Id).Energy>12)))Jump();}
+    void FieldJump(){if(!Lan.Motion.Busy()&&!Lan.Inspect&&!Lobby && (!Lan.Playing || (Lan.World.Driver!=Lan.Id && !Lan.Panel && Health>0 && Lan.World.People.FindChecked(Lan.Id).Energy>12)))Jump();}
     int TourEnd=0;
     void LobbyFrame();
     TWeakObjectPtr<class ARidgeIsland> Island;

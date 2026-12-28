@@ -336,8 +336,8 @@ void FLanwan::StreetService(ARidgePawn& P,FIslandTraveller& A,float Dt,int& Load
         const auto& Visit=S.Legs[S.Leg];
         const double Unit=FMath::Clamp((S.Offset-(Entering?Visit.Walk:Visit.EndDrive))/IslandTransit::Board,0.,1.);
         const double Through=Entering?Unit:1.-Unit;
-        Motion=FMath::SmoothStep(.25,.75,Through);
-        Open=FMath::SmoothStep(.035,.262,Through)*(1.-FMath::SmoothStep(.728,.982,Through));
+        Motion=Through;
+        Open=IslandActions::FTransfer(Through,-1).Open;
     }
     auto Dress=[&](){return S.Role>=0?Rooms[S.Role].WorkSkin():World.Community.Outfit(S.Key,A.Art);};
     auto Release=[&]() {if(A.Figure)Map->StreetPose(A.Figure,FString(),A.Feet,0,nullptr,0,false);};
@@ -420,15 +420,9 @@ void FLanwan::StreetService(ARidgePawn& P,FIslandTraveller& A,float Dt,int& Load
         if(A.Figure&&!A.Driver)Swap(A.Figure,A.Driver);
         else Release();
         const auto Turn=A.Vehicle->GetComponentRotation();
-        const FVector Seat=A.CarFeet+Turn.RotateVector(FVector(10,-38,1));
-        const FVector Entry(Bay.Line[0]);
         const double Phase=Transfer?Motion:1.;
-        const FVector At=Transfer?FMath::Lerp(Entry,Seat,Phase):Seat;
-        const double Facing=Turn.Yaw+(1.-Phase)*89.;
-        const int State=Phase>.38?ResidentPose::Seated:ResidentPose::Reach;
         A.Cadence-=Dt;
-        Map->StreetPose(A.Driver,Dress(),At,Facing,Moves.GetData(),
-            ClipStart[State]+int(Seconds*30+A.Index*7)%ClipCount[State],A.Cadence<=0||Transfer);
+        if(A.Cadence<=0||Transfer)Rider(P,A,A.Driver,Dress(),A.CarFeet,Turn.Yaw,Phase,-1,FVector(Bay.Line[0]));
         if(A.Cadence<=0)A.Cadence=.096f;
         return;
     }

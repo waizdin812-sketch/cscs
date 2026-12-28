@@ -11,7 +11,7 @@ class UWindDirectionalSourceComponent;
 // Per player, per level. All weather values are shared by lighting, movement and the HUD.
 struct FRidgeWeather
 {
-    enum { Count=10, WindCount=5 };
+    enum { Count=12, WindCount=6 };
     int32 Front=0, WindOverride=-1, RouteIndex=0;
     float Hour=8, Temperature=14, Offset=0, MeanWind=0, Speed=0, Heading=30;
     float Rain=0, Snow=0, Wet=0, Frost=0, Cloud=0, Fog=0, Precip=0;

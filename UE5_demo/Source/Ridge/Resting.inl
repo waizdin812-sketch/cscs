@@ -193,7 +193,7 @@ void FLanwan::RestTick(ARidgePawn& P)
     for(int Idx:D.Nearby)
     {
         auto& B=D.Beds[Idx];
-        if(B.Index<0)continue;
+        if(B.Index<0||Motion.Bed==Idx)continue;
         auto& Person=Life.People[B.Index];
         const int Key=Person.Origin.Key;
         const FVector Anchor=B.Path.Last();

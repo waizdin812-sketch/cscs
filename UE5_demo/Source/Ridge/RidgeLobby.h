@@ -46,6 +46,8 @@ public:
     float StudioTurn=0;
     int ObserveGun=-1;
     bool Observing=false,EmptyPose=false;
+    const float* ActionPalette=nullptr;
+    void IslandPose(const float*,int,FVector,double,bool);
     void Observe(bool Active,float Dt,int WeaponIndex);
     void ShowLoadout(int Index);
     static bool Sight(FName Key,FVector& Offset,FQuat& Rotation);

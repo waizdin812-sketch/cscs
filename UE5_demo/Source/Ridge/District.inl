@@ -147,6 +147,15 @@ void FLanwan::OpenStreet()
     const FString Root=FPaths::ProjectContentDir()/TEXT("RidgeData/Lanwan");
     if(!FFileHelper::LoadFileToArray(StreetGrid,*(Root/TEXT("Street.bin")))||StreetGrid.Num()!=12*(Size+8)||
        !ResidentPose::Load(Moves,ClipStart,ClipCount)){Blocked=true;return;}
+    TArray<uint8> CabinBytes;
+    if(!FFileHelper::LoadFileToArray(CabinBytes,*(FPaths::ProjectContentDir()/TEXT("RidgeData/Citizens/Cabin.bin")))||
+       CabinBytes.Num()!=12+2*IslandActions::Samples*ResidentPose::Width*4)
+    {Blocked=true;UE_LOG(LogTemp,Error,TEXT("Missing or invalid Cabin.bin"));return;}
+    int32 Header[3];
+    FMemory::Memcpy(Header,CabinBytes.GetData(),12);
+    if(Header[0]!=14001||Header[1]!=IslandActions::Samples||Header[2]!=ResidentPose::Models){Blocked=true;return;}
+    Cabin.SetNumUninitialized(2*IslandActions::Samples*ResidentPose::Width);
+    FMemory::Memcpy(Cabin.GetData(),CabinBytes.GetData()+12,Cabin.Num()*4);
     // Prepare once before any actor holds a pointer to Moves. Keep the
     // original frame numbers for footfalls, stride lengths and other clips.
     for(int Clip:{int(ResidentPose::Walk),int(ResidentPose::Run)})
@@ -718,7 +727,7 @@ void FLanwan::ShowCar(ARidgePawn& P,FIslandTraveller& A,bool Van)
     auto* Body=NewObject<UProceduralMeshComponent>(Map);
     Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Body->RegisterComponent();
-    const auto Source=Van?DeliveryVan:(Tourer.IsValid() && A.Index%5<2)?Tourer:CarModel;
+    const auto Source=Van?DeliveryVan:(Tourer.IsValid() && A.Index%5<2)?Tourer:(SaloonTemplate.IsValid()?SaloonTemplate:CarModel);
     for(int K=0;K<Source->GetNumSections();++K)
         if(auto* Section=Source->GetProcMeshSection(K))
         {
@@ -776,6 +785,11 @@ void FLanwan::ShowCar(ARidgePawn& P,FIslandTraveller& A,bool Van)
 
 void FLanwan::HideCar(ARidgePawn& P,FIslandTraveller& A)
 {
+    for(auto& D:A.Leaves)
+    {
+        if(D.Leaf.IsValid())D.Leaf->DestroyComponent();
+        D=IslandActions::FDoor();
+    }
     if(A.Gear){A.Gear->Disassemble();A.Gear.Reset();A.DoorPhase=0.;}
     for(auto& Label:A.Markings)if(Label.IsValid())Label->DestroyComponent();
     if(A.Hull.IsValid())A.Hull->DestroyComponent();
@@ -987,7 +1001,8 @@ void FLanwan::Commute(ARidgePawn& P,float Dt)
         const double Travel=Length/Speed;
         const double Clock=FMath::Max(0.,(World.Time-A.Departure)/24.-A.Pause);
         const bool Back=!R.Motor&&Clock>=Travel+A.Wait;
-        double Along=A.Parked?0.:FMath::Clamp((Back?2*Travel+A.Wait-Clock:Clock)*Speed,0.,Length);
+        const double RoadClock=R.Motor&&A.Home?FMath::Max(0.,Clock-IslandActions::Seconds):Clock;
+        double Along=A.Parked?0.:FMath::Clamp((Back?2*Travel+A.Wait-Clock:RoadClock)*Speed,0.,Length);
         int Lo=0,Hi=R.Arc.Num()-1;
         while(Hi-Lo>1){int Mid=(Hi+Lo)/2;if(R.Arc[Mid]<Along)Lo=Mid;else Hi=Mid;}
         FVector At=FMath::Lerp(R.Points[Lo],R.Points[Hi],(Along-R.Arc[Lo])/FMath::Max(.01f,R.Arc[Hi]-R.Arc[Lo]));
@@ -1063,7 +1078,7 @@ void FLanwan::Commute(ARidgePawn& P,float Dt)
         {
             Halt=Obstructed(Here,102,53);
         }
-        if(Halt&&!A.Feet.IsZero()&&FVector::Dist2D(A.Feet,At)<150){A.Pause+=Dt;At=A.Feet;
+        if(Halt&&!(R.Motor&&A.Home&&(RoadClock<=0.||RoadClock>=Travel))&&!A.Feet.IsZero()&&FVector::Dist2D(A.Feet,At)<150){A.Pause+=Dt;At=A.Feet;
             if(A.Home){A.Arrival+=Dt*24.;A.NextEvent=A.Arrival;}}
         if(!R.Motor&&A.Figure)
         {
@@ -1118,11 +1133,11 @@ void FLanwan::Commute(ARidgePawn& P,float Dt)
             }
             if(!A.Parked&&D<2200)
             {
-                const int DriverClip=A.Police&&World.WantedUntil>World.Time?ResidentPose::SeatChat:ResidentPose::Seated;
-                FVector Seat=At+FRotator(0,A.Facing,0).RotateVector(FVector(10,-35,1));
+                const double Phase=A.Home?FMath::Clamp(FMath::Min(Clock,Travel+2*IslandActions::Seconds-Clock)/IslandActions::Seconds,0.,1.):1.;
                 A.Cadence-=Dt;
-                Map->StreetPose(A.Driver,A.Police?FString(TEXT("Q17")):World.Community.Outfit(Key,A.Art),
-                    Seat,A.Facing,Moves.GetData(),ClipStart[DriverClip]+int(World.Time*1.25)%ClipCount[DriverClip],A.Cadence<=0);
+                if(A.Cadence<=0||Phase<1.||A.Leaves[0].Last>0)
+                    Rider(P,A,A.Driver,A.Police?FString(TEXT("Q17")):World.Community.Outfit(Key,A.Art),
+                        At,A.Facing,Phase,-1,At+FRotator(0,A.Facing,0).RotateVector(FVector(10,-158,0)));
                 if(A.Cadence<=0)A.Cadence=.12f;
             }
             else if(A.Driver)Map->StreetPose(A.Driver,FString(),At,0,nullptr,0,false);

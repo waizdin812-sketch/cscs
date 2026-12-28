@@ -363,7 +363,7 @@ struct FPineClerk
         float Armed[ResidentPose::Palette];
         if(Officer)
         {
-            const bool Carry=Clip!=ResidentPose::Dead&&Clip!=ResidentPose::Seated&&Clip!=ResidentPose::SeatChat;
+            const bool Carry=Clip!=ResidentPose::Cabin&&Clip!=ResidentPose::Dead&&Clip!=ResidentPose::Seated&&Clip!=ResidentPose::SeatChat;
             if(Carry&&!Sidearm.IsValid())Equip(CastChecked<ARidgeIsland>(Body->GetOwner()));
             if(Sidearm.IsValid())Sidearm->SetVisibility(Carry);
             if(Carry)
@@ -603,7 +603,13 @@ void ARidgeIsland::PineLife(APlayerController* PC)
             Walker->Reserve[Slot]=FMath::Max(Walker->Reserve[Slot],4*Walker->Capacity[Slot]);
         if(J==2)
         {
-            if(Tide)Walker->Lan.World.Advance(6*3600);
+            if(Tide)
+            {
+                auto& L=Walker->Lan;
+                L.World.Advance(6*3600);
+                if(auto* R=L.World.People.Find(L.Id)){R->Rest=100;R->Energy=100;}
+                L.CueAt(*Walker,TEXT("Bedding"),Walker->GetActorLocation(),.4f);
+            }
             Hour=FMath::Fmod(Hour+6,24.f);
         }
         Available[J]=Age+30;
@@ -707,7 +713,7 @@ void ARidgeIsland::StreetPose(TSharedPtr<FPineClerk>& Actor,const FString& Skin,
             Actor->Animate(Data,Frame);
             // The foot minimum is accumulated while touching the vertices.
             // The run's flight and the bed's offset are authored in the clip.
-            if(Actor->LastClip==ResidentPose::Bed||
+            if(Actor->LastClip==ResidentPose::Cabin||Actor->LastClip==ResidentPose::Bed||
                 (Actor->LastClip==ResidentPose::Run&&Actor->Blend==0))Actor->Grounding=0;
         }
         Actor->Throttled=Hidden;

@@ -1,4 +1,7 @@
 #include "Ridge.h"
+#include "Components/PoseableMeshComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Components/SpotLightComponent.h"
 #include "RidgeImpact.h"
 #include "PhysicalMaterials/PhysicalMaterial.h"
@@ -902,7 +905,7 @@ void ARidgePawn::Tick(float Dt)
         PC->SetControlRotation(View);
     }
     Recoil=Next;PendingKick=0;
-    const bool Duck=!Lan.Inspect&&PC->IsInputKeyDown(EKeys::LeftControl)&&(!Lan.Playing||(!Lan.Panel&&Lan.World.Driver!=Lan.Id&&Health>0));
+    const bool Duck=!Lan.Motion.Busy()&&!Lan.Inspect&&PC->IsInputKeyDown(EKeys::LeftControl)&&(!Lan.Playing||(!Lan.Panel&&Lan.World.Driver!=Lan.Id&&Health>0));
     if(Duck)Crouch();else UnCrouch();
     if(!Lan.Playing||Lan.World.Driver!=Lan.Id)
         Eye->SetRelativeLocation(FVector(0,0,bIsCrouched?42:73));
@@ -914,6 +917,13 @@ void ARidgePawn::Tick(float Dt)
             if(PC->WasInputKeyJustPressed(EKeys::MouseScrollDown))OrbitDistance=FMath::Min(560.f,OrbitDistance+30);
         }
         Lan.Update(*this,*PC,Dt);
+        DriveView();
+        Lan.ShowLife(*this,*PC,Dt);
+        if(Lan.Motion.Visible||Lan.Motion.Busy())
+        {
+            if(Palms)Palms->SetVisibility(false);
+            if(Lan.Motion.Busy()||!Lan.Armed)return;
+        }
         if(Lan.Playing&&!Lan.Inspect&&!Lan.Armed&&Health>0&&Lan.World.Driver!=Lan.Id&&!Lan.Panel)EmptyView(Dt);
         else if(Palms)Palms->SetVisibility(false);
         if(Lan.Inspect)return;
@@ -1616,6 +1626,7 @@ void ARidgePawn::UpdateView(float Stride)
 
 
 // Only the skinned hand layer renders. The original skeleton supplies the finger motion.
+#include "Steering.inl"
 void ARidgePawn::EmptyView(float Dt)
 {
     if(!EmptyRig)
@@ -1657,6 +1668,26 @@ void ARidgePawn::EmptyView(float Dt)
 void ARidgePawn::CalcCamera(float Dt,FMinimalViewInfo& Out)
 {
     Super::CalcCamera(Dt,Out);
+    if(Lan.Playing&&Lan.World.Driver==Lan.Id&&!Lan.Motion.Transfer)
+    {
+        Out.Location=Lan.World.CarPos+FRotator(0,Lan.World.Yaw,0).RotateVector(FVector(12,-38,122));
+        Out.Rotation=FRotator(-6,Lan.World.Yaw,0);
+        Out.FOV=91;
+        return;
+    }
+    if(Lan.Playing&&Lan.Motion.Visible&&!Lan.Inspect&&(Lan.World.Driver!=Lan.Id||Lan.Motion.Transfer))
+    {
+        const auto& State=Lan.Motion;
+        const FVector Target=State.Focus;
+        const FVector Desired=Target+FRotator(State.RestSeconds>0?37:16,State.Look,0).Vector()*342.;
+        FCollisionQueryParams Trace(NAME_None,false,this);
+        Trace.AddIgnoredActor(Lan.Stand.Get());
+        FHitResult Hit;
+        Out.Location=GetWorld()->SweepSingleByChannel(Hit,Target,Desired,FQuat::Identity,ECC_Visibility,
+            FCollisionShape::MakeSphere(10),Trace)?Hit.Location:Desired;
+        Out.Rotation=(Target-Out.Location).Rotation();Out.FOV=62;
+        return;
+    }
     if(!Lan.Inspect)return;
     const FVector Focus=GetActorLocation()+FVector(0,0,8);
     const FVector Ray=FRotator(OrbitPitch,OrbitYaw,0).Vector();

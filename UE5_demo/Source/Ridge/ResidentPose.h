@@ -13,11 +13,11 @@ namespace ResidentPose
         SeatRest, Count
     };
     // Bed clips have a separate bank and a mattress-relative vertical origin.
-    constexpr int Bed=84,Bread=85;
+    constexpr int Bed=84,Bread=85,Cabin=86;
     constexpr int Styles=8;
     inline int Style(int Seed,int Key,int Clip)
     {
-        // Only the daily gait bank has the fitted 34/24-frame foot support.
+        // Only the daily gait bank has the fitted 30/24-frame foot support.
         if(Clip!=Idle)return INDEX_NONE;
         const uint32 Roll=HashCombineFast(GetTypeHash(Seed),GetTypeHash(Key*3u+uint32(Clip)));
         FRandomStream Random(int32(Roll&0x7fffffffu));

@@ -173,6 +173,8 @@ void FLanwan::WildTick(ARidgePawn& P,float Dt)
                 HitInfected(P,I,Eye-Aim,USP,USP.Loss(Dist,1.f,1.f),Key);
                 if(!Z.HP)return;
             }
+            if(Key==-1&&Dist<1600&&(Dist<400||FVector::DotProduct(P.GetActorForwardVector(),(Eye-Aim).GetSafeNormal())>.25))
+                Fright(P,10);
             if(Dist<1100)Z.Resting=false;
             if(Key>=0&&!Guard&&Dist<2450)
             {

@@ -396,6 +396,7 @@ void ARidgeLobby::Arm(int Id)
     Pose(false);
 }
 
+#include "OperatorMotion.inl"
 void ARidgeLobby::Pose(bool Init)
 {
     if(!Ready)return;
@@ -406,7 +407,8 @@ void ARidgeLobby::Pose(bool Init)
     // breathing loop once per joint, before skinning the original vertices.
     float Posed[64*12];
     float Rest[64*12];
-    if(EmptyPose)
+    if(ActionPalette)Bones=ActionPalette;
+    else if(EmptyPose)
     {
         // Reflect the free arm in the chest plane. Preserve each mesh's skin weights.
         FMemory::Memcpy(Rest,Bones,sizeof(Rest));
@@ -459,6 +461,7 @@ void ARidgeLobby::Pose(bool Init)
     }
     if(Init)Body->CreateMeshSection(0,Points,Triangles,Normals,UV,TArray<FColor>(),Tangents,false);
     else Body->UpdateMeshSection(0,Points,Normals,UV,TArray<FColor>(),Tangents);
+    if(ActionPalette){Body->SetRelativeRotation(FRotator::ZeroRotator);return;}
     const float* G=Bones+63*12;
     auto Col=[&](int I){return FVector(G[I],G[I+4],G[I+8]);};
     FQuat Spin=FRotator(0,Turn,0).Quaternion();

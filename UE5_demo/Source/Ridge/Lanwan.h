@@ -1,6 +1,8 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "ResidentPose.h"
+#include "IslandActions.h"
+#include "Vitals.h"
 #include "ResidentLife.h"
 #include "IslandTransit.h"
 #include "Async/Async.h"
@@ -24,7 +26,7 @@ struct FLanRunner
     FVector Position=FVector::ZeroVector;
     FRotator Face=FRotator::ZeroRotator;
     int Cash=0,Bank=0,Hp=100,Trust=0,Done=0,Spawn=-1,Size=0;
-    float Food=88,Rest=95,Energy=100,Cold=0;
+    float Food=88,Rest=95,Energy=100,BodyC=37,Illness=0;
     double Due=0,Down=0,Return=0;
     int Destination=0;
     int64 Equipped=0,PackId=0,Armor=0,Helmet=0;
@@ -36,7 +38,7 @@ struct FLanRunner
     friend FArchive& operator<<(FArchive& A,FLanRunner& R)
     {
         return A<<R.Position<<R.Face<<R.Cash<<R.Bank<<R.Hp<<R.Trust<<R.Done<<R.Spawn<<R.Size
-          <<R.Food<<R.Rest<<R.Energy<<R.Cold<<R.Due<<R.Down<<R.Return<<R.Destination<<R.Equipped<<R.PackId<<R.Armor<<R.Helmet<<R.Bag<<R.Vault<<R.Remains;
+          <<R.Food<<R.Rest<<R.Energy<<R.BodyC<<R.Due<<R.Down<<R.Return<<R.Destination<<R.Equipped<<R.PackId<<R.Armor<<R.Helmet<<R.Bag<<R.Vault<<R.Remains;
     }
 };
 struct FLanPeer
@@ -280,6 +282,7 @@ struct FIslandTraveller
     TWeakObjectPtr<class UTextRenderComponent> Markings[2];
     bool Police=false,Parked=false,Reserved=false;
     int32 Service=-1,Identity=-1;
+    IslandActions::FDoor Leaves[2];
     double DoorPhase=0.;
     int32 PersonKey()const{return Identity<0?Index+100:Identity;}
     TSharedPtr<struct FRidgeVehicle> Gear;
@@ -309,6 +312,7 @@ struct FPoliceUnit : FPoliceCall
     FIslandTrip Exit;
     double ReportStop=0;
     double NextShot=0;
+    double DismountAt=-1.;
     bool Arrived=false,Obstructed=false;
     int SirenKey() const {return -60000-FirstKey*2;}
 };
@@ -443,6 +447,15 @@ struct FLanwan
     void OpenCommunity(ARidgePawn&);
     void Gatherings(ARidgePawn&,float);
     FIslandBedrooms Bedrooms;
+    IslandActions::FPlayer Motion;
+    TArray<float> Cabin;
+    TWeakObjectPtr<UProceduralMeshComponent> SaloonTemplate;
+    void Swing(ARidgePawn&,UProceduralMeshComponent*,IslandActions::FDoor&,int,double);
+    void Rider(ARidgePawn&,FIslandTraveller&,TSharedPtr<FPineClerk>&,const FString&,const FVector&,double,double,int,const FVector&);
+    void StartPose(ARidgePawn&,int,double Seconds=0,int Bed=-1);
+    void ShowLife(ARidgePawn&,APlayerController&,float);
+    void PlayerFrame(ARidgePawn&,const float*,int,FVector,double,bool);
+    void LifeInput(ARidgePawn&,APlayerController&);
     FRoomIndex RoomIndex,StudioIndex;
     TMap<int,FStudioPost> Studios;
     void FurnishOffices(uint32 Expected);
@@ -647,11 +660,17 @@ struct FLanwan
     void Encounter(ARidgePawn& P);
     bool Inspect=false,RestoreTorch=false;
     int InspectWeapon=-1;
-    bool CanFire() const {return !Inspect && Armed && !Panel && !Blocked;}
+    bool CanFire() const {return !Motion.Busy()&&!Inspect && Armed && !Panel && !Blocked;}
     TWeakObjectPtr<class UProceduralMeshComponent> CarModel, Tourer, DeliveryVan;
     TArray<TWeakObjectPtr<class UPointLightComponent>> Lamps;
     bool CarTried=false;
-    float CarSpeed=0;
+    float CarSpeed=0,WheelAngle=0,MirrorClock=0;
+    int MirrorIndex=0;
+    double LastScare=-100.;
+    TWeakObjectPtr<class USceneCaptureComponent2D> Mirrors[2];
+
+    void RearView(ARidgePawn&,float);
+    void Fright(ARidgePawn&,float);
     void Car(ARidgePawn& P,APlayerController& PC,float Dt);
     FVector2D Center={102400,102400},Mouse={-1,-1},DragFrom,Anchor;
     double MapRadius=204800;

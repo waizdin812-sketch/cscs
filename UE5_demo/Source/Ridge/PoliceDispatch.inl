@@ -262,7 +262,7 @@ void FLanwan::Dispatch(ARidgePawn* ListenerPawn)
             if(World.Calls.Num()>=FLanWorld::WildLimit)continue;
             FPoliceCall U;
             U.Route=Call.Key;U.Order=Car;U.Crew=Call.Value-2*Car>=2?2:1;
-            U.Depart=World.Time+24.*(PoliceRoads[Call.Key].Start==2311?1.:2.);
+            U.Depart=World.Time+24.*IslandActions::Seconds;
             for(const auto& Previous:Units)
                 if(PoliceRoads[Previous.Route].Start==PoliceRoads[U.Route].Start)
                     U.Depart=FMath::Max(U.Depart,Previous.Depart+24.*1.4);
@@ -298,7 +298,7 @@ void FLanwan::Reinforce(ARidgePawn& P,float Dt)
             if(A.Vehicle.IsValid())HideCar(P,A);
             for(auto& O:U.Officers)if(O.Figure)Map->StreetPose(O.Figure,FString(),O.Feet,0,nullptr,0,false);
         };
-        if(Now<U.Depart)continue;
+        if(Now<U.Depart-24.*IslandActions::Seconds)continue;
         int Target=INDEX_NONE;
         double Best=DBL_MAX;
         for(int I=0;I<World.Wild.Num();++I)
@@ -312,6 +312,7 @@ void FLanwan::Reinforce(ARidgePawn& P,float Dt)
         {
             if(!U.Arrived||FVector::Dist2D(A.Feet,Here)>8500){Hide();continue;}
             if(A.Beacon.IsValid())A.Beacon->SetVisibility(false);
+            for(int I=0;I<2;++I)if(A.Leaves[I].Last>0)Swing(P,A.Vehicle.Get(),A.Leaves[I],I?1:-1,0.);
             for(int J=0;J<U.Crew;++J)
             {
                 auto& O=U.Officers[J];if(!O.Figure)continue;
@@ -338,6 +339,7 @@ void FLanwan::Reinforce(ARidgePawn& P,float Dt)
             Travel=T<0?(Elapsed<1?260.*Elapsed*Elapsed:520.*(Elapsed-.5)):
                 Lead+(T<2?T*(520.+T*(Speed-520.)*.25):T*Speed-(Speed-520.));
         }
+        if(Elapsed<0)Travel=0;
         const double Brake=FMath::Min(350.,Stop*.25);
         if(Brake>0&&Travel>Stop-Brake)
             Travel=Stop-FMath::Square(FMath::Max(0.,Stop+Brake-Travel))/(4.*Brake);
@@ -418,11 +420,17 @@ void FLanwan::Reinforce(ARidgePawn& P,float Dt)
         }
         if(!U.Arrived)
         {
+            U.DismountAt=-1.;
             if(FVector::Dist2D(Here,At)<3500)
-                Map->StreetPose(A.Driver,TEXT("Q17"),At+Turn.RotateVector(FVector(10,-35,1)),A.Facing,Moves.GetData(),
-                    ClipStart[ResidentPose::Seated]+int(Now*1.25)%ClipCount[ResidentPose::Seated],true);
+            {
+                const double Progress=FMath::Clamp(1.+Elapsed/IslandActions::Seconds,0.,1.);
+                Rider(P,A,A.Driver,TEXT("Q17"),At,A.Facing,Progress,-1,At+Turn.RotateVector(FVector(10,-158,0)));
+                if(U.Crew>1)Rider(P,A,U.Officers[1].Figure,TEXT("Q17"),At,A.Facing,Progress,1,At+Turn.RotateVector(FVector(10,158,0)));
+            }
             continue;
         }
+        if(U.DismountAt<0.)U.DismountAt=PullingIn?Now:Now-24.*IslandActions::Seconds;
+        if(A.Driver)Swap(A.Driver,U.Officers[0].Figure);
         if(A.Driver)Map->StreetPose(A.Driver,FString(),At,0,nullptr,0,false);
         for(int J=0;J<U.Crew;++J)
         {
@@ -456,6 +464,14 @@ void FLanwan::Reinforce(ARidgePawn& P,float Dt)
                 }
                 if(O.Feet.IsZero())continue;
             }
+            const double Out=(Now-U.DismountAt)/(24.*IslandActions::Seconds);
+            const int Side=J?1:-1;
+            if(Out<1.)
+            {
+                Rider(P,A,O.Figure,TEXT("Q17"),At,A.Facing,1.-Out,Side,O.Feet);
+                continue;
+            }
+            if(A.Leaves[J].Last>0)Swing(P,A.Vehicle.Get(),A.Leaves[J],Side,0.);
             // When the threat closes in, aim high on alternate shots.
             const bool High=FVector::DistSquared2D(Z.Position,O.Feet)<1150.*1150.&&O.Ammo%2==1;
             FVector Aim=Z.Position+FVector(0,0,High?152:128);

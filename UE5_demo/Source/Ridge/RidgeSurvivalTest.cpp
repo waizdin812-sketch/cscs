@@ -271,3 +271,78 @@ bool FRidgeMotionTest::RunTest(const FString&)
     return true;
 }
 #endif
+#if WITH_DEV_AUTOMATION_TESTS
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRidgeLifeActionTest,"Ridge.Survival.SharedActions",
+    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FRidgeLifeActionTest::RunTest(const FString&)
+{
+    using namespace IslandActions;
+    for(int Rate:{30,60,144})
+    {
+        float Stamina=100.f;bool Empty=false;
+        for(int J=0;J<Rate*10;++J)Exert(Stamina,Empty,false,true,1.f/Rate);
+        TestEqual(TEXT("Walking costs nothing"),Stamina,100.f);
+        int Steps=0;
+        while(Exert(Stamina,Empty,true,true,1.f/Rate)&&Steps<Rate*10)++Steps;
+        TestEqual(TEXT("Run to zero"),Stamina,0.f);
+        TestTrue(TEXT("Consistent drain"),FMath::Abs(float(Steps)/Rate-100.f/12.f)<.04f);
+        TestFalse(TEXT("Cannot sprint through exhaustion"),Exert(Stamina,Empty,true,true,1.f/Rate));
+        Stamina+=Nutrition(42,0);
+        TestTrue(TEXT("Meal releases walk lock"),Exert(Stamina,Empty,true,true,1.f/Rate));
+        TestEqual(TEXT("Rest capped"),Restored(Stamina,2),100.f);
+    }
+    for(int Side:{-1,1})
+    {
+        FTransfer Start(0,Side),End(1,Side);
+        TestTrue(TEXT("Closed at both ends"),Start.Open==0&&End.Open==0);
+        for(int K=0;K<Samples;++K)
+        {
+            FTransfer Step(double(K)/(Samples-1),Side);
+            TestEqual(TEXT("Door side and sample"),Step.Frame,K+(Side>0?Samples:0));
+            if(Step.Slide>.01&&Step.Slide<.99)TestTrue(TEXT("Door clear before entry"),Step.Open>.98);
+        }
+    }
+    TArray<uint8> Raw;
+    if(!TestTrue(TEXT("Shared vehicle poses"),FFileHelper::LoadFileToArray(Raw,*(FPaths::ProjectContentDir()/TEXT("RidgeData/Citizens/Cabin.bin")))))return false;
+    if(!TestEqual(TEXT("Full bank"),Raw.Num(),12+2*Samples*ResidentPose::Width*4))return false;
+    const float* Values=reinterpret_cast<const float*>(Raw.GetData()+12);
+    for(int K=0;K<2*Samples*4;++K)
+    {
+        const float* M=Values+K*ResidentPose::Palette;
+        if(!FMath::IsFinite(M[11])||M[63*12+3]!=86){AddError(TEXT("Invalid cabin pose"));return false;}
+    }
+    return true;
+}
+#endif
+
+#if WITH_DEV_AUTOMATION_TESTS
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FIslandVitalsTest,"Ridge.Survival.Vitals",
+    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FIslandVitalsTest::RunTest(const FString&)
+{
+    using namespace IslandVitals;
+    TestTrue(TEXT("Threshold"),Pace(40)==1&&Pace(100)==1&&Pace(39)<1&&Pace(0)<Pace(20));
+    TestTrue(TEXT("Legacy"),Legacy(0)==37&&Legacy(100)<35);
+    FLanRunner R;
+    float Debt=0;
+    R.Food=0;
+    TestEqual(TEXT("Starving"),IslandVitals::Tick(R,5,false,20,0,0,1,Debt),1);
+    R.Rest=0;
+    TestEqual(TEXT("Combined"),IslandVitals::Tick(R,5,false,20,0,0,1,Debt),2);
+    R.Food=90;
+    TestEqual(TEXT("Exhaustion"),IslandVitals::Tick(R,5,false,20,0,0,1,Debt),1);
+    Sleep(R,1);TestEqual(TEXT("Recover"),R.Rest,17.f);
+    FLanRunner Normal,Hot,Cold,Storm;
+    for(int I=0;I<120;++I)
+    {
+        IslandVitals::Tick(Normal,1,false,20,0,0,1,Debt);
+        IslandVitals::Tick(Hot,1,false,40,0,0,1,Debt);
+        IslandVitals::Tick(Cold,1,false,-10,1,17,1,Debt);
+        IslandVitals::Tick(Storm,1,false,20,1,34,1,Debt);
+    }
+    TestTrue(TEXT("Weather"),Cold.BodyC<36&&Cold.Illness>0&&Hot.BodyC>38&&Normal.BodyC==37);
+    TestTrue(TEXT("Stress"),Storm.Rest<Normal.Rest&&Hot.Rest<Normal.Rest&&Cold.Rest<Normal.Rest);
+    Sleep(Cold,6);TestTrue(TEXT("Sleep"),Cold.BodyC==37&&Cold.Illness==0&&Cold.Rest==100);
+    return true;
+}
+#endif

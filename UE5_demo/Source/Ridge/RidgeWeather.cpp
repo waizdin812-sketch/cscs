@@ -21,10 +21,11 @@ constexpr FFront Fronts[]={
     {TEXT("Fog"),7,.51f,.93f,0,110,0}, {TEXT("Drizzle"),12,.6f,.17f,.18f,125,1},
     {TEXT("Rain"),10,.75f,.25f,.5f,165,2}, {TEXT("Downpour"),8,1,.65f,1,215,4},
     {TEXT("Sleet"),.7f,.85f,.32f,.58f,270,2}, {TEXT("Flurries"),-3,.6f,.22f,.2f,300,1},
-    {TEXT("Snow"),-6,.81f,.44f,.56f,335,2}, {TEXT("Blizzard"),-10,1,1.f,1,20,4}
+    {TEXT("Snow"),-6,.81f,.44f,.56f,335,2}, {TEXT("Blizzard"),-10,1,1.f,1,20,4},
+    {TEXT("Heatwave"),39,.08f,.12f,0,65,1}, {TEXT("Hurricane"),22,1,.72f,1,145,5}
 };
-constexpr float Winds[]={0,2,5.5f,10,17};
-constexpr int32 Route[]={0,1,3,4,5,4,2,6,7,8,9,8,7,2,1};
+constexpr float Winds[]={0,2,5.5f,10,17,34};
+constexpr int32 Route[]={0,1,3,4,5,4,2,6,7,8,9,8,7,2,1,0,10,1,4,11,5,2};
 static_assert(UE_ARRAY_COUNT(Fronts)==FRidgeWeather::Count);
 static_assert(UE_ARRAY_COUNT(Winds)==FRidgeWeather::WindCount);
 }
@@ -66,6 +67,8 @@ void FRidgeWeather::Simulate(float Dt,float Altitude,bool Snap)
 }
 FString FRidgeWeather::Name() const
 {
+    if(Front==10)return TEXT("HEATWAVE");
+    if(Front==11)return TEXT("HURRICANE");
     if(Precip<.025f)return Fog>.58f?TEXT("FOG"):(Cloud>.31f?TEXT("CLOUDY"):TEXT("CLEAR"));
     if(Rain>.1f*Precip && Snow>.1f*Precip)return TEXT("SLEET");
     if(Snow>Rain)return Precip<.33f?TEXT("LIGHT SNOW"):(Precip<.75f?TEXT("SNOW"):(Speed>12?TEXT("BLIZZARD"):TEXT("HEAVY SNOW")));

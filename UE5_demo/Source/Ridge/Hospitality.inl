@@ -156,7 +156,8 @@ void FLanwan::Visit(ARidgePawn& P,bool Knock,bool Yes,bool No)
     if(!Invite(J,-1)){Say(TEXT("住户  今晚不方便收留你，抱歉。"));return;}
     Say(TEXT("住户  进来吧，明早六点再走。"));MessageTime=7;
     auto& Runner=World.People[Id];double Seconds=World.Hosted[J]-World.Time;
-    World.Advance(Seconds);Runner.Rest=FMath::Min(100.f,Runner.Rest+float(Seconds/270));
-    Runner.Food=FMath::Max(0.f,Runner.Food-float(Seconds/1100));Store(P);
+    Runner.Energy=IslandActions::Restored(Runner.Energy,Seconds/3600.);
+    CueAt(P,TEXT("Bedding"),Runner.Position,.4f);
+    World.Advance(Seconds);IslandVitals::Sleep(Runner,float(Seconds/3600.));Store(P);
 }
 
