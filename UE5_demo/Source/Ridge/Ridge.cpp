@@ -448,7 +448,6 @@ void ARidgePawn::LookX(float V)
     if(Lan.Inspect){OrbitYaw+=V*.24f;return;}
     if(Lobby||Lan.Panel)return;
     const float Delta=V*LookScale();
-    TurnLag=FMath::Clamp(TurnLag+Delta,-9.f,9.f);
     AddControllerYawInput(Delta);
 }
 void ARidgePawn::LookY(float V)
@@ -456,7 +455,6 @@ void ARidgePawn::LookY(float V)
     if(Lan.Inspect){OrbitPitch=FMath::Clamp(OrbitPitch-V*.2f,-22.f,64.f);return;}
     if(Lobby||Lan.Panel)return;
     const float Delta=V*LookScale();
-    PitchLag=FMath::Clamp(PitchLag+Delta,-7.f,7.f);
     AddControllerPitchInput(Delta);
 }
 void ARidgePawn::StartFire()
@@ -903,8 +901,6 @@ void ARidgePawn::Tick(float Dt)
     HitTime=FMath::Max(0.f,HitTime-Dt);
     Wound=FMath::Max(0.f,Wound-Dt);
     Pressure=FMath::Max(0.f,Pressure-3.f*Dt);
-    TurnLag*=FMath::Exp(-15.f*Dt);
-    PitchLag*=FMath::Exp(-15.f*Dt);
     const float Next=FRidgeBallistics::Recover(Recoil,PendingKick,Dt);
     if(Next!=Recoil)
     {
@@ -1135,7 +1131,7 @@ void ARidgePawn::Tick(float Dt)
     Muzzle->SetVisibility(FlashTime>0);
     Muzzle->SetRelativeRotation(FRotator(0,0,Clock*650));
     Muzzle->SetRelativeScale3D(FVector(.23f*Strength*FMath::Clamp(FlashTime*20,0.f,1.f)));
-    UpdateView(Stride);
+    UpdateView(Dt);
 }
 
 void ARidgePawn::AnimatePatrol(float Dt)
@@ -1562,7 +1558,31 @@ void ARidgePawn::EquipView()
     UE_LOG(LogTemp,Display,TEXT("CSCS_VIEW %s clips=%d"),*ViewModelMesh->GetName(),ViewClips.Num());
 }
 
-void ARidgePawn::UpdateView(float Stride)
+// scripts/main.gd _gait_sample / _apply_gait. Godot right/up/back = UE Y/Z/-X.
+FTransform ARidgePawn::ViewGait(float Dt,FName Weapon)
+{
+    constexpr float Unit=2.54f;
+    const bool Pistol=Weapon==TEXT("usp");
+    if(GetCharacterMovement()->IsMovingOnGround())
+    {
+        const float Speed=GetVelocity().Size2D();
+        if(Speed<1.f)GaitTime=GaitBob=0;
+        else
+        {
+            GaitTime=FMath::Fmod(GaitTime+Dt,.8f);
+            const float Phase=2*PI*GaitTime/.8f;
+            GaitBob=FMath::Min(Speed*.0005f,.14f*Unit)*(Pistol?FMath::Sin(Phase):-FMath::Cos(Phase));
+        }
+    }
+    const FVector Offset(.4f*GaitBob,Pistol?-1.46f*GaitBob:0.f,GaitBob-Unit);
+    const FVector Angles=(Weapon==TEXT("knife")?FVector(.19,-.26,-.56):FVector(.34,-.44,-.54))
+        *FMath::DegreesToRadians(GaitBob/Unit*.05f);
+    const FQuat Rotation=FQuat(FVector::UpVector,-Angles.Y)*FQuat(FVector::RightVector,-Angles.X)
+        *FQuat(FVector::ForwardVector,Angles.Z);
+    return FTransform(Rotation,Offset);
+}
+
+void ARidgePawn::UpdateView(float Dt)
 {
     if (!HasView()) return;
     const bool Hidden = IsScopeVisible() || (Slot==4 && !Ammo[4] && Action<=0);
@@ -1605,12 +1625,10 @@ void ARidgePawn::UpdateView(float Stride)
     else if((Slot==0 || Slot==1) && Names[Slot]!=TEXT("m4a1") && Names[Slot]!=TEXT("usp")
         && ARidgeLobby::Sight(Names[Slot],Custom.Offset,Custom.Rotation)) Sight=&Custom;
     const double Blend = Sight ? Aim : 0.;
-    const double Sway = Stride * (1.-Blend);
-    const double Breath=.09*FMath::Sin(Clock*2.05)*(1.-Stride);
-    const FVector Hip(0,Sway*FMath::Sin(Step)*.8-.055*TurnLag,-2.54+Breath+Sway*FMath::Cos(2*Step)*.6-.055*PitchLag);
+    const FTransform Hip=ViewGait(Dt,Names[Slot]);
     ViewArms->SetRelativeLocationAndRotation(
-        Sight ? FMath::Lerp(Hip,Sight->Offset,Blend) : Hip,
-        Sight ? FQuat::Slerp(FQuat::Identity,Sight->Rotation,Blend) : FQuat::Identity);
+        Sight ? FMath::Lerp(Hip.GetLocation(),Sight->Offset,Blend) : Hip.GetLocation(),
+        Sight ? FQuat::Slerp(Hip.GetRotation(),Sight->Rotation,Blend) : Hip.GetRotation());
     if(Uni)UniMesh->SetRelativeLocationAndRotation(ViewArms->GetRelativeLocation(),ViewArms->GetRelativeRotation());
     Gun->SetVisibility(false);
     Patrol->SetVisibility(false);
@@ -1677,11 +1695,9 @@ void ARidgePawn::EmptyView(float Dt)
         Palms->SetLeaderPoseComponent(EmptyRig,true);
         EmptyStyle=int(HandStyle);
     }
-    const float Pace=FMath::Clamp(float(GetVelocity().Size2D()/570.),0.f,1.f);
-    PalmWeight=FMath::FInterpTo(PalmWeight,Pace,Dt,9);
-    PalmTime+=Dt*(1.8+PalmWeight*9.);
-    EmptyRig->SetRelativeLocationAndRotation(FVector(1.+PalmWeight*1.3,1.4*PalmWeight*FMath::Sin(PalmTime),
-        (HandStyle==Male?-1.5:-6.)+(.25+PalmWeight*.85)*FMath::Cos(2.*PalmTime)),FRotator(-2.+PalmWeight*2.,0,PalmWeight*3.*FMath::Sin(PalmTime)));
+    Eye->SetFieldOfView(HipFov);
+    const FTransform Hip=ViewGait(Dt,TEXT("knife"));
+    EmptyRig->SetRelativeLocationAndRotation(Hip.GetLocation(),Hip.GetRotation());
     Palms->SetVisibility(true);
 }
 

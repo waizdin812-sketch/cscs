@@ -70,7 +70,7 @@ public:
     int DriveIndices[39]={};
     int DrivingStyle=-1,LastStyle=-1;
     float LastSteer=360;
-    float OrbitYaw=0,OrbitPitch=0,OrbitDistance=372,PalmTime=0,PalmWeight=0;
+    float OrbitYaw=0,OrbitPitch=0,OrbitDistance=372;
     UPROPERTY() TObjectPtr<class USkeletalMeshComponent> EmptyRig;
     UPROPERTY() TObjectPtr<class USkeletalMeshComponent> Palms;
     int EmptyStyle=INDEX_NONE;
@@ -100,7 +100,7 @@ private:
     bool ConfirmedThisShot=false;
     FRidgeBallistics Ballistics;
     float Pressure=0,Recoil=0,PendingKick=0;
-    float TurnLag=0,PitchLag=0;
+    float GaitTime=0,GaitBob=0;
     float Cone() const;
     float WeaponSpeed() const {return Ballistics.Speed*2.54f;}
     void Confirm(FVector Point,FVector Direction,bool Head,bool Fatal,bool Spray);
@@ -132,7 +132,8 @@ private:
         static const TSet<FName> Rifles={TEXT("type38"),TEXT("kar98k"),TEXT("m1903"),TEXT("enfield4"),TEXT("cn53"),TEXT("m700"),TEXT("zhongzheng"),TEXT("type97"),TEXT("mosiniron")};
         return Rifles.Contains(Names[Slot]);
     }
-    void UpdateView(float Stride);
+    void UpdateView(float Dt);
+    FTransform ViewGait(float Dt,FName Weapon);
     bool HasView() const { return Uni.IsValid() || !ViewClips.IsEmpty(); }
     bool RigReady=false, Drill=false;
     float ShotAge=1.f, AimBlend=0.f;
