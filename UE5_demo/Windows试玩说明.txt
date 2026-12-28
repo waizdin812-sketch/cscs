@@ -32,4 +32,6 @@
    编译工具可手动安装 Visual Studio 2022 17.14 或 Build Tools 2022，选择 MSVC v143 x64/x86
    14.38 和 Windows 11 SDK 10.0.22621。已安装 VS 的电脑可在 Visual Studio Installer 里修改。
    构建使用 Development 试玩配置，日志保存在 build\Ridge 下。工程包未附 Windows 引擎或已编译的 exe。
+   编译失败时先看窗口底部的“首条编译错误”和“首条 Ridge 源码错误”。若只看到引擎头文件报错，
+   请保留 build\Ridge 中本次的 Ridge-*.log，排查时同时提供源码版本和第一处报错附近的内容。
    自动化入口已在 Linux 上模拟流程，仍需在 Windows 电脑上实际编译并测试。

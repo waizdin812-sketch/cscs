@@ -32,14 +32,14 @@ UAudioComponent* IslandVoice(ARidgePawn& P,FVector At,const uint8* Data,int Byte
     return Voice;
 }
 }
-void FLanwan::CueAt(ARidgePawn& P,FString Key,FVector At,float Gain,float Pitch)
+void FLanwan::CueAt(ARidgePawn& P,FString Key,FVector At,float Gain,float Pitch,float Range)
 {
     const FVector EarLocation=P.Eye->GetComponentLocation();
-    if(FVector::DistSquared(EarLocation,At)>3250.*3250.)return;
+    if(FVector::DistSquared(EarLocation,At)>FMath::Square(Range+150.f))return;
     const bool Wall=FVector::DistSquared(EarLocation,At)>120.*120.&&IslandMuffled(P,EarLocation,At);
     auto& PCM=Samples.FindOrAdd(Key);
     if(!PCM.Num()&&!FFileHelper::LoadFileToArray(PCM,*(FPaths::ProjectContentDir()/TEXT("RidgeData/Citizens")/(Key+TEXT(".pcm")))))return;
-    auto* V=IslandVoice(P,At,PCM.GetData(),PCM.Num(),24000,Gain*(Wall?.32f:1.f),Pitch*FMath::FRandRange(.96f,1.04f),3100);
+    auto* V=IslandVoice(P,At,PCM.GetData(),PCM.Num(),24000,Gain*(Wall?.32f:1.f),Pitch*FMath::FRandRange(.96f,1.04f),Range);
     if(Wall&&V){V->SetLowPassFilterEnabled(true);V->SetLowPassFilterFrequency(1230);}
 }
 
@@ -62,16 +62,14 @@ int FLanwan::StrideFrame(ARidgePawn& P,int Key,int Art,FVector Feet,int Clip,int
     auto& S=Sources.FindOrAdd(Key);
     if(Clip==ResidentPose::Walk||Clip==ResidentPose::Run)
     {
-        static constexpr double WalkCm[]={3.9024,3.8055,3.4896,3.6765};
+        static constexpr double WalkCm[]={5.258503,5.127896,4.702294,4.954051};
         static constexpr double RunCm[]={8.8455,8.6258,7.9098,8.3333};
         const int Variant=ResidentPose::Model(Art);
         const double Step=FVector::Dist2D(Feet,S.Last);
         if(Clip!=S.Clip||Step>135)S.GaitFrame=Frame-ClipStart[Clip];
         else
         {
-            const double Base=Clip==ResidentPose::Run?RunCm[Variant]:WalkCm[Variant];
-            static constexpr double StrideCm[]={0,0,178.06,135.65,180.05,210.26,224.20,213.26};
-            const double Unit=Custom?StrideCm[Style]/ClipCount[Clip]*WalkCm[Variant]/WalkCm[0]:Base;
+            const double Unit=Clip==ResidentPose::Run?RunCm[Variant]:WalkCm[Variant];
             S.GaitFrame=FMath::Fmod(S.GaitFrame+Step/Unit,double(ClipCount[Clip]));
         }
         Frame=ClipStart[Clip]+int(S.GaitFrame);
@@ -82,14 +80,22 @@ int FLanwan::StrideFrame(ARidgePawn& P,int Key,int Art,FVector Feet,int Clip,int
         S.Last=Feet;S.Clip=Clip;S.Frame=Frame-ClipStart[Clip];
         S.Stamp=P.GetWorld()->GetTimeSeconds();
     }
+    // Quantize only the visual sample. A rounded pose at the loop seam
+    // must not advance the step sound or reset the accumulated distance.
+    if(Close&&(Clip==ResidentPose::Walk||Clip==ResidentPose::Run))
+    {
+        const int Base=GaitStart[Clip-ResidentPose::Walk];
+        if(Base!=INDEX_NONE)
+        {
+            const int Tick=FMath::RoundToInt(S.GaitFrame*GaitSlices)%(ClipCount[Clip]*GaitSlices);
+            const int Index=Tick/GaitSlices,Slice=Tick%GaitSlices;
+            return Slice?Base+Index*(GaitSlices-1)+Slice-1:ClipStart[Clip]+Index;
+        }
+    }
     if(Custom)
     {
         const int N=StyleLength[Style];
-        // Align left-foot plant with the base gait's footstep event.
-        static constexpr int Plant[]={0,0,7,9,8,7,5,6};
-        const int Event=Clip==1?25:Clip==2?20:0;
-        const int Phase=(Frame-ClipStart[Clip]+ClipCount[Clip]-Event)%ClipCount[Clip];
-        return StyleStart[Style]+(Phase*N/ClipCount[Clip]+Plant[Style])%N;
+        return StyleStart[Style]+(Frame-ClipStart[Clip])*N/ClipCount[Clip];
     }
     return Frame;
 }
@@ -104,8 +110,9 @@ void FLanwan::StepSound(ARidgePawn& P,int Key,FVector Feet,int Clip,int Frame)
     if(World.Injuries.FindRef(Key)>=100||World.Converted.Contains(Key))return;
     if((Clip!=1&&Clip!=2)||Clip!=Old||Prev==S.Frame||D<.08||D>135)return;
     auto Land=[&](int F){return Prev<S.Frame?Prev<F&&F<=S.Frame:Prev<F||F<=S.Frame;};
-    bool Left=Land(Clip==1?25:20);
-    if(!Left&&!Land(8))return;
+    // The fitted cycles have support centres half a period apart.
+    bool Left=Land(ClipCount[Clip]/2);
+    if(!Left&&!Land(0))return;
     auto* Map=P.Island.Get();FHitResult Hit;FCollisionQueryParams Query(NAME_None,true,&P);
     if(!P.GetWorld()->LineTraceSingleByChannel(Hit,Feet+FVector(0,0,18),Feet-FVector(0,0,32),ECC_WorldStatic,Query))return;
     auto* Floor=Hit.GetComponent();if(!Floor)return;
@@ -205,10 +212,32 @@ void FLanwan::Soundscape(ARidgePawn& P,float Dt)
     struct FCarSound { int Id; float Distance; };
     for(const auto& U:Units)
     {
-        if(U.Arrived||!U.Car.Vehicle.IsValid())continue;
-        const FVector Pos=U.Car.Feet+FVector(0,0,80);
-        if(FVector::DistSquared(Here,Pos)<5500.*5500.)
-            Loop(-60000-U.FirstKey,TEXT("Motor1"),Pos,.70f,1.24f,5500,BlockedPath(Pos)?.76f:Enclosure*.6f);
+        if(World.Time<U.Depart||U.Arrived||!U.Car.Vehicle.IsValid())continue;
+        const FVector Pos=U.Car.Feet+FVector(0,0,154);
+        const float D=FVector::Dist(Here,Pos);
+        if(D>9800.f)continue;
+        const bool Van=U.Crew==2;
+        const float Screen=BlockedPath(Pos)?FMath::Max(.74f,Enclosure):Enclosure*.62f;
+        const int Key=U.SirenKey();
+        auto& Horn=Sources.FindOrAdd(Key);
+        const bool Continuous=Horn.Stamp>0&&Now-Horn.Stamp<.35&&FVector::Dist2D(Pos,Horn.Last)<Elapsed*2300.;
+        const float Radial=Continuous?FMath::Clamp((Horn.Distance-D)/(Elapsed*34300.f),-.05f,.05f):0.f;
+        const float Shift=1.f/(1.f-Radial);
+        Horn.Distance=D;Horn.Stamp=Now;Horn.Last=Pos;
+        if(!U.Obstructed)Horn.Stalled=0;
+        else if(!Horn.Stalled)Horn.Stalled=Now;
+        else if(Now-Horn.Stalled>.55&&Now>HornAt&&D<2400)
+        {
+            HornAt=Now+4.5;
+            CueAt(P,TEXT("Beep"),Pos,.57f,Van?.82f:1.f);
+        }
+        Loop(Key,Van?TEXT("SirenVan"):TEXT("SirenCar"),Pos,U.Order?.52f:.65f,Shift,9800,Screen);
+        if(D<5500.f)
+            Loop(Key-1,Van?TEXT("Motor2"):TEXT("Motor1"),Pos-FVector(0,0,84),
+                U.Obstructed?.34f:.66f,(U.Obstructed?.69f:Van?1.06f:1.24f)*Shift,5500,Screen);
+        if(!U.Obstructed&&D<2900.f)
+            Loop(Key-2,Wet>.35f?TEXT("Tread1"):TEXT("Tread0"),U.Car.Feet+FVector(0,0,21),
+                .34f+.12f*Wet,1.12f*Shift,3000,Screen);
     }
     TArray<FCarSound,TInlineAllocator<16>> Nearby;
     float Density=0;
@@ -217,11 +246,11 @@ void FLanwan::Soundscape(ARidgePawn& P,float Dt)
     {
         const auto& A=Travellers[J];
         if(!A.Vehicle.IsValid()||A.Parked)continue;
-        const float Dist=FVector::Dist(Here,A.Feet);
+        const float Dist=FVector::Dist(Here,A.VehiclePoint());
         if(Dist>10000)continue;
         const float W=FMath::Square(1.f-Dist/10000.f);
         Density+=W;
-        Centre+=W*(A.Feet-Here).GetSafeNormal2D();
+        Centre+=W*(A.VehiclePoint()-Here).GetSafeNormal2D();
         if(Dist<5400)Nearby.Add(FCarSound{J,Dist});
     }
     Nearby.Sort([](const FCarSound& A,const FCarSound& B){return A.Distance<B.Distance;});
@@ -231,12 +260,12 @@ void FLanwan::Soundscape(ARidgePawn& P,float Dt)
         const auto& A=Travellers[J];
         const float D=Nearby[I].Distance;
         auto& E=Sources.FindOrAdd(Key);
-        const double Travel=FVector::Dist2D(E.Last,A.Feet);
+        const double Travel=FVector::Dist2D(E.Last,A.VehiclePoint());
         const bool Continuous=E.Stamp>0&&Travel<Elapsed*2200.&&Elapsed<.35f;
         const float Motion=Continuous?FMath::Clamp(float(Travel/(Elapsed*850)),0.f,1.f):0.f;
         const float Radial=Continuous?FMath::Clamp(float((E.Distance-D)/(Elapsed*34300.f)),-.055f,.055f):0.f;
-        E.Last=A.Feet;E.Distance=D;E.Stamp=Now;
-        const FVector Pos=A.Feet+FVector(0,0,68);
+        E.Last=A.VehiclePoint();E.Distance=D;E.Stamp=Now;
+        const FVector Pos=A.VehiclePoint()+FVector(0,0,68);
         const float Screen=BlockedPath(Pos)?FMath::Max(.74f,Enclosure):Enclosure*.62f;
         if(Continuous&&E.Speed>.55f&&Motion<.08f&&Now>=E.BrakeAt&&D<2050)
         {
@@ -332,7 +361,10 @@ void FLanwan::Soundscape(ARidgePawn& P,float Dt)
                 const int Key=20000+J;
                 if(!R.Figure||World.Injuries.FindRef(Key)>=100||World.Converted.Contains(Key)||Fear.FindRef(Key)>World.Time||
                    FVector::DistSquared(Here,R.Feet)>1220.*1220.||FMath::Abs(Here.Z-R.Feet.Z)>245)continue;
-                const TCHAR* Name=R.Role==2?TEXT("Crockery"):R.Role==5?TEXT("Tools"):R.Role==1?TEXT("Keys"):nullptr;
+                const TCHAR* Name=!R.ActivitySound.IsEmpty()?*R.ActivitySound:
+                    R.Village||R.Activity>=4?nullptr:
+                    R.Role==2?TEXT("Crockery"):R.Role==5?TEXT("Tools"):
+                    R.Role==1&&R.Appearance<0?TEXT("Keys"):nullptr;
                 if(!Name)continue;
                 CueAt(P,Name,R.Feet+FVector(0,0,96),.18f);
                 break;

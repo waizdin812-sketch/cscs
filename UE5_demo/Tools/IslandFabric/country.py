@@ -3,6 +3,7 @@ from public_rooms import *
 from suites import passenger
 from fitout import install,attach
 import homelife
+import community
 
 def stove(r):
     g,d=r.fixed,r.close
@@ -31,6 +32,7 @@ def domestic_room(plan):
     homelife.bedside(r,plan)
     homelife.dining_set(r,plan)
     homelife.service(r)
+    community.prepare(r)
     if handcut:
         cupboard(r.at(-3.619,2.951),.404,.463,.52,1,Ash,True)
         tasklight(d,-3.64,2.909,.536)
@@ -113,6 +115,7 @@ def trade_room(style,trade):
     g,b=r.fixed,r.close
     if style=='farm':
         # Barrels are retained to the right and stacked crates to the left.
+        community.register(r,community.BENCH)
         workbench(r.at(-3.535,-1.989,pi/2))
         shelf(r.at(3.837,1.63,-pi/2),2.267,2.14,'store')
         for i in range(3):
@@ -128,6 +131,7 @@ def trade_room(style,trade):
     # Point of sale at the free end of the counter; separate reader and cable.
     from goods import goods
     from shopfront import shop_window
+    community.register(r,community.TILL)
     goods(r,trade)
     shop_window(r,trade)
     if trade!=2:

@@ -50,7 +50,9 @@ bool ARidgeIsland::BreakWindow(const FHitResult& Hit)
     auto* Part=Cast<UProceduralMeshComponent>(Hit.GetComponent());
     if(!Part||Part->GetOwner()!=this||Hit.FaceIndex<0)return false;
     int Section=-1;auto* Material=Part->GetMaterialFromCollisionFaceIndex(Hit.FaceIndex,Section);
-    if(!Material||!Surfaces.IsValidIndex(19)||(Material!=Surfaces[11]&&Material!=Surfaces[18]&&Material!=Surfaces[19]))return false;
+    if(!Material||!Surfaces.IsValidIndex(19))return false;
+    if(Material!=Surfaces[11]&&Material!=Surfaces[18]&&Material!=Surfaces[19]&&
+       Material!=IslandFinishes.FindRef(IslandRooms::ClearGlass).Get())return false;
     auto* Mesh=Part->GetProcMeshSection(Section);if(!Mesh)return false;
     FProcMeshSection Copy=*Mesh;
     if(!CutPane(Copy,Hit.ImpactPoint,Hit.ImpactNormal))return false;

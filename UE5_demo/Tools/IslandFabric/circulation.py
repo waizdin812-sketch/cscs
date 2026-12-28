@@ -23,7 +23,7 @@ def legend(g,k,x,y,z,w):
     g.face(44,white,[(x-w/2,y,z-h/2),(x+w/2,y,z-h/2),(x+w/2,y,z+h/2),(x-w/2,y,z+h/2)],
            uv,(0,-1,0))
 
-def sign(k):
+def room_plaque(k):
     r=Room()
     r.close.box(20,Ink,(0,-.104,1.542),(.618,.037,.168))
     legend(r.close,k,0,-.124,1.542,.586)
@@ -146,7 +146,9 @@ class Fronts:
 def divide(p,f,grid,occupied,modules,tenant,install,attach):
     if f.block not in ('tower','hall','civic') or f.w<8.55 or f.d<8.29:return
     use=f.programme
-    if use not in residential|office|quiet|{'retail','spa'}:return
+    if not f.office and use not in residential|office|quiet|{'retail','spa'}:return
+    import departments
+    complete=departments.enclose(p,f,grid,occupied,modules,tenant,install,attach)
     bulk=Fronts(grid,occupied)
     corners=list(modules)
     def install_part(key,build,tag,x,y,theta,flip=1):
@@ -155,6 +157,7 @@ def divide(p,f,grid,occupied,modules,tenant,install,attach):
         attach(p,shape,tag,f.affine(x,y,theta,flip))
     for s in [-1,1]:
         for back in [-1,1]:
+            if (s,back) in complete or (s,back) in f.open_corner:continue
             room=next((tag for tag,x,y,a in corners if x*s>2 and y*back>4.92),None)
             if room is None:continue
             if use in ('retail','spa') and back<0:continue
@@ -190,6 +193,7 @@ def divide(p,f,grid,occupied,modules,tenant,install,attach):
                 tag={'glazed':'office_front','reading':'reading_front','private':'suite_front'}[style]
                 partsign=(1 if r>=l else -1)*hand
                 install_part((style,'door'),partial(door,style),tag,m,n,angle,partsign)
+                f.walls.append(('front',s,back,room,round(m,3),round(n,3),'cross' if horiz else 'spine'))
                 modules.append((tag,round(m,3),round(n,3),round(angle,5)))
                 for direction,steps in [(-1,l),(1,r)]:
                     u=c+direction*(.9+.16*steps)
@@ -198,7 +202,7 @@ def divide(p,f,grid,occupied,modules,tenant,install,attach):
                 if k is not None and style!='private' and not made:
                     # Face the approach. A mirrored entrance cannot mirror lettering.
                     u=c+1.313*(1 if r>l else -1)
-                    install_part(('sign',k),partial(sign,k),'room_sign',*point(u),angle)
+                    install_part(('sign',k),partial(room_plaque,k),'room_sign',*point(u),angle)
                 dx=(l+r)*.16+.92
                 a,b=point(c+(r-l)*.16)
                 bulk.write(a,b,dx if horiz else .196,.196 if horiz else dx)

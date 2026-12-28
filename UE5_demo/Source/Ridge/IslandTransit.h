@@ -1,0 +1,92 @@
+#pragma once
+#include "CoreMinimal.h"
+class ARidgeDoor;
+
+// The atlas, patrol network, and saved citizens retain their original IDs.
+// Transit stop numbers are private to this file and never become quest targets.
+namespace IslandTransit
+{
+constexpr int Codec=13254;
+constexpr int Rural=10001;
+constexpr double Day=86400.;
+constexpr double Rate=24.;
+constexpr double Board=2.3;
+enum class EStage:uint8 { Home, Approach, BoardCar, Road, Alight, Doorstep, Duty, Visit };
+
+struct FStop
+{
+    int32 Door=0,Bay=0,Entrance=-1,Landing=-1,Level=1;
+    bool Surveyed=false,Interior=false;
+    FVector At=FVector::ZeroVector;
+    float Heading=0;
+    TArray<FVector3f> Line;
+    TArray<float> Walk;
+    int32 Lot()const{return Door-Rural;}
+    FVector Threshold()const{return FVector(Line[Entrance]);}
+};
+
+struct FPoint
+{
+    FVector3f Position;
+    float At,Yaw,Pitch,Roll,Flags;
+};
+static_assert(sizeof(FPoint)==32);
+struct FLink
+{
+    int32 Start=0,End=0;
+    TArray<FPoint> Curve;
+    FBox Bounds=FBox(ForceInit);
+    float Duration()const{return Curve.Last().At;}
+};
+struct FAppointment
+{
+    int32 Drive=0,Reason=0,Days=0;
+    float Begin=0;
+    double Walk=0,EndDrive=0,Total=0;
+};
+struct FFrame
+{
+    FVector At=FVector::ZeroVector;
+    FRotator Yaw=FRotator::ZeroRotator;
+    FVector Step=FVector::ZeroVector;
+    float Speed=0;
+    int32 Lamps=0;
+};
+struct FSchedule
+{
+    TArray<FAppointment> Legs;
+    int32 Start=0,Work=0,Job=0,Vehicle=0,Order=-1,Flat=-1,Rota=0;
+    int32 Car=-1,Role=-1,Apartment=-1,Key=-1;
+    float Pace=1.36f;
+    EStage Stage=EStage::Home;
+    int32 Date=-1,Leg=-1,Where=-1,Goal=-1,Activity=0;
+    double Stamp=0,Delay=0,Begin=0,Travel=0,Offset=0,Hold=0;
+    double Progress=1.;
+    FFrame Now;
+    bool Outside()const{return Stage==EStage::Approach||Stage==EStage::Doorstep;}
+    bool Boarding()const{return Stage==EStage::Alight||Stage==EStage::BoardCar;}
+    bool Active()const{return Stage==EStage::Road;}
+    bool AtWork()const{return Stage==EStage::Duty;}
+};
+
+struct FServices
+{
+    TArray<int32> Deck;
+    TArray<FStop> Stops;
+    TArray<FLink> Links;
+    TArray<FSchedule> Plans;
+    TMap<int32,int32> ByKey;
+    TMap<int32,TWeakObjectPtr<ARidgeDoor>> Gates;
+    TMap<int32,double> AutoClose;
+    int32 Regular=0,Linked=0;
+    bool Load(const FString& Root,int Buildings,int Lots);
+    void Seek(FSchedule& S,double When,int32 Seed)const;
+    FFrame Sample(const FSchedule& S,double Clock)const;
+    FVector OnFoot(const FSchedule& S,double& Facing)const;
+    const FSchedule* For(int32 Key)const
+    {
+        const int32* I=ByKey.Find(Key);
+        return I?&Plans[*I]:nullptr;
+    }
+};
+}

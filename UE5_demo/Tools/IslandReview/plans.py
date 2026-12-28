@@ -36,6 +36,9 @@ class Scene:
         self.draw=[]
         extents={}
         for page,slot,kind,i,m,row in entries(pages):
+            # Native pine/underbrush instances use negative asset handles.
+            # They are not offsets from the end of the indoor model array.
+            if i<0:continue
             if kind not in (1,3,10,11,13,14,15,16,17,18) or (page,slot,i) in gone or m==32:continue
             if i not in extents:
                 v,f=models[i]

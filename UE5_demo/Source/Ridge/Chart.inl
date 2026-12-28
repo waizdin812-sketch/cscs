@@ -238,8 +238,9 @@ if(Navigating&&Inside(Project(Goal)))
     Occupied.Emplace(Project(Goal)-V(22,22),Project(Goal)+V(22,22));
 // Reserve markers before placing any labels, including doors processed later.
 TArray<int> LocalDoors;
-for(int J=1;J<Doors.Num()&&(Planned||J<=Built);++J)
+for(int J=1;J<Doors.Num();++J)
 {
+    if(!VisibleDoor(J))continue;
     V Pt=Project(V(Doors[J]));
     if(!Inside(Pt,8))continue;
     V Pad=World.Exits.Contains(J)?V(13,13):V(5,5);
@@ -289,6 +290,42 @@ auto LabelAt=[&](V At,FString Name,Color Accent)
         return;
     }
 };
+// A district is the area nearest its precinct. Dispatch separately uses the road graph.
+const FIslandPrecinct* CurrentDistrict=nullptr;
+const Color PoliceBlue(.13,.57,1.);
+for(const auto& Office:Stations)
+{
+    V Centre(Office.Center);
+    if(!CurrentDistrict||(Here-Centre).SizeSquared()<(Here-V(CurrentDistrict->Center)).SizeSquared())
+        CurrentDistrict=&Office;
+    if(MapRadius>65000.)
+    {
+        Ring Cell={{-102400,-102400},{307200,-102400},{307200,307200},{-102400,307200}};
+        for(const auto& Neighbor:Stations)
+        {
+            if(&Office==&Neighbor||!Cell.Num())continue;
+            V Normal=V(Neighbor.Center)-Centre,Bisector=Centre+Normal*.5;
+            Ring Out;
+            V Prev=Cell.Last();
+            for(V Point:Cell)
+            {
+                double U=(Prev-Bisector)|Normal,W=(Point-Bisector)|Normal;
+                if((U<0)!=(W<0))Out.Add(Prev+(Point-Prev)*(U/(U-W)));
+                if(W<0)Out.Add(Point);
+                Prev=Point;
+            }
+            Cell=MoveTemp(Out);
+        }
+        for(int K2=0;K2<Cell.Num();++K2)
+            Stroke(Project(Cell[K2]),Project(Cell[(K2+1)%Cell.Num()]),1.,Color(.32,.74,.93,.22));
+    }
+    V At=Project(V(Doors[Office.Door]));
+    if(!Inside(At,12)||World.Exits.Contains(Office.Door)||(Navigating&&TargetDoor==Office.Door))continue;
+    Disc(At,10,Ink);Disc(At,7,Office.Door==Hover?Gold:PoliceBlue);
+    Fill({At+V(-4,-3),At+V(4,-3),At+V(3,2),At+V(0,5),At+V(-3,2)},White);
+    FString Address,Title;Addresses[Office.Door].Split(TEXT(" "),&Address,&Title);
+    LabelAt(At,MapRadius>65000.?Office.Name+TEXT("区"):Title,Ice);
+}
 // These are open-air destinations. Their centres remain walkable on the route grid.
 for(int Site=0;Site<2;++Site)
 {
@@ -331,6 +368,7 @@ for(int J:World.Exits)
 for(int Pass=0;Pass<2;++Pass)
 for(int I:LocalDoors)
 {
+    if(Stations.ContainsByPredicate([&](const auto& Place){return Place.Door==I;}))continue;
     V At=Project(V(Doors[I]));
     bool Important=I==1||I==39||I==68||I==140||I==R.Destination;
     if(Important!=(Pass==0)||!Inside(At,8)||World.Exits.Contains(I)||(Navigating&&I==TargetDoor))continue;
@@ -409,6 +447,11 @@ for(int J=0;J<=4;++J)Box(122+Grid*J/4,955,1.5,8,Ice);
 Text(Num(Metres)+TEXT(" m"),120,931,19,Ice);
 Box(1055,937,205,34,Ink);
 Text(FString::Printf(TEXT("X %04d   Y %04d"),int(Origin.X/100),int(Origin.Y/100)),1066,944,19,Cyan,184);
+if(CurrentDistrict)
+{
+    Box(814,937,236,34,Ink);
+    Text(TEXT("所在区域   ")+CurrentDistrict->Name+TEXT("区"),828,943,20,Ice,210);
+}
 Box(102,154,40,48,Ink);Text(TEXT("N"),116,157,19,White);
 Line({112,194},{122,179},2,Cyan);Line({122,179},{132,194},2,Cyan);
 for(int J=0;J<4;++J)

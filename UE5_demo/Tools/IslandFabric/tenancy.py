@@ -4,6 +4,7 @@ slab. Front means the approach from the street. Coordinates are not world axes.
 """
 from math import pi
 import numpy as np
+import organisations
 
 # Each row: front left, front right, rear left, rear right, side service bay.
 # A closed suite must always present its door to the main corridor.
@@ -69,9 +70,13 @@ roles={
     'retail':('emporium','showroom','lobby_sales'),
     'food':('restaurant','deli','bistro','tea_room'),
 }
+bays.update(organisations.requests)
+
 def tenancy(f,count):
     """Allocate purpose first, then fit tenants starting at the window with the best daylight."""
     if f.block not in ('tower','civic','hall'):return f.programme
+    actual=organisations.occupier(f,count)
+    if actual:return actual
     from mesh import axes
     m=axes(f.pose)
     # Main entrance faces south, west, east or north, with lower row number
@@ -119,7 +124,14 @@ def design(f,count,fallback,occurrence=0):
     if f.world((1.,0.,0.))[1]>f.world((0.,0.,0.))[1] and f.programme!='studio':
         result[0],result[1]=result[1],result[0]
         result[2],result[3]=result[3],result[2]
-    return result,corners[4],name
+    annex=corners[4]
+    if f.trade=='publisher':
+        annex='library' if f.programme in ('conference','lounge','foyer') else 'bookcase'
+    elif f.trade=='consulting':
+        annex='huddle' if f.programme in ('office','conference') else 'reception' if f.programme=='foyer' else 'screened'
+    elif f.trade=='research':
+        annex='files' if f.programme in ('lounge','conference') else 'printer'
+    return result,annex,name
 
 def direction(f,occupier,label,side,back,default):
     if label in ('training','conference','project','suite','hotel','server','files','pods','printer','library','bookcase','kitchen','vanity','screened'):
@@ -149,6 +161,7 @@ def dwelling(f,side,sun,gallery,top):
 def wing(f,side,count):
     """Functions of the two rooms on a compact public floor, seen from the stair."""
     u=f.programme
+    if getattr(f,'wings',None):return f.wings[int(side>0)]
     plans={
         'dispatch':[('security','brief'),('radar','shift'),('training','equipment'),('files','mission'),('radio','radar')],
         'clinic':[('clinic','clinic'),('pharmacy','ward'),('nurse','triage'),('triage','ward'),

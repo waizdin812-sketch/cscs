@@ -51,6 +51,19 @@ def sample(name,uv,scale,x,y):
     wire(a,b,'UVs')
     return b
 
+def pine(name,uv,scale,x,y,role='diff'):
+    # Original CC0 field textures already shipped with the Pine map.
+    path='/Game/Field/T_'+name+'_'+role
+    tex=lib.load_asset(path)
+    assert tex,path
+    a=node('Multiply',x-250,y)
+    wire(uv,a,'A')
+    wire(node('Constant2Vector',x-460,y+90,r=scale[0],g=scale[1]),a,'B')
+    sampler=u.MaterialSamplerType.SAMPLERTYPE_COLOR if role=='diff' else u.MaterialSamplerType.SAMPLERTYPE_NORMAL
+    b=node('TextureSample',x,y,texture=tex,sampler_type=sampler)
+    wire(a,b,'UVs')
+    return b
+
 # The first two UVs are reserved for legacy islands and map-space coordinates.
 # UV2 = metres in plane, UV3 = exposure and use classification. No per-instance MIDs.
 profiles={
@@ -76,6 +89,10 @@ profiles={
  'Worktop':('Grain',(2.8,.38),0.,1.),
  'Webbing':('Flax',(.18,.18),0.,1.),
  'Concourse':('Mosaic',(.83,.83),0.,1.),
+ 'Tablet':('Tuff',(.995,.941),0.,1.),
+ 'Forest':('Loam',(1.037,.987),0.,1.),
+ 'Bark':('Bole',(1.984,.719),0.,1.),
+ 'Sedge':('Fibre',(1.,1.),0.,1.),
 }
 common="""
 float2 uv = float2(Metric);
@@ -115,7 +132,7 @@ codes={
 // the pours. Footfall burnishes a pair of cross-aisles and the route to the
 // stair. The sheltered window edge retains its original satin finish.
 float2 crossing = min(abs(uv-float2(0.,-3.62)),abs(uv-float2(0.,4.65)));
-float aisle = min(max(crossing.x,-uv.y*-1.-4.64),crossing.y);
+float aisle = min(max(crossing.x,uv.y-4.64),crossing.y);
 float walked = 1.-smoothstep(.29,1.23,aisle+.122*local);
 float2 divider = abs(frac((uv+1.8)/3.6)-.5)*3.6;
 float2 edgeBand = 1.-smoothstep(.006-.55*fw,.006+.55*fw,divider);
@@ -198,6 +215,81 @@ float soilWet=saturate(.81*(1.-bank)+.11*local);
 col*=float3(.893,.814,.748)*(1.+intensity*1.32+local*.521-.17*soilWet);
 gloss-=.149*soilWet;
 """,
+ 'Tablet':"""
+// Tool-cut faces have a narrow capillary band. Unlettered stone reads
+// actual height above the hillside, including ledges of the western wall.
+float marked=step(0.,At.x);
+float lip=lerp(UseData.y,frac(At.y*5.)*.78,marked);
+float crown=1.-smoothstep(.028,.135,lip);
+float base=lerp(UseData.y,1.-frac(At.y*5.),marked);
+float foot=1.-smoothstep(.06,.49,base-.29*(Growth.b-.44));
+float stone=dot(float3(Mineral),float3(.24,.64,.12));
+float crust=smoothstep(.379,.632,Growth.b+intensity*.231+local*.436);
+float wash=smoothstep(.21,.61,Seep.r+.51*(Seep.g-.45)+.213*intensity);
+float damp=saturate((.86*foot+.44*crust+.172*wash)*(1.-.439*exposure));
+float colony=smoothstep(.58,.868,Growth.b*.611+crust*.18+.23*foot
+                      +.152*(1.-exposure)+.123*wash+.119*crown+local*.396);
+float chipped=.176*Rubbing.b*marked;
+float mark=Rubbing.r*marked*saturate(1.481+intensity*.539-.38*colony);
+float streak=saturate((.602-Seep.r)*3.91)*(.18+.432*crust+.27*crown);
+float3 granite=lerp(float3(.92,.884,.834),float3(1.03,1.048,1.037),saturate(.286+stone));
+col*=granite*(.538+clamp(1.737*stone,.043,.963)+.578*intensity+.477*local);
+col*=1.-.331*damp-streak*.218;
+float3 patina=lerp(float3(.041,.051,.021),float3(.166,.181,.077),saturate(.49+intensity+local));
+col=lerp(col,patina*(.65+stone+3.4*chipped),colony*.864);
+col=lerp(col*(1.+1.27*chipped),float3(.017,.015,.012),mark);
+relief=.426+.495*(relief-.5)+.195*stone-.53*Rubbing.g*marked+.29*chipped+.104*colony-.078*streak;
+gloss=clamp(.695+.412*(gloss-.61)-.137*damp+.116*mark+.163*colony,.326,.962);
+travel=0.;
+""",
+ 'Bark':"""
+float root=1.-smoothstep(.071,.88,UseData.y-.361*local);
+float moss=root*smoothstep(.36,.72,Broad.r+.21*intensity-.27*exposure);
+col=lerp(col*(.98+intensity*1.05+local*.481-.219*root),float3(.09,.126,.04)*(.89+intensity),moss);
+gloss-=.106*root;
+travel=0.;
+""",
+ 'Sedge':"""
+float tip=saturate(uv.y);
+float dead=step(1.4,uv.x);
+float ridge=1.-abs(frac(uv.x)*2.-1.);
+float vein=1.-smoothstep(.012,.059,abs(frac(uv.x)-.5));
+float stripe=smoothstep(.61,.92,sin((uv.y+ridge*.296)*62.));
+float blade=lerp(.598+tip*.682,1.047+.14*vein+.046*stripe,dead);
+col*=blade+.264*intensity+.168*local+.093*ridge;
+gloss=.86-.157*tip+.089*dead;
+relief=.5+.041*(relief-.5)+.12*ridge+.093*vein;
+travel=0.;
+""",
+ 'Forest':"""
+// Retain the Pine Ridge scans, with a single continuous field defined
+// on the real slope. The tread is laid over the bank from crest to apron.
+float tread=saturate(Paint.b+.233*local);
+float shadow=saturate(Paint.g+local*.418);
+float growth=saturate(Paint.r+local*.849);
+float change=smoothstep(.386,.631,.72*Broad.r+.361*Broad.g+.184*intensity);
+float3 litter=lerp(float3(Needles),float3(Fall),change);
+float moss=smoothstep(.291,.971,litter.b*.663+growth*.673+shadow*.131+intensity*.527-.41*tread);
+float cover=saturate(litter.r*(.628+shadow*1.264+local*.731))*(1.-.63*tread);
+float wetsoil=saturate(.516*shadow+.33*moss+.222*(1.-Fine.g));
+float3 baseA=float3(Earth);
+float3 baseB=float3(LeafMat);
+float3 duff=lerp(baseA,baseB,change);
+float3 pathway=lerp(float3(Track),duff,.197+shadow*.239);
+float trackL=dot(pathway,float3(.264,.587,.149));
+float plantL=dot(duff,float3(.264,.587,.149));
+float3 bed=lerp(duff*float3(.969,.831,.713),pathway*float3(.831,.752,.63),tread);
+bed*=.88+.963*intensity+.496*local;
+float3 green=lerp(float3(.055,.076,.021),float3(.149,.156,.063),saturate(.564+local-shadow*.52));
+green*=.71+.688*(litter.b-.49)+.693*(litter.g-.431)+.33*intensity+1.67*plantL;
+col=lerp(bed,green,moss*.795);
+col=lerp(col,float3(.24,.161,.074)*(.769+intensity+litter.g*.61),cover);
+col*=1.-wetsoil*.387;
+gloss=clamp(.83-.154*wetsoil-.107*tread+.171*(Fine.b-.616)+.033*cover+.076*plantL,.481,.96);
+relief=.27+(Fine.g-.46)*(.673-.387*tread)+(litter.g-.41)*(.413+.233*shadow)
+    +.095*cover+.079*moss+.327*lerp(plantL,trackL,tread);
+travel=0.;
+""",
  'Refractory':"""
 // The firing chamber, spalls and chimney are meshed independently.
 float charLayer=saturate(UseData.y+intensity*.23+local*.35);
@@ -277,6 +369,7 @@ float3 gradient=sign(det)*(ddx(Relief)*r1+ddy(Relief)*r2);
 float3 slope=gradient/max(abs(det),.00001);
 return normalize(nn-slope*min(1.,.65/max(.001,length(slope))));
 """
+assert profiles.keys()==codes.keys(),profiles.keys()^codes.keys()
 for name,(tex,size,metal,roughness) in profiles.items():
     label='M_'+name+'Built'
     if lib.does_asset_exist(dest+'/'+label):
@@ -307,6 +400,21 @@ for name,(tex,size,metal,roughness) in profiles.items():
     broad=sample(tex,macro,(1/11.7,1/13.4),-1250,1150)
     args=dict(Fine=fine,Broad=broad,Metric=uv,Plan=plan,UseData=use,Paint=node('VertexColor',-1160,270),
               Dryness=node('ScalarParameter',-1160,610,parameter_name='Dry',default_value=1.))
+    if name=='Tablet':
+        args['At']=node('TextureCoordinate',-1870,1680,coordinate_index=0)
+        args['Rubbing']=sample('Rubbing',args['At'],(1,1),-1250,1690)
+        args['Mineral']=pine('Granite',uv,(1/2.723,1/2.723),-1210,1930)
+        args['Growth']=sample('Litter',uv,(1/1.829,1/1.829),-1210,2170)
+        rotated=custom('return float2(W.y+.024*W.x,W.x*.827);',dict(W=uv),2,-1770,2430)
+        args['Seep']=sample('Bole',rotated,(1/2.372,1/1.867),-1210,2420)
+    if name=='Forest':
+        spin=custom('return float2(.799*T.x-.601*T.y,.601*T.x+.799*T.y);',dict(T=uv),2,-1830,1570)
+        args['Needles']=sample('Litter',uv,(1/1.627,1/1.627),-1250,1660)
+        args['Fall']=sample('Litter',spin,(1/1.941,1/1.941),-1250,1920)
+        args['Earth']=pine('Forest',uv,(.25,.25),-1210,2190)
+        args['LeafMat']=pine('Forest',spin,(1/3.361,1/3.361),-1210,2450)
+        args['Track']=pine('Track',uv,(.287,.287),-1210,2710)
+        args['FloorN']=pine('Forest',uv,(.25,.25),-1210,2980,'nor_gl')
     code=common+codes[name]
     if name in ('Brick','Plaster','Masonry'):code+='if(UseData.y>.3 && UseData.y<1.4){'+sill+'}\n'
     code+="""
@@ -322,10 +430,48 @@ return float4(saturate(col*(1.-wet*.28)),max(.094,gloss*(1.-wet*.85)));
     amp=.37 if name in ('Brick','Setts') else .16 if name=='Masonry' else .09
     amp={'Tuff':.47,'Loam':.63,'Refractory':.25,'Glazed':.11,
          'Boards':.145,'Upholstery':.034,'LoopPile':.113,'Acoustic':.21,
-         'Worktop':.069,'Webbing':.043,'Concourse':.138}.get(name,amp)
+         'Worktop':.069,'Webbing':.043,'Concourse':.138,'Tablet':.482,'Bark':.584,
+         'Sedge':.066,'Forest':.817}.get(name,amp)
     height=custom(common+codes[name]+f'return relief*{amp};',args,1,-774,780)
-    send(custom(normal,dict(Centimetres=node('WorldPosition',-975,1400),GeomNormal=node('VertexNormalWS',-979,1640),Relief=height),3,-350,840),'NORMAL')
+    n=custom(normal,dict(Centimetres=node('WorldPosition',-975,1400),GeomNormal=node('VertexNormalWS',-979,1640),Relief=height),3,-350,840)
+    if name=='Forest':
+        n=custom("""
+            float3 axis=normalize(float3(1.,0.,0.)-N.x*N);
+            float3 across=normalize(cross(float3(N),axis));
+            return normalize(float3(N)+(.56-.429*saturate(Trail.b))*(axis*PineN.x+across*PineN.y));
+        """,dict(N=n,PineN=args['FloorN'],Trail=args['Paint']),3,-150,1210)
+    if name=='Sedge':
+        # The thin blades transmit the sky on the side opposite the sun.
+        foliage=next(getattr(u.MaterialShadingModel,k) for k in dir(u.MaterialShadingModel)
+                     if k.replace('_','').upper()=='MSMTWOSIDEDFOLIAGE')
+        setp(mat,shading_model=foliage)
+        transmit=custom('return saturate(.459*float3(V.rgb));',dict(V=result),3,-146,1430)
+        send(transmit,'SUBSURFACE_COLOR')
+    send(n,'NORMAL')
     store()
+
+def counter_pane():
+    global mat
+    label='M_ClearGlassBuilt'
+    if lib.does_asset_exist(dest+'/'+label):
+        mat=lib.load_asset(dest+'/'+label)
+        mel.delete_all_material_expressions(mat)
+    else:mat=tools.create_asset(label,dest,u.Material,u.MaterialFactoryNew())
+    # A single clear safety lite in its actual gasket. Keep the person's
+    # face visible head-on. Reflections grow towards grazing incidence.
+    setp(mat,two_sided=True,blend_mode=u.BlendMode.BLEND_TRANSLUCENT,
+         translucency_lighting_mode=u.TranslucencyLightingMode.TLM_SURFACE_PER_PIXEL_LIGHTING)
+    opacity=custom("""
+        float f=1.-saturate(abs(dot(normalize(float3(Look)),normalize(float3(N)))));
+        return .079+.516*f*f*f*f;
+    """,dict(Look=node('CameraVectorWS',-1010,0),N=node('VertexNormalWS',-1010,310)),1,-632,0)
+    send(opacity,'OPACITY')
+    send(node('Constant3Vector',-621,244,constant=u.LinearColor(.196,.294,.304,1.)),'BASE_COLOR')
+    send(node('Constant',-488,354,r=.146),'ROUGHNESS')
+    send(node('Constant',-482,473,r=.494),'SPECULAR')
+    store()
+
+counter_pane()
 
 def console_finish():
     global mat
@@ -374,7 +520,9 @@ def plot_finish():
     float k=cell.y*4.+cell.x;
     float3 paperTint=float3(.91,.864,.753);
     float ink=1.-smoothstep(.015,.57,dot(q.rgb,float3(.23,.66,.11)));
-    float reverse=1.-step(.1,min(abs(k-1.),abs(k-8.)));
+    float reverse=1.-step(.1,min(abs(k-18.),min(abs(k-1.),abs(k-8.))));
+    // The lower strip holds factory labels and signs, not the ink plots.
+    if (At.y>.845) return q.rgb;
     return paperTint*lerp(.084,.944,lerp(1.-ink,ink,reverse));
     """,dict(Source=atlas,At=coords),3,-750,90)
     send(printed,'BASE_COLOR')

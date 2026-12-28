@@ -61,11 +61,12 @@ def print_rail(r,width):
         y=-.086
         b.box(22,Paper,(x,y,1.812),(.577,.012,.827))
         # An ink plot, not a second illuminated monitor. A physical A1 sheet.
-        drawing(r.at(x,-.094),.508,.293,[8,1,19][i],1.964)
+        drawing(r.at(x,-.094),.508,.293,[8,18,19][i],1.964)
         for j in range(2):
             b.box(9,Graphite,(x+.187*(j*2-1),-.109,2.194),(.043,.023,.082))
-        for j in range(3):
-            b.box(20,Powder,(x-.035,-.096,1.555+.07*j),(.431-.031*j,.007,.011))
+        # Scale plan, elevations and a keyed schedule below the main view.
+        drawing(r.at(x,-.094),.508,.271,[19,9,1][i],1.631)
+        b.box(9,Alloy,(x-.221,-.109,1.434),(.021,.022,.021))
     cupboard(r.at(0,-.349),width-.023,.529,.846,4,Ash,True)
     for s in (-1,1):
         tube(b,22,Paper,(-.729,-.363+s*.076,.916),(.189,-.363+s*.076,.916),.062,9)

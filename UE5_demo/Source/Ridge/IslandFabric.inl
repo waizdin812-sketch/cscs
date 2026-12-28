@@ -54,6 +54,10 @@ if(Tide)
         for(int32 K=0;K<Page.Count;++K)
         {
             const auto& Item=Items[K];
+            // The valley's original scanned brush and tuft use the same
+            // nonblocking instancer as the existing negative Union slots.
+            if(WithRooms&&Page.Kind==1&&(Item.Model==-3||Item.Model==-5)&&
+               Item.Finish==0&&Item.Scale==-1.f&&Item.V[5]>=.17f&&Item.V[5]<=1.68f)continue;
             if(!Models.IsValidIndex(Item.Model)||Item.Finish<0||Item.Finish>(WithRooms?IslandRooms::SurfaceLast:32))return false;
             if(Item.Finish==32&&(Page.Kind!=10||Item.Scale<=0))return false;
             if(RoomPage && (Item.Model<Base||Item.Scale!=(Page.Kind==IslandRooms::Solid?1.f:-1.f)))return false;

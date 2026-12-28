@@ -105,7 +105,7 @@ class FloorGrid:
         self.reserved[b:d,a:c]=1
     def update(self):
         self.cost=cv2.integral(self.busy|self.reserved)
-    def choose(self,x,y,dx,dy,sweep=2.56,aisle=.76):
+    def choose(self,x,y,dx,dy,sweep=2.56,aisle=.76,room=None):
         # Search the nearest clear centre on the same side of the floor, respecting
         # seating pull-back and keeping a usable path between adjoining rooms.
         size=int(round(sweep/self.cell))
@@ -117,6 +117,11 @@ class FloorGrid:
         iy=int(np.ceil((dy+.06)/self.cell))
         valid=(xx>ix)&(yy>iy)&(xx+ix<=self.w*2)&(yy+iy<=self.h*2)
         if x:valid&=(xx-self.w)*x>0
+        if room:
+            side,back,x0,y0,x1,y1=room
+            u=side*(xx-self.w)*self.cell
+            v=back*(yy-self.h)*self.cell
+            valid&=(u-dx>=x0)&(u+dx<=x1)&(v-dy>=y0)&(v+dy<=y1)
         if not valid.any():return
         cx,cy=xx[valid].astype(int),yy[valid].astype(int)
         q=self.cost

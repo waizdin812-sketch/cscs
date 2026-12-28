@@ -58,6 +58,7 @@ def ceiling(d,h,x=0,y=0,span=2.29):
 
 def gallery(r,width,art=0):
     g,b=r.fixed,r.close
+    r.at(width*.215,-.264).post('review',1)
     g.box(3,Bone,(0,1.538,1.428),(width,.174,2.856))
     for i in [-1,1]:
         x=i*width*.228
@@ -76,8 +77,13 @@ def welcome(r,clinic=False):
     g,b=r.fixed,r.close
     body=Teal if clinic else Oak
     # The accessible end is lower, leaving a view to the seated receptionist.
-    g.box(0,iron,(0,0,.068),(3.53,.721,.136))
-    g.box(6,body,(0,.0,.428),(3.694,.768,.626))
+    # Open on the clerk side under the terminal. The legs fit into the
+    # 1.18 m clear bay between the two service pedestals.
+    for left,right in ((-1.847,-1.221),(-.041,1.847)):
+        x=(left+right)*.5
+        g.box(0,iron,(x,0,.068),(right-left-.052,.721,.136))
+        g.box(6,body,(x,0,.428),(right-left,.768,.626))
+    g.box(6,body,(-.631,-.321,.41),(1.18,.126,.662))
     g.box(0,Bone,(0,-.02,.774),(3.813,.923,.066))
     g.box(6,body,(-.54,-.423,.938),(2.643,.083,.312))
     g.box(0,Paper,(-.54,-.409,1.113),(2.755,.376,.065))
@@ -86,7 +92,7 @@ def welcome(r,clinic=False):
         b.box(4,cedar,(-1.66+.199*j,-.406,.426),(.105,.047,.576),omit=(2,))
     b.box(12,Light,(-.544,-.459,.691),(2.607,.035,.021))
     screen(r.at(-.64,.109,pi),.811,16 if clinic else 3)
-    spun_chair(r.at(-.507,.864,pi+.088),Felt)
+    spun_chair(r.at(-.628,.772,pi).post('receive'),Felt)
     cupboard(r.at(.983,.94,pi*.5),1.091,.46,.743,2,Ash)
     book(b,1.507,-.02,.815,Teal)
     mug(b,1.193,.221,.813)
@@ -127,7 +133,9 @@ def meeting(r,wide=True):
     for s in (-1,1):
         for j in (-1,0,1):
             x=j*length*.319
-            chair(r.at(x,s*.875,pi if s>0 else 0),Oak,Felt)
+            seat=r.at(x,s*.935,pi if s>0 else 0)
+            if j==0 or (j==1 and s<0):seat.post('discuss' if j==0 and s<0 else 'listen',int(j!=0))
+            chair(seat,Oak,Felt)
             if j==s:mug(b,x+.147,s*.308,.77)
             if j<0:book(b,x,s*.277,.769,Night)
     b.box(9,iron,(0,0,.771),(.593,.176,.023))
@@ -135,6 +143,7 @@ def meeting(r,wide=True):
 
 def lounge(r):
     sofa(r.at(0,1.37),Clay,2.275)
+    r.at(.359,1.258,pi-.128).post('break',2)
     for s in [-1,1]:sofa(r.at(s*1.46,-.25,-s*pi*.5),Felt,.9)
     table(r.at(0,.04),1.379,.689,.412,Ash)
     mug(r.close,.472,.165,.413,Teal)
@@ -144,10 +153,10 @@ def lounge(r):
 def private_office(r):
     glassline(r.at(0,1.824),4.)
     glassline(r.at(-1.979,.419,pi*.5),2.819)
-    table(r.at(-.135,0,pi),2.169,.902,.777,Oak,True)
-    screen(r.at(-.287,-.084,pi),.779,2)
-    mug(r.close,.627,.139,.779)
-    tasklight(r.close,-1.037,.183,.78)
-    spun_chair(r.at(.046,.969,pi+.153),Felt)
+    table(r.at(-.135,0,pi),2.169,.902,.757,Oak,True)
+    screen(r.at(-.287,-.003,pi),.757,2)
+    mug(r.close,.627,.139,.758)
+    tasklight(r.close,-1.037,.183,.758)
+    spun_chair(r.at(-.275,.66,pi).post('type'),Felt)
     for i in [-1,1]:chair(r.at(i*.65,-.851),Oak,Clay)
     cupboard(r.at(1.626,.233,-pi*.5),1.961,.45,.894,3,Ash)

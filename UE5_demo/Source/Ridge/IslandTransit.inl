@@ -1,0 +1,577 @@
+// Included after District and VillageLife. Keep save keys and pedestrian
+// admission rules common to the old network, the new stops and indoor actors.
+void FLanwan::StartServices(ARidgePawn& P)
+{
+    using namespace IslandTransit;
+    if(!P.Island.IsValid()||!HomeParts||Trips.IsEmpty()||Drivers.IsEmpty())return;
+    const FString Root=FPaths::ProjectContentDir()/TEXT("RidgeData");
+    if(!FPaths::FileExists(Root/TEXT("Union/Services.rdg")))return;
+    auto Fleet=MakeShared<FStreetFleet>();
+    FServices New;
+    if(!New.Load(Root,Doors.Num(),P.Island->VillagePorches.Num())||!Fleet->Load(Root/TEXT("Union/Fleet.rdg")))
+    {
+        UE_LOG(LogTemp,Warning,TEXT("TRANSIT rejected incomplete vehicle or route layer"));
+        return;
+    }
+    TMap<int32,int32> Desk,Apartment;
+    for(int J=0;J<Rooms.Num();++J)
+    {
+        if(Rooms[J].WorkOrder>=0)Desk.Add(Rooms[J].WorkOrder,J);
+        if(Rooms[J].FlatOrder>=0)Apartment.Add(Rooms[J].FlatOrder,J);
+    }
+    for(auto& S:New.Plans)
+    {
+        if(S.Order>=0)
+        {
+            const int32* J=Desk.Find(S.Order);
+            if(!J||Rooms[*J].Door!=New.Stops[S.Work].Door)return;
+            S.Role=*J;
+        }
+        if(S.Flat>=0)
+        {
+            const int32* J=Apartment.Find(S.Flat);
+            if(!J||Rooms[*J].Door!=New.Stops[S.Start].Door)return;
+            S.Apartment=*J;
+        }
+    }
+    // Resolve the current actor from the actual hinge. Stock doors can be
+    // mirrored, so the normal alone is insufficient for matching a doorway.
+    TMap<int32,const IslandTransit::FStop*> Thresholds;
+    for(const auto& S:New.Stops)
+        if(S.Door<Rural&&S.Line.Num()>=3&&(S.Door<=238||S.Door>2306))
+            Thresholds.Add(S.Door,&S);
+    for(TActorIterator<ARidgeDoor> It(P.GetWorld());It;++It)
+    {
+        if(It->GetOwner()!=P.Island.Get()||It->ActorHasTag(TEXT("Flat")))continue;
+        const FVector C=It->GetActorLocation()+It->ClosedRotation().RotateVector(FVector(0,74,0));
+        for(const auto& K:Thresholds)
+        {
+            const FVector Foot=K.Value->Threshold();
+            // Surveyed paths keep the walkable surface beneath a raised
+            // sill. Allow one step only when centred on the same opening.
+            const bool AtStep=K.Value->Surveyed&&C.Z>Foot.Z&&C.Z-Foot.Z<=18.&&
+                FVector::DistSquared2D(C,Foot)<=1.;
+            if(!Foot.Equals(C,4.)&&!AtStep)continue;
+            New.Gates.Add(K.Key,*It);break;
+        }
+    }
+    if(New.Deck.Num()>0)
+    {
+        // An async route may still hold the previous grid. Swap the shared
+        // pointer only after validating the entire roster and fleet.
+        if(!Cost.IsValid()||Cost->Num()!=Lan::N*Lan::N||Roof.Num()!=Cost->Num())return;
+        auto Road=MakeShared<TArray<uint8>,ESPMode::ThreadSafe>(*Cost);
+        int32 Marked=0;
+        for(int32 Cell:New.Deck)
+        {
+            const int32 X=Cell%Lan::N-1024,Y=Cell/Lan::N-1024;
+            if(Roof[Cell]&&!(X>=982&&X<1166&&Y>=-73&&Y< -65))continue;
+            // Roof covers the overhead tie beam on the two towers.
+            Roof[Cell]=0;
+            (*Road)[Cell]=1;
+            ++Marked;
+        }
+        Cost=MoveTemp(Road);
+        UE_LOG(LogTemp,Display,TEXT("TRANSIT drivable deck cells=%d/%d"),Marked,New.Deck.Num());
+    }
+    Transit=MoveTemp(New);
+    StreetCars=MoveTemp(Fleet);
+    TArray<int32> Pool;
+    for(int I:Drivers)if(!Travellers[I].Police&&!Travellers[I].Parked)Pool.Add(I);
+    Algo::Reverse(Pool);
+    const int32 Template=Travellers[Drivers[0]].Trip;
+    Travellers.Reserve(Travellers.Num()+Transit.Plans.Num());
+    for(int32 I=0;I<Transit.Plans.Num();++I)
+    {
+        auto& S=Transit.Plans[I];
+        // An employee keeps the identity of the office record. Extra
+        // street passengers are appended after the last patrol bay.
+        if(S.Role<0&&!Pool.IsEmpty())
+        {
+            S.Car=Pool.Pop(EAllowShrinking::No);
+            ++Transit.Regular;
+        }
+        else
+        {
+            S.Car=Travellers.Num();
+            auto& T=Travellers.AddDefaulted_GetRef();
+            T.Index=S.Car;T.Trip=Template;
+            T.Art=(I*13+S.Start*7+1)%39;
+            if(T.Art>=17&&T.Art<=19)T.Art+=11;
+            T.Phase=FMath::Frac(.418815*(I+3));
+        }
+        auto& A=Travellers[S.Car];
+        S.Key=S.Role>=0?S.Role+20000:100+S.Car;
+        A.Identity=S.Key;
+        if(S.Role>=0){Rooms[S.Role].Service=I;++Transit.Linked;}
+        A.Service=I;
+        Transit.ByKey.Add(S.Key,I);
+        const int H=Transit.Stops[S.Start].Door,W=Transit.Stops[S.Work].Door;
+        A.Home=H<Rural?H:0;A.Work=W<Rural?W:0;
+        A.WalkSpeed=S.Pace*100.;
+        A.Task=S.Job==5?0:S.Job==0||S.Job==7?2:S.Job==6?3:5;
+        // Recover only the delay for this resident and day. Routes and
+        // appointments are deterministic, so a car needs no saved actor.
+        const int32 DelayedOn=World.Memories.FindRef(-460000-S.Key)-1;
+        const int32 Today=FMath::FloorToInt(World.Time/Day);
+        if(DelayedOn>=0&&(DelayedOn==Today||DelayedOn==Today-1))
+        {
+            S.Date=DelayedOn;S.Stamp=World.Time;
+            S.Delay=FMath::Clamp(World.Memories.FindRef(-510000-S.Key)*.001,0.,3600.);
+        }
+        ServiceAt(I);
+    }
+    Drivers.RemoveAll([this](int J){return Travellers[J].Service>=0;});
+    UE_LOG(LogTemp,Display,TEXT("TRANSIT programs=%d stops=%d links=%d office=%d oldDrivers=%d gates=%d/%d originalRemaining=%d"),
+        Transit.Plans.Num(),Transit.Stops.Num(),Transit.Links.Num(),Transit.Linked,Transit.Regular,
+        Transit.Gates.Num(),Thresholds.Num(),Drivers.Num());
+}
+
+void FLanwan::ServiceAt(int32 Index)
+{
+    auto& S=Transit.Plans[Index];
+    auto& A=Travellers[S.Car];
+    Transit.Seek(S,World.Time,World.Seed);
+    A.Parked=!S.Active();A.Driving=S.Active();A.Leg=S.Leg+1;
+    if(!A.Vehicle.IsValid())A.CarFeet=S.Now.At;
+    const auto& Stop=Transit.Stops[S.Goal];
+    A.Destination=Stop.Door<IslandTransit::Rural?Stop.Door:0;
+    A.Purpose=S.Activity;
+    if(S.Leg<0||World.Injuries.FindRef(S.Key)>=100)return;
+    if(World.Community.Index(S.Key)>=0)return;
+    // Receipts use a disjoint key, so moving between blocks or reloading
+    // near a counter never grants a second wage or repeats a purchase.
+    const int32 Kind=(S.Date+S.Rota)%7<5?1:2;
+    int32& Receipt=World.Memories.FindOrAdd(-170000-S.Key);
+    for(int32 J=0;J<=S.Leg;++J)
+    {
+        auto& Visit=S.Legs[J];
+        if(!(Visit.Days&Kind)||(J==S.Leg&&S.Offset<Visit.Total))continue;
+        const int32 Stamp=(S.Date+1)*32+J+1;
+        if(Receipt>=Stamp)continue;
+        Receipt=Stamp;
+        auto& Target=Transit.Stops[Transit.Links[Visit.Drive].End];
+        const int32 Counter=Target.Door>=IslandTransit::Rural?-60000-Target.Lot():-Target.Door;
+        const int Reason=Visit.Reason;
+        int& Wallet=World.Purses.FindOrAdd(S.Key,55);
+        if(Reason==1||Reason==12)
+        {
+            bool Paid=false;
+            for(int Previous=0;Previous<J;++Previous)
+            {
+                const auto& Prior=S.Legs[Previous];
+                if((Prior.Days&Kind)&&(Prior.Reason==1||Prior.Reason==12))Paid=true;
+            }
+            if(!Paid)Wallet=FMath::Min(280,Wallet+22);
+        }
+        else if(Reason==3||Reason==9||Reason==10||Reason==13)
+        {
+            Wallet=FMath::Min(280,Wallet+(Reason==9?15:8));
+        }
+        else if((Reason>=4&&Reason<=6)||Reason==11||Reason==14||Reason==23)
+        {
+            const bool Food=Reason==4||Reason==23;
+            const bool Health=Reason==5||Reason==14;
+            const int Bill=Food?7:Health?11:Reason==6?14:9;
+            if(Wallet>=Bill)
+            {
+                Wallet-=Bill;
+                World.Purses.FindOrAdd(Counter)+=Bill;
+                if(Food)World.Meals.Add(S.Key,World.Time);
+                if(Health)World.Injuries.Add(S.Key,FMath::Max(0,World.Injuries.FindRef(S.Key)-15));
+            }
+        }
+    }
+}
+
+FString FLanwan::JourneyName(int32 Key)const
+{
+    const auto* Route=Transit.For(Key);
+    if(!Route||Route->Goal<0)return {};
+    const auto& Stop=Transit.Stops[Route->Goal];
+    static const TCHAR* Purpose[]={TEXT("回家"),TEXT("上班"),TEXT("交图"),TEXT("送客"),
+        TEXT("用餐"),TEXT("买药"),TEXT("采购"),TEXT("探亲"),TEXT("巡查"),TEXT("农货交割"),
+        TEXT("商铺补货"),TEXT("修理取件"),TEXT("换班"),TEXT("接客"),TEXT("到诊"),
+        TEXT("装货"),TEXT("回车站"),TEXT("入库"),TEXT("接人"),TEXT("市场出摊"),
+        TEXT("回店"),TEXT("送站"),TEXT("交班"),TEXT("买早餐")};
+    FString Target;
+    if(Addresses.IsValidIndex(Stop.Door))Target=Addresses[Stop.Door];
+    else for(const auto& R:Rooms)if(R.Village&&R.FarmLot==Stop.Lot()&&R.RuralTrade!=8&&R.RuralTrade!=9)
+    {
+        Target=VillageLife::Places[R.Village-1].Title;
+        Target+=R.RuralTrade==10?TEXT("农场"):R.RuralTrade==11?TEXT("住宅"):TEXT("集市");
+        break;
+    }
+    return FString(Purpose[Route->Activity])+TEXT("   /   ")+Target;
+}
+
+// Project nearby cars on the actual travel tangent, not the body orientation
+// (a driver backing out has them reversed). Retain lost time at a crossing.
+static double StreetPace(const FLanwan& L,const ARidgePawn& P,const FIslandTraveller& Self,
+                         const IslandTransit::FSchedule& Plan)
+{
+    const auto& M=Plan.Now;
+    const FVector U=M.Step, V(-U.Y,U.X,0.);
+    const double Speed=M.Speed, Reaction=FMath::Clamp(.91*Speed,185.,1240.);
+    double Pace=1.;
+    auto Yield=[&](FVector Centre,double Ahead,double Side,double Reserve)
+    {
+        const FVector R=Centre-M.At;
+        if(FMath::Abs(R.Z)>173.||FMath::Abs(R|V)>Side)return;
+        const double Distance=R|U;
+        if(Distance<0||Distance>Ahead+Reserve)return;
+        Pace=FMath::Min(Pace,FMath::Clamp((Distance-Reserve)/Ahead,0.,1.));
+    };
+    Yield(P.GetActorLocation(),Reaction,166.,375.);
+    Yield(L.World.CarPos,Reaction,223.,601.);
+    for(const auto& Unit:L.Units)if(Unit.Car.Vehicle.IsValid())
+        Yield(Unit.Car.Feet,Reaction,223.,572.);
+    for(const auto& Body:L.Locals)if(Body.Key!=Plan.Key)
+        Yield(Body.Feet,Reaction*.78,161.,350.);
+    for(int32 I:L.LocalTraffic)
+    {
+        const auto& Other=L.Travellers[I];
+        if(&Self==&Other)continue;
+        if(Other.Figure)Yield(Other.Feet,Reaction*.76,154.,350.);
+        if(!Other.Vehicle.IsValid())continue;
+        const FVector At=Other.Vehicle->GetComponentLocation();
+        const FVector Delta=At-M.At;
+        if(FMath::Abs(Delta.Z)>172.||Delta.SizeSquared2D()>FMath::Square(2250.))continue;
+        const double Forward=U|Delta,Lateral=FMath::Abs(V|Delta);
+        const auto* Peer=L.Transit.Plans.IsValidIndex(Other.Service)?&L.Transit.Plans[Other.Service]:nullptr;
+        const FVector Direction=Peer&&Peer->Active()?Peer->Now.Step:Other.Vehicle->GetForwardVector();
+        const double Align=Direction|U,Skew=Direction|V;
+        const double Depth=235.*FMath::Abs(Align)+99.*FMath::Abs(Skew);
+        const double Width=99.*FMath::Abs(Align)+235.*FMath::Abs(Skew);
+        if(Other.Parked)
+        {
+            // A parked vehicle is not in the queue on the adjacent lane.
+            Yield(At,FMath::Min(Reaction,390.),Width+106.,Depth+282.);
+            continue;
+        }
+        if(Align>.74)
+        {
+            const double Ahead=Peer?Peer->Now.Speed*Peer->Progress:0.;
+            Yield(At,FMath::Max(114.,Reaction-Ahead*.67),Width+105.,Depth+324.);
+            continue;
+        }
+        if(Align<-.79)
+        {
+            // Short sections without room for two cars are reserved by the
+            // driver already in the throat, then by stable journey ID.
+            if(Peer&&((M.Lamps|Peer->Now.Lamps)&32)&&Lateral<224.)
+            {
+                const bool Within=(M.Lamps&32)!=0,OtherWithin=(Peer->Now.Lamps&32)!=0;
+                if((Within==OtherWithin&&Plan.Key>Peer->Key)||(!Within&&OtherWithin))
+                    Yield(At,Reaction,253.,735.);
+            }
+            Yield(At,Reaction,183.,Depth+281.);
+            continue;
+        }
+        if(Forward< -20.)continue;
+        if(Lateral<Width+108.&&Forward<Depth+288.){Pace=0.;continue;}
+        if(FMath::Abs(Skew)<.001)continue;
+        const double OtherToCross=-(Delta|V)/Skew;
+        const double ToCross=Forward+OtherToCross*Align;
+        if(OtherToCross< -278.||ToCross<0.||ToCross>1890.||OtherToCross>1790.)continue;
+        const double Eta=ToCross/FMath::Max(Speed,98.);
+        const double OtherEta=OtherToCross/FMath::Max(98.,Peer?double(Peer->Now.Speed):568.);
+        // Drivers manoeuvring at a driveway yield to through traffic. For
+        // the same approach time a stable tie-break avoids mutual yielding.
+        const bool Reverse=(M.Lamps&1)!=0;
+        const bool GiveWay=Other.Police||!Peer||(Reverse&&!(Peer->Now.Lamps&1))||
+            (Peer&&((Peer->Now.Lamps&1)!=1||Reverse)&&
+                (OtherEta<Eta-.35||(FMath::Abs(OtherEta-Eta)<=.35&&Peer->Key<Plan.Key)));
+        if(GiveWay&&OtherEta<Eta+1.27)
+            Pace=FMath::Min(Pace,FMath::Clamp((ToCross-461.)/Reaction,0.,1.));
+        // A side street can be occupied even when the other car has
+        // already passed the exact crossing point.
+        if(Lateral<Width+111.)Yield(At,Reaction,Width+116.,Depth+295.);
+    }
+    return Pace;
+}
+
+void FLanwan::StreetService(ARidgePawn& P,FIslandTraveller& A,float Dt,int& Load,int& Visible,
+                            FCollisionQueryParams& RoadQuery,const FCollisionQueryParams& Query)
+{
+    using IslandTransit::EStage;
+    auto* Scene=P.GetWorld();
+    auto* Map=P.Island.Get();
+    auto& S=Transit.Plans[A.Service];
+    const int32 Key=S.Key;
+    const FVector Here=P.GetActorLocation(),Lift(0,0,88);
+    const double Seconds=Scene->GetTimeSeconds();
+    const bool WasRoad=A.Driving;
+    auto DelayClock=[&](double Lost)
+    {
+        if(Lost<=.00001)return;
+        S.Delay+=Lost;
+        World.Memories.FindOrAdd(-460000-S.Key)=S.Date+1;
+        World.Memories.FindOrAdd(-510000-S.Key)=FMath::RoundToInt(1000.*FMath::Min(S.Delay,3600.));
+    };
+    // Distant owners are evaluated once per roster update. Use a continuous
+    // clock near the player, including the wait behind a stopped bus or car.
+    if(S.Stamp!=World.Time)Transit.Seek(S,World.Time,World.Seed);
+    if(S.Active()&&A.Vehicle.IsValid()&&FVector::DistSquared2D(S.Now.At,Here)<FMath::Square(10600.))
+    {
+        const double Rate=StreetPace(*this,P,A,S);
+        const double Response=FMath::Max(150.,double(S.Now.Speed));
+        S.Progress=FMath::Min(Rate,FMath::Min(1.,S.Progress+Dt*231./Response));
+        if(S.Progress<.999&&WasRoad)
+        {
+            DelayClock(FMath::Min(S.Travel,(1.-S.Progress)*Dt));
+            Transit.Seek(S,World.Time,World.Seed);
+            if(S.Progress<.81)S.Now.Lamps|=2;
+        }
+    }
+    else S.Progress=1.;
+    A.Parked=!S.Active();A.Driving=S.Active();
+    const auto& Bay=Transit.Stops[S.Where];
+    const auto& Frame=S.Now;
+    const bool Entering=S.Stage==EStage::BoardCar;
+    const bool Transfer=S.Boarding();
+    double Motion=0.,Open=0.;
+    if(Transfer)
+    {
+        const auto& Visit=S.Legs[S.Leg];
+        const double Unit=FMath::Clamp((S.Offset-(Entering?Visit.Walk:Visit.EndDrive))/IslandTransit::Board,0.,1.);
+        const double Through=Entering?Unit:1.-Unit;
+        Motion=FMath::SmoothStep(.25,.75,Through);
+        Open=FMath::SmoothStep(.035,.262,Through)*(1.-FMath::SmoothStep(.728,.982,Through));
+    }
+    auto Dress=[&](){return S.Role>=0?Rooms[S.Role].WorkSkin():World.Community.Outfit(S.Key,A.Art);};
+    auto Release=[&]() {if(A.Figure)Map->StreetPose(A.Figure,FString(),A.Feet,0,nullptr,0,false);};
+    const double Range=FVector::Dist(Here,Frame.At);
+    const bool Detailed=Range<(A.Gear&&A.Gear->Detailed?3540.:2840.);
+    const bool Wanted=Range<(S.Active()?11000.:A.Vehicle.IsValid()?7680.:6890.);
+    if(!Wanted)
+    {
+        if(A.Vehicle.IsValid()||A.Driver)HideCar(P,A);
+        A.CarFeet=Frame.At;
+    }
+    else
+    {
+        // Keep a physical car at the same bay while shopping or working.
+        // Parked cars require no mesh upload or ground query until a move.
+        const bool Rebuild=A.Gear&&A.Gear->Detailed!=Detailed;
+        const bool Move=S.Active()||WasRoad||A.CarFeet.IsZero()||
+                        FVector::DistSquared2D(A.CarFeet,Frame.At)>.32;
+        if(Move||!A.Vehicle.IsValid()||Rebuild)
+        {
+            FVector At=Frame.At;
+            FRotator Orientation=Frame.Yaw;
+            FHitResult Hit;
+            const FVector Up(0,0,103);
+            if(Scene->LineTraceSingleByChannel(Hit,At+Up,At-Up*1.44,ECC_Pawn,RoadQuery)&&
+                Hit.ImpactNormal.Z>.82&&FMath::Abs(Hit.ImpactPoint.Z-At.Z)<53.)
+            {
+                At.Z=Hit.ImpactPoint.Z+.81;
+                if(!S.Active())
+                {
+                    const FVector F=FRotator(0,Frame.Yaw.Yaw,0).Vector();
+                    const FVector R(-F.Y,F.X,0);
+                    Orientation.Pitch=FMath::RadiansToDegrees(FMath::Atan2(-(F|Hit.ImpactNormal),Hit.ImpactNormal.Z));
+                    Orientation.Roll=FMath::RadiansToDegrees(FMath::Atan2(R|Hit.ImpactNormal,Hit.ImpactNormal.Z));
+                }
+            }
+            if(!A.Vehicle.IsValid()||Rebuild)
+            {
+                bool Free=true;
+                if(!A.Vehicle.IsValid())
+                {
+                    for(const FVector& Other:{Here,World.CarPos})
+                    {
+                        const FVector Gap=Orientation.UnrotateVector(Other-At);
+                        if(FMath::Abs(Gap.Z)<178.&&FMath::Abs(Gap.X)<327.&&FMath::Abs(Gap.Y)<147.)Free=false;
+                    }
+                    for(int32 Peer:LocalTraffic)
+                    {
+                        const auto& B=Travellers[Peer];
+                        if(&B==&A||!B.Vehicle.IsValid())continue;
+                        const FVector Gap=Orientation.UnrotateVector(B.Vehicle->GetComponentLocation()-At);
+                        if(FMath::Abs(Gap.Z)<155.&&FMath::Abs(Gap.X)<468.&&FMath::Abs(Gap.Y)<188.){Free=false;break;}
+                    }
+                }
+                if(!Free){Release();return;}
+                if(Rebuild)HideCar(P,A);
+                A.Gear=MakeShared<FRidgeVehicle>();
+                StreetCars->Assemble(Map,Map->Surfaces,A,*A.Gear,S.Vehicle,S.Key,Detailed);
+                if(!A.Vehicle.IsValid()){Release();return;}
+                RoadQuery.AddIgnoredComponent(A.Hull.Get());
+            }
+            A.CarFeet=At;
+            A.Vehicle->SetWorldLocationAndRotation(At,Orientation);
+        }
+        if(Detailed&&(Move||Transfer||A.DoorPhase>0.))
+        {
+            const int Hour=int(World.Time/3600)%24;
+            const int32 Signals=(int(Seconds*2.47+A.Index*.31)%2)?Frame.Lamps:(Frame.Lamps&~12);
+            A.Gear->SetMovement(*A.Vehicle.Get(),Dt,Signals,Open,S.Active()&&(Hour<6||Hour>=18));
+            if(A.DoorPhase<=.035&&Open>.035)CueAt(P,TEXT("Latch"),A.CarFeet,.35f);
+            if(A.DoorPhase>.035&&Open<=.035)CueAt(P,TEXT("Shut"),A.CarFeet,.51f);
+            A.DoorPhase=Open;
+        }
+    }
+    // Driver and pedestrian share one identity, outfit, wallet and injury
+    // history. Reuse the pose object when moving through the driver's door.
+    const bool Seated=(S.Active()||Transfer)&&A.Vehicle.IsValid()&&Range<2790.;
+    if(Seated)
+    {
+        if(A.Figure&&!A.Driver)Swap(A.Figure,A.Driver);
+        else Release();
+        const auto Turn=A.Vehicle->GetComponentRotation();
+        const FVector Seat=A.CarFeet+Turn.RotateVector(FVector(10,-38,1));
+        const FVector Entry(Bay.Line[0]);
+        const double Phase=Transfer?Motion:1.;
+        const FVector At=Transfer?FMath::Lerp(Entry,Seat,Phase):Seat;
+        const double Facing=Turn.Yaw+(1.-Phase)*89.;
+        const int State=Phase>.38?ResidentPose::Seated:ResidentPose::Reach;
+        A.Cadence-=Dt;
+        Map->StreetPose(A.Driver,Dress(),At,Facing,Moves.GetData(),
+            ClipStart[State]+int(Seconds*30+A.Index*7)%ClipCount[State],A.Cadence<=0||Transfer);
+        if(A.Cadence<=0)A.Cadence=.096f;
+        return;
+    }
+    if(A.Driver&&S.Outside()&&!A.Figure)
+    {
+        Swap(A.Driver,A.Figure);A.Feet=FVector(Bay.Line[0]);A.Facing=Bay.Heading+90;
+    }
+    if(A.Driver)Map->StreetPose(A.Driver,FString(),A.CarFeet,0,nullptr,0,false);
+    if(S.Active()||S.AtWork()){Release();return;}
+
+    // The pedestrian and the parked car can be more than a block apart.
+    // They have different floor probes and separate streaming distances.
+    FVector Ground(Bay.Line.Last());
+    double Heading=Bay.Heading;
+    const bool Walking=S.Outside();
+    const bool Home=S.Stage==EStage::Home;
+    if(InBed(S.Key)){Release();return;}
+    const bool InFlat=Home&&S.Apartment>=0;
+    if(Walking||Transfer)Ground=Transit.OnFoot(S,Heading);
+    else if(InFlat)
+    {
+        const auto& Room=Rooms[S.Apartment];
+        Ground=Room.B;
+        Heading=(Room.A-Room.B).Rotation().Yaw;
+    }
+    else
+    {
+        const FVector Forward=(Ground-FVector(Bay.Line[Bay.Line.Num()-2])).GetSafeNormal2D();
+        // Leave the centre of the opening free when somebody is waiting.
+        Ground+=Forward*52.+FVector(-Forward.Y,Forward.X,0.)*(Key%2==0?92.:-92.);
+        Heading=Forward.Rotation().Yaw;
+    }
+    const double D=FVector::DistSquared(Ground,Here);
+    if(D>FMath::Square(4270.)||FMath::Abs(Here.Z-Ground.Z)>646.||
+       (!A.Figure&&(Load<=0||Visible>=36))){Release();return;}
+    if(!Walking&&!Transfer)
+    {
+        // At a rented room the desk belongs to a housemate. Use the host's
+        // second standing position, never move their invitation anchor.
+        if(Home&&(int(World.Time/3600)%24<5||S.Job==5||S.Job==6)){Release();return;}
+        if(InFlat)
+        {
+            const auto& Room=Rooms[S.Apartment];
+            if(Room.Figure&&FVector::DistSquared(Room.Feet,Ground)<FMath::Square(105.)){Release();return;}
+        }
+    }
+    if(Walking)
+    {
+        auto OpenNear=[&](const FVector& Threshold,int32 Slot,ARidgeDoor* Door)
+        {
+            if(Door&&FVector::DistSquared(Ground,Threshold)<FMath::Square(241.))
+            {
+                if(!Door->Opening)
+                {
+                    Door->Toggle();
+                    Transit.AutoClose.Add(Slot,World.Time+89.);
+                }
+                else if(auto* Deadline=Transit.AutoClose.Find(Slot))*Deadline=World.Time+89.;
+            }
+        };
+        OpenNear(Bay.Threshold(),Bay.Door,Transit.Gates.FindRef(Bay.Door).Get());
+        if(S.Where==S.Start&&S.Apartment>=0&&Bay.Landing>=0)
+            OpenNear(FVector(Bay.Line[Bay.Landing]),-1-S.Apartment,Flats.FindRef(S.Apartment).Get());
+    }
+    // The capsule leaves room for stair risers. Check the walkable tread
+    // independently, with the same step height as in the collision survey.
+    const FVector BodyLift(0,0,96);
+    const FCollisionShape Body=FCollisionShape::MakeCapsule(23,75);
+    auto Footing=[&](FVector& Point)
+    {
+        FHitResult Floor;
+        if(!Scene->LineTraceSingleByChannel(Floor,Point+FVector(0,0,66),Point-Lift*1.38,ECC_Pawn,RoadQuery)||
+           Floor.ImpactNormal.Z<.73||FMath::Abs(Floor.ImpactPoint.Z-Point.Z)>68.)return false;
+        Point.Z=Floor.ImpactPoint.Z+1.5;
+        return !Scene->OverlapBlockingTestByChannel(Point+BodyLift,FQuat::Identity,ECC_Pawn,Body,Query);
+    };
+    const bool Panic=Fear.FindRef(Key)>World.Time;
+    const bool Paused=Hail.FindRef(Key)>World.Time&&!Panic;
+    const bool Following=A.Figure&&FVector::DistSquared(A.Feet,Ground)<FMath::Square(323.);
+    bool Stand=Paused||!Walking;
+    if(!Following)
+    {
+        if(!Footing(Ground)||!PedestrianSpace(*this,Key,Ground)||FVector::DistSquared(Ground,Here)<FMath::Square(97.))
+        {Release();return;}
+        if(D>FMath::Square(2240.)&&Scene->LineTraceTestByChannel(P.Eye->GetComponentLocation(),Ground+Lift,ECC_Visibility,Query))
+        {Release();return;}
+        A.Facing=Heading;--Load;
+        CloseWalkers.AddUnique(A.Index);
+    }
+    else if(Walking)
+    {
+        const double Limit=(Panic?334.:S.Pace*123.)*FMath::Min(double(Dt),.091);
+        const FVector Intended=Panic?Escape(Key,A.Feet,Ground):Ground;
+        auto Step=[&](FVector Target)
+        {
+            FVector Near=A.Feet+(Target-A.Feet).GetClampedToMaxSize2D(Limit);
+            Near.Z=A.Feet.Z;
+            if(!Footing(Near)||FMath::Abs(Near.Z-A.Feet.Z)>34.||
+                (FVector::DistSquared2D(Near,Here)<FMath::Square(84.)&&FMath::Abs(Near.Z-Here.Z)<165.&&
+                 FVector::DistSquared2D(Near,Here)<FVector::DistSquared2D(A.Feet,Here))||
+                !PedestrianSpace(*this,Key,Near,&A.Feet))return false;
+            if(Scene->SweepTestByChannel(A.Feet+BodyLift,Near+BodyLift,FQuat::Identity,ECC_Pawn,Body,Query))
+            {
+                if(FMath::Abs(A.Feet.Z-Near.Z)<3.)return false;
+                const double Z=FMath::Max(A.Feet.Z,Near.Z)+BodyLift.Z+1.;
+                const FVector Start(A.Feet.X,A.Feet.Y,Z),End(Near.X,Near.Y,Z);
+                if(Scene->SweepTestByChannel(A.Feet+BodyLift,Start,FQuat::Identity,ECC_Pawn,Body,Query)||
+                   Scene->SweepTestByChannel(Start,End,FQuat::Identity,ECC_Pawn,Body,Query)||
+                   Scene->SweepTestByChannel(End,Near+BodyLift,FQuat::Identity,ECC_Pawn,Body,Query))return false;
+            }
+            Ground=Near;
+            return true;
+        };
+        if(Paused||!Step(Intended))
+        {
+            const FVector Ahead=FRotator(0,Heading,0).Vector(),Side(-Ahead.Y,Ahead.X,0);
+            const double Bias=(Key%2?1.:-1.);
+            if(Paused||(!Step(A.Feet+Ahead*32.+Side*(84.*Bias))&&!Step(A.Feet+Ahead*32.-Side*(84.*Bias))))
+            {
+                Ground=A.Feet;
+                Stand=true;
+            }
+            S.Hold+=Dt;
+            DelayClock(FMath::Min(double(Dt),S.Offset));
+        }
+        else
+        {
+            S.Hold=0.;
+            if(FVector::DistSquared2D(Ground,Intended)>FMath::Square(31.)&&!Panic)
+                DelayClock(FMath::Min(double(Dt)*.57,S.Offset));
+        }
+        if(Panic)Heading=(Ground-A.Feet).Rotation().Yaw;
+    }
+    else if(!Footing(Ground)){Release();return;}
+    if(Paused)Heading=(Here-Ground).Rotation().Yaw;
+    A.Facing=FMath::FixedTurn(A.Facing,Heading,Dt*280.);
+    A.Feet=Ground;
+    const int Pose=Paused?ResidentPose::Talk:!Stand?(Panic?ResidentPose::Run:ResidentPose::Walk):
+        Transfer?ResidentPose::Reach:Home?ResidentPose::Idle:S.Job==5?ResidentPose::Reach:ResidentPose::Talk;
+    const int Sample=ClipStart[Pose]+int(Seconds*30.+7*Key)%ClipCount[Pose];
+    A.Cadence-=Dt;
+    Map->StreetPose(A.Figure,Dress(),HitPose(Key,A.Feet,A.Facing,Seconds),A.Facing,Moves.GetData(),
+        StrideFrame(P,Key,A.Art,A.Feet,Pose,Sample),A.Cadence<=0);
+    if(A.Cadence<=0)A.Cadence=D<1600.*1600.?.031f:.061f;
+    ++Visible;
+}

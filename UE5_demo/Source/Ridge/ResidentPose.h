@@ -12,14 +12,16 @@ namespace ResidentPose
         Repair, Seated, SeatChat, SquatCycle, SeatConversation, RestCycle, CrouchWalk,
         SeatRest, Count
     };
+    // Bed clips have a separate bank and a mattress-relative vertical origin.
+    constexpr int Bed=84,Bread=85;
     constexpr int Styles=8;
     inline int Style(int Seed,int Key,int Clip)
     {
-        if(Clip<Idle||Clip>Run)return INDEX_NONE;
+        // Only the daily gait bank has the fitted 34/24-frame foot support.
+        if(Clip!=Idle)return INDEX_NONE;
         const uint32 Roll=HashCombineFast(GetTypeHash(Seed),GetTypeHash(Key*3u+uint32(Clip)));
         FRandomStream Random(int32(Roll&0x7fffffffu));
-        const int Pick=Random.RandRange(0,Clip==Idle?2:3);
-        return Pick==0?INDEX_NONE:(Clip==Idle?0:Clip==Walk?2:5)+Pick-1;
+        return Random.RandRange(0,2)-1;
     }
     inline bool AppendStyles(TArray<float>& Poses,int* Starts,int* Lengths)
     {
@@ -33,6 +35,7 @@ namespace ResidentPose
         {
             int32 N=0;In<<N;
             if(In.IsError()||N<12||N>150||In.TotalSize()-In.Tell()<N*Width*4)return false;
+            if(I>=2){Starts[I]=Lengths[I]=0;In.Seek(In.Tell()+N*Width*4);continue;}
             Starts[I]=Poses.Num()/Width;Lengths[I]=N;
             int Offset=Poses.AddUninitialized(N*Width);
             In.Serialize(Poses.GetData()+Offset,N*Width*4);

@@ -105,8 +105,26 @@ function Request-RidgeEngine {
 
 function Invoke-RidgeBuildStep([string]$Tool, [string[]]$Options) {
     Write-Host "运行 $Tool"
-    & $Tool @Options
-    if ($LASTEXITCODE -ne 0) { throw "构建工具退出码为 $LASTEXITCODE。请查看上面的首条错误。" }
+    # UBT can print hundreds of follow-up diagnostics from engine headers.
+    # Keep streaming the build to the console and the transcript.
+    $firstError = $null
+    $projectError = $null
+    & $Tool @Options | ForEach-Object {
+        $line = [string]$_
+        Write-Host $line
+        if ($line -match '(?:\berror|错误)\s+(?:C|CS|D|LNK|RC|MSB)\d{3,5}\b|:\s*(?:fatal )?error\s*:') {
+            if (!$firstError) { $firstError = $line }
+            if (!$projectError -and $line -match '[/\\]Source[/\\]Ridge[/\\]') { $projectError = $line }
+        }
+    }
+    $code = $LASTEXITCODE
+    if ($code -ne 0) {
+        if ($firstError) { Write-Host "首条编译错误  $firstError" -ForegroundColor Red }
+        if ($projectError -and $projectError -ne $firstError) {
+            Write-Host "首条 Ridge 源码错误  $projectError" -ForegroundColor Red
+        }
+        throw "构建工具退出码为 $code。完整日志保存在 $buildDir 。"
+    }
 }
 
 function Complete-RidgeArchive([string]$Archive) {

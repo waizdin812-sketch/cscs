@@ -55,7 +55,13 @@ class Pack:
         x,y,z=np.rint(pos/[spacing,spacing,3.8]).astype(int)
         page=self.bins[kind,x*spacing,y*spacing,z if kind in (13,15,17,18) else 0]
         for idx,m in self.cache[key]:
-            page.append(struct.pack('<ii20f',idx,m,1 if solid else -1,*tint,*pose))
+            if idx in (-3,-5) and kind==1:
+                # Reserved last component. Physical plant height in metres
+                # per unit of scale, isolated from the legacy tree records.
+                local=pose.copy()
+                local[15]=-.48 if idx==-5 else -1.35
+            else:local=pose
+            page.append(struct.pack('<ii20f',idx,m,1 if solid else -1,*tint,*local))
 
     def replace(self,i,v,f):
         assert i not in self.changed

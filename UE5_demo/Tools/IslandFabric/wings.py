@@ -3,6 +3,7 @@ from workrooms import *
 from public_rooms import triage,mail,dining
 from apartments import opening,partition
 from offices import guest_seat,copier
+from service_bays import bedside,examination
 from ergonomics import computer,worktop,island_table,task_seat,Denim,Graphite
 
 def place(r,name,side):
@@ -24,9 +25,12 @@ def place(r,name,side):
         computer(r.at(-.514,-.529,pi),1.036,4)
         shelf(r.at(0,6.077),2.77,2.213,'store')
     elif name in ('ward','triage'):
-        triage(r.at(-.293,-.007))
-        if name=='ward':triage(r.at(.297,4.196,pi))
+        if name=='ward':
+            for bay in (r.at(-.293,-.007),r.at(.297,4.196,pi)):
+                triage(bay)
+                bedside(bay)
         else:
+            examination(r)
             cupboard(r.at(.184,5.719),3.279,.639,.77,5,Bone,opening=(-.976,-.041,.597,.421))
             sink(r.at(-.792,5.717,z=.776))
             table(r.at(.806,3.461),2.088,.76,.774,Oak,True)
@@ -59,13 +63,14 @@ def place(r,name,side):
         elif name in ('draft','study'):
             h=worktop(r.at(.0,.587),1.744)
             computer(r.at(.0,.587),h,8 if name=='draft' else 7,name=='draft')
-            task_seat(r.at(.0,-.154),Denim,True)
+            task_seat(r.at(-.012,-.076).post('drawing' if name=='draft' else 'mouse'),Denim,True)
             shelf(r.at(1.58,.227,-pi/2),2.561,2.12,'book')
             copier(r.at(.0,4.593))
         elif name=='quiet':
             for x in [-.934,.934]:
                 table(r.at(x,.227),1.451,.716,.742,Ash)
-                guest_seat(r.at(x,-.491))
+                guest_seat(r.at(x,-.491).post('read',1))
+                book(d,x,.118,.747,Teal)
                 tasklight(d,x+.424,.431,.741,Teal)
             shelf(r.at(-1.637,4.738,pi/2),2.685,2.334,'book')
             sofa(r.at(.375,5.663),Clay,2.146)
@@ -80,7 +85,9 @@ def place(r,name,side):
             if name=='equipment':copier(r.at(0,4.921))
             else:
                 table(r.at(0,4.643),2.575,.787,.771,Oak)
-                for x in (-.684,.683):guest_seat(r.at(x,3.874))
+                for x in (-.684,.683):
+                    guest_seat(r.at(x,3.874).post('read',1))
+                    book(d,x,4.499,.775,Teal)
     elif name in ('tea','diner'):
         dining(r.at(0,.122),name=='diner')
         kitchen(r.at(-.349,5.714))

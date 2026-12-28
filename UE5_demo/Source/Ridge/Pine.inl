@@ -93,15 +93,32 @@ struct FCitizenRig : FCitizenSection
         return Mat;
     }
 };
+#include "OfficeWardrobe.inl"
 struct FPineClerk
 {
     TWeakObjectPtr<UProceduralMeshComponent> Body;
     TWeakObjectPtr<USkeletalMeshComponent> Sidearm;
+    TWeakObjectPtr<UProceduralMeshComponent> Monitor;
+    int DisplayFrame=-1;
+    TWeakObjectPtr<UProceduralMeshComponent> CaseMesh;
+    int CaseKind=0;
+    FVector CaseAt=FVector::ZeroVector;
+    void PackUp()
+    {
+        if(CaseMesh.IsValid())CaseMesh->DestroyComponent();
+        CaseMesh.Reset();CaseKind=0;
+    }
+    void LeavePC()
+    {
+        if(Monitor.IsValid())Monitor->DestroyComponent();
+        Monitor.Reset();DisplayFrame=-1;
+    }
     bool Officer=false;
     float Elevation=0;
     FVector Grip=FVector::ZeroVector;
     void Close()
     {
+        LeavePC();PackUp();
         if(Sidearm.IsValid())Sidearm->DestroyComponent();
         if(Body.IsValid())Body->DestroyComponent();
     }
@@ -183,14 +200,32 @@ struct FPineClerk
         TArray<FVector> Points,Normals;
         TArray<FProcMeshTangent> Tangents;
     };
-    FSectionPose Sections[3];
-    double Grounding=0;
+    FSectionPose Sections[4];
+    TSharedPtr<const FOfficeWardrobe> Uniform;
+    int32 Cut=0,ToneIndex=-1;
+    float BedWidth=142.7f;
+    int BedTone=0;
+    const float* LastStream=nullptr;
+    double Grounding=0,LastPoseTime=-100.;
+    bool Throttled=false;
     int32 Level=-1;
     int32 Stride=64;
     int32 Frame=-1,Blend=0,Variant=-1,LastClip=-1;
-    bool Open(ARidgeIsland* Owner,const FString& Identity,const FVector& P,float Yaw,int Detail=0)
+    bool Open(ARidgeIsland* Owner,const FString& Identity,const FVector& P,float Yaw,int Detail=0,bool CacheOnly=false)
     {
         FString Id=Identity;
+        const bool AtRest=Id.Len()==3&&Id[0]=='H'&&Id[1]>='0'&&Id[1]<='2'&&Id[2]=='0';
+        if(Id.Len()==4&&Id[0]=='W'&&Id[3]>='a'&&Id[3]<='h')
+        {
+            ToneIndex=Id[3]-'a';
+            Id.LeftInline(3,EAllowShrinking::No);
+        }
+        const bool AtWork=Id.Len()==3&&Id[0]=='W'&&Id[1]>='0'&&Id[1]<='2'&&Id[2]>='0'&&Id[2]<='2';
+        if(AtWork||AtRest)
+        {
+            Cut=Id[2]-'0';
+            Id=FString::Printf(TEXT("Q%02d"),12+int(Id[1]-'0'));
+        }
         Officer=Id==TEXT("Q17")||Id==TEXT("Q18")||Id==TEXT("Q19");
         if(Id.Len()!=3||(Id[0]!='Q'&&Id[0]!='Z')||Id[1]<'0'||Id[1]>'4'||Id[2]<'0'||Id[2]>'9')return false;
         Stride=Id[0]=='Z'?128:64;
@@ -281,7 +316,22 @@ struct FPineClerk
             Owner->ResidentRigs.Add(Id,Asset);
             UE_LOG(LogTemp,Display,TEXT("PINE_STAFF %s verts=%d"),*Id,N);
         }
+        if(AtWork||AtRest)
+        {
+            const int Index=2*Variant+Level+(AtRest?6:0);
+            Uniform=Owner->WorkClothes.FindRef(Index);
+            if(!Uniform)
+            {
+                auto Clothes=MakeShared<FOfficeWardrobe>();
+                if(!Clothes->Load(*Rig,Variant,Level,AtRest,Owner->ClassicFittings))return false;
+                Owner->WorkClothes.Add(Index,Clothes);
+                Uniform=Clothes;
+            }
+            if(!Owner->IslandFinishes.Contains(Owner->ClassicFittings?20:34))return false;
+        }
+        if(CacheOnly)return true;
         Body=Coast::Surface(Owner,false);Body->SetLightingChannels(true,false,true);
+        if(Uniform)Body->SetMaterial(3,Owner->IslandFinishes.FindChecked(Owner->ClassicFittings?20:34).Get());
         // The source skeleton faces +Y with anatomical left on -X.
         // UE faces +Y with left on +X. Reflect once for the resident geometry only.
         if(Variant>=0)Body->SetWorldScale3D(FVector(-1,1,1));
@@ -293,9 +343,14 @@ struct FPineClerk
         return true;
     }
 
+#include "BedCover.inl"
+#include "HandBread.inl"
+
     void Animate(const float* Loop,int32 Next)
     {
-        if(Next==Frame&&Blend<=0&&!Officer)return;
+        if(Next==Frame&&LastStream==Loop&&Blend<=0&&!Officer)return;
+        LastStream=Loop;
+        Grounding=1000.;
         const bool Init=Frame<0;
         const float* Palette=Variant<0?Loop+Next*Stride*12:
             Loop+Next*ResidentPose::Width+Variant*ResidentPose::Palette;
@@ -317,14 +372,27 @@ struct FPineClerk
             }
         }
         const float* Bones=Palette;
-        const int N=Rig->Skin.Num()/68;
-        const float* Source=reinterpret_cast<const float*>(Rig->Skin.GetData());
-        const uint8* Joints=Rig->Skin.GetData()+48*N;
-        const float* Weights=reinterpret_cast<const float*>(Joints+4*N);
+        // Pack the palette once per pose. Each column transforms x, y and
+        // z in parallel. A garment, a hair card and a weighted vertex all
+        // use the same blend order and the normal still uses full precision.
+        alignas(16) VectorRegister4Float Columns[128*4];
+        checkSlow(Stride<=128);
+        for(int J=0;J<Stride;++J)
+        {
+            const float* B=Bones+J*12;
+            for(int K=0;K<4;++K)
+                Columns[4*J+K]=MakeVectorRegister(B[K],B[4+K],B[8+K],0.f);
+        }
+        const double Blink=Clip==ResidentPose::Bed&&Uniform&&!Uniform->Eyelids.IsEmpty()?FMath::Clamp(Palette[63*12+7],0.f,1.f):0.;
         auto UpdatePart=[&](int Section,const FCitizenSection& Part)
         {
             const int Count=Part.UV.Num();
             if(!Count)return;
+            const auto& Raw=Section==3?Uniform->Clothes[Cut].Skin:Rig->Skin;
+            const int N=Raw.Num()/68;
+            const float* Source=reinterpret_cast<const float*>(Raw.GetData());
+            const uint8* Joints=Raw.GetData()+48*N;
+            const float* Weights=reinterpret_cast<const float*>(Joints+4*N);
             auto& Pose=Sections[Section];
             if(Init)
             {
@@ -338,31 +406,126 @@ struct FPineClerk
                 const float* Src=Source+12*Vertex;
                 const uint8* Joint=Joints+4*Vertex;
                 const float* Weight=Weights+4*Vertex;
-                float M[12]={};
-                for(int K=0;K<4;++K)
+                alignas(16) VectorRegister4Float Mixed[4];
+                const VectorRegister4Float* M=Columns+4*Joint[0];
+                if(Weight[0]!=1.f||Weight[1]>0||Weight[2]>0||Weight[3]>0)
                 {
-                    if(Weight[K]<=0)continue;
-                    const float* B=Bones+12*Joint[K];
-                    for(int J=0;J<12;++J)M[J]+=Weight[K]*B[J];
+                    const float Amount=FMath::Max(0.f,Weight[0]);
+                    const auto First=VectorLoadFloat1(&Amount);
+                    for(int J=0;J<4;++J)Mixed[J]=VectorMultiply(M[J],First);
+                    for(int K=1;K<4;++K)
+                    {
+                        if(Weight[K]<=0)continue;
+                        const auto* B=Columns+4*Joint[K];
+                        const auto Scale=VectorLoadFloat1(Weight+K);
+                        for(int J=0;J<4;++J)Mixed[J]=VectorAdd(Mixed[J],VectorMultiply(B[J],Scale));
+                    }
+                    M=Mixed;
                 }
-                auto Transform=[&](const float* V,float W)
+                auto Transform=[&](const float* V,bool Point)
                 {
-                    auto Row=[&](int J){return M[J]*V[0]+M[J+1]*V[1]+M[J+2]*V[2]+M[J+3]*W;};
-                    return FVector(Row(0),Row(4),Row(8));
+                    auto W=VectorMultiply(M[0],VectorLoadFloat1(V));
+                    W=VectorAdd(W,VectorMultiply(M[1],VectorLoadFloat1(V+1)));
+                    W=VectorAdd(W,VectorMultiply(M[2],VectorLoadFloat1(V+2)));
+                    if(Point)W=VectorAdd(W,M[3]);
+                    alignas(16) float XYZ[4];
+                    VectorStoreAligned(W,XYZ);
+                    return FVector(XYZ[0],XYZ[1],XYZ[2]);
                 };
-                const FVector Vtx=Transform(Src,1);
-                Pose.Points[I]=Init?Vtx:FMath::Lerp(Pose.Points[I],Vtx,Alpha);
+                FVector Vtx=Transform(Src,1);
+                if(Blink>0.&&Section<2)
+                    Vtx+=Transform(Uniform->Eyelids.GetData()+3*Vertex,0)*Blink;
+                Pose.Points[I]=Init||Alpha==1.?Vtx:FMath::Lerp(Pose.Points[I],Vtx,Alpha);
+                Grounding=FMath::Min(Grounding,Pose.Points[I].Z);
                 Pose.Normals[I]=Transform(Src+3,0).GetSafeNormal();
                 Pose.Tangents[I]=FProcMeshTangent(Transform(Src+8,0).GetSafeNormal(),Src[11]>0);
             }
-            if(Init)Body->CreateMeshSection(Section,Pose.Points,Part.Triangles,Pose.Normals,Part.UV,TArray<FColor>(),Pose.Tangents,false);
+            if(Init&&Section==3)Body->CreateMeshSection(Section,Pose.Points,Part.Triangles,Pose.Normals,Part.UV,
+                {},Part.UV,{},Uniform->Clothes[Cut].Fabric(ToneIndex),Pose.Tangents,false);
+            else if(Init)Body->CreateMeshSection(Section,Pose.Points,Part.Triangles,Pose.Normals,Part.UV,TArray<FColor>(),Pose.Tangents,false);
             else Body->UpdateMeshSection(Section,Pose.Points,Pose.Normals,Part.UV,TArray<FColor>(),Pose.Tangents);
         };
-        UpdatePart(0,*Rig);
+        UpdatePart(0,Uniform?Uniform->HeadAndHands:static_cast<const FCitizenSection&>(*Rig));
         UpdatePart(1,Rig->Lashes);
         UpdatePart(2,Rig->Hair);
+        if(Uniform)UpdatePart(3,Uniform->Clothes[Cut]);
+        if(Uniform&&!Uniform->Eyelids.IsEmpty())BedCover(Bones);
+        if(Uniform&&Uniform->Eyelids.IsEmpty())HoldBread(Bones);
     }
 };
+
+#include "CafeScreen.inl"
+#include "WorkCase.inl"
+
+// Keep a turned-down quilt on the bed while its occupant is getting ready
+// or out. Only the nearest rooms on the current floor need separate surfaces.
+// Use the actual initial pose of this bed, including its exit side and width.
+void ARidgeIsland::BedLinen(const FIslandBedrooms& Rooms,const FVector& Here)
+{
+    if(Rooms.Nearby.IsEmpty()&&TurnedBack.IsEmpty())return;
+    const auto* Mat=IslandFinishes.Find(ClassicFittings?20:34);
+    if(!Mat||!Mat->Get())return;
+    TArray<int,TInlineAllocator<8>> Keep;
+    int Created=0;
+    for(int Id:Rooms.Nearby)
+    {
+        if(Keep.Num()==8)break;
+        const auto& Bed=Rooms.Beds[Id];
+        const FVector& Anchor=Bed.Path.Last();
+        if(FMath::Abs(Anchor.Z+90.-Here.Z)>171.||FVector::DistSquared2D(Here,Anchor)>1980.*1980.)continue;
+        Keep.Add(Id);
+        const bool Covered=Bed.Figure&&Bed.Figure->LastClip==ResidentPose::Bed;
+        auto* Cloth=TurnedBack.FindRef(Id).Get();
+        if(!Cloth)
+        {
+            if(Covered||Created==1)continue;
+            ++Created;
+            Cloth=Coast::Surface(this,false);
+            Cloth->SetLightingChannels(true,false,true);
+            Cloth->SetWorldScale3D(FVector(-1,1,1));
+            Cloth->SetWorldLocationAndRotation(Anchor,FRotator(0,Bed.Yaw-90.,0));
+            Cloth->SetMaterial(0,Mat->Get());
+            const float* Frame=Rooms.Poses.GetData()+Rooms.Start[3*Bed.Mirror]*ResidentPose::Width;
+            FPineClerk::Spread(Cloth,0,Bed.Mattress,Bed.LinenTone(),Frame,nullptr);
+            TurnedBack.Add(Id,Cloth);
+        }
+        if(Cloth->IsVisible()==Covered)Cloth->SetVisibility(!Covered);
+    }
+    for(auto It=TurnedBack.CreateIterator();It;++It)
+    {
+        if(Keep.Contains(It.Key()))continue;
+        if(auto* Old=It.Value().Get())Old->DestroyComponent();
+        It.RemoveCurrent();
+    }
+}
+
+// This runs during the existing island loading screen. All residents share
+// a small set of rigs and textures. The first pedestrian or LOD change on a
+// street must not decompress a rig, decode three PNGs or load the wardrobe.
+void ARidgeIsland::PrepareResidents(bool AtWork,bool AtHome)
+{
+    const double Started=FPlatformTime::Seconds();
+    if(AtWork)LoadCafeAtlas();
+    for(int Level=0;Level<=1;++Level)
+    for(int Model=0;Model<4;++Model)
+    {
+        auto Prepare=[&](FString Id)
+        {
+            FPineClerk Temp;
+            if(!Temp.Open(this,Id,FVector::ZeroVector,0,Level,true))
+                UE_LOG(LogTemp,Warning,TEXT("Resident load skipped %s level %d"),*Id,Level);
+        };
+        if(Model==3)Prepare(TEXT("Q17"));
+        else
+        {
+            if(AtWork)Prepare(FString::Printf(TEXT("W%d0"),Model));
+            else Prepare(FString::Printf(TEXT("Q%02d"),12+Model));
+            if(AtHome)Prepare(FString::Printf(TEXT("H%d0"),Model));
+        }
+    }
+    UE_LOG(LogTemp,Display,TEXT("Resident cache rigs=%d outfits=%d setup_ms=%.2f"),ResidentRigs.Num(),
+        WorkClothes.Num(),1000.*(FPlatformTime::Seconds()-Started));
+}
 
 void ARidgeIsland::PineLife(APlayerController* PC)
 {
@@ -406,7 +569,8 @@ void ARidgeIsland::PineLife(APlayerController* PC)
             continue;
         }
         Walker->Lan.CabinFeet[J]=FVector::ZeroVector;
-        bool Show=Walker->Lan.World.Injuries.FindRef(10000+J)<100&&InTown&&Dist<43&&Hour>=S.From&&Hour<S.Until&&(!Walking||Walker->Atmosphere.Precip<.85f);
+        bool Show=Walker->Lan.World.Injuries.FindRef(10000+J)<100&&InTown&&Dist<43&&Hour>=S.From&&Hour<S.Until&&
+            (!Walking||Walker->Atmosphere.Precip<.85f)&&Life.World.Community.CanServe(10000+J)&&!Life.Guests.Contains(10000+J);
         if(!Show)
         {
             if(Clerks[J])StreetPose(Clerks[J],S.Id,Site,0,nullptr,0,false);
@@ -451,7 +615,7 @@ void ARidgeIsland::PineLife(APlayerController* PC)
 // Citizens have their own skinned geometry, material maps and animation bank.
 // City clips are addressed by absolute frame in a shared matrix buffer.
 void ARidgeIsland::StreetPose(TSharedPtr<FPineClerk>& Actor,const FString& Skin,const FVector& Ground,
-                              float Heading,const float* Data,int Frame,bool Refresh,float AimPitch)
+                              float Heading,const float* Data,int Frame,bool Refresh,float AimPitch,float Mattress,int Linen)
 {
     if(!Data)
     {
@@ -460,10 +624,23 @@ void ARidgeIsland::StreetPose(TSharedPtr<FPineClerk>& Actor,const FString& Skin,
         return;
     }
     const double Distance=Walker.IsValid()?FVector::DistSquared(Walker->GetActorLocation(),Ground):0;
-    int Level=Distance>1350.*1350.?1:0;
+    // Only the view-dependent representation changes. Targeting and
+    // locomotion always use the physical position. Keep full detail down
+    // a scope and use a dead band to prevent rebuilding at a threshold.
+    double VisualRange=Distance;
+    if(Walker.IsValid()&&Walker->IsScopeVisible()&&Distance>600.*600.)
+    {
+        const FVector Ray=Ground+FVector(0,0,90)-Walker->GetPawnViewLocation();
+        if(FVector::DotProduct(Ray.GetSafeNormal(),Walker->GetControlRotation().Vector())>.927)
+            VisualRange*=.0625;
+    }
+    const bool Watch=Actor?Actor->Officer:(Skin==TEXT("Q17")||Skin==TEXT("Q18")||Skin==TEXT("Q19"));
+    const double Detail=Watch?1350.:930.;
+    int Level=VisualRange>Detail*Detail?1:0;
     if(Actor&&Actor->Level>=0)
     {
-        if(Distance>1050.*1050.&&Distance<1580.*1580.)Level=Actor->Level;
+        if(VisualRange>FMath::Square(Detail*.82)&&VisualRange<FMath::Square(Detail*1.16))
+            Level=Actor->Level;
         if(Actor->Level!=Level&&!Skin.IsEmpty())
         {
             Actor->Close();
@@ -473,6 +650,7 @@ void ARidgeIsland::StreetPose(TSharedPtr<FPineClerk>& Actor,const FString& Skin,
     if(!Actor)
     {
         Actor=MakeShared<FPineClerk>();
+        Actor->BedWidth=Mattress;Actor->BedTone=Linen;
         if(!Actor->Open(this,Skin,Ground,Heading,Level))
         {
             UE_LOG(LogTemp,Warning,TEXT("CITY_SKIN_ERROR %s"),*Skin);
@@ -492,7 +670,7 @@ void ARidgeIsland::StreetPose(TSharedPtr<FPineClerk>& Actor,const FString& Skin,
         Fill->SetLightingChannels(false,false,true);
         Fill->SetCastShadows(false);
         Fill->SetIntensityUnits(ELightUnits::Candelas);
-        Fill->SetIntensity(46.f);
+        Fill->SetIntensity(9.f);
         Fill->SetSourceRadius(54);
         Fill->SetAttenuationRadius(1540);
         Fill->SetLightColor(FLinearColor(1,.88,.78));
@@ -501,17 +679,38 @@ void ARidgeIsland::StreetPose(TSharedPtr<FPineClerk>& Actor,const FString& Skin,
     }
     if(Refresh)
     {
-        Actor->Elevation=FMath::Clamp(AimPitch,-32.f,30.f);
-        Actor->Animate(Data,Frame);
-    }
-    double Sole=0;
-    if(Refresh)
-    {
-        Sole=1000;
-        for(const auto& Part:Actor->Sections)
-            for(const auto& Vertex:Part.Points)Sole=FMath::Min(Sole,Vertex.Z);
-        // Preserve the baked flight phase. The other clips use the current LOD's actual sole.
-        Actor->Grounding=Actor->LastClip==ResidentPose::Run&&Actor->Blend==0?0:Sole;
+        const double TimeNow=GetWorld()->GetTimeSeconds();
+        bool Hidden=false;
+        if(Actor->Frame>=0&&Actor->Variant>=0&&!Actor->Officer&&Walker.IsValid()&&Distance>205.*205.)
+        {
+            // The component transform, collision, conversation and the island
+            // clock still advance. Only the CPU skin and vertex upload slow down.
+            const FVector ToBody=Ground+FVector(0,0,89)-Walker->GetPawnViewLocation();
+            const double Depth=FVector::DotProduct(ToBody,Walker->GetControlRotation().Vector());
+            const bool Behind=Depth< -110.;
+            const bool Outside=Depth+130.<ToBody.Size()*.27;
+            const float VisibleAt=Actor->Body->GetLastRenderTimeOnScreen();
+            const bool OnScreen=FApp::CanEverRender()&&(VisibleAt>0.?TimeNow-VisibleAt<=.14:
+                (!Behind&&Actor->Body->WasRecentlyRendered(.14f)));
+            Hidden=!OnScreen&&(Outside||(FApp::CanEverRender()&&VisualRange>315.*315.));
+        }
+        const bool Remote=Actor->Variant>=0&&!Actor->Officer&&Actor->Level==1;
+        const bool Far=Remote&&VisualRange>1920.*1920.;
+        const double Minimum=Hidden?(Far?.63:Remote?.46:.325):
+            Far?.064:Remote&&VisualRange>1310.*1310.?.043:0.;
+        if(Actor->Frame<0||(!Hidden&&Actor->Throttled)||TimeNow<Actor->LastPoseTime||
+           TimeNow-Actor->LastPoseTime>=Minimum)
+        {
+            Actor->LastPoseTime=TimeNow;
+            if(!Hidden&&Actor->Throttled)Actor->Blend=0;
+            Actor->Elevation=FMath::Clamp(AimPitch,-32.f,30.f);
+            Actor->Animate(Data,Frame);
+            // The foot minimum is accumulated while touching the vertices.
+            // The run's flight and the bed's offset are authored in the clip.
+            if(Actor->LastClip==ResidentPose::Bed||
+                (Actor->LastClip==ResidentPose::Run&&Actor->Blend==0))Actor->Grounding=0;
+        }
+        Actor->Throttled=Hidden;
     }
     Actor->Body->SetWorldLocationAndRotation(Ground-FVector(0,0,Actor->Grounding),FRotator(0,Heading-90,0));
     if(Actor->Sidearm.IsValid()&&Actor->Sidearm->IsVisible())

@@ -70,7 +70,12 @@ def use(door,name,level,block):
     if has('面包','餐','酒馆','咖啡','熟食','茶室','美食'):return 'food'
     if has('理发'):return 'salon'
     if has('库','货栈','木作','工坊','修','铁匠'):return 'workshop'
-    if has('店','杂货','售票','超市','商店','便利'):return 'store'
+    if has('店','杂货','售票','超市','商店','便利','钟表铺'):return 'store'
+    if has('剧院'):
+        if level==1:return 'store'
+        if level in (2,3):return 'exhibit'
+        if level==4:return 'food'
+        return 'studio'
     return 'studio'
 
 def floors(p):

@@ -14,6 +14,7 @@ use={
  'retail':'商业展售','transit':'乘客服务','departures':'候机','spa':'浴场更衣','cloister':'礼堂',
 }
 objects={
+ 'flatfile':'平铺图档柜与卷图架',
  'suite_front':'套房入口','office_front':'玻璃分隔与门厅','reading_front':'半墙采光隔间',
  'desk':'双排工作台','pair':'两人工位','library':'阅览桌与书架','bookcase':'书架','shop':'双面货架',
  'kitchen':'厨房吧台','crates':'周转箱','suite':'大厦套间','screened':'隔断办公室',
@@ -29,11 +30,14 @@ objects={
  'draft_bay':'图纸墙与吊顶','sales_bay':'客户服务隔间','code_bay':'开发室屏墙','review_bay':'评审室',
  'welcome_bay':'接待背墙与衣柜','waiting_bay':'等候区格栅','refectory':'餐具间',
  'mission':'调度室','radio':'通讯室','pharmacy':'药房','ward':'病房','nurse':'护士站','triage':'分诊',
+ 'suite_front':'套间移门','office_front':'办公区玻璃门','reading_front':'阅览或档案区入口',
+ 'folio':'档案边柜','buffet':'会议茶水台','checkbench':'图纸校对架','flatfile':'平面图纸柜',
  'client':'客户接待','draft':'制图室','quiet':'安静工作间','study':'自习室','diner':'小餐厅','tea':'茶室'
 }
 names={
+ 'bank_bush':'坡脚灌木','bank_rock':'风化露岩','bank_tuft':'路边草丛','understorey':'墓地林下植被',
  'suite_front':'套房通道门洞','office_front':'办公通道门洞','reading_front':'半隔间通道门洞',
- 'partition_panel':'走道分隔扇','room_sign':'门牌组',
+ 'partition_panel':'走道分隔扇','room_sign':'门牌组','row_shallot':'葱畦行','row_greens':'叶菜行',
  'grate':'雨水篦子','central_plant':'屋面空调机组','roof_pump':'屋面热泵','roof_tank':'屋面储水罐',
  'plant_detail':'屋面设备格栅与接头',
  'recessed_wall':'窗墙模块','sill':'外挑窗台组','inner_sash':'内窗套组','gallery':'木廊与检修平台',
@@ -50,6 +54,8 @@ names={
 names.update({'trade_'+str(i):s for i,s in enumerate('山货柜区 海产洗售区 客运座椅 木作台 面包柜台 日用货架 茶座 维修台'.split())})
 names.update({'public_'+k:v+'侧间' for k,v in {**use,**objects}.items()})
 names.update({'room_'+k:v+'组' for k,v in {**use,**objects}.items()})
+names.update({'room_return':'双面隔墙','department_corner':'隔墙转角柱','door_controls':'门禁和开关',
+              'mullion':'玻璃竖梃','weather_door':'门口挡雨板','department_wing':'分翼隔断'})
 def write(file,fields,rows):
     with file.open('w',encoding='utf-8-sig',newline='') as stream:
         w=csv.writer(stream)
@@ -63,6 +69,36 @@ def coverage(bundle,data,out,font):
     rooms=read('rooms.tsv')
     lots=read('parcels.tsv')
     towns=read('villages.tsv')
+    if (bundle/'boroughs.tsv').exists():
+        survey=read('boroughs.tsv')
+        sentries=read('duty.tsv')
+        fittings=read('streets.tsv')
+        addresses={int(r['district']):r['name'] for r in survey if r['role']=='4'}
+        addresses[0]='北铸总局'
+        street_rows=[]
+        for place in [dict(door='44',name=addresses[0],district=0)]+survey:
+            key=place['door']
+            crew=Counter(q['role'] for q in sentries if q['door']==key)
+            equipment=Counter(q['asset'] for q in fittings if q['door']==key)
+            parking='总局原车位 2' if key=='44' else '专用车场 3' if key=='2311' else '路侧 1' if crew['0'] else ''
+            street_rows.append([addresses[int(place['district'])],key,place['name'],
+              *[place.get(k,'') for k in ('x','y','z','yaw')], '原门' if key=='44' else equipment['entrance_leaf'],
+              crew['1'],crew['2'],crew['3'],crew['4'],parking,equipment['evergreen'],equipment['gate_fence'],equipment['duty_booth']])
+        write(out/'警务和生活街.csv','所属警局 门牌 地点 楼心X米 楼心Y米 标高米 正门朝向度 活动门 门岗 值班台 过路人 上机顾客 警车 常绿灌木组 门前围栏段 岗亭'.split(),street_rows)
+        bysite=defaultdict(list)
+        for person in read('roster.tsv'):
+            bysite[int(person['door']),int(person['level'])].append(person)
+        labels=dict(zip('type mouse drawing receive listen discuss read break present file copy review'.split(),
+                        '录入 校对 制图 接待 旁听 会议 阅读 休息 讲解 归档 复印 评图'.split()))
+        groups=[]
+        for job in json.loads((bundle/'jobs.json').read_text()):
+            assigned=bysite[job['door'],job['level']]
+            walls=Counter(q[0] for q in job['plan'])
+            duties=Counter(labels[p['job']] for p in assigned)
+            groups.append([job['door'],job['building'],job['level'],use[job['programme']],len(assigned),
+                         *[walls[k] for k in ['corner','side','wing','front']],
+                         '，'.join(k+' '+str(n) for k,n in duties.items())])
+        write(out/'办公室分层表.csv','门牌 地址 楼层 用途 人数 双面围合 侧厅 分翼 局部分隔 岗位配置'.split(),groups)
     totals=Counter(r['family'] for r in instances)
     districts=defaultdict(Counter)
     addresses=defaultdict(Counter)

@@ -1,11 +1,14 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "ResidentPose.h"
+#include "ResidentLife.h"
+#include "IslandTransit.h"
 #include "Async/Async.h"
 #include "UObject/StrongObjectPtr.h"
 
 class ARidgePawn;
 class UCanvas;
+struct FCollisionQueryParams;
 
 // Time is measured in island seconds. Never use the host clock for deadlines.
 struct FLanItem
@@ -67,6 +70,9 @@ struct FLanBody
     int SwingTarget=-2;
     TArray<FVector2D> Path;
     FVector Push=FVector::ZeroVector;
+    float StaggerUntil=0,BraceUntil=0;
+    double RetaliateUntil=0;
+    int Attacker=-2;
 };
 
 struct FLanDrop
@@ -116,6 +122,21 @@ struct FIslandRoom
     int Leg=0,Shift=-1;
     bool GoingHome=false;
     int Door=0,Role=0;
+    FString ActivitySound;
+    int Activity=-1,Appearance=-1,Outfit=0,WorkOffset=0,Rota=0;
+    float StationYaw=0;
+    bool OnGuard=false,AtDesk=false,Away=false;
+    int HomeStyle=-1;
+    FVector Landing=FVector::ZeroVector;
+    int32 Village=0,FarmLot=-1,RuralTrade=-1;
+    int32 WorkOrder=-1,FlatOrder=-1,Service=-1;
+    int TillKey()const{return Village?-60000-FarmLot:-Door;}
+    int ClassicUniform=INDEX_NONE;
+    FString WorkSkin()const
+    {
+        return ClassicUniform>=0?FString::Printf(TEXT("W%02d"),ClassicUniform):
+                                 FString::Printf(TEXT("W%d%d"),Appearance,Outfit);
+    }
     float Heading=0,Timer=0;
     int RestWindow=-1,RestClip=-1;
     TSharedPtr<struct FPineClerk> Figure;
@@ -126,8 +147,16 @@ struct FIslandLocal
     int Key;
     bool Guard;
 };
+struct FPoliceCall
+{
+    int Route=INDEX_NONE,Order=0,Crew=1;
+    double Depart=0;
+    friend FArchive& operator<<(FArchive& A,FPoliceCall& C)
+    {return A<<C.Route<<C.Order<<C.Crew<<C.Depart;}
+};
 struct FLanWorld
 {
+    Neighbours::FCommunity Community;
     int64 Revision=0,Serial=0;
     FVector CarPos=FVector(231600,91400,750);
     float Yaw=180,Fuel=100;
@@ -178,6 +207,7 @@ struct FLanWorld
     void Life(FArchive& A){A<<Agents<<Edition<<Wave<<Contracts<<Memories<<Taken<<Purses<<Meals;}
     TArray<FLanPeer> Peers;
     TArray<FLanDrop> Drops;
+    void ForgetFinds(){Drops.RemoveAll([](const FLanDrop& D){return D.Item.Id<0;});}
     TArray<FLanInfected> Wild;
     static constexpr int WaveSize=20,WildLimit=24;
     static constexpr double SpawnClearance=18000.;
@@ -187,10 +217,14 @@ struct FLanWorld
         FRandomStream Rng(HashCombineFast(Seed,Wave));
         OutbreakAt=Time+Rng.RandRange(2*86400,3*86400-1);
     }
-    void Incident(FArchive& A)
+    TArray<FPoliceCall> Calls;
+    void ArchiveDispatch(FArchive& A,int64 PayloadEnd=INDEX_NONE)
     {
         A<<OutbreakStart;
         for(auto& Z:Wild)A<<Z.DispatchRoute<<Z.RiseAt;
+        // Early 0x4C57000E saves end here. The trailing CRC is not a call count.
+        if(A.IsLoading()&&A.Tell()==PayloadEnd){Calls.Reset();return;}
+        A<<Calls;
     }
     TSet<int> Converted;
     TMap<int,double> Hosted;
@@ -214,7 +248,10 @@ struct FLanWorld
     void ShopAI(FLanPeer& Peer);
     void Advance(double Seconds);
     void Archive(FArchive& A);
-    bool Save();
+    TSharedPtr<struct FLanWrite> PendingWrite;
+    FString WarehouseText() const;
+    bool FinishWrite(bool Wait);
+    bool Save(bool Background=false);
     bool Load();
 };
 struct FIslandTrip
@@ -241,7 +278,13 @@ struct FIslandTraveller
     TWeakObjectPtr<class UBoxComponent> Hull;
     TWeakObjectPtr<class UPointLightComponent> Beacon;
     TWeakObjectPtr<class UTextRenderComponent> Markings[2];
-    bool Police=false,Parked=false;
+    bool Police=false,Parked=false,Reserved=false;
+    int32 Service=-1,Identity=-1;
+    double DoorPhase=0.;
+    int32 PersonKey()const{return Identity<0?Index+100:Identity;}
+    TSharedPtr<struct FRidgeVehicle> Gear;
+    FVector CarFeet=FVector::ZeroVector;
+    FVector VehiclePoint()const{return Service>=0?CarFeet:Feet;}
     double LastShop=0;
     TSharedPtr<struct FPineClerk> Driver;
 };
@@ -257,20 +300,186 @@ struct FIslandResponse
     double ReloadUntil=0;
 };
 
-struct FPoliceUnit
+struct FPoliceUnit : FPoliceCall
 {
     FIslandTraveller Car;
     FIslandResponse Officers[2];
-    int Route=INDEX_NONE,Order=0,FirstKey=0,Crew=1;
-    double Depart=0,Delay=0,NextShot=0;
-    bool Arrived=false;
+    int FirstKey=0;
+    int Bay=INDEX_NONE;
+    FIslandTrip Exit;
+    double ReportStop=0;
+    double NextShot=0;
+    bool Arrived=false,Obstructed=false;
+    int SirenKey() const {return -60000-FirstKey*2;}
+};
+
+struct FIslandPrecinct
+{
+    int Door=0,Yaw=0;
+    FString Name;
+    FVector Center=FVector::ZeroVector;
+    FVector Point(double X,double Y,double Z)const
+    {return Center+FRotator(0,Yaw,0).RotateVector(FVector(X,Y,Z));}
+};
+
+// One physical bed is leased to at most one resident. The motion is sampled
+// from the island clock, so a streamed-out body needs no sleeping pawn tick.
+struct FIslandBed
+{
+    int Address=0,Flat=-1,Room=-1,Kind=0,Mirror=0;
+    FVector Landing=FVector::ZeroVector;
+    float Yaw=0,Mattress=142.7f;
+    int LinenTone()const
+    {
+        return int((uint32(Address)*2654435761u+uint32(Room)*2246822519u)>>30);
+    }
+    TArray<FVector> Path;
+    TArray<float> Arc;
+    int Index=-1;
+    FVector Feet=FVector::ZeroVector;
+    float Angle=0;
+    int Phase=-1,LastSound=-1;
+    double Stamp=-1,Cadence=-1,AirAt=-1,NextStep=0;
+    TSharedPtr<struct FPineClerk> Figure;
+};
+
+// Static indoor anchors never depend on the active roster, player or clock.
+// The largest query is a business within 4150 cm horizontally and 450 cm
+// vertically. Larger cells guarantee that 27 neighbours cover every query.
+struct FRoomIndex
+{
+    TMap<FIntVector,TArray<int>> Cells;
+
+    static FIntVector Cell(FVector P)
+    {
+        return FIntVector(FMath::FloorToInt(P.X/4400.),FMath::FloorToInt(P.Y/4400.),FMath::FloorToInt(P.Z/500.));
+    }
+    void Add(FVector P,int Value){Cells.FindOrAdd(Cell(P)).Add(Value);}
+    void Nearby(FVector P,TFunctionRef<void(int)> Visit)const
+    {
+        if(Cells.IsEmpty())return;
+        const FIntVector Origin=Cell(P);
+        for(int Z=-1;Z<=1;++Z)
+        for(int Y=-1;Y<=1;++Y)
+        for(int X=-1;X<=1;++X)
+            if(const auto* Items=Cells.Find(Origin+FIntVector(X,Y,Z)))
+                for(int Value:*Items)Visit(Value);
+    }
+};
+
+struct FIslandBedrooms
+{
+    FRoomIndex Index;
+    TArray<FIslandBed> Beds;
+    TMap<int,int> Owners;
+    TArray<int> Nearby;
+    TArray<float> Poses;
+    int Start[9]={},Frames[9]={};
+    int Homes=-1;
+    FVector Center=FVector(MAX_flt);
+    void Load(const struct FLanwan&,class ARidgeIsland&);
+};
+
+struct FStudioPost
+{
+    FVector Feet=FVector::ZeroVector;
+    float Heading=0;
+    int Level=0,Style=0;
+};
+
+// Only the player-visible part of a job needs a pose. Actual progress
+// lives on FPlan and never advances from this clock. Play the transition
+// once, repeat the working part and stand back up when work stops.
+struct FNeighbourHands
+{
+    float Frame=-1.f;
+    bool Reverse=false;
+    void Reset(){Frame=-1.f;Reverse=false;}
+    int Tick(bool Working,float Dt,int Length)
+    {
+        if(Length<8||(!Working&&Frame<0))return -1;
+        if(Frame<0){Frame=0;Reverse=false;}
+        const float Time=FMath::Clamp(Dt,0.f,.1f)*30.f;
+        const float First=Length*.185f,Last=Length*.73f;
+        if(Working)
+        {
+            Frame+=Reverse?-Time:Time;
+            if(Frame>=Last){Frame=Last;Reverse=true;}
+            else if(Reverse&&Frame<=First){Frame=First;Reverse=false;}
+        }
+        else
+        {
+            Frame+=Frame<Length*.44f?-Time:Time;
+            if(Frame<=0||Frame>=Length-1){Reset();return -1;}
+        }
+        return FMath::Clamp(int(Frame),0,Length-1);
+    }
+};
+struct FNeighbourBody
+{
+    FNeighbourHands Hands;
+    int Kind=0;
+    TSharedPtr<struct FPineClerk> Figure;
+    FVector Feet=FVector::ZeroVector;
+    float Facing=0,Cadence=0;
+    int Leg=-1,Plan=-1,Date=-1,From=0,To=0,Depart=-1;
+    TSharedPtr<struct FNeighbourSearch> Search;
+    bool Fleeing=false;
+    TArray<FVector2D> Walk;
+    TArray<double> Arc;
+    double Stamp=0,NextVoice=0;
+    double EffectTime=0;
+    int LastBite=-1;
+    bool Sitting=false;
+    // A guard's off-duty appearance belongs to the local guest, never the armed post.
+    FString CasualSkin;
+    int CasualArt=INDEX_NONE;
+    bool OffDuty=false;
 };
 
 struct FLanwan
 {
+    void LoadCommuters(ARidgePawn&);
+    void OpenCommunity(ARidgePawn&);
+    void Gatherings(ARidgePawn&,float);
+    FIslandBedrooms Bedrooms;
+    FRoomIndex RoomIndex,StudioIndex;
+    TMap<int,FStudioPost> Studios;
+    void FurnishOffices(uint32 Expected);
+    int WaitingForDoor=-1;
+    TArray<float> MealPoses;
+    void AssignBeds(ARidgeIsland&);
+    void RestTick(ARidgePawn&);
+    bool InBed(int Key)const;
+    bool WakeResident(int J);
+    void AnswerAfterWaking(ARidgePawn&);
+    void Chat(ARidgePawn&,int);
+    bool Reply(ARidgePawn&,bool);
+    void NeighbourInput(ARidgePawn&,APlayerController&);
+    void HelpTick(ARidgePawn&);
+    void FollowNote();
+    FString Notebook(int Line)const;
+    FString SocialHint(int Key)const;
+    FString Speech(int Line)const;
+    void SocialSound(ARidgePawn&,const TCHAR*,int);
+    TMap<int,FNeighbourBody> Guests;
+    // Visible stationary guests only. Rebuilt in Gatherings before street
+    // traffic moves. No world-wide search or persistent obstacle actors.
+    TArray<FVector> MeetingFeet;
+    TArray<int> Around;
+    int LastPlanMinute=-1,LastWorkMinute=-1;
+    FVector SocialCenter=FVector(1.e7);
+    int TalkingTo=-1,ChatPage=0,Overheard=-1,SpeechTurn=0;
+    double ChatEnd=0,NextExchange=0,HearUntil=0;
+    bool Notes=false;
+    int NoteIndex=0;
+    TMap<TCHAR,int> LifeLetters;
+    TStrongObjectPtr<class UTexture2D> LifeGlyphs;
     TWeakObjectPtr<class USpotLightComponent> Torch;
     bool FarBeam=false;
     void BeamMode(ARidgePawn&,bool);
+    static constexpr int FindLimit=3;
+    static constexpr float FindChance(bool Covered){return Covered?.03f:.01f;}
     void Scatter(ARidgePawn&);
     TArray<int> Finds;
     TArray<FString> Tales;
@@ -284,7 +493,7 @@ struct FLanwan
         const auto* From=Threat.Find(Key);
         if(!From||Fear.FindRef(Key)<=World.Time)return Goal;
         const FVector Away=(Feet-*From).GetSafeNormal2D();
-        if(FVector::DistSquared2D(Feet,*From)>1000.*1000.||Away.IsNearlyZero())return Goal;
+        if(FVector::DistSquared2D(Feet,*From)>2450.*2450.||Away.IsNearlyZero())return Goal;
         const FVector Planned=(Goal-Feet).GetSafeNormal2D();
         if((Planned|Away)>.35)return Goal;
         const FVector Side(-Away.Y,Away.X,0);
@@ -310,6 +519,13 @@ struct FLanwan
     }
     void Separate(ARidgePawn&);
     void OpenLife();
+    void OpenOffices(ARidgePawn& P);
+    void OpenHomes(ARidgePawn& P);
+    void OpenVillages(ARidgePawn& P);
+    void MountDoor(ARidgePawn& P,class ARidgeDoor& Door,int Type);
+    TSharedPtr<struct FApartmentDoors> HomeParts;
+    TArray<float> OfficeMoves;
+    int32 OfficeStart[16]={},OfficeLength[16]={};
     void Daily(ARidgePawn&,float);
     void Wave(ARidgePawn&);
     void Wound(int,int);
@@ -332,6 +548,12 @@ struct FLanwan
     TMap<int,int> Roads;
     double NextRoster=0;
     void LoadRoutes();
+    IslandTransit::FServices Transit;
+    TSharedPtr<struct FStreetFleet> StreetCars;
+    void StartServices(ARidgePawn&);
+    void ServiceAt(int32 Index);
+    void StreetService(ARidgePawn&,FIslandTraveller&,float,int&,int&,FCollisionQueryParams&,const FCollisionQueryParams&);
+    FString JourneyName(int32 Key)const;
     void DriveDay(FIslandTraveller& A);
     void AdvanceTrips();
     FString DestinationText(int Key) const;
@@ -339,13 +561,20 @@ struct FLanwan
     FVector CabinFeet[6]={};
     FIslandResponse Responders[3];
     TArray<FIslandTrip> PoliceRoads;
+    TArray<FIslandPrecinct> Stations;
+    bool VisibleDoor(int Index)const{return Planned||Index<=Built||(Stations.Num()>1&&Index>=Stations[1].Door);}
     TArray<FPoliceUnit> Units;
+    FIslandTraveller MotorPool[3];
+    const FIslandPrecinct* MotorStation()const
+    {return Stations.FindByPredicate([](const auto& S){return S.Door==2311;});}
+    void Standby(ARidgePawn&);
     static int CarsFor(int Threats){return FMath::Clamp((Threats+1)/2,0,3);}
-    void LoadPoliceRoads();
-    void Dispatch();
+    void LoadPoliceRoads(ARidgePawn&);
+    bool OpenBlocks(ARidgePawn&,FArchive&);
+    void Dispatch(ARidgePawn* ListenerPawn=nullptr);
     void Reinforce(ARidgePawn&,float);
     void ClearUnits(ARidgePawn&);
-    void HitInfected(ARidgePawn&,int,const FVector&,const struct FRidgeBallistics&,int);
+    void HitInfected(ARidgePawn&,int,const FVector&,const struct FRidgeBallistics&,int,int Shooter=-1);
     void ShowCar(ARidgePawn&,FIslandTraveller&,bool);
     void HideCar(ARidgePawn&,FIslandTraveller&);
     bool CitizenHit(ARidgePawn&,FVector,FVector,double,float,float,bool);
@@ -381,7 +610,7 @@ struct FLanwan
     int StyleStart[ResidentPose::Styles]={},StyleLength[ResidentPose::Styles]={};
     int StrideFrame(ARidgePawn&,int Key,int Art,FVector Feet,int Clip,int Frame);
     void StepSound(ARidgePawn&,int,FVector,int,int);
-    void CueAt(ARidgePawn&,FString,FVector,float,float=1);
+    void CueAt(ARidgePawn&,FString,FVector,float,float=1,float Range=3100);
     TMap<int,TWeakObjectPtr<class ARidgeDoor>> Flats;
     TMap<int,double> VisitUntil;
     int Guest=-1;
@@ -394,6 +623,9 @@ struct FLanwan
     void Type(FLanInfected&,int);
 
     int ClipStart[ResidentPose::Count]={},ClipCount[ResidentPose::Count]={},FocusTown=-1;
+    // Shared in-between poses for the fitted walk and run loops.
+    static constexpr int GaitSlices=8;
+    int GaitStart[2]={INDEX_NONE,INDEX_NONE};
     void OpenStreet();
     void TownTick(ARidgePawn& P,float Dt);
     void Converse(ARidgePawn& P,FLanRunner& R,int I);
@@ -524,6 +756,7 @@ struct FLanwan
     int Panel=0,Cursor=0,Mark=0;
     float Interval=0,MessageTime=0,RestTime=0;
     TMap<TCHAR,int> Font;
+    TStrongObjectPtr<class UTexture2D> PrecinctGlyphs;
     TArray<FString> Addresses;
     TArray<FVector> Doors;
     TArray<int> Results;
@@ -531,7 +764,7 @@ struct FLanwan
     void Enter(ARidgePawn& P);
     void Update(ARidgePawn& P,APlayerController& PC,float Dt);
     void Paint(ARidgePawn& P,UCanvas* C);
-    bool Store(ARidgePawn& P);
+    bool Store(ARidgePawn& P,bool Background=false);
     bool LeaveAfterLoss(ARidgePawn& P);
     void Hurt(ARidgePawn& P,int Damage,bool Head=false,bool Front=false);
     void Say(const FString& S){Notice=S;MessageTime=5;}

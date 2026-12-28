@@ -35,6 +35,8 @@ class Edges:
                             for door,r in zip(pack.portals,lots)])
         self.houses=cKDTree([r[1:3] for r in lots])
         self.entries=pack.near
+        from banks import Banks
+        self.banks=Banks(pack,self.houses,self.inlets)
         self.road=Counter()
         self.gullies=defaultdict(list)
 
@@ -88,6 +90,8 @@ class Edges:
         # Curb fans out into a dropped crossing rather than stopping in front of an access.
         up=np.ones(len(p))
         a=np.clip(drop,0,1)
+        if self.pack.aprons is not None:
+            a=np.maximum(a,self.pack.aprons.cut(p))
         side=np.array([-.393,-.18,-.042,.005,.065,.268])
         levels=[.036*up,.009*up,.031*up,.05*up,.168-.117*a,.163-.112*a]
         finish=[0,0,0,0,0]
@@ -131,6 +135,7 @@ class Edges:
                 for ix in np.split(idx,np.flatnonzero(np.diff(idx)>1)+1):
                     if len(ix)<3:continue
                     pts=p[ix];sides=n[ix]
+                    self.banks.run(section,pts,sides,z[ix])
                     if section=='street':
                         levels=lowered[ix].copy()
                         levels[0]=levels[-1]=1.
@@ -154,6 +159,7 @@ class Edges:
         for x,y in [(a,b),(b,a)]:
             n=(x[:,:2]-y[:,:2])/width[:,None]
             p=x[:,:2]
+            self.banks.run('pass' if i>=6400 else 'pine',p,n,x[:,2])
             if i>=6400:
                 xy=p[:,None]+n[:,None]*np.array([-.08,.126,.348,.73,1.18])[None,:,None]
                 zz=x[:,2:3]+np.array([.014,-.024,.022,-.094,-.39])
@@ -202,10 +208,12 @@ def roads(pack,mask,lots):
     import pavement
     pavement.build(pack)
     road=Edges(pack,lots)
-    road.land(np.array(Image.open(mask).convert('RGB'))[:,:,0])
+    substrate=np.array(Image.open(mask).convert('RGB'))[:,:,0]
+    road.land(substrate)
     for p,s,k,i,m,r in entries(pack.pages):
         v=pack.models[i][0]
         if k==5 and m==28:road.corridor(r,i,v)
         if k==10 and m==8 and i in (1009,1040,1227):
             road.boulevard(r,v)
     road.finish()
+    road.banks.place(substrate)

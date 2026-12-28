@@ -93,7 +93,7 @@ def reading(r):
     shelf(r.at(0,1.771),3.47,2.273,'book')
     table(r.at(0,-.481),2.524,.853,.77,Oak)
     for s in (-1,1):
-        chair(r.at(s*.61,-1.246),Oak,Sea)
+        chair(r.at(s*.61,-1.246).post('read',int(s<0)),Oak,Sea)
         tasklight(r.close,s*.979,-.346,.774,Teal)
         book(r.close,s*.609,-.54,.773,Clay)
     ceiling(r.close,3.544)
@@ -120,7 +120,9 @@ def make(name):
     elif name=='screened':
         private_office(r)
         ceiling(r.close,3.518)
-    elif name=='sofa':sofa(r,Sea,1.92)
+    elif name=='sofa':
+        sofa(r,Sea,1.92)
+        r.at(.397,-.116,pi).post('break',2)
     elif name=='parlour':
         lounge(r)
         fixture(r.close,.0,.0,3.591,2.239,.279,Clay)
@@ -136,7 +138,9 @@ def make(name):
     elif name=='pew':pew(r)
     elif name=='library':reading(r)
     elif name=='gallery':gallery(r,3.749)
-    elif name=='bookcase':shelf(r,2.754,2.267,'book')
+    elif name=='bookcase':
+        shelf(r,2.754,2.267,'book')
+        r.at(.309,-.763).post('review',3)
     elif name=='boxroom':shelf(r,2.231,2.12,'store')
     elif name=='machine':workbench(r)
     elif name=='lockers':bathing(r)

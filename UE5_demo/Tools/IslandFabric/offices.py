@@ -63,7 +63,10 @@ def training(r):
         for j in range(2):
             x=k*1.443;y=.967-j*1.476
             table(r.at(x,y),1.952,.574,.743,Ash)
-            for s in [-1,1]:guest_seat(r.at(x+.47*s,y-.583))
+            for s in [-1,1]:
+                seat=r.at(x+.47*s,y-.622)
+                if (s==k and not j) or (k<0 and j and s>0):seat.post('listen',j)
+                guest_seat(seat)
             book(b,x-.467,y,.746,Clay,.229,.249,.019)
             if j:mug(b,x+.41,y,.746,Teal)
     # Sloping lectern with open storage; don't obstruct the presentation.
@@ -72,6 +75,7 @@ def training(r):
         b.box(4,Ash,(1.916,2.044,.502+s*.328),(.569,.446,.038))
     g.box(6,Oak,(1.916,1.789,.552),(.607,.053,1.036))
     g.box(6,Ash,(1.916,2.044,1.037),(.738,.638,.055),[(1,0,0),(0,.981,-.194),(0,.194,.981)])
+    r.at(1.079,1.943,pi-.326).post('present')
 
 def project(r):
     """Two CAD stations and a pinned review wall in one glazed room."""
@@ -82,7 +86,8 @@ def project(r):
         desk=r.at(x,1.449)
         h=worktop(desk,1.748)
         computer(desk,h,8 if j<0 else 1,True)
-        task_seat(desk.at(.096*j,-.735,.215*j),Teal if j<0 else Denim,True)
+        task_seat(desk.at(-.012,-.663).post('drawing' if j<0 else 'type',int(j>0)),
+                  Teal if j<0 else Denim,True)
         chassis(desk)
         cupboard(r.at(2.149*j,-.417,-j*pi/2),1.424,.539,.749,2,Oak,True)
     g.box(23,Canvas,(-2.466,.332,1.715),(.056,2.126,1.247))
@@ -102,6 +107,7 @@ def records(r):
     height=worktop(r.at(-.159,-.43),1.648,False)
     book(b,-.423,-.47,height,Teal)
     book(b,.106,-.377,height,Clay)
+    r.at(-.231,-1.01).post('file')
     tasklight(b,-.751,-.263,height,iron)
     ceiling(b,3.557)
 
@@ -125,6 +131,7 @@ def copier(r):
     g.box(26,Ink,(-1.694,.438,1.236),(.388,.739,.119))
     d.box(26,Graphite,(-1.358,-.056,1.16),(.333,.138,.195))
     screen_insert(r.at(-1.358,-.132),1.166,.296,.149,5)
+    r.at(-1.443,-.627,.089).post('copy',1)
     book(d,-1.654,.211,.821,Paper,.319,.399,.023)
     d.box(20,Alloy,(-.083,.936,1.572),(1.643,.074,.066))
     for i in range(4):
@@ -140,7 +147,9 @@ def acoustic(r):
         place=r.at(x,.011)
         h=worktop(place)
         computer(place,h,[10,11,23][i])
-        task_seat(place.at(.04,-.826,.0 if i==1 else .141),Denim,True)
+        seat=place.at(-.012,-.663) if i!=1 else place.at(.012,-.807,.096)
+        if i!=1:seat.post('type' if i==0 else 'mouse')
+        task_seat(seat,Denim,True)
         if i==1:chassis(place)
     for j in range(4):
         x=1.503*(j-1.5)
@@ -153,6 +162,7 @@ def acoustic(r):
 def models(r):
     """Landscape model and the roll drawers underneath it."""
     g,d=r.fixed,r.close
+    r.at(.786,-1.103,.147).post('review',1)
     for s in (-1,1):cupboard(r.at(s*.798,0),1.541,1.127,.901,2,Clay,True)
     g.box(6,Ash,(0,0,.953),(3.381,1.307,.095))
     g.box(0,Paper,(.113,.0,1.036),(2.939,1.147,.073))
@@ -177,7 +187,11 @@ def session(r):
     from ergonomics import shell
     shell(g,6,Oak,[[(x,y,z) for x,y in ring] for z in (.704,.766)])
     for i,(x,y,a) in enumerate([(-.863,-.819,-.442),(.057,-1.12,.11),(.953,-.832,.639),(1.952,.04,1.57),(.864,.868,2.65),(-.31,1.093,3.376),(-1.349,.597,3.842)]):
-        guest_seat(r.at(x,y,a))
+        seat=r.at(x,y,a)
+        if i in (1,3,5):
+            # A clear gap for the knees at the edge of the ellipse.
+            seat=r.at(x*1.065,y*1.081,a).post('discuss' if i==5 else 'listen',int(i==3))
+        guest_seat(seat)
         if i%2:mug(b,.597*x,.54*y,.767)
     b.box(26,Graphite,(0,0,.781),(.373,.286,.033))
     for j in (-1,1):tube(b,20,Steel,(0.,j*.134,.782),(.012,j*.237,.837),.012,6)
@@ -201,7 +215,9 @@ def server(r):
             if j<10:b.box(12,Teal,(x-.179,1.064,z),(.049,.023,.015))
         work=r.at(x,-.351)
         computer(work,worktop(work),11)
-        task_seat(work.at(0,-.716,.0),Denim)
+        seat=work.at(-.012,-.663)
+        if i<0:seat.post('mouse')
+        task_seat(seat,Denim)
         
 def bench(r):
     island_table(r,style=0)
@@ -211,5 +227,8 @@ def engineering(r):
     island_table(r,style=2)
     ceiling(r.close,3.578,span=2.331)
 
-special={'cad':bench,'project':project,'files':records,'printer':copier,'pods':acoustic,'scale_model':models,
+from drawings import flatfile
+from returns import folio,buffet,checkbench
+special={'flatfile':flatfile,'cad':bench,'project':project,'files':records,'printer':copier,'pods':acoustic,'scale_model':models,
+         'folio':folio,'buffet':buffet,'checkbench':checkbench,
          'training':training,'session':session,'engineering':engineering,'server':server}

@@ -38,7 +38,9 @@ for _ in range(bins):
     assert len(rows)>0
     for a in rows:
         i,m=a[:2].view('i')
-        assert base<=i<len(models) and 0<=m<=45 and np.isfinite(a[2:]).all()
+        plant=i in (-3,-5) and k==1 and m==0 and a[2]==-1 and .17<=a[11]<=1.68
+        if plant:assert abs(a[21]+(.48 if i==-5 else 1.35))<.0001
+        assert (plant or base<=i<len(models)) and 0<=m<=49 and np.isfinite(a[2:]).all()
         if k==17:assert a[2]<0
         if k==18:assert a[2]>0
         if m==32:assert k==10 and a[2]>0 and len(models[i][0])==4

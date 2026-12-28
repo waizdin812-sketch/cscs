@@ -79,12 +79,14 @@ nav,.set,.controls{gap:7px}
 <main>
 <header>
 <div><h1>澜湾群岛 <span> / 实景复核</span></h1>
-<div class="kicker">UE 5.6.1　Linux Vulkan SM5　·　水平视场 78°　·　14 时　·　手动曝光补偿 −0.14 EV</div></div>
-<nav><a href="逐层.html">逐层平面图</a><a href="聚落总图.jpg">聚落分布</a><a href="楼层清单.csv">楼层清单</a><a href="聚落清单.csv">村镇清单</a><a href="按街区与资产族.csv">街区覆盖</a><a href="机位.csv">相机参数</a></nav>
+<div class="kicker">UE 5.6.1　Linux Vulkan SM5　·　<span id="lens">水平视场 78°</span>　·　<span id="hour">14 时</span>　·　<span id="exposure">手动曝光补偿 −0.14 EV</span></div></div>
+<nav><a href="逐层.html">逐层平面图</a><a href="聚落总图.jpg">聚落分布</a><a href="楼层清单.csv">楼层清单</a><a href="办公室分层表.csv">办公岗位</a><a href="警务和生活街.csv">警局街区</a><a href="聚落清单.csv">村镇清单</a><a href="按街区与资产族.csv">街区覆盖</a><a href="机位.csv">相机参数</a></nav>
 </header>
 <div class="controls">
 <div class="switch" id="series">
 <button data-value="work">桌椅与楼层</button>
+<button data-value="people">工作中的职员</button>
+<button data-value="rural">墓地与警局</button>
 <button data-value="detail">新机位近看</button>
 <button data-value="rooms">室内与遗址</button>
 <button data-value="island">全岛</button>
@@ -109,7 +111,7 @@ nav,.set,.controls{gap:7px}
 <input type="range" id="ruler" min="0" max="100" value="50" step=".1" aria-label="对比分界">
 <footer>
 <div><p id="context"></p><p id="coord"></p></div>
-<nav><a id="first" target="_blank" rel="noopener">单看改前</a><a id="last" target="_blank" rel="noopener">单看改后</a><a id="wet"></a></nav>
+<nav><span id="sun"></span><a id="plan" hidden>这层的平面</a><a id="first" target="_blank" rel="noopener">单看改前</a><a id="last" target="_blank" rel="noopener">单看改后</a><a id="wet"></a></nav>
 </footer>
 <p class="tip" id="footnote"></p>
 <p class="tip">方向键翻页，空格切换灰模和材质。放大后移动指针可查看同一区域。灰模统一替换岛上流送网格的材质，玻璃也会变成不透明灰色。动态人物、车辆、天空等保留原材质，位置可能改变。</p>
@@ -149,7 +151,7 @@ function catalogue(){
     const item=document.createElement("button");item.dataset.view=key;
     const image=document.createElement("img");image.loading="lazy";image.alt="";image.src=imagePath(key,"s");
     const label=document.createElement("span");label.textContent=key+"　"+view.title;
-    const group=document.createElement("span");group.className="badge";group.textContent=view.group;
+    const group=document.createElement("span");group.className="badge";group.textContent=view.group+(view.obscured?" · 局部遮挡":"");
     item.append(image,label,group);item.onclick=()=>{show(key);window.scrollTo(0,0)};
     $('grid').append(item);
   }
@@ -167,13 +169,30 @@ function show(key,save=true){
   active=key;
   const v=views[key];
   const room=v.series!=="island";
+  $('hour').textContent=(v.hour||14)+" 时";
+  $('lens').textContent="水平视场 "+(v.meter?90:78)+"°";
+  $('exposure').textContent=v.meter?"玩家自动曝光　0 EV":"手动曝光补偿 −0.14 EV";
+  $('sun').replaceChildren();
+  if(v.lighting) {
+    $('sun').append("同机位光照　");
+    for(const [hour,target] of Object.entries(v.lighting)){
+      const link=document.createElement('a');
+      link.href="#"+target+"/"+type+"/"+layout;
+      link.textContent=hour+" 时";
+      if(+hour===(v.hour||14)) link.style.color="#ffcd85";
+      $('sun').append(link,"　");
+    }
+  }
   $('number').textContent=key;
   $('title').textContent=v.title;
   $('context').textContent=v.message;
+  $('plan').hidden=!v.plan;
+  if(v.plan)$('plan').href='逐层.html#'+v.plan;
   const [x,y,z,h,p]=v.place;
   $('coord').textContent="XYZ "+[x,y,z].map(a=>a.toFixed(2)).join(", ")+" m  ·  "+h.toFixed(1)+"° / "+p.toFixed(1)+"°";
-  $('base').textContent=room?"聚落扩展后 · 室内改造前":"全图重构前";
-  $('footnote').textContent=(room?"这组以 53 个聚落和两处遗址已经合入的工程为起点。":"这组以本次地图重建前的工程为起点。航拍用于核对分布。")+
+  const estate=v.series==="detail"||v.series==="rural";
+  $('base').textContent=estate?"8132 扩展版":room?"聚落扩展后 · 室内改造前":"全图重构前";
+  $('footnote').textContent=(estate?"这一组的改前图使用 8132 扩展版地图。":room?"这组以 53 个聚落和两处遗址已经合入的工程为起点。":"这组以本次地图重建前的工程为起点。航拍用于核对分布。")+
     "同一机位的两侧共用相同曝光、天气和光源设置。"+(v.wet?"这里启用地表潮湿参数。":"");
   const reverse=type==="lit"?"clay":"lit";
   $('first').textContent="单看改前";$('last').textContent="单看改后";$('right').textContent="改造后";
@@ -182,12 +201,13 @@ function show(key,save=true){
     $('right').textContent=type==="lit"?"改后材质":"改后灰模";
     $('first').textContent="单看"+$('base').textContent;
     $('last').textContent="单看"+$('right').textContent;
-    $('footnote').textContent="根据新家具和门洞位置增加的观察角度，两侧都是改造后的同一机位。改前对照请看 W、R 和 A 组。";
+    $('footnote').textContent=v.meter?"实际游戏视场和自动测光会随画面变化，灰模仅用于查看轮廓。相同曝光的对比请看其他分组。":"补拍机位。两侧为相同光照下的改后灰模和材质。改前对照见 W、R、A、D 和 E 组。";
   }
   $('a').src=$('first').href=imagePath(key,v.solo?"b_"+reverse:"a_"+type);
   $('b').src=$('last').href=imagePath(key,"b_"+type);
   $('a').alt=v.title+(v.solo?$('base').textContent:"改前，"+(type==="lit"?"材质":"灰模"));
   $('b').alt=v.title+"改后，"+(type==="lit"?"材质":"灰模");
+  if(v.obscured)$('footnote').textContent+=" 这个机位保留旧坐标和遮挡，无法据此判断整个模型。";
   $('wet').hidden=!v.other;
   if(v.other){$('wet').href="#"+v.other+"/"+type+"/"+layout;$('wet').textContent=v.wet?"同视角干面":"同视角湿面"}
   $('stage').className=layout+(Number($('zoomer').value)>1?' zoom':'');

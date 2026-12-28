@@ -1,0 +1,49 @@
+// Shared metric coordinates. The texture inputs are existing packed finish maps.
+float3 whP=float3(WearPos)*.01;
+float3 whN=abs(float3(WearNormal));
+float whSide=1.-smoothstep(.48,.88,whN.z);
+float2 whUV=lerp(whP.xy,float2(whN.x>whN.y?whP.y:whP.x,whP.z),whSide);
+float whGrain=saturate(.5+2.8*(Fine.r-.5)+.78*(Fine.g-.5));
+float whBloom=saturate(.5+3.1*(WearBloom.r-.5)+1.7*(Broad.g-.5));
+float whCloud=saturate(.5+2.7*(WearMottle.g-.5)+1.4*(WearMottle.r-.5));
+float whThread=saturate(.5+3.6*(WearRun.r-.5)+1.7*(WearRun.g-.5));
+float whSoil=saturate(whBloom*.47+whCloud*.42+whGrain*.32-.14);
+float whLow=1.-smoothstep(.02,.32+.63*whCloud,abs(uv.y));
+// Work in an oblique horizontal basis so walls on both cardinal axes
+// retain their grain. Alternate noise scales break up repeated tile edges.
+float2 whFace=float2(.81*whP.x+.63*whP.y,whP.z);
+float2 whDomain=lerp(whP.xy,whFace,whSide);
+float4 whLayers=0.;
+[unroll] for(int whI=0;whI<4;whI++){
+    float2 whScale=whI==0?float2(.82,.95):whI==1?float2(4.2,3.1):whI==2?float2(17.,.88):float2(39.,33.);
+    float2 whQ=whDomain*whScale+float(whI)*31.72;
+    float2 whCell=floor(whQ);
+    float2 whF=frac(whQ);
+    whF=whF*whF*(3.-2.*whF);
+    float4 whH=dot(whCell,float2(1.,157.))+float4(0,1,157,158);
+    whH=frac(whH*.1031);
+    whH*=whH+33.33;
+    whH=frac(whH*(whH+whH));
+    whLayers[whI]=lerp(lerp(whH.x,whH.y,whF.x),lerp(whH.z,whH.w,whF.x),whF.y);
+}
+float whPatch=dot(whLayers.xyw,float3(.54,.29,.17));
+float whEdge=whSide*whLow;
+float whLine=smoothstep(.48,.74,whThread+.24*whBloom-.17*whCloud);
+float whStain=whSide*whLine*smoothstep(.23,.78,whCloud+.26*whBloom);
+float whDust=smoothstep(.22,.83,whSoil);
+float whDamp=saturate(whEdge*(.36+.81*whSoil)+.56*whStain);
+float whWear=WEAR_WEIGHT;
+float whOxide=WEAR_METAL*smoothstep(.63,.91,whSoil+.16*whLine+.12*whLow);
+col*=1.+whWear*(.31*(whBloom-.5)+.24*(whCloud-.5)+.18*(whGrain-.5));
+col=lerp(col,col*float3(.61,.57,.48)+float3(.035,.031,.023),whDust*whWear*.49);
+col*=1.-whWear*whDamp*float3(.53,.52,.55);
+col=lerp(col,float3(.216,.066,.021)*(.48+.8*whGrain),whOxide*.84);
+gloss=clamp(gloss+.19*whDust*whWear-.18*whDamp+.28*whOxide,.15,.97);
+float whFleck=smoothstep(.56,.78,whPatch+.085*(whGrain-.5));
+float whLeaks=whSide*smoothstep(.54,.82,whLayers.z+.23*(whLayers.w-.5))*smoothstep(.36,.67,whPatch);
+float whPit=WEAR_METAL*smoothstep(.47,.69,whPatch+.18*(whLayers.w-.5)+.08*whLine);
+float whCrust=saturate(.54*whFleck+.51*whLeaks+.41*whEdge*whLayers.y);
+col*=1.+whWear*(.46*(whPatch-.5)-whCrust*float3(.73,.79,.84));
+col=lerp(col,float3(.235,.064,.012)*(.38+whLayers.w),whPit*.85);
+gloss=saturate(gloss+.18*whFleck-.19*whLeaks+.21*whPit);
+relief+=whWear*(.17*whGrain+.23*whCloud+.09*whLine+.25*whFleck)-whOxide*.38-.24*whPit;

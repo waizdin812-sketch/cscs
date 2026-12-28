@@ -182,6 +182,8 @@ def populate(pack,lots):
     from grounds import Parcels
     ground=Parcels(pack,route,roof,clear)
     plans=[]
+    import community
+    neighbours=[]
     for index,row in enumerate(lots):
         j,x,y,z,c,s,dist,loop,arc,delta,grade=row
         origin=np.array([x,y])
@@ -221,6 +223,7 @@ def populate(pack,lots):
         craft.dress(pack,index,pose,style,w,center,half,plan,key)
         import country
         country.furnish(pack,pose,style,hand,trade,plan)
+        community.place(neighbours,index,j,style,trade,hand,plan,pose,center)
         pack.put((key,'shell'),'village_'+style,pose,10,solid=True)
         pack.put((key,'detail'),'porch',pose,1)
         if (key,'fit') in pack.cache:
@@ -262,6 +265,7 @@ def populate(pack,lots):
         ground.add(index,pose,style,hand,center,w,dist,point,polygon)
         plans.append([j,style,x,y,z,c,s,dist,center,half,w])
     ground.finish()
+    community.bake(pack.out,neighbours,len(plans))
     struct.pack_into('<i',blocks,0,old+len(lots))
     for p,(k,_,_,r) in enumerate(pack.pages):
         plants=np.flatnonzero(r.view('<i4')[:,0]<0)

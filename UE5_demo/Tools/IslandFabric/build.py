@@ -13,6 +13,11 @@ market.lettering(pack,Path(sys.argv[5]))
 print(pack.report,flush=True)
 village.populate(pack,json.loads(path.read_text()))
 import roads
+pack.aprons=None
+if len(sys.argv)>6:
+    from driveways import Edges
+    pack.aprons=Edges(Path(sys.argv[6]))
+    pack.aprons.place(pack)
 roads.roads(pack,sys.argv[4],json.loads(path.read_text()))
 import craft
 craft.abandoned(pack)

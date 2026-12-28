@@ -13,7 +13,7 @@ goods=('本地鲜果','近岸海产','面包房','日用杂货','散装茶叶','
 def sticker(index):
     # Keep the keyboard glyphs and the signs in separate texel rectangles.
     if index<12:return 1638+index%2*204,1738+index//2*50,198,44
-    return 934+(index-12)*115,1738,109,44
+    return 1050+(index-12)*97,1738,91,44
 
 # Keyboard layout shared with the cap geometry (key widths in 19 mm units).
 def key_rows():
@@ -99,12 +99,55 @@ def atlas(path,font_path):
                 for s in range(9):
                     y=73+21*s
                     line([(104,y),(494,y)],rule,.5)
-                if i in (1,8,19):
+                if i==8:
+                    # A working plan laid out on the same stair and cross-aisle
+                    # datum as the tower. Door swings are drawn in the clear.
+                    def wall(x,y,X,Y):line([(x,y),(X,Y)],accent,2.5)
+                    for y in (95,148,171,231):
+                        wall(151,y,205,y)
+                        wall(222,y,281,y)
+                        wall(304,y,358,y)
+                        wall(375,y,437,y)
+                    for x in (151,252,328,437):
+                        wall(x,95,x,148)
+                        wall(x,171,x,231)
+                    for x in (151,252,328,437):
+                        for y in (95,148,171,231):box(x-2,y-2,5,5,'#e5edd5')
+                    for s in (-1,1):
+                        x=205 if s<0 else 375
+                        for y,t in ((148,-1),(171,1)):
+                            line([(x,y)]+[(x-s*16*cos(j*pi/24),y+t*16*sin(j*pi/24)) for j in range(13)]+[(x,y)],'#eceace',.8)
+                    for y in (94,230):
+                        for x in (163,229,261,303,339,407):wall(x,y,x+16,y)
+                    for j in range(12):line([(273,114+2.6*j),(307,114+2.6*j)],muted,.55)
+                    line([(290,141),(290,107),(277,107),(277,116)],'#e7af6b')
+                    for x in (151,252,328,437):
+                        line([(x,76),(x,92)],muted)
+                        line([(x-4,87),(x+4,79)],muted)
+                    line([(141,83),(447,83)],muted)
+                    for x,label in ((189,'9 120'),(277,'6 720'),(368,'9 840')):text(x,69,label,9,ink)
+                    for j,(x,y,s) in enumerate([(180,114,'工程制图'),(362,114,'项目评审'),(188,192,'设计室'),(367,192,'档案室')]):
+                        text(x,y,s,10,ink)
+                        text(x+5,y+12,'02-'+str(j+1).zfill(2),8,muted)
+                    text(278,155,'疏散走道',8,muted)
+                    text(295,240,'二层平面图    1 : 100',9,ink)
+                elif i==19:
+                    for j,t in enumerate(('龙骨','吸声板','栏杆','木饰面','压顶','铝边框')):
+                        x=114+j%3*127
+                        y=74+j//3*89
+                        box(x,y,114,81,'#e1dfd7')
+                        tone=('#8c877e','#b6b2a5','#527268','#b69361','#7b7e83','#87959a')[j]
+                        box(x+5,y+5,104,45,tone)
+                        for k in range(4+j):
+                            line([(x+5+98*k/(4+j),y+5),(x+5+98*k/(4+j),y+50)],'#cec5b1',1.1)
+                        text(x+6,y+55,t,10,'#163644')
+                        text(x+7,y+68,'LW 0'+str(j+4),8,'#345162')
+                elif i==1:
                     def iso(x,y,z):
                         return (277+(x-y)*1.64,153+(x+y)*.771-z*1.61)
                     for j in range(6):
                         u=j%3*32-44;v=j//3*30-27
-                        h=[22,17,27,8,11,6][j]*(.77 if i==19 else 1.)
+                        h=[22,17,27,8,11,6][j]
                         for z in (0,h):
                             line([iso(u+x,v+y,z) for x,y in [(0,0),(28,0),(28,24),(0,24),(0,0)]],accent)
                         for x,y in [(0,0),(28,0),(28,24),(0,24)]:line([iso(u+x,v+y,0),iso(u+x,v+y,h)],accent)
@@ -134,18 +177,38 @@ def atlas(path,font_path):
                 line(curve,accent,2)
                 for k in range(7):text(142+k*53,232,place(k),8,muted)
             else:
-                for j,l in enumerate(['编号','部门','当前项目','组别','状态']):
+                # Records have content and units appropriate to the room.
+                routes=i in (0,3,22)
+                sale=i in (5,9,17,21)
+                clinic=i in (4,16)
+                heads=(['班次','码头','目的地','发船','状态'] if i==0 else
+                       ['序号','入口','去向','登记','状态'] if routes else
+                       ['编号','品名','规格','数量','小计'] if sale else
+                       ['序号','楼层','诊室','预约','状态'] if clinic else
+                       ['编号','部门','当前项目','组别','状态'])
+                for j,l in enumerate(heads):
                     text(112+j*78,72,l,9,muted)
                 for j in range(8):
                     y=92+j*20
                     if j==i%8:box(101,y-3,397,20,'#badad4')
                     line([(108,y-4),(489,y-4)],rule,.5)
-                    for k,l in enumerate([f'{44+i*3+j:04d}',place(j),title,f'{chr(65+j//2)} - {6+j}','在办' if j%3 else '结清']):
+                    values=[f'{44+i*3+j:04d}',place(j),panels[(i+2*j)%22],f'{chr(65+j//2)} - {6+j}','在办' if j%3 else '结清']
+                    if routes:
+                        values=[f'{chr(65+j%3)}{j+31}',str(j%4+1)+' 号',place(j),f'{8+j:02}:{(j*15)%60:02}','已离开' if j<3 else '候船' if i==0 else '在访']
+                    if sale:
+                        k=(3*j+i)%8
+                        q=(k+1)*2
+                        values=[f'L-{42+k}',('海盐','红茶','果酱','石斑鱼','鲜果','细面包','柚子','青梅')[k],
+                                ('袋','盒','瓶','千克','筐','包','个','筐')[k],q,f'{q*(11.5+3*k):.2f}']
+                    if clinic:
+                        values=[f'B-{24+j}',str(j%3+1)+' 层',('门诊','检查室','问诊','复诊')[j%4],
+                                f'{8+j//4:02}:{(j%4)*15:02}',('已到','已到','候诊','候诊','预约')[min(j,4)]]
+                    for k,l in enumerate(values):
                         text(112+k*78,y,l,9,ink if k<4 else accent)
         out.paste(pic.resize((512,288),Image.Resampling.LANCZOS),((i%4)*512,i//4*288))
     draw=ImageDraw.Draw(out)
     for row,j,_,_,label in keyboard():
-        assert (j+1)*116<=1638 and (row>0 or (j+1)*116<=928)
+        assert (j+1)*116<=(sticker(12 if row==0 else 0)[0]-4)
         x,y=j*116,1736+row*50
         draw.rectangle((x,y,x+115,y+49),'#222c33')
         if label:
@@ -160,7 +223,7 @@ def atlas(path,font_path):
         else:
             tint=['#793921','#285467','#855627','#225247','#36512c','#363542'][k-12]
             draw.rectangle((x,y,x+w,y+h),tint)
-            draw.text((x+w/2,y+20),s,font=font(23),fill='#fff8df',anchor='mm')
+            draw.text((x+w/2,y+20),s,font=font(19),fill='#fff8df',anchor='mm')
     out.save(path,optimize=True)
 if __name__=='__main__':
     atlas(*map(Path,sys.argv[1:]))

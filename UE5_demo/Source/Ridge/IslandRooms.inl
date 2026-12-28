@@ -6,7 +6,9 @@ namespace IslandRooms
     constexpr int32 Close=17;
     constexpr int32 Solid=18;
     constexpr int32 Concourse=45;
-    constexpr int32 SurfaceLast=Concourse;
+    constexpr int32 Tablet=46,Forest=47,Bark=48,Sedge=49;
+    constexpr int32 ClearGlass=50;
+    constexpr int32 SurfaceLast=ClearGlass;
 
     // The original towers use the same ceramic slot on stair cores, cups
     // and entire storeys. Recognise the slab by its actual planar extent.
@@ -79,7 +81,7 @@ namespace IslandRooms
             for(int32 J=I+1;J<Groups.Num();)
             {
                 const FVector Delta=Groups[J].GetCenter()-A.GetCenter();
-                if(FMath::Abs(Delta.Z)<1.5&&Delta.SizeSquared()<FMath::Square(229.)&&
+                if(FMath::Abs(Delta.Z)<1.5&&Delta.SizeSquared()<FMath::Square(244.)&&
                     A.GetSize().Z<4.9&&Groups[J].GetSize().Z<4.9&&
                     FMath::Min(A.GetSize().X,A.GetSize().Y)<22.&&
                     FMath::Min(Groups[J].GetSize().X,Groups[J].GetSize().Y)<22.)
@@ -92,35 +94,62 @@ namespace IslandRooms
         }
     }
 
-    void AtNight(UWorld& World,const AActor* Player,double Hour,
-        const TMap<int32,TArray<FVector>>& Loaded,TArray<TObjectPtr<UPointLightComponent>>& Pool)
+    void RoomLighting(UWorld& World,const AActor* Player,double Hour,
+        const TMap<int32,TArray<FVector>>& Loaded,TArray<TObjectPtr<UPointLightComponent>>& Pool,
+        USpotLightComponent* Focus)
     {
         // Keep the existing fourteen-light limit. Only use a pool slot while its
         // diffuser is loaded on this floor and visible to a nearby occupant.
         const double Night=1.-FMath::SmoothStep(5.8,7.7,Hour)+FMath::SmoothStep(16.9,19.1,Hour);
-        if(Night<=.001||!Player||Loaded.IsEmpty()||Pool.Num()<4)return;
+        if(!Player||Loaded.IsEmpty()||Pool.Num()<4)
+        {
+            if(Focus)Focus->SetIntensity(0.f);
+            return;
+        }
         const FVector Here=Player->GetActorLocation();
         const FVector Eye=Here+FVector(0.,0.,58.);
         TArray<FVector,TInlineAllocator<32>> Nearby;
         for(const auto& Tile:Loaded)
             for(const FVector& L:Tile.Value)
-                if(L.Z>Here.Z+69.&&L.Z<Here.Z+266.&&FVector::DistSquared(Here,L)<FMath::Square(810.))
+                if(L.Z>Here.Z+69.&&L.Z<Here.Z+266.&&(Night>.001||L.Z>Here.Z+149.)&&
+                   FVector::DistSquared(Here,L)<FMath::Square(810.))
                     Nearby.Add(L);
-        Nearby.Sort([Here](const FVector& A,const FVector& B){
-            return FVector::DistSquared(Here,A)<FVector::DistSquared(Here,B);
+        // Keep the same lamp while walking across a desk group. Never
+        // drag a light through the wall toward the next room.
+        auto Rank=[Here,Focus](const FVector& L)
+        {
+            double Dist=FVector::Dist(Here,L);
+            if(Focus&&Focus->GetComponentLocation().Equals(L,1.))Dist-=68.;
+            return Dist;
+        };
+        Nearby.Sort([&Rank](const FVector& A,const FVector& B){
+            return Rank(A)<Rank(B);
         });
         FCollisionQueryParams Query(NAME_None,false,Player);
         int32 Used=0;
+        bool HasFocus=false;
         for(int32 I=0;I<FMath::Min(9,Nearby.Num())&&Used<4;++I)
         {
             const FVector& L=Nearby[I];
+            const bool Pendant=L.Z>Here.Z+149.;
             if(World.LineTraceTestByChannel(Eye,L,ECC_Visibility,Query))continue;
             UPointLightComponent* Light=Pool[Pool.Num()-1-Used++].Get();
             const double Fade=1.-FMath::SmoothStep(505.,810.,FVector::Dist(Here,L));
+            if(Pendant&&Focus&&!HasFocus&&FVector::DistSquared(Here,L)<FMath::Square(552.))
+            {
+                // Exchange the closest point source for a shaded downlight.
+                // Keep the same total active-light ceiling even in a full lobby.
+                Light->SetIntensity(0.f);
+                Focus->SetWorldLocation(L);
+                Focus->SetIntensity(float((5290.+840.*Night)*Fade));
+                HasFocus=true;
+                continue;
+            }
             Light->SetWorldLocation(L);
-            Light->SetLightColor(FLinearColor(1.f,.79f,.59f));
-            Light->SetAttenuationRadius(418.f);
-            Light->SetIntensity(float(2670.*Night*Fade));
+            Light->SetLightColor(Pendant?FLinearColor(1.f,.927f,.831f):FLinearColor(1.f,.79f,.59f));
+            Light->SetAttenuationRadius(Pendant?467.f:418.f);
+            Light->SetIntensity(float((Pendant?2180.+490.*Night:2670.*Night)*Fade));
         }
+        if(Focus&&!HasFocus)Focus->SetIntensity(0.f);
     }
 }

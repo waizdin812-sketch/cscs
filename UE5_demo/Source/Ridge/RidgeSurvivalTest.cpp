@@ -3,6 +3,91 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Serialization/MemoryReader.h"
+#include "Serialization/MemoryWriter.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRidgeDispatchArchiveTest,"Ridge.Survival.DispatchArchive",
+    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FRidgeDispatchArchiveTest::RunTest(const FString&)
+{
+    FLanWorld Saved,Restored;
+    Saved.Incident=73;
+    Saved.OutbreakStart=172810.;
+    Saved.Wild.AddDefaulted_GetRef().DispatchRoute=8;
+    Saved.Calls.AddDefaulted_GetRef().Route=8;
+
+    TArray<uint8> Data;
+    FMemoryWriter Writer(Data);
+    Saved.Journal(Writer);
+    Saved.ArchiveDispatch(Writer);
+    Restored.Wild.SetNum(Saved.Wild.Num()); // The base archive restores the roster first.
+    FMemoryReader Reader(Data);
+    Restored.Journal(Reader);
+    Restored.ArchiveDispatch(Reader,Data.Num());
+    TestTrue(TEXT("Read complete journal and dispatch"),!Reader.IsError()&&Reader.AtEnd());
+    TestEqual(TEXT("Journal incident ID"),Restored.Incident,73);
+    TestEqual(TEXT("Dispatch time"),Restored.OutbreakStart,Saved.OutbreakStart);
+    TestEqual(TEXT("Infected route"),Restored.Wild[0].DispatchRoute,8);
+    TestTrue(TEXT("Responding unit"),Restored.Calls.Num()==1&&Restored.Calls[0].Route==8);
+
+    // The 93377d9a build wrote the same version without an array of dispatched cars.
+    TArray<uint8> Early;
+    FMemoryWriter EarlyWriter(Early);
+    EarlyWriter<<Saved.OutbreakStart<<Saved.Wild[0].DispatchRoute<<Saved.Wild[0].RiseAt;
+    const int64 End=EarlyWriter.Tell();
+    uint32 Trailer=1;
+    EarlyWriter<<Trailer;
+    FMemoryReader EarlyReader(Early);
+    Restored.Wild[0].DispatchRoute=INDEX_NONE;
+    Restored.ArchiveDispatch(EarlyReader,End);
+    TestTrue(TEXT("Leave checksum unread"),!EarlyReader.IsError()&&EarlyReader.Tell()==End);
+    TestTrue(TEXT("Legacy route without cars"),Restored.Wild[0].DispatchRoute==8&&Restored.Calls.IsEmpty());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRidgeFindTest,"Ridge.Survival.SparseFinds",
+    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FRidgeFindTest::RunTest(const FString&)
+{
+    FLanWorld W;
+    W.Taken.Add(-6);
+    for(int I=-22;I<=2;++I)W.Drops.AddDefaulted_GetRef().Item.Id=I;
+    W.ForgetFinds();
+    if(!TestEqual(TEXT("Keep only manual drops on resume"),W.Drops.Num(),3))return false;
+    TestTrue(TEXT("Keep item IDs"),W.Drops[0].Item.Id==0&&W.Drops.Last().Item.Id==2);
+    TestTrue(TEXT("Remember collected cells"),W.Taken.Contains(-6));
+    TestEqual(TEXT("Local cap"),FLanwan::FindLimit,3);
+    TestEqual(TEXT("Outdoors"),FLanwan::FindChance(false),.01f);
+    TestEqual(TEXT("Inside"),FLanwan::FindChance(true),.03f);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRidgeResponseSoundTest,"Ridge.Survival.ResponseSound",
+    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FRidgeResponseSoundTest::RunTest(const FString&)
+{
+    const FString Folder=FPaths::ProjectContentDir()/TEXT("RidgeData/Citizens");
+    TArray<uint8> First;
+    for(const TCHAR* Name:{TEXT("SirenVan"),TEXT("SirenCar"),TEXT("Motor1"),TEXT("Motor2"),
+        TEXT("Tread0"),TEXT("Tread1"),TEXT("Beep"),TEXT("Dispatch"),TEXT("Outbreak"),TEXT("Brake"),
+        TEXT("CruiserDoor"),TEXT("UspReport"),TEXT("UspMagazine"),TEXT("Arcade"),TEXT("Projector"),
+        TEXT("Register"),TEXT("Latch"),TEXT("Crockery"),TEXT("Keys"),TEXT("Tools")})
+    {
+        TArray<uint8> Data;
+        const FString Key(Name);
+        if(!TestTrue(Key,FFileHelper::LoadFileToArray(Data,*(Folder/(Key+TEXT(".pcm"))))&&
+            Data.Num()>2400&&Data.Num()%2==0&&Data.ContainsByPredicate([](uint8 B){return B!=0;})))continue;
+        if(Key.StartsWith(TEXT("Siren")))
+        {
+            TestTrue(TEXT("Loop holds at least one second"),Data.Num()>=48000);
+            if(First.IsEmpty())First=MoveTemp(Data);
+            else TestTrue(TEXT("Distinct slow and fast sweeps"),First!=Data);
+        }
+    }
+    return true;
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRidgeArrivalTest,"Ridge.Survival.Arrival",
     EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
@@ -27,14 +112,59 @@ bool FRidgeArrivalTest::RunTest(const FString&)
     TestEqual(TEXT("Two officers in van"),FLanwan::CarsFor(2),1);
     TestEqual(TEXT("Two responding vehicles"),FLanwan::CarsFor(3),2);
     TestEqual(TEXT("Maximum response"),FLanwan::CarsFor(8),3);
+    FLanwan City;
+    City.World.Time=180000;
+    City.PoliceRoads.SetNum(2);
+    City.PoliceRoads[0].Start=44;
+    City.PoliceRoads[1].Start=2307;
+    for(int I=0;I<4;++I)City.World.Wild.AddDefaulted_GetRef().DispatchRoute=I<3?0:1;
+    City.Dispatch();
+    if(!TestEqual(TEXT("Independent calls"),City.Units.Num(),3))return false;
+    TestEqual(TEXT("Van crew"),City.Units[0].Crew,2);
+    TestEqual(TEXT("Second car"),City.Units[1].Crew,1);
+    TSet<int> Channels;
+    for(const auto& U:City.Units)for(int I=0;I<3;++I)Channels.Add(U.SirenKey()-I);
+    TestEqual(TEXT("Independent siren, engine and tread per response"),Channels.Num(),9);
+    TestTrue(TEXT("Clear station exit"),City.Units[1].Depart>City.Units[0].Depart);
+    TestEqual(TEXT("Stations can depart in parallel"),City.Units[2].Depart,City.Units[0].Depart);
+    const double OriginalDeparture=City.Units[2].Depart;
+    City.World.Wild[0].HP=0;
+    City.World.Time+=600.;
+    City.Units.Reset();
+    City.Dispatch();
+    if(!TestEqual(TEXT("Do not duplicate existing units"),City.Units.Num(),3))return false;
+    TestEqual(TEXT("Reconstruct original trip"),City.Units[2].Depart,OriginalDeparture);
+    FLanwan Yard;
+    Yard.Stations.AddDefaulted_GetRef().Door=2311;
+    auto& Lane=Yard.PoliceRoads.AddDefaulted_GetRef();
+    Lane.Start=2311;
+    Lane.Points={{1000,0,0},{1000,2000,0},{1000,8000,0}};
+    Lane.Arc={0,2000,8000};
+    auto& Case=Yard.World.Wild.AddDefaulted_GetRef();
+    Case.DispatchRoute=0;Case.Position=Lane.Points[1];
+    Yard.Dispatch();
+    if(!TestEqual(TEXT("One yard response"),Yard.Units.Num(),1))return false;
+    const auto& Car=Yard.Units[0];
+    TestEqual(TEXT("First sedan leaves its stall"),Car.Bay,0);
+    TestTrue(TEXT("Continuous garage to road connection"),Car.Exit.Points.Num()>2&&
+        Car.Exit.Points[0].X>2000&&Car.Exit.Points.Last().Equals(Lane.Points[0]));
+    TestEqual(TEXT("Stop before the witness"),Car.ReportStop,1250.);
+    TestEqual(TEXT("Preserve complete route"),Lane.Arc.Last(),8000.f);
+    City.Fear.Add(7,City.World.Time+100);
+    City.Threat.Add(7,FVector(1800,0,0));
+    TestTrue(TEXT("Turn away from a visible threat"),City.Escape(7,FVector::ZeroVector,FVector(500,0,0)).X<0);
+    City.World.Time+=101;
+    TestTrue(TEXT("Resume after escape"),City.Escape(7,FVector::ZeroVector,FVector(500,0,0)).X>0);
     const auto USP=FRidgeBallistics::For(TEXT("usp"),0);
     const auto Rifle=FRidgeBallistics::For(TEXT("uni_m4a1"),3);
     const auto AWP=FRidgeBallistics::For(TEXT("awp"),4);
     TestTrue(TEXT("Weapon force"),USP.ImpactSpeed(1)<Rifle.ImpactSpeed(1)&&Rifle.ImpactSpeed(1)<AWP.ImpactSpeed(1));
     TestTrue(TEXT("Class multiplier"),USP.ImpactSpeed(1)<USP.ImpactSpeed(6));
     TestTrue(TEXT("Different stagger times"),USP.ImpactTime(USP.ImpactSpeed(1))<AWP.ImpactTime(AWP.ImpactSpeed(1)));
-    TestEqual(TEXT("Speed cap"),AWP.ImpactSpeed(6),550.f);
-    TestEqual(TEXT("Stun cap"),AWP.ImpactTime(550),.19f);
+    const float Speed=USP.ImpactSpeed(6);
+    TestTrue(TEXT("Even a light infected moves under 7 cm per pistol impulse"),Speed*USP.ImpactTime(Speed)<7.f);
+    TestEqual(TEXT("Speed cap"),AWP.ImpactSpeed(6),143.f);
+    TestEqual(TEXT("Stun cap"),AWP.ImpactTime(550),.09f);
     return true;
 }
 
@@ -97,8 +227,35 @@ bool FRidgeMotionTest::RunTest(const FString&)
             if(Pick!=INDEX_NONE)
                 TestEqual(TEXT("Matching action"),int(Poses[Extras[Pick]*ResidentPose::Width+63*12+3]),Clip);
         }
-        TestEqual(TEXT("Complete selection pool"),Pool.Num(),Clip==0?3:4);
+        TestEqual(TEXT("Gesture variants only while idle"),Pool.Num(),Clip==0?3:1);
+        if(Clip>0)TestTrue(TEXT("Always play the fitted daily gait"),Pool.Contains(INDEX_NONE));
     }
+    // Compare the pelvis and the two ankle rotations at opposite phases.
+    // Translation varies with shoe geometry and is checked in the mesh bake.
+    const int WalkFrames=Lengths[ResidentPose::Walk];
+    if(!TestEqual(TEXT("F2357 balanced walk period"),WalkFrames,30))return false;
+    for(int Body=0;Body<ResidentPose::Models;++Body)
+    {
+        const float* WalkData=Poses.GetData()+Starts[ResidentPose::Walk]*ResidentPose::Width+Body*ResidentPose::Palette;
+        float MaxError=0.f;
+        for(int Frame=0;Frame<WalkFrames;++Frame)
+        {
+            const int Opposite=(Frame+WalkFrames/2)%WalkFrames;
+            for(int Bone:{0,5})
+            {
+                const float* A=WalkData+Frame*ResidentPose::Width+Bone*12;
+                const float* B=WalkData+Opposite*ResidentPose::Width+(Bone==0?0:11)*12;
+                for(int Row=0;Row<3;++Row)
+                    for(int Col=0;Col<3;++Col)
+                    {
+                        const float Sign=(Row==0)!=(Col==0)?-1.f:1.f;
+                        MaxError=FMath::Max(MaxError,FMath::Abs(A[Row*4+Col]-Sign*B[Row*4+Col]));
+                    }
+            }
+        }
+        TestTrue(TEXT("Balanced resident walk across both support phases"),MaxError<.001f);
+    }
+    TestEqual(TEXT("Fitted run period"),Lengths[ResidentPose::Run],24);
     for(int Clip:{ResidentPose::Walk,ResidentPose::Run,ResidentPose::Dead})
     {
         TestTrue(TEXT("Motion duration"),Lengths[Clip]>=12);

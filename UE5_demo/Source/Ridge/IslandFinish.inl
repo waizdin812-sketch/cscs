@@ -60,4 +60,17 @@ else if(Tide && R.Finish>=40 && R.Finish<=IslandRooms::SurfaceLast)
     // rotation, reflection and the support cutout of a worktop.
     W.UV2=FVector2D(P.U,P.V);
     if(R.Finish==42 && Normal.Z>.965)W.UV3.Y=1.;
+    if(R.Finish>=IslandRooms::Tablet)
+    {
+        W.UV3=FVector2D(FMath::Clamp(Normal.Z*.72+.32-Normal.X*.28+Normal.Y*.26,0.,1.),P.Y);
+        if(R.Finish==IslandRooms::Tablet)
+        {
+            // UV0 remains the inscription atlas. Project the rock itself
+            // in metres along the dominant face of the slab.
+            W.UV2=Flat?FVector2D(P.X,P.Z):FVector2D(FacingX?P.Z:P.X,P.Y);
+            // Plain masonry carries measured ground distance in its
+            // unused atlas V. Lettered panels retain the full UV pair.
+            if(P.U<0.)W.UV3.Y=P.V;
+        }
+    }
 }

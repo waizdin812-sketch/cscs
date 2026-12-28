@@ -39,9 +39,12 @@ struct FRidgeBallistics
     }
     float ImpactSpeed(float Multiplier) const
     {
-        return InfectedForce>0&&Multiplier>0?100.f*FMath::Clamp(FMath::Sqrt(InfectedForce*Multiplier),1.2f,5.5f):0.f;
+        if(InfectedForce<=0||Multiplier<=0)return 0;
+        // Keep the CSCS weapon / strain ordering. Use a short grounded impulse
+        // for the island, where a single patrol pistol can fire a whole magazine.
+        return 26.f*FMath::Clamp(FMath::Sqrt(InfectedForce*Multiplier),1.2f,5.5f);
     }
-    static float ImpactTime(float SpeedCm){return FMath::Clamp(.06f+SpeedCm*.00025f,.08f,.19f);}
+    static float ImpactTime(float SpeedCm){return FMath::Clamp(.018f+SpeedCm*.0005f,.03f,.09f);}
     static FRidgeBallistics For(FName Key,int Group)
     {
         // These skins share the base weapon's mechanism. Preserve special-edition

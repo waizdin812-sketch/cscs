@@ -3,6 +3,7 @@ from mesh import *
 from sites import cv2,height
 from PIL import Image
 from village import iron,zinc,cedar,white,stone,bench
+from kitchen_garden import plant
 
 class Parcels:
     def __init__(self,pack,route,roof,clear):
@@ -83,6 +84,9 @@ class Parcels:
                 mark(bed,(0,0,242))
                 cv2.fillConvexPoly(self.clear,mask(bed),1)
                 # Open furrows separated by timber edging. In the farms one bay has a small cold frame.
+                # The south-facing side takes the taller crop. Keep one
+                # return free for planting and space below a closed cold frame.
+                sunny=0 if pose[8]>.15 else 3
                 for ix,u in enumerate((-3.34,-1.71,-.08,1.55,3.18)):
                     a,b=level(u,4.91),level(u,7.16)
                     g.beam(4,cedar,(u,4.91,a+.02),(u,7.16,b+.02),.066,.226,(1,0,0))
@@ -91,8 +95,11 @@ class Parcels:
                         g.beam(4,cedar,(u,y,level(u,y)+.02),(u+1.63,y,level(u+1.63,y)+.02),.074,.226)
                     for k in range(3):
                         x=u+.315+.5*k
-                        trim.rail(0,(.246,.17,.1),[(x,4.99,level(x,4.99)),(x,7.09,level(x,7.09))],
-                                  [(-.21,.021),(-.051,.108),(.051,.108),(.21,.021)])
+                        z1,z2=level(x,4.99),level(x,7.09)
+                        trim.rail(36,(.631,.48,.309),[(x,4.99,z1),(x,7.09,z2)],
+                                  [(.241,-.03),(.085,.094),(.0,.111),(-.085,.094),(-.241,-.03)])
+                        if not (farm and ix==0) and (ix in (1,sunny) or farm and ix==2):
+                            plant(self.pack,pose,(z2-z1)/2.1,x,(z1+z2)*.5,'shallot' if ix==sunny else 'greens')
                     if farm and ix==0:
                         for x in [u,u+.815,u+1.63]:
                             trim.beam(20,iron,(x,4.9,a+.18),(x,7.13,b+.368),.05,.05,(1,0,0))

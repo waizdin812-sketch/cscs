@@ -21,6 +21,7 @@
 #include "Components/AudioComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Components/SpotLightComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
@@ -29,6 +30,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Compression.h"
+#include "Misc/Crc.h"
 #include "Sound/SoundBase.h"
 #include "UnrealClient.h"
 
@@ -263,7 +265,7 @@ static const FStop Route[]={
 struct FRecord { int32 Model,Finish; float Scale,R,G,B,V[16]; };
 struct FPoint { float X,Y,Z,NX,NY,NZ,R,G,B,U,V; };
 static_assert(sizeof(FRecord)==88 && sizeof(FPoint)==44);
-static UProceduralMeshComponent* Surface(AActor* Who,bool Solid)
+static UProceduralMeshComponent* Surface(AActor* Who,bool Solid,bool DeferRegistration=false)
 {
     auto* M=NewObject<UProceduralMeshComponent>(Who);
     M->SetupAttachment(Who->GetRootComponent());
@@ -272,7 +274,7 @@ static UProceduralMeshComponent* Surface(AActor* Who,bool Solid)
     M->SetCollisionObjectType(ECC_WorldStatic);
     M->SetCollisionEnabled(Solid?ECollisionEnabled::QueryAndPhysics:ECollisionEnabled::NoCollision);
     M->SetGenerateOverlapEvents(false);
-    M->RegisterComponent();
+    if(!DeferRegistration)M->RegisterComponent();
     return M;
 }
 }
@@ -427,6 +429,8 @@ bool ARidgeIsland::Decode()
 
     FabricBase=Models.Num();
 #include "IslandFabric.inl"
+#include "IslandBorough.inl"
+#include "ClassicFurniture.inl"
 #include "IslandBatches.inl"
     TArray<uint8> Solids;
     if(!FFileHelper::LoadFileToArray(Solids,*(FPaths::ProjectContentDir()/(Tide?TEXT("RidgeData/Union/Town.hulls"):TEXT("RidgeData/Pine.hulls")))))return false;
@@ -461,6 +465,8 @@ void ARidgeIsland::Load(FTile& Page,bool Collision)
         const auto* Raw=reinterpret_cast<const float*>(Bytes.GetData()+Page.Offset);
         TArray<FVector> Points;
         TArray<int32> Faces;
+        Points.Reserve(8*Page.Count);
+        Faces.Reserve(36*Page.Count);
         static constexpr int32 Quads[]={0,1,3,2, 4,6,7,5, 0,4,5,1, 2,3,7,6, 0,2,6,4, 1,5,7,3};
         for(int j=0;j<Page.Count;j++)
         {
@@ -502,6 +508,44 @@ void ARidgeIsland::Load(FTile& Page,bool Collision)
     }
     int32 Slice=0,Remaining=Page.Count-(Hinge?1:0);
     if(Hinge)++Rec;
+    // Repeated chairs and metalwork share one section per finish. Count
+    // their spans first so a growing section never needs to relocate the
+    // vertices of all the previous desks. Keep the source insertion order.
+    auto KeyForRecord=[&](const FRecord& R)
+    {
+        const bool Trim=R.Scale<0 || (Page.Kind==16 && (R.Finish==30 || R.Finish==12 || R.Finish==22));
+        int32 Finish=R.Finish;
+        if(FabricVersion==IslandRooms::Version&&Page.Kind==10&&R.Model<FabricBase&&
+            (Finish==22||Finish==23))
+        {
+            const auto& Model=Models[R.Model];
+            const auto* Points=reinterpret_cast<const FPoint*>(Bytes.GetData()+Model.Offset);
+            if(IslandRooms::StoreySheet(Points,Model.Count))Finish=Finish==22?IslandRooms::Concourse:41;
+        }
+        return Trim?-1-Finish:Finish;
+    };
+    const bool Expanded=FabricVersion==IslandRooms::Version;
+    constexpr int32 Half=IslandRooms::SurfaceLast+1;
+    struct FSpanSize {int32 Vertices=0,Indices=0;};
+    FSpanSize Sizes[Half*2];
+    const bool Preallocate=Expanded&&(Remaining>=10||!Page.Slices.IsEmpty());
+    if(Preallocate)
+    {
+        auto Measure=[&](const FRecord* Records,int32 Count)
+        {
+            for(int32 J=0;J<Count;++J)
+            {
+                const auto& R=Records[J];
+                if(!Models.IsValidIndex(R.Model)||!Surfaces.IsValidIndex(R.Finish))continue;
+                auto& Span=Sizes[Half+KeyForRecord(R)];
+                Span.Vertices+=Models[R.Model].Count;
+                Span.Indices+=Models[R.Model].Indices;
+            }
+        };
+        Measure(Rec,Remaining);
+        for(const auto& Piece:Page.Slices)
+            Measure(reinterpret_cast<const FRecord*>(Bytes.GetData()+Piece.X),Piece.Y);
+    }
     while(Remaining>0||Slice<Page.Slices.Num())
     {
         if(!Remaining)
@@ -517,10 +561,25 @@ void ARidgeIsland::Load(FTile& Page,bool Collision)
         const FVector O(V[3],V[11],V[7]);
         if(R.Model<0)
         {
-            int32 Id=-R.Model-1;if(!Trees.IsValidIndex(Id))continue;
+            int32 Id=-R.Model-1;if(!Trees.IsValidIndex(Id)||OnStreet(O))continue;
             float S=FMath::Clamp(FMath::Abs(V[5]),.17f,1.68f);
-            Plants.FindOrAdd(Id).Emplace(FRotator(0,FMath::RadiansToDegrees(FMath::Atan2(V[8],V[0])),0),
-                O*100-FVector(0,0,Id==4?2.:6.),FVector(S));
+            double Foot=Id==4?2.:6.;
+            int32 Group=Id;
+            // Only measured shrub/tuft records in the new layer carry a
+            // negative reference height. The original forest uses factors.
+            if(Expanded&&(Id==2||Id==4)&&Trees[Id]&&V[15]<-.1f&&V[15]>=-1.5f)
+            {
+                const auto Bounds=Trees[Id]->GetBoundingBox();
+                const double H=Bounds.GetSize().Z;
+                if(H>.01)
+                {
+                    S*=float((-100.*V[15])/H);
+                    Foot+=Bounds.Min.Z*S;
+                    Group+=Trees.Num();
+                }
+            }
+            Plants.FindOrAdd(Group).Emplace(FRotator(0,FMath::RadiansToDegrees(FMath::Atan2(V[8],V[0])),0),
+                O*100-FVector(0,0,Foot),FVector(S));
             continue;
         }
         if(!Models.IsValidIndex(R.Model)||!Surfaces.IsValidIndex(R.Finish))continue;
@@ -533,12 +592,15 @@ void ARidgeIsland::Load(FTile& Page,bool Collision)
         const auto* Points=reinterpret_cast<const FPoint*>(Bytes.GetData()+Model.Offset);
         const auto* Indices=reinterpret_cast<const uint32*>(Points+Model.Count);
         // Only small decorative scans carry a negative scale marker. Keep desks and seats solid.
-        const bool Trim=R.Scale<0 || (Page.Kind==16 && (R.Finish==30 || R.Finish==12 || R.Finish==22));
-        const bool InteriorSheet=FabricVersion==IslandRooms::Version&&Page.Kind==10&&R.Model<FabricBase&&
-            (R.Finish==22||R.Finish==23)&&IslandRooms::StoreySheet(Points,Model.Count);
-        const int32 Finish=InteriorSheet?(R.Finish==22?IslandRooms::Concourse:41):R.Finish;
-        auto& Section=Batches.FindOrAdd(Trim?-1-Finish:Finish);
+        const int32 Key=KeyForRecord(R);
+        const bool InteriorSheet=(Key<0?-1-Key:Key)!=R.Finish;
+        auto& Section=Batches.FindOrAdd(Key);
         auto& Vert=Section.ProcVertexBuffer;
+        if(Preallocate&&Vert.IsEmpty())
+        {
+            Vert.Reserve(Sizes[Half+Key].Vertices);
+            Section.ProcIndexBuffer.Reserve(Sizes[Half+Key].Indices);
+        }
         const int32 Base=Vert.AddUninitialized(Model.Count);
         FVector A(V[0],V[8],V[4]),B(V[1],V[9],V[5]),C(V[2],V[10],V[6]);
         const bool Mirror=FVector::DotProduct(A^B,C)>0;
@@ -591,13 +653,18 @@ void ARidgeIsland::Load(FTile& Page,bool Collision)
     }
     if(Batches.Num())
     {
-        auto* Part=Surface(Hinge?static_cast<AActor*>(Hinge):this,Collision);
+        auto* Part=Surface(Hinge?static_cast<AActor*>(Hinge):this,Collision,true);
         if(Page.Kind==5)Part->ComponentTags.Add(TEXT("Ground"));
         if(Page.Kind==10||Page.Kind==13||Page.Kind==16||Page.Kind==IslandRooms::Solid)Part->ComponentTags.Add(TEXT("Interior"));
         Page.Parts.Add(Part);
-        // SetProcMeshSection cooks all collision-enabled sections on every call.
-        // Assemble the page first and enable the requested sections in the final cook.
-        TArray<int32,TInlineAllocator<32>> Solids;
+        // Install whole sections before registration. Allocate the section array
+        // on an empty component. Move all large buffers directly into their final
+        // slots, then set the smallest one to update bounds and cook collision
+        // exactly once with the complete page. Never hold a section pointer
+        // across a call that might grow the array.
+        if(Batches.Num()>1)Part->SetProcMeshSection(Batches.Num()-1,FProcMeshSection());
+        int32 CommitIndex=0;
+        FProcMeshSection* Commit=nullptr;
         int32 Index=0;
         for(auto& Batch:Batches)
         {
@@ -625,25 +692,40 @@ void ARidgeIsland::Load(FTile& Page,bool Collision)
                 }
                 Ids.SetNum(Write,EAllowShrinking::No);
             }
-            const bool Last=Index+1==Batches.Num();
-            if(Last)
-            {
-                for(int32 Prior:Solids)Part->GetProcMeshSection(Prior)->bEnableCollision=true;
-            }
-            else if(Physical)Solids.Add(Index);
-            Batch.Value.bEnableCollision=Physical&&Last;
+            Batch.Value.bEnableCollision=Physical;
             const int32 Slot=Batch.Key<0?-1-Batch.Key:Batch.Key;
             // Keep legacy surfaces for vehicles, scanned objects, pane interaction and UI.
-            auto* Built=IslandFinishes.Find(Slot);
+            // Interior panes retain slot 18 for cuts, contacts and saved
+            // holes. A sky reflection appropriate to a curtain wall obscures
+            // a person behind a transaction window only 1 m away.
+            const bool Clear=Slot==18&&(Page.Kind==IslandRooms::Solid||
+                Page.Kind==IslandRooms::Close||Page.Kind==12||Page.Kind==13||Page.Kind==15);
+            auto* Built=IslandFinishes.Find(Clear?IslandRooms::ClearGlass:Slot);
             if(Tide&&Slot==32)Batch.Value.bSectionVisible=false;
             Part->SetMaterial(Index,Built?Built->Get():Surfaces[Slot].Get());
-            Part->SetProcMeshSection(Index++,Batch.Value);
+            if(!Commit||Batch.Value.ProcVertexBuffer.Num()<Commit->ProcVertexBuffer.Num())
+            {
+                if(Commit)*Part->GetProcMeshSection(CommitIndex)=MoveTemp(*Commit);
+                Commit=&Batch.Value;
+                CommitIndex=Index;
+            }
+            else *Part->GetProcMeshSection(Index)=MoveTemp(Batch.Value);
+            ++Index;
         }
+        check(Commit);
+        Part->SetProcMeshSection(CommitIndex,*Commit);
+        Part->RegisterComponent();
     }
     for(auto& Batch:Plants)
     {
+        // A detailed tuft has a much shorter useful range than a mature pine.
+        // Keep the legacy tree pages unchanged. Cull native instances directly
+        // on the GPU instead of rebuilding pages around each footstep.
+        const int32 Species=Batch.Key%Trees.Num();
         auto* M=NewObject<UInstancedStaticMeshComponent>(this);
-        M->SetupAttachment(RootComponent);M->SetStaticMesh(Trees[Batch.Key]);
+        M->SetupAttachment(RootComponent);M->SetStaticMesh(Trees[Species]);
+        if(Batch.Key>=Trees.Num())
+            M->SetCullDistances(Species==4?2930:5460,Species==4?4170:7670);
         for(int32 Slot=0;Slot<M->GetNumMaterials();Slot++)
         {
             auto* Original=M->GetMaterial(Slot);if(!Original)continue;
@@ -655,6 +737,29 @@ void ARidgeIsland::Load(FTile& Page,bool Collision)
         Page.Parts.Add(M);
     }
     Page.Loaded=true;
+}
+bool ARidgeIsland::OnStreet(const FVector& Metres) const
+{
+    if(!StreetClearance.Num())return false;
+    const int X=FMath::FloorToInt(Metres.X)+1024,Y=FMath::FloorToInt(Metres.Y)+1024;
+    return X>=0&&X<4096&&Y>=0&&Y<4096&&StreetClearance[X+4096*Y];
+}
+void ARidgeIsland::ClearStreetPlants()
+{
+    // Warp streams the landing before the precinct file has been decoded.
+    for(auto& Page:Tiles)if(Page.Loaded)
+    for(auto& Part:Page.Parts)
+    {
+        auto* Set=Cast<UInstancedStaticMeshComponent>(Part.Get());
+        if(!Set)continue;
+        TArray<int> Trim;
+        for(int I=Set->GetInstanceCount()-1;I>=0;--I)
+        {
+            FTransform T;
+            if(Set->GetInstanceTransform(I,T,true)&&OnStreet(T.GetLocation()*.01))Trim.Add(I);
+        }
+        if(!Trim.IsEmpty())Set->RemoveInstances(Trim,true);
+    }
 }
 void ARidgeIsland::Stream(bool Force)
 {
@@ -758,7 +863,10 @@ bool ARidgeIsland::Enter(ARidgePawn* Player,bool UseTide)
             {35,TEXT("Tuff")},{36,TEXT("Loam")},{37,TEXT("Refractory")},{38,TEXT("Glazed")},
             {39,TEXT("Console")},{40,TEXT("LoopPile")},{41,TEXT("Acoustic")},
             {42,TEXT("Worktop")},{43,TEXT("Webbing")},{44,TEXT("Plot")},
-            {IslandRooms::Concourse,TEXT("Concourse")}
+            {IslandRooms::Concourse,TEXT("Concourse")},
+            {IslandRooms::Tablet,TEXT("Tablet")},{IslandRooms::Forest,TEXT("Forest")},
+            {IslandRooms::Bark,TEXT("Bark")},{IslandRooms::Sedge,TEXT("Sedge")},
+            {IslandRooms::ClearGlass,TEXT("ClearGlass")}
         };
         for(const auto& Finish:Finishes)
         {
@@ -806,6 +914,28 @@ bool ARidgeIsland::Enter(ARidgePawn* Player,bool UseTide)
         Lamp->SetupAttachment(RootComponent);Lamp->SetCastShadows(false);
         Lamp->SetAttenuationRadius(1150);Lamp->SetLightColor(FLinearColor(1,.58,.31));
         Lamp->SetIntensity(0);Lamp->RegisterComponent();LocalLights.Add(Lamp);
+    }
+    if(Tide&&FabricVersion==IslandRooms::Version)
+    {
+        // This takes over a point light in the occupied room. A single
+        // downward shadow frustum covers the table, feet and chair base.
+        auto* KeyLight=NewObject<USpotLightComponent>(this);
+        KeyLight->SetupAttachment(RootComponent);
+        KeyLight->SetRelativeRotation(FRotator(-90,0,0));
+        KeyLight->SetMobility(EComponentMobility::Movable);
+        KeyLight->SetIntensityUnits(ELightUnits::Unitless);
+        KeyLight->SetAttenuationRadius(472.f);
+        KeyLight->SetOuterConeAngle(67.f);
+        KeyLight->SetInnerConeAngle(34.f);
+        KeyLight->SetSourceRadius(8.f);
+        KeyLight->SetSoftSourceRadius(21.f);
+        KeyLight->SetCastShadows(true);
+        KeyLight->ShadowResolutionScale=.34f;
+        KeyLight->SetShadowBias(.374f);
+        KeyLight->SetLightColor(FLinearColor(1.f,.908f,.793f));
+        KeyLight->SetIntensity(0.f);
+        KeyLight->RegisterComponent();
+        TaskPendant=KeyLight;
     }
     for(const TCHAR* N:{TEXT("Breeze"),TEXT("Town"),TEXT("Surf"),TEXT("Rain")})
     {
@@ -901,7 +1031,7 @@ void ARidgeIsland::Surroundings()
         LocalLights[i]->SetIntensity(Near.IsValidIndex(i)?(Indoor?3800:((Hour>17.2 || Hour<6.6 || Underground)?1220:340)):0);
     }
     if(FabricVersion==IslandRooms::Version)
-        IslandRooms::AtNight(*GetWorld(),Walker.Get(),Hour,RoomLights,LocalLights);
+        IslandRooms::RoomLighting(*GetWorld(),Walker.Get(),Hour,RoomLights,LocalLights,TaskPendant.Get());
     float Water=0;
     for(int i=0;i<16;i++)
     {
@@ -947,6 +1077,9 @@ void ARidgeIsland::Climate(float Delta)
     float Arc=FMath::Sin((Hour-6)*PI/12);
     float Day=FMath::SmoothStep(-.11f,.24f,Arc);
     const float Azimuth=Tide?(12+(Hour-17.4f)*14):(-44+(Hour-9)*14);
+    // Match the authored Pine Ridge direct / diffuse balance at a 25 degree
+    // sun. Keep the island's solar track, noon light and night transition.
+    const float PineLight=FMath::SmoothStep(.16f,.5f,Arc)*(1.f-FMath::SmoothStep(.5f,.85f,Arc));
     if(Sun)
     {
         Sun->SetWorldRotation(FRotator(-FMath::Max(Arc*50.f,4.f+(1-Day)*24.f),Azimuth,0));
@@ -955,10 +1088,12 @@ void ARidgeIsland::Climate(float Delta)
             Surfaces[K]->SetScalarParameterValue(TEXT("DayVal"),Day*(1.f-.5f*Rain));
             Surfaces[K]->SetVectorParameterValue(TEXT("SunVec"),FLinearColor(-Sun->GetForwardVector().X,-Sun->GetForwardVector().Y,-Sun->GetForwardVector().Z,1.f));
         }
-        Sun->SetLightColor(FMath::Lerp(FLinearColor(.19,.32,.62),FLinearColor::LerpUsingHSV(FLinearColor(1,.47,.23),FLinearColor(1,.895,.766),FMath::SmoothStep(.02f,.52f,Arc)),Day));
+        const auto Warm=FLinearColor::LerpUsingHSV(FLinearColor(1,.47,.23),FLinearColor(1,.895,.766),FMath::SmoothStep(.02f,.52f,Arc));
+        const auto PineSun=FLinearColor::FromSRGBColor(FColor(255,240,216));
+        Sun->SetLightColor(FMath::Lerp(FLinearColor(.19,.32,.62),FMath::Lerp(Warm,PineSun,PineLight),Day));
         Sun->SetIntensity((Day*6.05f+(1-Day)*.36f)*(1-Overcast));
     }
-    if(Sky)Sky->SetIntensity(.42f+Day*(1.04f+.28f*Rain));
+    if(Sky)Sky->SetIntensity(.42f+Day*(1.04f-.12f*PineLight+.28f*Rain));
     if(Fog)Fog->SetFogDensity(Tour?.034f+Rain*.085f+Mist*.53f:.034f+Walker->Atmosphere.Precip*.05f+Mist*.37f+.51f*FMath::Square(Walker->Atmosphere.Snow)+.09f*Rain*Rain);
     Surfaces[11]->SetScalarParameterValue(TEXT("Glow"),.091f+(1-Day)*.27f);
     Surfaces[12]->SetScalarParameterValue(TEXT("Glow"),1.25f+(1-Day)*3.3);

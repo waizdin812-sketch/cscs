@@ -106,13 +106,15 @@ def frontage(pack,index,pose,style,w,center,half,plan):
 
 
 def abandoned(pack):
+    import mourning
     rnd=random.Random(1948)
     r=rnd.uniform
     lan=pack.out
     route=np.fromfile(lan/'Route.bin','u1').reshape(4096,4096)
     rocks=(.44,.406,.345)
     def ground(x,y):
-        return float(height(pack.h,np.array([[X+x,Y+y]]))[0])-Z
+        relief=mourning.relief(x,y) if kind=='burial' else 0.
+        return float(height(pack.h,np.array([[X+x,Y+y]]))[0])-Z+relief
     def block(a,b,thickness=2):
         cv2.line(route,(round(X+a[0])+1024,round(Y+a[1])+1024),(round(X+b[0])+1024,round(Y+b[1])+1024),0,thickness)
     def wall(a,b,top,wide=.58):
@@ -125,9 +127,16 @@ def abandoned(pack):
                 end=min(length,start+r(.49,1.13))
                 h=np.interp((start+end)/2/length,np.linspace(0,1,len(top)),top)
                 if j*.32<h and end-start>.09:
-                    z=j*.32
+                    mid=a+u*(start+end)*.5
+                    z=j*.32+(ground(*mid) if wide<.5 else 0.)
                     ring=[np.r_[a+u*t+n*(w*wide+r(-.042,.042)),z+(-.58 if j==0 else .003)] for t,w in [(start,-.49),(end-.014,-.49),(end-.014,.49),(start,.49)]]
-                    loft(g,35 if wide<.5 or j<3 else 37,np.array(rocks)*r(.72,1.38),[ring,[np.r_[p[:2],z+r(.18,.35) if h-z<.33 else z+.318] for p in ring]])
+                    tone=np.array(rocks)*r(.72,1.38)
+                    upper=[np.r_[p[:2],z+r(.18,.35) if h-j*.32<.33 else z+.318] for p in ring]
+                    # Retain the survey and the RNG sequence through the two
+                    # portions of wall rebuilt as the chapel and niches.
+                    rebuilt=wide<.5 and ((mid[0]<-11.8 and -1.591<mid[1]<5.043) or
+                                          (mid[1]<-8.97 and 3.606<mid[0]<6.71))
+                    if not rebuilt:loft(g,35 if wide<.5 or j<3 else 37,tone,[ring,upper])
                 start=end
         block(a,b,1)
     def rubble(x,y,size):
@@ -142,38 +151,25 @@ def abandoned(pack):
             wall((-12,-9),(-2,-9),[1,.4,1.1,.44,.92],.42)
             wall((2,-9),(12,-9),[.75,1.22,.7,.3],.42)
             wall((-12,-9),(-12,6),[.9,.22,1,.2],.41)
-            # Paired stone gate piers with inset caps and a decayed lintel.
-            for x in [-2,2]:
-                lathe(g,35,rocks,(x,-9,0),[(-.62,.6),(.4,.6),(.54,.4),(3.1,.386),(3.19,.57),(3.34,.57),(3.51,.34)],8)
-            heritage.gate(f,ground)
-            f.beam(4,(.21,.13,.09),(-3.03,-9,3.09),(3.2,-9,3.134),.33,.25)
-            # Burial mounds, freestanding profile-carved stelae, offering bowls.
-            graves=[]
+            mourning.portal(g,f,ground)
+            mourning.compound(g,f,ground)
+            mourning.deadfall(f,ground)
+            # Preserve the surveyed centres, stone footings and kiln sequence
+            # from the original village extension. Its RNG advanced once per
+            # recorded elevation on four 13-point survey contours.
+            import burial
+            marks=[]
             for i in range(450):
                 x,y=r(-10.7,11.7),r(-6.75,11.5)
-                if abs(x)<1.9 or any(((x-a)/2.02)**2+((y-b)/3.19)**2<1 for a,b in graves):continue
-                graves.append((x,y))
-                angle=r(-.44,.44);u=np.array([cos(angle),sin(angle)]);v=np.array([-u[1],u[0]])
-                def at(a,b,z):
-                    px,py=np.array([x,y])+a*u+b*v
-                    return np.array([px,py,z+ground(px,py)])
-                rings=[]
-                for radius,z in [(1,-.115),(.87,.14),(.59,.33),(.18,.41)]:
-                    rings.append([at(.71*radius*cos(t),1.34*radius*sin(t),z+r(-.04,.04)) for t in np.arange(13)*2*pi/13])
-                loft(f,36,(.286,.232,.173),rings)
-                heritage.mound(f,at,len(graves))
-                if len(graves)%6==0:continue
-                tilt=r(-.32,.32)
-                w=r(.27,.44);high=r(.56,1.38)
-                profile=[(-.34,w+.09),(.14,w+.09),(.23,w),(.28,w*.88),(high,w*.88)]
-                if len(graves)%3:profile.extend([(high+.09,w),(high+.14,w*.94),(high+.25,w*.54),(high+.29,.061)])
-                rings=[[at(z*tilt+a*t,1.06+b,z) for a,b in [(-1,-.115),(1,-.115),(1,.115),(-1,.115)]] for z,t in profile]
-                loft(g,35,np.array(rocks)*r(.58,1.5),rings)
-                heritage.socket(f,at,w,tilt)
-                loc=at(0,1.06,0)
-                block(loc,loc,1)
-                if len(graves)%3==1:lathe(f,22,stone,at(.46,.44,.15),[(0,.11),(.06,.12),(.17,.18),(.19,.14),(.11,.06)],12)
-            print('mounds',len(graves))
+                if abs(x)<1.9 or any(((x-a)/2.02)**2+((y-b)/3.19)**2<1 for a,b,*_ in marks):continue
+                angle=r(-.44,.44)
+                for _ in range(52):rnd.random()
+                if (len(marks)+1)%6:
+                    tilt,w,high=r(-.32,.32),r(.27,.44),r(.56,1.38)
+                    rnd.random()
+                else:tilt,w,high=.11,.21,.84
+                marks.append((x,y,angle,tilt,w,high))
+            burial.compose(pack,g,f,marks,ground,block,(X,Y,Z))
         else:
             # Detached firing hall with open central aisle, arched mouths and collapsed rafters.
             wall((-12,-9),(-3,-9),[4.6,4,2,.63,1.4])
@@ -200,6 +196,9 @@ def abandoned(pack):
                 x,y=r(-13,13),r(-10,11)
                 if abs(x)>3:rubble(x,y,r(.13,.88))
         decay(pack,kind,X,Y,Z,g,f,ground,block)
+        if kind=='burial':
+            from ashlar import stamp
+            for layer in (g,f):stamp(layer,ground)
         for tag,mesh,k in [('main',g,10),('weathering',f,1)]:
             pack.register((kind,tag),mesh)
             pack.put((kind,tag),kind,transform((X,Y,Z)),k,solid=k==10)
@@ -337,24 +336,8 @@ def decay(pack,kind,X,Y,Z,g,f,ground,block):
     def patch(x,y,size,col):
         cv2.circle(im,(round(X+x)+1024,round(Y+y)+1024),size,col,-1)
     if kind=='burial':
-        for x,y,h in [(-9,8,8.9),(9.7,-4.25,6.3),(-6,-10.8,5.3),(3.6,12.4,7.5)]:snag(x,y,h)
-        # Broken timber grave markers and lengths of faded hanging cloth.
-        for j in range(17):
-            x=r(3.3,11)*rng.choice([-1,1]);y=r(-8.5,11.7)
-            p=v(x,y,-.14);end=p+[r(-.46,.46),0,r(1.24,1.84)]
-            taper(f,p,end,.073,.051,(.32,.19,.086),5)
-            if j%2:
-                a=end+np.array([-.18,0,-.16]);b=end+np.array([.31,0,-.16])
-                taper(f,a,b,.039,.03,cedar)
-                for side in [-1,1]:
-                    last=b
-                    for i in range(6):
-                        t=last+np.array([.078*side,.042*cos(i),-.113])
-                        f.face(23,(.59,.45,.31),[last,last+[.055,0,0],t+[.051,0,0],t])
-                        last=t
-        for j in range(135):
-            x=r(2,11.8)*rng.choice([-1,1]);y=r(-9,12.5)
-            brush(x,y,r(.26,.76));patch(x,y,1,(0,0,rng.randint(86,220)))
+        # The glade supplies a centimetre-scale substrate over the existing
+        # terrain. Keep the distant through trail in the shared land mask.
         for y in range(-13,10):patch(.46*sin(y*.36),y,1,(95,5,81))
     else:
         snag(-13,2.2,7.6)

@@ -89,6 +89,11 @@ void FLanwan::Practice(ARidgePawn& P,bool Sprint)
 FString FLanwan::Resident(int Key)const
 {
     if(Key<0)return TEXT("调度站");
+    if(World.Community.Bound)
+    {
+        int I=World.Community.Index(Key);
+        if(I>=0)return World.Community.Name(I);
+    }
     if(Key<24)return Quay::Posts[Key].Name;
     if(World.Town.IsValidIndex(Key))return Names.FindRef(World.Town[Key].Skin);
     const FString Surname=TEXT("林陈张王朱李周方黄马江许郑孙叶顾韩吴宋齐陆秦苏杜赵沈金石余刘徐杨罗白胡陶钟谢夏何董");
@@ -257,6 +262,7 @@ int FLanwan::PostStory(int Slot,int Serial)const
 }
 bool FLanwan::Available(int Slot,int Serial)const
 {
+    if(World.Community.Bound&&Slot<384)return false;
     if(Slot<0||Slot>386||Rooms.IsEmpty()||Tales.Num()<8192||Issue(Slot)!=Serial)return false;
     if(auto* Stamp=World.Claimed.Find(Slot);Stamp&&*Stamp==Serial)return false;
     if(Slot==386&&(!World.Town.IsValidIndex(21)||World.Injuries.FindRef(21)>=100||World.Converted.Contains(21)))return false;
@@ -392,6 +398,7 @@ void FLanwan::AskForWork()
         if(PostOwner(Slot)!=Listener||!Available(Slot,Issue(Slot)))continue;
         OfferSlot=Slot;break;
     }
+    if(OfferSlot<0&&World.Community.Bound){OfferEnd=0;Say(TEXT("这里没有需要处理的事件。按 Q 聊聊近况。"));return;}
     OfferFrom=Listener;OfferEnd=World.Time+300;
     OfferSerial=OfferSlot<0?0:Issue(OfferSlot);
     OfferBook=OfferSlot<0?NewOffer(Listener):PostStory(OfferSlot,OfferSerial);

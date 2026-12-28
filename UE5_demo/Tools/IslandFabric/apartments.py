@@ -31,18 +31,19 @@ def bathroom(r,h):
     g,d=r.fixed,r.close
     # The return off the back of the dogleg houses the wet services.
     # The pawn tests a 45 cm upward step before sweeping down to the wet
-    # floor. Keep the clear head above the entire raised capsule and the
-    # 29 mm tiled tray, including the 97 mm door lining.
+    # floor. Keep the clear head above the entire raised capsule, including
+    # the 97 mm door lining. Recess the tray into the slab. Its tile face
+    # finishes flush with the threshold, without a raised lip at the door.
     opening(r,0,4.24,2.225,3.996,3.113,1.308,h=h,door=2.478)
     partition(r.at(3.94,5.55,pi*.5),0,0,2.58,h=h,material=7,tone=white)
-    g.box(7,white,(3.047,5.561,.015),(1.63,2.48,.029),omit=(-3,))
-    cupboard(r.at(2.497,4.934,pi*.5,z=.03),.816,.441,.742,2,Bone)
-    sink(r.at(2.504,4.946,pi*.5,z=.786),bowl=True)
+    g.box(7,white,(3.047,5.561,-.008),(1.63,2.48,.029),omit=(-3,))
+    cupboard(r.at(2.497,4.934,pi*.5,z=.0065),.816,.441,.7655,2,Bone)
+    sink(r.at(2.487,4.946,pi*.5,z=.786),bowl=True)
     g.box(9,zinc,(2.246,4.934,1.507),(.048,.721,.882))
     d.box(20,(.516,.638,.643),(2.28,4.934,1.507),(.023,.645,.798))
     # Floor-standing pan and cistern, fittings clear of the waste pipe.
-    g.box(22,Bone,(2.382,5.961,.491),(.236,.439,.876))
-    lathe(g,22,Paper,(2.657,5.95,.03),[(.137,0),(.109,.19),(.211,.327),(.223,.383),(.18,.411),(.153,.36)],10)
+    g.box(22,Bone,(2.382,5.961,.467),(.236,.439,.924))
+    lathe(g,22,Paper,(2.657,5.95,.0065),[(.137,0),(.109,.214),(.211,.351),(.223,.407),(.18,.435),(.153,.384)],10)
     inhabited.shower(r)
     d.box(9,zinc,(2.399,5.951,.947),(.079,.081,.023))
     d.box(12,Light,(2.297,4.937,2.046),(.099,.51,.051))
@@ -53,7 +54,7 @@ def unit(plan):
     g,b=r.fixed,r.close
     # Shift the party wall into the solid outside pier at both ends.
     # Entry opens off the landing before the first riser. Keep the inside turn 1.3 m clear.
-    opening(r.at(2.172,0,pi/2),0,0,-5.145,5.997,-3.57,1.63,h)
+    opening(r.at(2.172,0,pi/2),0,0,-5.145,5.997,-3.57,1.318,h,door=2.453)
     for s,y in [(-1,-5.12),(1,5.967)]:
         partition(r,1.789,y,.845,h)
         edge=-6.86 if s<0 else 6.86

@@ -47,7 +47,9 @@ def dining(r,long=False):
     for sign in (-1,1):
         for slot in ([-1,1] if long else [0]):
             x=.424*slot
-            chair(r.at(x,sign*.77,pi if sign>0 else 0),Oak,Teal)
+            seat=r.at(x,sign*.795,pi if sign>0 else 0)
+            if sign==slot:seat.post('listen' if sign>0 else 'discuss',1)
+            chair(seat,Oak,Teal)
             mug(r.close,x-.267*sign,.196*sign,.768,Paper)
             lathe(r.close,22,Bone,(x,.207*sign,.767),[(.088,0),(.147,.038),(.145,.046),(.084,.012),(0,.012)],12)
     lathe(r.close,22,Clay,(0,0,.766),[(.068,0),(.095,.093),(.055,.157),(.042,.212),(.033,.209),(.042,.136)],9)
@@ -118,7 +120,8 @@ def small_suite(programme,side,upper=False):
         ceiling(r.close,3.62)
     elif programme in ('books','store','workshop','salon'):
         if left:
-            welcome(r.at(0,-.542))
+            from service_bays import shop_counter
+            shop_counter(r,programme)
             shelf(r.at(0,3.413),2.782,2.166,'book' if programme=='books' else 'store')
         elif programme=='workshop':
             workbench(r.at(-.122,.123))

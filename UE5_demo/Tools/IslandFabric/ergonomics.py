@@ -33,9 +33,14 @@ def tube(g,m,col,a,b,r,n=8,end=True):
     shell(g,m,col,[np.array(pts)+a,np.array(pts)+b],end)
     g.curve(m,mark,.34)
 
-def cord(g,path,r=.004):
+def cord(g,path,r=.004,flex=False):
     # Parallel transport of the small cable cross-section around the bend.
     p=np.asarray(path)
+    if flex:
+        # A flexible lead eases into the tangent of the adjacent plug. A
+        # corner left in contact with the table must not dip under its top.
+        p=np.array([p[0]]+[pt for i in range(1,len(p)-1)
+                    for pt in (.31*p[i-1]+.69*p[i],.69*p[i]+.31*p[i+1])]+[p[-1]])
     cs=np.gradient(p,axis=0)
     loops=[]
     axis=np.array([1.,0.,0.])
@@ -56,18 +61,26 @@ def lcd_panel(r,z,w,h,index):
     r.close.face(39,white,[(-w/2,0,z-h/2),(w/2,0,z-h/2),(w/2,0,z+h/2),(-w/2,0,z+h/2)],
                  uv,(0,-1,0))
 
-def monitor(r,index,scale=1.,light=False):
+def monitor(r,index,scale=1.,light=False,on_arm=0):
     a,b=r.fixed,r.close
     paint=Powder if light else Graphite
     # The image faces the typist. The sliding column, pivot pin and VESA pad
     # are all behind it. Only a recessed bottom lip projects in front.
     w,h=.581*scale,.327*scale
     z=.363 if scale>=.99 else .332
-    sole=[(-.163,-.091),(.163,-.091),(.143,.017),(.081,.122),(-.081,.122),(-.143,.017)]
-    shell(a,20,paint,[[(x*f,y*f+.046,u) for x,y in sole] for f,u in [(1.,.001),(.94,.019)]])
-    a.box(20,paint,(0,.117,.116),(.068,.049,.204))
-    a.box(9,Alloy,(0,.12,.277),(.043,.029,.199))
-    b.box(26,Black,(0,.147,.117),(.029,.009,.076))
+    if not on_arm:
+        # A die-cast wishbone foot carries the telescoping rail. The clear
+        # space around the neck takes the return from the video connector.
+        for s in (-1,1):
+            ribs=[]
+            for x,y,t,rib_h in [(.154,-.064,.019,.012),(.105,.031,.024,.021),(.052,.091,.036,.034),(.004,.133,.042,.049)]:
+                ribs.append([(x*s+u*t,y,z) for u,z in [(-1,.002),(-.78,rib_h),(.78,rib_h),(1,.002)]])
+            shell(a,20,paint,ribs)
+            b.box(26,Black,(.145*s,-.049,.002),(.032,.029,.004))
+            a.beam(20,paint,(.035*s,.098,.02),(.032*s,.141,.181),.021,.038,(1,0,0))
+        a.box(20,paint,(0,.147,.175),(.085,.04,.077))
+        a.box(9,Alloy,(0,.131,.272),(.045,.029,.194))
+        b.box(26,Black,(0,.156,.234),(.028,.013,.098))
     tube(b,9,Steel,(-.047,.11,z),(.047,.11,z),.025)
     a.box(20,paint,(0,.076,z),(.103,.071,.094))
     b.box(20,Black,(0,.053,z),(.146,.02,.128))
@@ -92,9 +105,36 @@ def monitor(r,index,scale=1.,light=False):
     lcd_panel(r.at(0,-.003),z,w,h,index)
     # The lead enters the hinged raceway behind the machine, with enough
     # slack between the socket and guide to raise the screen.
-    cord(b,[(-.071,.053,z-.069),(-.062,.104,z-.123),(-.018,.146,.152),
-            (.011,.164,.091),(.025,.193,.057),(.022,.251,.038),(.024,.28,-.019)])
-    b.box(26,Black,(-.071,.053,z-.056),(.026,.021,.044))
+    if not on_arm:
+        cord(b,[(-.071,.053,z-.069),(-.062,.104,z-.123),(-.047,.082,.138),
+                (.003,.093,.1),(.012,.155,.084),(.024,.193,.046),(.024,.22,-.019)],flex=True)
+    b.box(26,Black,(-.071*(on_arm or 1),.053,z-.056),(.026,.021,.044))
+
+def twin_mount(r):
+    # Grommet clamp at the rear notch, one common riser and two independent
+    # parallelogram arms. Centres of the trunnions follow the actual panel yaw.
+    a,d=r.fixed,r.close
+    lathe(a,20,Powder,(0.,.272,0.),[(.063,0),(.061,.021),(.029,.034),(.023,.043),(.023,.267),(.019,.272),(0,.272)],12)
+    d.box(20,Graphite,(0.,.292,-.046),(.11,.103,.019))
+    d.box(20,Powder,(0.,.33,-.022),(.061,.012,.067))
+    for s in (-1,1):
+        # Stagger the two root clevises to avoid colliding when folding.
+        z=.174+.029*s
+        lathe(d,20,Graphite,(0.,.272,z-.022),[(.032,0),(.032,.044),(.024,.047)],10)
+        p=(0.,.272,z)
+        e=(s*.145,.341,z)
+        h=(s*(.264+.11*sin(.276)),.123+.11*cos(.276),.332)
+        a.beam(20,Alloy,p,e,.037,.039,(0,0,1))
+        for x,y,w in (e,h):
+            tube(d,20,Graphite,(x,y,w-.036),(x,y,w+.038),.026)
+            tube(d,9,Alloy,(x,y,w+.035),(x,y,w+.042),.017)
+        for sign in (-1,1):
+            rise=np.array([0.,0.,.022*sign])
+            a.beam(20,Powder,e+rise,h+rise,.015,.035,(0,0,1))
+        tube(d,9,Steel,e,h,.007,6)
+        cord(d,[(s*.21,.193,.268),(s*.204,.249,.274),(s*.241,.294,.29),
+                (e[0],e[1]+.008,z-.023),(.042*s,.299,z-.043),(.033*s,.308,.056),
+                (.041*s,.331,.026),(.044*s,.34,-.02)],.005,True)
 
 def keys(r):
     # A full tenkeyless case with staggered key rows, slope and separate navigation group.
@@ -139,25 +179,25 @@ def computer(r,level,index=0,dual=False):
     # 27-inch flat panel, hinged rear stand and three input/monitor leads.
     work=r.at(z=level)
     if dual:
-        for s in (-1,1):monitor(work.at(.277*s,.169,.178*s),(index+(0 if s<0 else 1))%24,.874,True)
+        for s in (-1,1):monitor(work.at(.264*s,.123,-.276*s),(index+(0 if s<0 else 1))%24,.874,True,s)
+        twin_mount(work)
     else:monitor(work.at(-.023,.137),index%24,1.,index in (4,7,11,17))
     keys(work.at(-.037,-.168,-.033))
     pointer(work.at(.27,-.128,.082))
     b=work.close
-    # Dual stands leave a central cable channel. Single stands are on the
-    # centreline, so cords pass on the mouse side of their footplate.
+    # The keyboard and mouse share the rear slot. Route both beside the clamp.
     start=[(.074,-.116,.014),(.081,-.089,.007)]
     mouse=[(.265,-.073,.015),(.261,-.046,.009),(.242,-.016,.006)]
     if dual:
-        cord(b,start+[(.067,-.047,.005),(.031,.018,.005),(.023,.126,.005),
-                      (.051,.229,.006),(.068,.321,.009),(.068,.343,-.025)])
-        cord(b,mouse+[(.162,.002,.005),(.109,.026,.005),(.076,.102,.005),
-                      (.091,.217,.005),(.096,.314,.009),(.096,.342,-.026)])
+        cord(b,start+[(.055,-.047,.005),(.02,.018,.005),(.048,.126,.005),
+                      (.103,.229,.005),(.074,.338,.005),(.075,.348,-.025)],flex=True)
+        cord(b,mouse+[(.187,.002,.005),(.127,.026,.005),(.118,.102,.005),
+                      (.14,.217,.005),(.107,.337,.005),(.102,.349,-.026)],flex=True)
     else:
         cord(b,start+[(.111,-.05,.005),(.159,.011,.005),(.181,.083,.005),
-                      (.171,.177,.005),(.115,.247,.005),(.093,.32,.009),(.09,.342,-.028)])
+                      (.171,.177,.005),(.115,.247,.005),(.093,.337,.005),(.09,.349,-.028)],flex=True)
         cord(b,mouse+[(.21,.024,.005),(.197,.142,.005),(.17,.222,.005),
-                      (.151,.276,.005),(.137,.317,.009),(.133,.343,-.025)])
+                      (.151,.276,.005),(.137,.337,.005),(.133,.349,-.025)],flex=True)
     b.box(26,Black,(.094,.338,-.011),(.147,.038,.021))
 
 def task_seat(r,colour,head=False):
@@ -307,9 +347,14 @@ def island_table(r,style=0,one=False):
             active=([8,1,7,19],[10,0,2,12],[11,23,14,6])[style]
             computer(station,top,active[slot],style==0 and slot in (0,3))
             if style==0 or slot==2:chassis(station)
-            pull=[-.76,-.832,-.727,-.91][slot]
-            angle=[-.102,.203,.027,-.31][slot]
-            task_seat(station.at(-.057+.048*slot,pull,angle),[Felt,Denim,Khaki][style],style==2 and j==0)
+            if slot==0:
+                seat=station.at(-.057,-.804,-.175)
+            else:
+                # Elbows at the fore-edge. Leave the visitor-side chair free.
+                job='drawing' if style==0 and slot==3 else 'mouse' if slot==2 else 'type'
+                seat=station.at(-.012,-.663)
+                seat.post(job,1 if slot==2 else 0)
+            task_seat(seat,[Felt,Denim,Khaki][style],style==2 and j==0)
             if slot==1:book(station.close,-.481,-.017,top,Clay,.186,.247,.026)
             if slot in (1,2):mug(station.close,.534,-.174,top,Bone)
             if slot==3:tasklight(station.close,-.573,.167,top,Powder)

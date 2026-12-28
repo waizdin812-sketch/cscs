@@ -39,10 +39,17 @@ class Placed(Mesh):
 
 class Room:
     def __init__(self,parent=None,*offset):
+        self.posts=[] if parent is None else parent.posts
         if parent is None:self.fixed,self.close=Mesh(),Mesh()
         else:self.fixed,self.close=(Placed(m,*offset) for m in (parent.fixed,parent.close))
     def at(self,x=0,y=0,yaw=0,z=0,flip=1):
         return Room(self,x,y,yaw,z,flip)
+    def post(self,job,priority=0):
+        # The person and the seat share the same chain of local transforms.
+        # Positions are on the finished floor, +Y is the facing direction.
+        q=self.at().fixed
+        self.posts.append((job,priority,q.p.copy(),q.rot[:,1].copy()))
+        return self
 
 def lathe(g,m,color,base,rings,n=10):
     """Rings (radius,height) around a common axis. Annular interiors use the return profile."""

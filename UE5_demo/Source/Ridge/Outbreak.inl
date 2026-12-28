@@ -53,26 +53,35 @@ void FLanwan::Populate(ARidgePawn& P)
             Z.Goal=V+FRotator(0,Rand.FRandRange(-180,180),0).Vector()*1600.;
             ++Added;
         }
-        if(Added)++Sites;
+        // A cramped site cannot host the requested group. Try the next road instead.
+        if(Added==Count)++Sites;
+        else if(Added)World.Wild.SetNum(World.Wild.Num()-Added);
     }
 }
-void FLanwan::HitInfected(ARidgePawn& P,int I,const FVector& Direction,const FRidgeBallistics& Weapon,int Loss)
+void FLanwan::HitInfected(ARidgePawn& P,int I,const FVector& Direction,const FRidgeBallistics& Weapon,int Loss,int Shooter)
 {
     auto& Z=World.Wild[I];auto& B=Bodies[I];
     Z.HP=FMath::Max(0,Z.HP-Loss);
     CueAt(P,FString::Printf(TEXT("Z%02d%s"),Z.Kind,Z.HP?TEXT("sound_hurt1"):TEXT("sound_death1")),Z.Position,.72f);
-    B.SwingTarget=-2;B.RecoverAt=0;
     if(!Z.HP)
     {
+        B.SwingTarget=-2;B.RecoverAt=0;
         if(B.Hit.IsValid())B.Hit->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         return;
     }
+    Z.Resting=false;
+    Z.Alert=FMath::Max(Z.Alert,World.Time+144.);
+    B.Attacker=Shooter;B.RetaliateUntil=World.Time+24.*2.5;
+    if(World.Time>=B.RecoverAt)Z.Goal=Z.Position-Direction.GetSafeNormal2D()*1200.;
     const float Speed=Weapon.ImpactSpeed(Strains[Z.Kind].Knock);
     if(Speed<=0)return;
     const float Now=P.GetWorld()->GetTimeSeconds();
-    float& Until=ReactionUntil.FindOrAdd(100000+I);
-    Until=FMath::Max(Until,Now+FRidgeBallistics::ImpactTime(Speed));
-    B.Push=(B.Push+Direction.GetSafeNormal2D()*Speed).GetClampedToMaxSize2D(600.);
+    // One stagger per burst. Light hits cannot cancel a committed claw swing.
+    if(Now<B.BraceUntil||(World.Time<B.RecoverAt&&Weapon.InfectedForce<5.f))return;
+    B.StaggerUntil=Now+FRidgeBallistics::ImpactTime(Speed);
+    B.BraceUntil=B.StaggerUntil+.32f;
+    ReactionUntil.Add(100000+I,Now+.15f);
+    B.Push=Direction.GetSafeNormal2D()*Speed;
 }
 
 void FLanwan::WildTick(ARidgePawn& P,float Dt)
@@ -92,7 +101,11 @@ void FLanwan::WildTick(ARidgePawn& P,float Dt)
         if(Z.RiseAt>0)
         {
             Z.RiseAt=0;
-            if(Z.HP)B.Hit->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+            if(Z.HP)
+            {
+                B.Hit->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+                CueAt(P,FString::Printf(TEXT("Growl%d"),Z.Kind),Z.Position+FVector(0,0,106),.54f);
+            }
         }
         const auto& Stats=Strains[Z.Kind];
         double D=FVector::Dist2D(Here,Z.Position);
@@ -153,11 +166,11 @@ void FLanwan::WildTick(ARidgePawn& P,float Dt)
             if(Guard&&(Key<11000||Key>=12000)&&Now>=GuardFire.FindRef(Key))
             {
                 GuardFire.Add(Key,Now+32);Cover.Add(Key,Now+41);
-                CueAt(P,TEXT("Guard"),Aim,.65f);
+                CueAt(P,TEXT("UspReport"),Aim,.65f,1.f,7200);
                 if(Key>=20000)Rooms[Key-20000].Heading=(Eye-Aim).Rotation().Yaw;
                 if(Street.IsValidIndex(Key))World.Town[Key].Facing=(Eye-Aim).Rotation().Yaw;
                 static const auto USP=FRidgeBallistics::For(TEXT("usp"),0);
-                HitInfected(P,I,Eye-Aim,USP,USP.Loss(Dist,1.f,1.f));
+                HitInfected(P,I,Eye-Aim,USP,USP.Loss(Dist,1.f,1.f),Key);
                 if(!Z.HP)return;
             }
             if(Dist<1100)Z.Resting=false;
@@ -167,13 +180,18 @@ void FLanwan::WildTick(ARidgePawn& P,float Dt)
                     Threat.Add(Key,Eye);
                 Fear.Add(Key,Now+162);
             }
-            if(Dist>=Best||Z.Resting)return;
+            // Only a visible assailant draws a countercharge. Finish a swing
+            // against its original target before changing targets.
+            const int Priority=Now<B.RecoverAt?B.SwingTarget:Now<B.RetaliateUntil?B.Attacker:-2;
+            const bool Preferred=Key==Priority&&Dist<=2600;
+            if(Z.Resting||(Clear&&Victim==Priority&&Best<=2600)||(!Preferred&&Dist>=Best))return;
             Best=Dist;Victim=Key;Clear=true;Z.Goal=Aim;Z.Alert=Now+180;
         };
         if(World.Driver!=Id&&P.Health>0)Consider(-1,Here+FVector(0,0,38),false);
         for(const auto& L:Locals)if(World.Injuries.FindRef(L.Key)<100)Consider(L.Key,L.Feet+FVector(0,0,133),L.Guard);
         if(!Z.HP){Pose(4);continue;}
-        bool Stun=ReactionUntil.FindRef(100000+I)>Scene->GetTimeSeconds();
+        const float PushLeft=B.StaggerUntil-Scene->GetTimeSeconds();
+        const bool Stun=PushLeft>0;
         if(Z.Resting&&!Stun){Pose(0);continue;}
         if(Stun){B.SwingTarget=-2;B.RecoverAt=0;}
         if(!Stun&&Clear&&Victim!=-2&&Best<148&&Now>=Z.NextHit)
@@ -204,6 +222,13 @@ void FLanwan::WildTick(ARidgePawn& P,float Dt)
                     New.RiseAt=Now+BodyDuration(Victim);
                 }
                 else Wound(Victim,34);
+                if(Victim>=0&&World.Injuries.FindRef(Victim)>=100)
+                {
+                    // Leave the body and search ahead unless a new target is in sight.
+                    Z.Goal=Z.Position+FRotator(0,Z.Heading,0).Vector()*1700.;
+                    Z.Resting=false;Z.Decide=Now+72.;Z.Alert=Now+72.;
+                    B.Path.Reset();B.Repath=0;
+                }
                 CueAt(P,FString::Printf(TEXT("Z%02dhit"),Z.Kind),Z.Goal,.64f);
             }
             continue;
@@ -254,14 +279,17 @@ void FLanwan::WildTick(ARidgePawn& P,float Dt)
         }
         bool Run=Now<Z.Alert;
         const FVector Previous=Z.Position;
-        if(!Stun&&FVector::DistSquared2D(Target,Z.Position)<38.*38.){Pose(0);continue;}
+        // Do not walk through a visible victim between melee strikes. Keep
+        // pursuing retreating targets and let a shot push the attacker away.
+        if(!Stun&&((Clear&&Best<120.)||FVector::DistSquared2D(Target,Z.Position)<38.*38.)){Pose(0);continue;}
         if(!Stun)B.Push=FVector::ZeroVector;
         const double RouteYaw=(Target-Eye).Rotation().Yaw;
         for(int Angle:{0,42,-42,82,-82})
         {
             FVector Velocity=Stun?B.Push:FRotator(0,RouteYaw+Angle,0).Vector()*(Run?Stats.Speed*2.54:149.);
             if(Stun&&Angle!=0)break;
-            FVector Next=Z.Position+Velocity*FMath::Min(Step,32./FMath::Max(1.,Velocity.Size()));
+            const double MoveTime=Stun?FMath::Min(Step,double(PushLeft)):Step;
+            FVector Next=Z.Position+Velocity*FMath::Min(MoveTime,32./FMath::Max(1.,Velocity.Size()));
             FHitResult Floor;
             if(!Scene->LineTraceSingleByChannel(Floor,Next+Lift,Next-Lift,ECC_Pawn,Q)||Floor.ImpactNormal.Z<.7)continue;
             Next.Z=Floor.ImpactPoint.Z+3;
@@ -273,9 +301,8 @@ void FLanwan::WildTick(ARidgePawn& P,float Dt)
         if(!Stun&&!Previous.Equals(Z.Position,.01))
             Z.Heading=FMath::FixedTurn(Z.Heading,(Z.Position-Previous).Rotation().Yaw,Step*458.366);
         Pose(Stun||Previous.Equals(Z.Position,.01)?0:Run?2:1);
-        if(Stun)B.Push=B.Push.GetSafeNormal2D()*FMath::Max(0.,B.Push.Size2D()-1000.*Step);
     }
-    if(Turned.Num()){World.Wild.Append(Turned);InitWild(P);Dispatch();}
+    if(Turned.Num()){World.Wild.Append(Turned);InitWild(P);Dispatch(&P);}
 }
 
 
