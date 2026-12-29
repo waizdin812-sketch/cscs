@@ -7,6 +7,7 @@
 #include "ImageUtils.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/FileHelper.h"
+#include "Misc/PackageName.h"
 #include "ProceduralMeshComponent.h"
 #include "Serialization/MemoryReader.h"
 #include "Serialization/JsonSerializer.h"
@@ -88,7 +89,7 @@ bool FLanwan::LoadDistrictSurfaces(ARidgePawn& P)
         // Task 154 scans are projected in world space, so they replace the 142 UV sheets directly.
         const TCHAR* Real154=FCString::Strcmp(Type142,TEXT("Render"))==0?TEXT("Plaster"):FCString::Strcmp(Type142,TEXT("Oak"))==0?TEXT("Timber"):
             FCString::Strcmp(Type142,TEXT("Iron"))==0?TEXT("Metal"):FCString::Strcmp(Type142,TEXT("Paver"))==0?TEXT("Setts"):nullptr;
-        if(Real154)
+        if(Real154 && FPackageName::DoesPackageExist(FString::Printf(TEXT("/Game/Real154/M_%s154"),Real154)))
             if(auto* Scan154=LoadObject<UMaterialInterface>(nullptr,*FString::Printf(TEXT("/Game/Real154/M_%s154.M_%s154"),Real154,Real154)))
             {
                 Finish142.Add(UMaterialInstanceDynamic::Create(Scan154,Island.Get()));

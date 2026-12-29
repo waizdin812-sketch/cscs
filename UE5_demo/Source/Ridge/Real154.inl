@@ -11,17 +11,18 @@
     int32 Count154=0;
     for(const auto& Entry:Real154)
     {
-        if(!IslandFinishes.Contains(Entry.Slot))continue;
+        if(Entry.Slot>=33 && Entry.Slot<60 && FabricVersion!=IslandRooms::Version)continue;
         const FString Path=FString::Printf(TEXT("/Game/Real154/M_%s154.M_%s154"),Entry.Label,Entry.Label);
+        if(!FPackageName::DoesPackageExist(FPackageName::ObjectPathToPackageName(Path)))continue;
         if(auto* Source=LoadObject<UMaterialInterface>(nullptr,*Path))
         {
-            IslandFinishes[Entry.Slot]=UMaterialInstanceDynamic::Create(Source,this);
+            IslandFinishes.Add(Entry.Slot,UMaterialInstanceDynamic::Create(Source,this));
             ++Count154;
         }
     }
     // Street and park canopies are faceted clumps. A leaf atlas with alpha
     // test breaks their silhouettes into individual leaves.
-    if(Surfaces.IsValidIndex(25))
+    if(Surfaces.IsValidIndex(25)&&FPackageName::DoesPackageExist(TEXT("/Game/Real154/M_Laurel154")))
         if(auto* Leaves=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Real154/M_Laurel154.M_Laurel154")))
             Surfaces[25]=UMaterialInstanceDynamic::Create(Leaves,this);
     UE_LOG(LogTemp,Display,TEXT("REAL154 finishes=%d"),Count154);

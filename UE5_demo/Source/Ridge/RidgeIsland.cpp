@@ -29,6 +29,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/FileHelper.h"
+#include "Misc/PackageName.h"
 #include "Misc/Compression.h"
 #include "Misc/Crc.h"
 #include "Sound/SoundBase.h"
@@ -864,39 +865,62 @@ bool ARidgeIsland::Enter(ARidgePawn* Player,bool UseTide)
         Surfaces.Add(Surfaces[0].Get()); // 32 is a hidden collision surface for stairs.
         if(FabricVersion==IslandRooms::Version)
             while(Surfaces.Num()<=IslandRooms::SurfaceLast)Surfaces.Add(Surfaces[0].Get());
-        static const struct { int32 Slot; const TCHAR* Label; } Finishes[]={
+        // Load optional scans first. A scan does not depend on the older Built package.
+#include "Real154.inl"
+        static const struct { int32 Slot; const TCHAR* Label; int32 BaseSlot=-1; } Finishes[]={
             {0,TEXT("Masonry")},{1,TEXT("Brick")},{3,TEXT("Plaster")},{4,TEXT("Timber")},
             {5,TEXT("Tile")},{6,TEXT("Oak")},{7,TEXT("Setts")},{8,TEXT("Tar")},{9,TEXT("Metal")},
             {16,TEXT("Tide")},{20,TEXT("Satin")},{22,TEXT("Porcelain")},{26,TEXT("Graphite")},
-            {28,TEXT("Roadbed")},{33,TEXT("Boards")},{34,TEXT("Upholstery")},
-            {35,TEXT("Tuff")},{36,TEXT("Loam")},{37,TEXT("Refractory")},{38,TEXT("Glazed")},
-            {39,TEXT("Console")},{40,TEXT("LoopPile")},{41,TEXT("Acoustic")},
-            {42,TEXT("Worktop")},{43,TEXT("Webbing")},{44,TEXT("Plot")},
-            {IslandRooms::Concourse,TEXT("Concourse")},
-            {IslandRooms::Tablet,TEXT("Tablet")},{IslandRooms::Forest,TEXT("Forest")},
-            {IslandRooms::Bark,TEXT("Bark")},{IslandRooms::Sedge,TEXT("Sedge")},
-            {IslandRooms::ClearGlass,TEXT("ClearGlass")}
+            {28,TEXT("Roadbed")},{33,TEXT("Boards"),6},{34,TEXT("Upholstery"),23},
+            {35,TEXT("Tuff"),10},{36,TEXT("Loam"),27},{37,TEXT("Refractory"),1},{38,TEXT("Glazed"),22},
+            {39,TEXT("Console"),26},{40,TEXT("LoopPile"),23},{41,TEXT("Acoustic"),3},
+            {42,TEXT("Worktop"),6},{43,TEXT("Webbing"),23},{44,TEXT("Plot"),27},
+            {IslandRooms::Concourse,TEXT("Concourse"),5},
+            {IslandRooms::Tablet,TEXT("Tablet"),10},{IslandRooms::Forest,TEXT("Forest"),13},
+            {IslandRooms::Bark,TEXT("Bark"),4},{IslandRooms::Sedge,TEXT("Sedge"),24},
+            {IslandRooms::ClearGlass,TEXT("ClearGlass"),18}
         };
         for(const auto& Finish:Finishes)
         {
             if(Finish.Slot>=33 && FabricVersion!=IslandRooms::Version)continue;
+            if(IslandFinishes.Contains(Finish.Slot))continue;
             const bool Ground=Finish.Slot==16 || Finish.Slot==28 || Finish.Slot==7 || Finish.Slot==8;
             const FString Asset=Ground
                 ? FString::Printf(TEXT("/Game/Ground142/M_%s142.M_%s142"),Finish.Label,Finish.Label)
                 : FString::Printf(TEXT("/Game/Cape/Lanwan/M_%sBuilt.M_%sBuilt"),Finish.Label,Finish.Label);
-            auto* Source=LoadObject<UMaterialInterface>(nullptr,*Asset);
-            if(!Source)return false;
-            IslandFinishes.Add(Finish.Slot,UMaterialInstanceDynamic::Create(Source,this));
+            auto* Source=FPackageName::DoesPackageExist(FPackageName::ObjectPathToPackageName(Asset))
+                ? LoadObject<UMaterialInterface>(nullptr,*Asset) : nullptr;
+            if(Source)
+            {
+                IslandFinishes.Add(Finish.Slot,UMaterialInstanceDynamic::Create(Source,this));
+                continue;
+            }
+            const int32 BaseIndex=Finish.BaseSlot<0?Finish.Slot:Finish.BaseSlot;
+            if(!Surfaces.IsValidIndex(BaseIndex)||!Surfaces[BaseIndex])
+            {
+                UE_LOG(LogTemp,Error,TEXT("No base surface %d for %s"),BaseIndex,*Asset);
+                return false;
+            }
+            UE_LOG(LogTemp,Warning,TEXT("Missing finish %s, slot %d uses base surface %d"),*Asset,Finish.Slot,BaseIndex);
+            if(BaseIndex!=Finish.Slot)Surfaces[Finish.Slot]=Surfaces[BaseIndex];
         }
         for(const auto& Pair142 : {TPair<int32,FString>(60,TEXT("Apron")),TPair<int32,FString>(61,TEXT("Lane")),TPair<int32,FString>(62,TEXT("Furrow"))})
         {
+            if(IslandFinishes.Contains(Pair142.Key))continue;
             const FString Path142=FString::Printf(TEXT("/Game/Ground142/M_%s142.M_%s142"),*Pair142.Value,*Pair142.Value);
-            auto* Master142=LoadObject<UMaterialInterface>(nullptr,*Path142);
-            if(!Master142)return false;
-            IslandFinishes.Add(Pair142.Key,UMaterialInstanceDynamic::Create(Master142,this));
+            auto* Master142=FPackageName::DoesPackageExist(FPackageName::ObjectPathToPackageName(Path142))
+                ? LoadObject<UMaterialInterface>(nullptr,*Path142) : nullptr;
+            if(Master142)
+                IslandFinishes.Add(Pair142.Key,UMaterialInstanceDynamic::Create(Master142,this));
+            else
+            {
+                // District batches access these three entries directly, outside Surfaces.
+                const int32 GroundBaseSlot=Pair142.Key==62?27:Pair142.Key==61?8:28;
+                IslandFinishes.Add(Pair142.Key,Surfaces[GroundBaseSlot].Get());
+                UE_LOG(LogTemp,Warning,TEXT("Missing finish %s, using base surface %d"),*Path142,GroundBaseSlot);
+            }
             UE_LOG(LogTemp,Display,TEXT("GROUND142 loaded %s"),*Path142);
         }
-#include "Real154.inl"
     }
     for(const TCHAR* N:{TEXT("Spruce0"),TEXT("Spruce1"),TEXT("Brush"),TEXT("Spruce2"),TEXT("Tuft")})
         Trees.Add(LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Field/%s.%s"),N,N)));
