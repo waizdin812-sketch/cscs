@@ -62,7 +62,7 @@ def counter(f,x,y,length):
         cx=x+(j-(n-1)/2)*width
         f.box(6,cedar,(cx,y-.308,.54),(width-.012,.042,.835))
         f.box(9,zinc,(cx+.16*width,y-.356,.827),(.195,.047,.029))
-def house(style,hand,trade,plan):
+def house(style,hand,trade,plan,exterior=None):
     import craft
     import market,domestic
     g=Mesh();f=Mesh();fit=Mesh()
@@ -128,9 +128,10 @@ def house(style,hand,trade,plan):
     else:
         rise=(2.95 if trade==3 else 1.9) if hall else 2.87 if farm else 2.24
         if hall:market.hall(g,f,fit,w,d,h,trade)
+        elif exterior:exterior.roof(g,f,w,d,h,mat,tone)
         elif trade&2:rise=domestic.hipped(g,f,w,d,h,farm)
         else:rise=craft.roof(g,f,w,d,h,rise,mat,tone,plan)
-        if not hall:
+        if not hall and not exterior:
             domestic.rainline(f,w,d,h,bool(trade&2),farm)
             if not farm:
                 g.box(3,white,(0,0,h-.025),(w*2-.3,7.94,.07))
@@ -138,7 +139,7 @@ def house(style,hand,trade,plan):
             g.box(1,stone,(bx,2.58,h+rise*.41),(.76,.67,rise*.95))
             f.box(0,white,(bx,2.58,h+rise*.894),(.95,.86,.16))
             f.box(9,iron,(bx,2.58,h+rise*.96),(.44,.39,.29))
-        else:
+        elif hall:
             for y in [-3,0,3]:
                 f.box(4,cedar,(0,y,h-.12),(2*w,.22,.28))
                 if trade!=2:
@@ -147,7 +148,9 @@ def house(style,hand,trade,plan):
     # Posts sit on concrete feet clear of the threshold. Cottages get a narrower offset porch.
     radius=w-.38 if store or hall else 1.55+.22*(plan%4)
     at=0 if store or hall else center
-    if not store:
+    if exterior and not (store or hall):
+        exterior.porch(g,f,at,radius,w)
+    elif not store:
         g.beam(5,slate,(at,-4.04,3.028),(at,-5.789,2.727),2*radius+.78,.128,(1,0,0))
     ztop=h-.105 if store else 2.754
     f.box(4,cedar,(at,-5.34,ztop-.111),(2*radius+.34,.21,.222))

@@ -133,7 +133,7 @@ void FLanwan::FlatsTick(ARidgePawn& P)
 void FLanwan::Visit(ARidgePawn& P,bool Knock,bool Yes,bool No)
 {
     if(!Knock&&!Yes&&!No)return;
-    auto* Door=ARidgeDoor::Focus(Cast<APlayerController>(P.GetController()));
+    auto* Door=ARidgeDoor::Focus(Cast<APlayerController>(P.GetController()),false);
     if(Knock)
     {
         Guest=-1;
@@ -141,6 +141,14 @@ void FLanwan::Visit(ARidgePawn& P,bool Knock,bool Yes,bool No)
         if(Guest<0){Say(TEXT("请走近住宅木门，对准门板按 U 敲门"));return;}
         CueAt(P,FString::Printf(TEXT("Tap%d"),Guest%4),Door->Leaf->GetComponentLocation(),.62f);
         auto& R=Rooms[Guest];
+        const auto& Call=World.Community.PhoneVisit;
+        if(Call.AtHouse&&Call.Inside&&Call.Person==World.Community.Index(20000+Guest)&&World.Time>=60.*Call.Arrive&&
+            World.Time<60.*Call.Until&&World.Community.Alive(Call.Person))
+        {
+            if(!Door->Opening)Door->Toggle();
+            Hail.Add(20000+Guest,World.Time+360);
+            Say(TEXT("快进来吧，等你很久了。"));Guest=-1;return;
+        }
         if(AtHome(Guest)&&WakeResident(Guest)){Guest=-1;return;}
         if(!AtHome(Guest)||!R.Figure){Say(TEXT("敲了几下，屋里无人应答。"));Guest=-1;return;}
         if(!Door->Opening)Door->Toggle();
@@ -154,10 +162,7 @@ void FLanwan::Visit(ARidgePawn& P,bool Knock,bool Yes,bool No)
     int Hour=int(World.Time/3600)%24;
     if(Hour>=6&&Hour<18){Say(TEXT("住户  天还早，晚上再来问问吧。"));return;}
     if(!Invite(J,-1)){Say(TEXT("住户  今晚不方便收留你，抱歉。"));return;}
-    Say(TEXT("住户  进来吧，明早六点再走。"));MessageTime=7;
-    auto& Runner=World.People[Id];double Seconds=World.Hosted[J]-World.Time;
-    Runner.Energy=IslandActions::Restored(Runner.Energy,Seconds/3600.);
-    CueAt(P,TEXT("Bedding"),Runner.Position,.4f);
-    World.Advance(Seconds);IslandVitals::Sleep(Runner,float(Seconds/3600.));Store(P);
+    Say(TEXT("住户  进来吧，找张空床按 F 休息。"));MessageTime=7;
+    Store(P);
 }
 

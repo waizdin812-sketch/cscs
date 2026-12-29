@@ -47,7 +47,6 @@ void FLanwan::ChooseExits(ARidgePawn& P)
         }
         Sites.Add(Pool[Pick]);Pool.RemoveAtSwap(Pick);
     }
-    const bool Viewed=Results==World.Exits&&!Results.IsEmpty();
     if(Navigating&&World.Exits.Contains(TargetDoor))
     {
         Navigating=false;TargetDoor=0;++Generation;Path.Reset();
@@ -56,7 +55,7 @@ void FLanwan::ChooseExits(ARidgePawn& P)
     World.ExitSites=MoveTemp(Sites);World.ExitDay=Day;
     World.Exits.Reset();
     for(int J=1;J<=10;++J)World.Exits.Add(-J);
-    if(Viewed){Results=World.Exits;Cursor=0;}
+    if(Panel==2&&!ChartTab)Search();
     for(auto& Pair:World.Runs)if(Pair.Value.Leaving){Pair.Value.Goal=0;Pair.Value.Think=0;}
     PeerWalks.Reset();
 }

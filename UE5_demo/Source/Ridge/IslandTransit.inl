@@ -343,7 +343,11 @@ void FLanwan::StreetService(ARidgePawn& P,FIslandTraveller& A,float Dt,int& Load
         TransferProgress=Through;
         Open=IslandActions::FTransfer(Through,-1).Open;
     }
-    auto Dress=[&](){return S.Role>=0?Rooms[S.Role].WorkSkin():World.Community.Outfit(S.Key,A.Art);};
+    auto Dress=[&]()
+    {
+        const FString TravelSkin=World.Community.Outfit(S.Key,A.Art);
+        return S.Role>=0?ResidentPose::WithMesh(Rooms[S.Role].WorkSkin(),ResidentPose::MeshId(TravelSkin)):TravelSkin;
+    };
     auto Release=[&]() {if(A.Figure)Map->StreetPose(A.Figure,FString(),A.Feet,0,nullptr,0,false);};
     const double Range=FVector::Dist(Here,Frame.At);
     const bool Detailed=Range<(A.Gear&&A.Gear->Detailed?3540.:2840.);
@@ -418,16 +422,14 @@ void FLanwan::StreetService(ARidgePawn& P,FIslandTraveller& A,float Dt,int& Load
     }
     // Driver and pedestrian share one identity, outfit, wallet and injury
     // history. Reuse the pose object when moving through the driver's door.
-    const bool Seated=(S.Active()||Transfer)&&A.Vehicle.IsValid()&&Range<2790.;
+    const bool Seated=(S.Active()||Transfer)&&A.Vehicle.IsValid();
     if(Seated)
     {
         if(A.Figure&&!A.Driver)Swap(A.Figure,A.Driver);
         else Release();
         const auto Turn=A.Vehicle->GetComponentRotation();
         const double Phase=Transfer?TransferProgress:1.;
-        A.Cadence-=Dt;
-        if(A.Cadence<=0||Transfer)Rider(P,A,A.Driver,Dress(),A.CarFeet,Turn.Yaw,Phase,-1,FVector(Bay.Line[0]));
-        if(A.Cadence<=0)A.Cadence=.096f;
+        Rider(P,A,A.Driver,Dress(),A.CarFeet,Turn.Yaw,Phase,-1,FVector(Bay.Line[0]));
         return;
     }
     if(A.Driver&&S.Outside()&&!A.Figure)
@@ -443,7 +445,7 @@ void FLanwan::StreetService(ARidgePawn& P,FIslandTraveller& A,float Dt,int& Load
     double Heading=Bay.Heading;
     const bool Walking=S.Outside();
     const bool Home=S.Stage==EStage::Home;
-    if(InBed(S.Key)){Release();return;}
+    if(InBed(S.Key)||Watching(S.Key)){Release();return;}
     const bool InFlat=Home&&S.Apartment>=0;
     float Flight=0;
     if(Walking||Transfer)Ground=Transit.OnFoot(S,Heading,&Flight);

@@ -3,8 +3,8 @@ const Color Cyan(.075,.79,1), Ice(.68,.91,1), Quiet(.30,.52,.68), Ink(.003,.011,
 const bool Detail=MapRadius<80000;
 const int Hover=HoverDoor();
 const V Self=Project(Here);
-Box(A.X-2,A.Y-2,1188,844,Color(.025,.12,.20));
-Box(A.X,A.Y,1184,840,Color(.002,.008,.022));
+Box(A.X-2,A.Y-2,1284,1084,Color(.025,.12,.20));
+Box(A.X,A.Y,1280,1080,Color(.002,.008,.022));
 V TL=Project({-102400,-102400}),BR=Project({307200,307200});
 V L(FMath::Max(A.X,TL.X),FMath::Max(A.Y,TL.Y)),H(FMath::Min(B.X,BR.X),FMath::Min(B.Y,BR.Y));
 if(P.LanChart&&H.X>L.X&&H.Y>L.Y)
@@ -14,6 +14,8 @@ if(P.LanChart&&H.X>L.X&&H.Y>L.Y)
     if(L!=A||H!=B)
         C->K2_DrawTexture(P.LanChart,O+A*S,(B-A)*S,V(.001,.001),V(.0001,.0001),MapTint);
     C->K2_DrawTexture(P.LanChart,O+L*S,(H-L)*S,(L-TL)/(BR-TL),(H-L)/(BR-TL),MapTint);
+    if(P.Island.IsValid()&&P.Island->CoastalRelief)
+        C->K2_DrawTexture(P.Island->CoastalRelief,O+L*S,(H-L)*S,(L-TL)/(BR-TL),(H-L)/(BR-TL),MapTint,BLEND_Translucent);
 }
 
 // Batch the clipped geometry. No scene capture, including at maximum zoom.
@@ -84,6 +86,36 @@ if(Detail)for(double X=Start.X;X<B.X;X+=Grid)for(double Y=Start.Y;Y<B.Y;Y+=Grid)
 {
     Stroke({X-3,Y},{X+3,Y},1,Color(.22,.63,.91,.26));
     Stroke({X,Y-3},{X,Y+3},1,Color(.22,.63,.91,.26));
+}
+// Compatibility fallback for the old, platform-only survey.
+if(CoastPost(2382)&&!(P.Island.IsValid()&&P.Island->CoastalRelief))
+{
+    const Color Concrete(.018,.105,.137),Asphalt(.008,.042,.071),Paint(.24,.59,.66);
+    auto Deck=[&](double X,double Y,double W,double Depth,Color Shade)
+    {
+        const V Q=Project(V(X,Y)*100.),U(W*100*K,0),T(0,Depth*100*K);
+        if(Q.X>B.X||Q.Y>B.Y||Q.X+U.X<A.X||Q.Y+T.Y<A.Y)return;
+        Fill({Q,Q+U,Q+U+T,Q+T},Shade);
+        Stroke(Q,Q+U,1,Paint);Stroke(Q+U,Q+U+T,1,Paint);
+        Stroke(Q+U+T,Q+T,1,Paint);Stroke(Q+T,Q,1,Paint);
+    };
+    Deck(-845,-920,330,250,Concrete);
+    Deck(-685.5,-790,11,120,Asphalt);
+    Deck(-699,-807,38,24,Paint);
+    Deck(-819.5,-828,89,54,Asphalt);
+    Deck(-813.5,-881.5,83,49,Asphalt);
+    Deck(-810.5,-701.5,65,23,Paint);
+    for(double Y:{-803.,-745.})Deck(-614,Y,62,20,Paint);
+    Deck(1323,-719,214,98,Concrete);
+    Deck(1364,-688,132,36,Paint);
+    Deck(1270,-810,320,92,Concrete);
+    Deck(1418,-862,24,52,Asphalt);
+    Deck(830,-908,1200,46,Asphalt);
+    for(int Stripe=0;Stripe<24;++Stripe)
+    {
+        const double X=842.5+50*Stripe;
+        Stroke(Project(V(X,-885)*100.),Project(V(X+25,-885)*100.),1.5,Ice);
+    }
 }
 // Terrain contours are at 10 m intervals, with heavier 50 m index lines.
 const FBox2D Window(Origin-Half/K,Origin+Half/K);
@@ -200,6 +232,39 @@ if(Detail)
         }
     }
 }
+// Simplify the line in projected space. Always close the final seam even
+// when its remaining segment is shorter than the normal screen tolerance.
+const Color MetroInk(.034,.827,.628);
+const Color MotorInk(.908,.398,.097),CoachInk(.384,.628,1.);
+auto RouteOnChart=[&](const auto& Nodes,auto XY,Color Pigment,double Breadth)
+{
+    if(Nodes.Num()<2)return;
+    V StartPos=Project(XY(Nodes[0])*100.);
+    for(int32 J=1;J<Nodes.Num();++J)
+    {
+        const V EndPos=Project(XY(Nodes[J])*100.);
+        if((EndPos-StartPos).SizeSquared()<36.&&J+1<Nodes.Num())continue;
+        if(FMath::Max(StartPos.X,EndPos.X)>=A.X&&FMath::Min(StartPos.X,EndPos.X)<=B.X&&
+            FMath::Max(StartPos.Y,EndPos.Y)>=A.Y&&FMath::Min(StartPos.Y,EndPos.Y)<=B.Y)
+        {
+            Stroke(StartPos,EndPos,Breadth+2.5,Ink);
+            Stroke(StartPos,EndPos,Breadth,Pigment);
+        }
+        StartPos=EndPos;
+    }
+};
+if(Streets.IsValid())
+{
+    RouteOnChart(Streets->Line,[](const auto& Sample){return V(Sample.Center);},MotorInk,2.8);
+    if(Detail)for(const auto& SlipRoad:Streets->Branches)
+        RouteOnChart(SlipRoad,[](const V& Position){return Position;},MotorInk,1.4);
+}
+if(P.Island.IsValid()&&P.Island->Metro.Operational())
+{
+    auto AtRail=[](const FVector& Node){return V(Node);};
+    RouteOnChart(P.Island->BusLine.Rail,AtRail,CoachInk,2.4);
+    RouteOnChart(P.Island->Metro.Rail,AtRail,MetroInk,3.3);
+}
 TArray<V> Ribbon;
 if(Navigating&&Path.IsValidIndex(StepIndex)&&(Indoors?HasExit:!Steering.IsNearlyZero()))
 {
@@ -230,10 +295,15 @@ if(Navigating&&Path.IsValidIndex(StepIndex)&&(Indoors?HasExit:!Steering.IsNearly
 Flush();
 // Give the route and map controls first choice of screen space.
 TArray<FBox2D> Occupied;
-Occupied.Emplace(A,V(650,188));
-Occupied.Emplace(V(96,912),V(158+Grid,982));
-Occupied.Emplace(V(1040,921),B);
-if(Inside(Self))Occupied.Emplace(Self-V(23,23),Self+V(23,23));
+Occupied.Emplace(A,V(576,72));
+Occupied.Emplace(V(10,1000),V(74+Grid,1080));
+Occupied.Emplace(V(790,1006),B);
+if(Inside(Self))Occupied.Emplace(Self-V(26,26),Self+V(26,26));
+for(int ExitKey:World.Exits)
+{
+    const V ExitPos=Project(V(Marker(ExitKey)));
+    Occupied.Emplace(ExitPos-V(30,17),ExitPos+V(30,17));
+}
 if(Navigating&&Inside(Project(Goal)))
     Occupied.Emplace(Project(Goal)-V(22,22),Project(Goal)+V(22,22));
 // Reserve markers before placing any labels, including doors processed later.
@@ -261,9 +331,9 @@ for(V Centre:{V(-46000,132200),V(283400,69200)})
     const V Pt=Project(Centre);
     if(Inside(Pt,12))Occupied.Emplace(Pt-V(12,12),Pt+V(12,12));
 }
-struct FChartLabel { V At,Corner; double Width; FString Name; Color Ink; };
+struct FChartLabel { V At,Corner; double Width; FString Name; Color Ink; bool District; };
 TArray<FChartLabel> NamesOnMap;
-auto LabelAt=[&](V At,FString Name,Color Accent)
+auto LabelAt=[&](V At,FString Name,Color Accent,bool District=false)
 {
     if(Name.IsEmpty())return;
     double Width=FMath::Min(224.,Name.Len()*20.+28);
@@ -286,11 +356,43 @@ auto LabelAt=[&](V At,FString Name,Color Accent)
         if(Occupied.ContainsByPredicate([&](const FBox2D& Other){return Bounds.Intersect(Other);}))continue;
         if(Accent!=Gold&&Ribbon.ContainsByPredicate([&](V Pos){return Bounds.IsInside(Pos);}))continue;
         Occupied.Add(Bounds);
-        NamesOnMap.Add(FChartLabel{At,Corner,Width,Name,Accent});
+        NamesOnMap.Add(FChartLabel{At,Corner,Width,Name,Accent,District});
         return;
     }
 };
 // Reserve the three regional hubs before placing district and daily exit labels.
+if(P.Island.IsValid())for(const auto& Stop:P.Island->Metro.Stops)
+{
+    const V Pt=Project(V(Stop.Lift.At)*100.);
+    if(Stop.Interchange()&&Detail)
+    {
+        const V Secondary=Project(V(Stop.SecondLift.At)*100.);
+        if(Inside(Secondary,11))
+        {
+            if(Inside(Pt,11))Stroke(Pt,Secondary,1.6,MetroInk);
+            Disc(Secondary,7.2,Ink);Disc(Secondary,4.3,MetroInk);
+            Occupied.Emplace(Secondary-V(8,8),Secondary+V(8,8));
+            LabelAt(Secondary,TEXT("B  ")+Stop.SecondExit,MetroInk);
+        }
+    }
+    if(!Inside(Pt,11))continue;
+    Disc(Pt,8.5,Ink);Disc(Pt,6.3,MetroInk);Disc(Pt,3.,Ink);
+    Occupied.Emplace(Pt-V(9,9),Pt+V(9,9));
+    LabelAt(Pt,Stop.Title,MetroInk);
+}
+if(P.Island.IsValid()&&Detail)for(const auto& Stop:P.Island->BusLine.Stops)
+{
+    const V Pt=Project(V(Stop.Lift.At)*100.);
+    if(!Inside(Pt,9))continue;
+    Disc(Pt,6.3,Ink);Disc(Pt,4.6,CoachInk);
+    if(Stop.Lift.Along.X>0.)LabelAt(Pt,TEXT("B1  ")+Stop.Title,CoachInk);
+}
+if(Streets.IsValid()&&Detail)for(int32 J:{88,393,621})
+    if(Streets->Line.IsValidIndex(J))
+    {
+        const V Pt=Project(V(Streets->Line[J].Center)*100.);
+        if(Inside(Pt,11))LabelAt(Pt,TEXT("S1  环湾高速"),MotorInk);
+    }
 for(int HubDoor:{2380,2382,2384})
 {
     if(!CoastPost(HubDoor)||(Navigating&&HubDoor==TargetDoor))continue;
@@ -331,51 +433,34 @@ for(const auto& Office:Stations)
     Disc(At,10,Ink);Disc(At,7,Office.Door==Hover?Gold:PoliceBlue);
     Fill({At+V(-4,-3),At+V(4,-3),At+V(3,2),At+V(0,5),At+V(-3,2)},White);
     FString Address,Title;Addresses[Office.Door].Split(TEXT(" "),&Address,&Title);
-    LabelAt(At,MapRadius>65000.?Office.Name+TEXT("区"):Title,Ice);
+    LabelAt(At,MapRadius>65000.?Office.Name+TEXT("区"):Title,Ice,MapRadius>65000.);
 }
 // These are open-air destinations. Their centres remain walkable on the route grid.
 for(int Site=0;Site<2;++Site)
 {
-    const V At=Project(Site?V(283400,69200):V(-46000,132200));
+    const auto& Ruin=MapSites::Ruins[Site];
+    const V At=Project(V(Ruin.X,Ruin.Y)*100.);
     if(!Inside(At,12))continue;
     const Color Rust(1,.39,.19);
     Disc(At,11,Ink);
     for(int J=0;J<4;++J)
         Stroke(At+V(0,-8).GetRotated(J*90.),At+V(0,-8).GetRotated((J+1)*90.),1.7,Rust);
     Disc(At,2.5,Rust);
-    LabelAt(At,Site?TEXT("东岸窑场废墟"):TEXT("松鸦岭乱葬岗"),Rust);
+    LabelAt(At,Ruin.Title,Rust);
 }
 if(Navigating&&Inside(Project(Goal)))
 {
     V Dest=Project(Goal);
-    for(int J=0;J<4;++J)
-    {
-        V U=V(1,0).GetRotated(J*90.);
-        Stroke(Dest+U*14,Dest+U*24,2,Gold);
-    }
-    Disc(Dest,19,Color(1,.55,.04,.23));Disc(Dest,11,Gold);Disc(Dest,8,Ink);Disc(Dest,4,Gold);
     FString StreetName,Name;
     if(TargetDoor<0||CoastPost(TargetDoor))Name=MarkerName(TargetDoor);
     else if(TargetDoor>0&&Addresses.IsValidIndex(TargetDoor))Addresses[TargetDoor].Split(TEXT(" "),&StreetName,&Name);
-    LabelAt(Dest,Name.IsEmpty()?FString(TEXT("自定义目的地")):Name,Gold);
-}
-for(int J:World.Exits)
-{
-    V Pt=Project(V(Marker(J)));
-    if(!Inside(Pt,14))continue;
-    Color Mint(.09,1,.63);
-    Disc(Pt,12,Ink);
-    for(int Side:{-1,1})
-    {
-        V End=Pt+V(Side*6,0);
-        Stroke(End,Pt+V(0,-6),2,Mint);Stroke(End,Pt+V(0,6),2,Mint);
-    }
-    Occupied.Emplace(Pt-V(12,12),Pt+V(12,12));
-    LabelAt(Pt,MarkerName(J),Mint);
+    if(!World.Exits.Contains(TargetDoor))
+        LabelAt(Dest,Name.IsEmpty()?FString(TEXT("自定义目的地")):Name,Gold);
 }
 for(int Pass=0;Pass<2;++Pass)
 for(int I:LocalDoors)
 {
+    if(Addresses[I].StartsWith(TEXT("地铁 M1")))continue;
     if(Stations.ContainsByPredicate([&](const auto& Place){return Place.Door==I;}))continue;
     V At=Project(V(Doors[I]));
     const bool Landmark=CoastPost(I)&&(I==2380||I==2382||I==2384);
@@ -400,9 +485,7 @@ for(int I:LocalDoors)
 }
 if(MapRadius>65000||LocalDoors.Num()<6)
 {
-    struct FLandmark {double X,Y;const TCHAR* Title;};
-    const FLandmark Places[]={{320,157,TEXT("松岭山口")},{-153,1902,TEXT("灯笼巷")},{915,1988,TEXT("石堤码头")},{2640,2561,TEXT("邻里中心")},{1932,270,TEXT("中央车站")},{1074,-69,TEXT("海峡大桥")},{437,-519,TEXT("童梦乐园")}};
-    for(auto& Place:Places)
+    for(const auto& Place:MapSites::Landmarks)
     {
         V At=Project(V(Place.X,Place.Y)*100);
         if(!Inside(At,12))continue;
@@ -412,11 +495,7 @@ if(MapRadius>65000||LocalDoors.Num()<6)
 }
 if(MapRadius<=78000.)
 {
-    struct FVillageLabel { double X,Y;const TCHAR* Title; };
-    static const FVillageLabel Villages[]={
-#include "VillageNames.inl"
-    };
-    for(const auto& Place:Villages)
+    for(const auto& Place:MapSites::Villages)
     {
         V At=Project(V(Place.X,Place.Y)*100.);
         if(!Inside(At,15))continue;
@@ -428,42 +507,98 @@ if(MapRadius<=78000.)
         LabelAt(At,Place.Title,Moss);
     }
 }
+auto Plate=[&](V Top,double Width,double Height,double Bevel,Color Shade)
+{
+    Fill({Top+V(Bevel,0),Top+V(Width-Bevel,0),Top+V(Width,Bevel),Top+V(Width,Height-Bevel),
+        Top+V(Width-Bevel,Height),Top+V(Bevel,Height),Top+V(0,Height-Bevel),Top+V(0,Bevel)},Shade);
+};
 for(const auto& Label:NamesOnMap)
 {
     V Q=Label.Corner;
     double W=Label.Width;
     Color Tint=Label.Ink;
     V End=Q+V(FMath::Clamp(Label.At.X-Q.X,0.,W),FMath::Clamp(Label.At.Y-Q.Y,0.,33.));
-    Stroke(Label.At,End,1.25,Color(Tint.R,Tint.G,Tint.B,.75));
+    Stroke(Label.At,End,1.25,Color(Tint.R,Tint.G,Tint.B,.55));
+    if(Label.District)
+    {
+        Plate(Q,W,33,7,Color(.19,.51,.71,.8));
+        Plate(Q+V(1,1),W-2,31,6,Color(.006,.033,.064,.98));
+        Stroke(Q+V(W*.34,0),Q+V(W*.66,0),2,Ice);
+        continue;
+    }
     Fill({Q,Q+V(W-8,0),Q+V(W,8),Q+V(W,33),Q+V(0,33)},Color(.002,.01,.024,.92));
     Stroke(Q,Q+V(0,33),2,Tint);
     Stroke(Q+V(W-8,0),Q+V(W,8),1.4,Tint);
 }
+for(int J:World.Exits)
+{
+    const V Pt=Project(V(Marker(J)));
+    if(!Inside(Pt,15)||Pt.X<29||Pt.X>B.X-29)continue;
+    const Color Mint=(Hover==J||(Navigating&&TargetDoor==J))?Gold:Color(.12,1,.62);
+    Plate(Pt-V(29,15),58,30,8,Ink);
+    Plate(Pt-V(27,13),54,26,6,Mint);
+    Plate(Pt-V(25.5,11.5),51,23,5,Color(.002,.036,.042));
+    V Gate=Pt-V(14,0);
+    Stroke(Gate+V(-6,-7),Gate+V(-6,7),2,Mint);
+    for(int Sign:{-1,1})
+    {
+        Stroke(Gate+V(-7,7*Sign),Gate+V(1,7*Sign),2,Mint);
+        Stroke(Gate+V(3,4*Sign),Gate+V(7,0),2,Mint);
+    }
+    Stroke(Gate-V(3,0),Gate+V(7,0),2,Mint);
+}
+if(Navigating&&Inside(Project(Goal))&&!World.Exits.Contains(TargetDoor))
+{
+    const V Dest=Project(Goal);
+    Disc(Dest,21,Color(1,.48,.02,.22));
+    auto Gem=[&](double Size,Color Shade)
+    {
+        Fill({Dest-V(0,Size),Dest+V(Size,0),Dest+V(0,Size),Dest-V(Size,0)},Shade);
+    };
+    Gem(19,Ink);Gem(16,Gold);Gem(12,Ink);Gem(7,Gold);Disc(Dest,2.6,White);
+}
 if(Inside(Self,14))
 {
     V F=V(P.GetControlRotation().Vector()).GetSafeNormal(),Side(-F.Y,F.X);
-    Fill({Self,Self+F*52+Side*27,Self+F*52-Side*27},Color(.12,.77,1,.17));
-    Disc(Self,19,Color(.06,.84,1,.29));Disc(Self,14,Ink);
-    Fill({Self+F*13,Self-F*9+Side*9,Self-F*5},White);
-    Fill({Self+F*13,Self-F*5,Self-F*9-Side*9},Cyan);
+    const double Radius=Navigating&&(Project(Goal)-Self).Size()<40.?13.:19.;
+    for(int Arc=-6;Arc<6;++Arc)
+    {
+        const V U=F.GetRotated(Arc*5.),W=F.GetRotated((Arc+1)*5.);
+        Fill({Self,Self+U*54,Self+W*54},Color(.08,.73,1,.16));
+        Stroke(Self+U*Radius,Self+W*Radius,4,White);
+    }
+    for(int J=0;J<32;++J)
+    {
+        V U=V(Radius,0).GetRotated(J*11.25),W=V(Radius,0).GetRotated((J+1)*11.25);
+        Fill({Self,Self+U,Self+W},Ink);
+        Stroke(Self+U,Self+W,2,Cyan);
+    }
+    for(int Sign:{-1,1})
+        Fill({Self+F*Radius*.85,Self-F*Radius*.56+Side*(Sign*Radius*.54),Self-F*Radius*.27},Sign<0?White:Cyan);
 }
 Flush();
+for(int J:World.Exits)
+{
+    const V Pt=Project(V(Marker(J)));
+    if(Inside(Pt,15)&&Pt.X>=29&&Pt.X<=B.X-29)
+        Text(FString::Printf(TEXT("%02d"),J<0?-J:World.Exits.IndexOfByKey(J)+1),Pt.X-2,Pt.Y-10,18,White,25);
+}
 for(const auto& Label:NamesOnMap)Text(Label.Name,Label.Corner.X+13,Label.Corner.Y+6,20,Label.Ink,Label.Width-22);
 
 // Instrument strip and scale.
-Box(105,925,Grid+38,48,Ink);
-Box(122,961,Grid,2,Cyan);
-for(int J=0;J<=4;++J)Box(122+Grid*J/4,955,1.5,8,Ice);
-Text(Num(Metres)+TEXT(" m"),120,931,19,Ice);
-Box(1055,937,205,34,Ink);
-Text(FString::Printf(TEXT("X %04d   Y %04d"),int(Origin.X/100),int(Origin.Y/100)),1066,944,19,Cyan,184);
+Box(16,1016,Grid+38,48,Ink);
+Box(33,1052,Grid,2,Cyan);
+for(int J=0;J<=4;++J)Box(33+Grid*J/4,1046,1.5,8,Ice);
+Text(Num(Metres)+TEXT(" m"),31,1022,19,Ice);
+Box(1055,1028,205,34,Ink);
+Text(FString::Printf(TEXT("X %04d   Y %04d"),int(Origin.X/100),int(Origin.Y/100)),1066,1035,19,Cyan,184);
 if(CurrentDistrict)
 {
-    Box(814,937,236,34,Ink);
-    Text(TEXT("所在区域   ")+CurrentDistrict->Name+TEXT("区"),828,943,20,Ice,210);
+    Box(814,1028,236,34,Ink);
+    Text(TEXT("所在区域   ")+CurrentDistrict->Name+TEXT("区"),828,1034,20,Ice,210);
 }
-Box(102,154,40,48,Ink);Text(TEXT("N"),116,157,19,White);
-Line({112,194},{122,179},2,Cyan);Line({122,179},{132,194},2,Cyan);
+Box(18,19,40,48,Ink);Text(TEXT("N"),32,22,19,White);
+Line({28,59},{38,44},2,Cyan);Line({38,44},{48,59},2,Cyan);
 for(int J=0;J<4;++J)
 {
     V Q(J%2?B.X:A.X,J>=2?B.Y:A.Y);
@@ -474,13 +609,13 @@ if(Hover&&Inside(Mouse))
     double X=FMath::Min(Mouse.X+15,B.X-431),Y=FMath::Max(Mouse.Y-65,A.Y+66);
     Box(X,Y,426,54,Ink);Box(X,Y,4,54,Gold);Text(MarkerName(Hover),X+12,Y+12,24,Gold,400);
 }
-const TCHAR* Tabs121[]={TEXT("地点索引"),TEXT("新手任务"),TEXT("我的委托")};
+const TCHAR* Tabs121[]={TEXT("任务地点"),TEXT("新手任务"),TEXT("我的任务")};
 for(int J=0;J<3;++J)
 {
-    int X=146+164*J;
+    int X=74+164*J;
     bool On=ChartTab==J;
     // Leave the northwest base marker clear at full-island zoom.
-    Box(X,152,160,32,On?Color(.018,.145,.245):Lan::In(Mouse,X,152,160,32)?High:Ink);
-    Box(X,182,160,2,On?Cyan:Rule);
-    Text(Tabs121[J],X+36,155,22,On?White:Grey);
+    Box(X,22,160,40,On?Color(.018,.145,.245):Lan::In(Mouse,X,22,160,40)?High:Ink);
+    Box(X,60,160,2,On?Cyan:Rule);
+    Text(Tabs121[J],X+36,29,22,On?White:Grey);
 }

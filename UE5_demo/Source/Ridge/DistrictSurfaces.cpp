@@ -1,6 +1,7 @@
 #include "Lanwan.h"
 #include "Ridge.h"
 #include "RidgeIsland.h"
+#include "IslandSlots.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture2D.h"
@@ -12,9 +13,10 @@
 #include "Serialization/MemoryReader.h"
 #include "Serialization/JsonSerializer.h"
 #include "Misc/Compression.h"
+#include "Misc/Crc.h"
 
 // Source checkouts can have only the gzip parts. Packaged builds stage RidgeData.
-static bool ReadDistrictSurfaces(const FString& Root, TArray<uint8>& Data)
+bool ARidgeIsland::ReadDistrictSurfaces(const FString& Root, TArray<uint8>& Data)
 {
     const FString File = Root / TEXT("DistrictSurfaces.bin");
     if (FPaths::FileExists(File))
@@ -68,8 +70,8 @@ bool FLanwan::LoadDistrictSurfaces(ARidgePawn& P)
     BeachMode48=LastBeachCount48=-1;
     NextBeach48=NextMine48=0;
     const FString SiteRoot=FPaths::ProjectContentDir()/TEXT("RidgeData");
-    TArray<uint8> Data132,PNG132;
-    if (!ReadDistrictSurfaces(SiteRoot, Data132))
+    TArray<uint8> Data132=MoveTemp(Island->DistrictData),PNG132;
+    if (Data132.IsEmpty()&&!ARidgeIsland::ReadDistrictSurfaces(SiteRoot,Data132))
     {
         UE_LOG(LogTemp, Error, TEXT("Cannot read DistrictSurfaces.bin or its parts in RidgeData"));
         return false;
@@ -86,6 +88,12 @@ bool FLanwan::LoadDistrictSurfaces(ARidgePawn& P)
     if(!(Master142))return false;
     for(const TCHAR* Type142 : {TEXT("Render"),TEXT("Oak"),TEXT("Iron"),TEXT("Paver"),TEXT("Salt"),TEXT("Sand"),TEXT("Canvas")})
     {
+        static constexpr int32 SiteSlots[]={IslandSurfaces::Stucco,4,9,IslandSurfaces::Paver,IslandSurfaces::Salt,IslandSurfaces::Sand,INDEX_NONE};
+        if(auto* Coating=Island->IslandFinishes.Find(SiteSlots[Finish142.Num()]))
+        {
+            Finish142.Add(Coating->Get());
+            continue;
+        }
         // Task 154 scans are projected in world space, so they replace the 142 UV sheets directly.
         const TCHAR* Real154=FCString::Strcmp(Type142,TEXT("Render"))==0?TEXT("Plaster"):FCString::Strcmp(Type142,TEXT("Oak"))==0?TEXT("Timber"):
             FCString::Strcmp(Type142,TEXT("Iron"))==0?TEXT("Metal"):FCString::Strcmp(Type142,TEXT("Paver"))==0?TEXT("Setts"):nullptr;
@@ -115,6 +123,7 @@ bool FLanwan::LoadDistrictSurfaces(ARidgePawn& P)
         Finish142.Add(Island->IslandFinishes.FindChecked(Ground142).Get());
     }
     FMemoryReader Reader132(Data132);
+    int32 DistrictBatch=0;
     while(Reader132.Tell()<Reader132.TotalSize())
     {
         if(Reader132.TotalSize()-Reader132.Tell()<12)return false;
@@ -138,6 +147,18 @@ bool FLanwan::LoadDistrictSurfaces(ARidgePawn& P)
         Faces132.SetNum(NF132);
         Reader132.Serialize(Faces132.GetData(),4*NF132);
         for(int32 Index:Faces132)if(!V132.IsValidIndex(Index))return false;
+        if(const auto* Replaced=Island->ReplacedFaces.Find(DistrictBatch++))
+        {
+            int32 Kept=0;
+            for(int32 Tri=0;Tri<NF132/3;++Tri)
+            {
+                if((*Replaced)[Tri>>3]&(1u<<(Tri&7)))continue;
+                for(int32 Corner=0;Corner<3;++Corner)Faces132[Kept++]=Faces132[Tri*3+Corner];
+            }
+            NF132=Kept;
+            if(!NF132)continue;
+            Faces132.SetNum(NF132,EAllowShrinking::No);
+        }
         auto* Mesh132=NewObject<UProceduralMeshComponent>(Island.Get());
         Mesh132->SetMobility(EComponentMobility::Static);
         Mesh132->SetCollisionProfileName(TEXT("BlockAll"));
@@ -164,11 +185,15 @@ bool FLanwan::LoadDistrictSurfaces(ARidgePawn& P)
         }
         Mesh132->CreateMeshSection(0,V132,Faces132,Normals132,UV132,Colours132,Tangents142,true);
         if(Tangents142.Num())Mesh132->SetMaterial(0,Finish142[Mat132-53]);else if(Mat132==52)Mesh132->SetMaterial(0,Stucco48);else if(Mat132==51)Mesh132->SetMaterial(0,Print132);
+        else if(auto* LocalFinish=Island->IslandFinishes.Find(Mat132))Mesh132->SetMaterial(0,LocalFinish->Get());
         else Mesh132->SetMaterial(0,Island->Surfaces[Mat132].Get());
         Mesh132->RegisterComponent();
         if(Group48>=2&&Group48<=4){BeachParts48[Group48-2].Add(Mesh132);BeachMode48=-1;}
     }
     if(!(!Reader132.IsError()))return false;
+    Island->ReplacedFaces.Empty();
+#include "IslandWayfinding.inl"
+#include "CoastalChart.inl"
 #include "Convoy142.inl"
     return true;
 }

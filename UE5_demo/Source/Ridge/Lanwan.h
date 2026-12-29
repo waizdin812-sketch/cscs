@@ -206,6 +206,12 @@ struct FLanWorld
         return Code?Runs.Find(*Code):nullptr;
     }
     Neighbours::FCommunity Community;
+    struct FAddressBook
+    {
+        TMap<int,int> Completed;
+        friend FArchive& operator<<(FArchive& A,FAddressBook& Book){return A<<Book.Completed;}
+    };
+    TMap<FString,FAddressBook> AddressBooks;
     int64 Revision=0,Serial=0;
     FVector CarPos=FVector(231600,91400,750);
     float Yaw=180,Fuel=100;
@@ -369,7 +375,8 @@ struct FIslandTraveller
     int32 PersonKey()const{return Identity<0?Index+100:Identity;}
     TSharedPtr<struct FRidgeVehicle> Gear;
     FVector CarFeet=FVector::ZeroVector;
-    FVector VehiclePoint()const{return Service>=0?CarFeet:Feet;}
+    bool PatrolStop()const{return Police&&Home&&Service<0&&!Driving&&Leg>0&&Purpose==8;}
+    FVector VehiclePoint()const{return Service>=0||(Home&&Police&&Parked)?CarFeet:Feet;}
     double LastShop=0;
     TSharedPtr<struct FPineClerk> Driver;
 };
@@ -410,8 +417,17 @@ struct FIslandPrecinct
 
 // One physical bed is leased to at most one resident. The motion is sampled
 // from the island clock, so a streamed-out body needs no sleeping pawn tick.
+struct FHomeTelevision
+{
+    FVector Screen=FVector::ZeroVector,Seat=FVector::ZeroVector;
+    float Heading=0,Width=0;
+    double RefreshAt=-1;
+    TSharedPtr<struct FPineClerk> Viewer;
+};
+
 struct FIslandBed
 {
+    FHomeTelevision Television;
     int Address=0,Flat=-1,Room=-1,Kind=0,Mirror=0;
     FVector Landing=FVector::ZeroVector;
     float Yaw=0,Mattress=142.7f;
@@ -579,6 +595,7 @@ struct FLanwan
     void OpenCommunity(ARidgePawn&);
     void Gatherings(ARidgePawn&,float);
     FIslandBedrooms Bedrooms;
+    bool CanUseBed(const ARidgePawn& P,int Index)const;
     IslandActions::FPlayer Motion;
     TArray<float> Cabin;
     TWeakObjectPtr<UProceduralMeshComponent> SaloonTemplate;
@@ -587,7 +604,7 @@ struct FLanwan
     void StartPose(ARidgePawn&,int,double Seconds=0,int Bed=-1);
     void ShowLife(ARidgePawn&,APlayerController&,float);
     void PlayerFrame(ARidgePawn&,const float*,int,FVector,double,bool);
-    void LifeInput(ARidgePawn&,APlayerController&);
+    void LifeInput(ARidgePawn&,APlayerController&,const IslandActions::FUseTarget&);
     FRoomIndex RoomIndex,StudioIndex;
     TMap<int,FStudioPost> Studios;
     void FurnishOffices(uint32 Expected);
@@ -595,12 +612,16 @@ struct FLanwan
     TArray<float> MealPoses;
     void AssignBeds(ARidgeIsland&);
     void RestTick(ARidgePawn&);
+    void LivingRooms(ARidgePawn&,ARidgeIsland&);
+    bool Watching(int Key)const;
     bool InBed(int Key)const;
     bool WakeResident(int J);
     void AnswerAfterWaking(ARidgePawn&);
     void Chat(ARidgePawn&,int);
+    double SpeechStarted=-1;
+    void EndConversation();
     bool Reply(ARidgePawn&,bool);
-    void NeighbourInput(ARidgePawn&,APlayerController&);
+    void NeighbourInput(ARidgePawn&,APlayerController&,bool ConfirmOffer);
     void HelpTick(ARidgePawn&);
     void FollowNote();
     FString Notebook(int Line)const;
@@ -621,8 +642,11 @@ struct FLanwan
     TMap<TCHAR,int> LifeLetters;
     TStrongObjectPtr<class UTexture2D> LifeGlyphs;
     TWeakObjectPtr<class USpotLightComponent> Torch;
+    TWeakObjectPtr<class UPointLightComponent> TorchFill;
+    void SetTorchVisible(bool bEnabled);
     bool FarBeam=false;
-    void BeamMode(ARidgePawn&,bool);
+    void BeamMode(ARidgePawn&);
+    void AimTorch(ARidgePawn&);
     static constexpr int FindLimit=3;
     static constexpr float FindChance(bool Covered){return Covered?.03f:.01f;}
     void Scatter(ARidgePawn&);
@@ -646,6 +670,8 @@ struct FLanwan
         return Feet+(Away+Side*Sign*.56)*170.;
     }
     float BanditYaw=0;
+    FVector EscapeHeading=FVector::ZeroVector;
+    double EscapeRemaining=0;
     TSharedPtr<struct FPineClerk> Bandit;
     double Punch=0;
     int Robbed=-1,Listener=-1,OfferFrom=-1,OfferBook=-1;
@@ -675,7 +701,7 @@ struct FLanwan
     void Wave(ARidgePawn&);
     void Wound(ARidgePawn&,int,int);
     void AskResident(ARidgePawn&,int);
-    void Inquiry(ARidgePawn&);
+    void Inquiry(ARidgePawn&,int WitnessKey);
     void StartRequest(int,int,int);
     void Finish(int);
     int Book(int)const;
@@ -695,6 +721,8 @@ struct FLanwan
     void LoadRoutes();
     IslandTransit::FServices Transit;
     TSharedPtr<struct FStreetFleet> StreetCars;
+    TSharedPtr<struct FIslandStreets> Streets;
+    void StreetScenery(ARidgePawn&,float,FCollisionQueryParams&);
     void StartServices(ARidgePawn&);
     void ServiceAt(int32 Index);
     void StreetService(ARidgePawn&,FIslandTraveller&,float,int&,int&,FCollisionQueryParams&,const FCollisionQueryParams&);
@@ -813,7 +841,7 @@ struct FLanwan
 
     void RearView(ARidgePawn&,float);
     void Fright(ARidgePawn&,float);
-    void Car(ARidgePawn& P,APlayerController& PC,float Dt);
+    void Car(ARidgePawn& P,APlayerController& PC,float Dt,bool Use);
     FVector2D Center={102400,102400},Mouse={-1,-1},DragFrom,Anchor;
     double MapRadius=204800;
     float Sensitivity=1;
@@ -825,7 +853,7 @@ struct FLanwan
     TWeakObjectPtr<class UPointLightComponent> PickupLight;
     void RefreshDrops(ARidgePawn& P);
     bool Discard(ARidgePawn& P,FLanRunner& R,int Index);
-    int Nearby(ARidgePawn& P)const;
+    IslandActions::FUseTarget Interaction(ARidgePawn& P)const;
     bool Recover(FLanRunner& R,int Index);
     int FilterShop=0,PageShop=0,Offer=0,Recipient=0;
     bool Locker=false;
@@ -898,7 +926,10 @@ struct FLanwan
     bool ConfirmDrop=false;
     TArray<int> Personal;
     int OfferedFight()const{return OfferSlot>=384?OfferSlot-383:0;}
-    void AskForWork();
+    int ConversationTask(int Key)const;
+    int PendingTask=-1;
+    void OfferTask();
+    void AcceptTask();
     void RefreshJournal();
     void TrackPersonal(int Index);
     void EndPersonal(int Index);
@@ -925,12 +956,47 @@ struct FLanwan
     static constexpr int Built=243;
 
     int Panel=0,Cursor=0,Mark=0;
+    struct FPublicPhone
+    {
+        FVector Feet;
+        TWeakObjectPtr<class UProceduralMeshComponent> Mesh;
+    };
+    TArray<FPublicPhone> Booths;
+    TArray<int> Cards;
+    int PublicPhone=-1,CardIndex=0;
+    float DialTime=-1;
+    FString CallStatus;
+    bool HasPhone()const;
+    void GiveCard(int Source);
+    void PlacePhones(ARidgePawn& P);
+    void OpenContacts(ARidgePawn& P,APlayerController& PC,int Booth);
+    void PhoneInput(ARidgePawn& P,APlayerController& PC,float Dt,bool Click);
+    bool Dial(ARidgePawn& P,bool VisitHome);
+    FString PhoneAddress(int Key)const;
     float Interval=0,MessageTime=0,RestTime=0;
     TMap<TCHAR,int> Font;
     TStrongObjectPtr<class UTexture2D> PrecinctGlyphs;
     TArray<FString> Addresses;
     TArray<FVector> Doors;
-    TArray<int> Results;
+    struct FMapRow
+    {
+        int Door=0,Contract=0;
+        FString Caption;
+        bool Recent=false;
+    };
+    TArray<FMapRow> Results;
+    TArray<int> RecentDoors;
+    TSharedPtr<class SEditableText> AddressEdit;
+    TSharedPtr<class SWidget> AddressLayer;
+    TWeakObjectPtr<class UGameViewportClient> AddressViewport;
+    int FirstAddress=0,LastAddressClick=-1;
+    double AddressClickTime=0;
+    bool AddressMouseDown=false;
+    void BeginAddressEdit(ARidgePawn& P);
+    void EndAddressEdit();
+    void ReadAddresses();
+    void SelectAddress(ARidgePawn& P,int RowIndex);
+    void ClickAddress(ARidgePawn& P,int RowIndex,double Seconds);
     void Open(ARidgePawn& P);
     void Enter(ARidgePawn& P);
     void Update(ARidgePawn& P,APlayerController& PC,float Dt);

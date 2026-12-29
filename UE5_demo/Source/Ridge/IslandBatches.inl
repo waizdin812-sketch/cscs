@@ -29,7 +29,7 @@ if(Tide)
         int32 Vertices=0;
         for(int32 J=0;J<Tile.Count&&Vertices<48000;++J)
             if(Models.IsValidIndex(Records[J].Model))Vertices+=Models[Records[J].Model].Count;
-        const FIntVector Key(Tile.X,Tile.Y,Kind);
+        const FIntVector Key(Tile.X,Tile.Y,Kind+(Tile.Deep?100:0)+(Tile.ParkedHull?200:0));
         const int32* Prev=LastTile.Find(Key);
         if(Prev&&Vertices+Work[*Prev]<=48000)
         {

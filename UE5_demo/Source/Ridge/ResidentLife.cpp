@@ -2168,6 +2168,18 @@ void FCommunity::SettleMove(int I,int Destination)
 bool FCommunity::VisitAt(int I,double At,FVisit& Out)const
 {
     if(!Retreats.IsEmpty()&&RetreatAt(I,FMath::FloorToInt(At/60.),Out))return true;
+    const auto& Call=PhoneVisit;
+    if(Call.Person>=0&&I==Call.Person&&Alive(I)&&At>=Call.Depart*60.&&At<Call.Until*60.)
+    {
+        Out=FVisit{};
+        Out.Person=I;Out.What=EActivity::Visit;Out.Partner=Player;
+        Out.From=Call.From;Out.Seat=Call.Feet;
+        Out.Place=Call.AtHouse?People[I].Home:0;
+        Out.Depart=Call.Depart;Out.Arrive=Call.Arrive;
+        Out.State=At<Call.Arrive*60.?EPlaceState::Outward:EPlaceState::Waiting;
+        Out.Indoor=Call.Inside&&Out.State==EPlaceState::Waiting;
+        return true;
+    }
     if(Appointment(I,At,Out))return true;
     if(!Alive(I))return false;
     const auto& C=People[I];

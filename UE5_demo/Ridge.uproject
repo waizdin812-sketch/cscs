@@ -5,6 +5,8 @@
   "Modules": [{"Name":"Ridge","Type":"Runtime","LoadingPhase":"Default"}],
   "Plugins": [
     {"Name":"ProceduralMeshComponent","Enabled":true},
+    {"Name":"ElectraPlayer","Enabled":true,"PlatformAllowList":["Win64","Linux"]},
+    {"Name":"VPxDecoderElectra","Enabled":true,"PlatformAllowList":["Linux"]},
     {"Name":"PythonScriptPlugin","Enabled":true,"TargetAllowList":["Editor"]},
     {"Name":"EditorScriptingUtilities","Enabled":true,"TargetAllowList":["Editor"]}
   ]

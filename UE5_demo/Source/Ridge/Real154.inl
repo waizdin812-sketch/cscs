@@ -22,8 +22,8 @@
     }
     // Street and park canopies are faceted clumps. A leaf atlas with alpha
     // test breaks their silhouettes into individual leaves.
-    if(Surfaces.IsValidIndex(25)&&FPackageName::DoesPackageExist(TEXT("/Game/Real154/M_Laurel154")))
+    if(Surfaces.IsValidIndex(24)&&FPackageName::DoesPackageExist(TEXT("/Game/Real154/M_Laurel154")))
         if(auto* Leaves=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Real154/M_Laurel154.M_Laurel154")))
-            Surfaces[25]=UMaterialInstanceDynamic::Create(Leaves,this);
+            Surfaces[24]=UMaterialInstanceDynamic::Create(Leaves,this);
     UE_LOG(LogTemp,Display,TEXT("REAL154 finishes=%d"),Count154);
 }

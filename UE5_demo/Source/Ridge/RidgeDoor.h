@@ -13,7 +13,7 @@ public:
     ARidgeDoor();
     virtual void BeginPlay() override;
     virtual void Tick(float DeltaSeconds) override;
-    static ARidgeDoor* Focus(APlayerController* Player);
+    static ARidgeDoor* Focus(APlayerController* Player,bool bIncludeOpenFrame=true);
     UFUNCTION(BlueprintCallable, Category="Door") void Toggle();
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Door") TObjectPtr<class UStaticMeshComponent> Leaf;
     UPROPERTY(EditAnywhere, Category="Door", meta=(ClampMin="-150",ClampMax="150")) float OpenDegrees=98;

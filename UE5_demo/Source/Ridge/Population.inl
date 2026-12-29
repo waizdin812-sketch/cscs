@@ -633,6 +633,42 @@ void FLanwan::OpenCommunity(ARidgePawn& P)
     WaitingForDoor=-1;
     if(!Bedrooms.Beds.IsEmpty())AssignBeds(*Map);
     Map->PrepareResidents(!OfficeMoves.IsEmpty()&&(Map->FabricVersion==8133||Map->ClassicFittings),!Bedrooms.Beds.IsEmpty());
+    // Assign only visual identities, after desk and route bindings have consumed
+    // the original wardrobe codes. Armed patrols retain the officer hand rig.
+    int GuardOrdinal=0;
+    for(int CitizenIndex:Life.Active)
+    {
+        auto& Origin=Life.People[CitizenIndex].Origin;
+        if(Origin.Art<0||Origin.Skin.Len()<3)continue;
+        if(Origin.Art>=17&&Origin.Art<=19)
+        {
+            // The fixed posts have stable persistent ordering. Mobile police
+            // and dispatched squads retain their original officer uniform.
+            if(Origin.FixedPost&&Origin.Trade==ETrade::Security)
+            {
+                const int GuardMesh=7+(GuardOrdinal++%6);
+                if(Map->ResidentExtras.Contains(GuardMesh))
+                    Origin.Skin=ResidentPose::WithMesh(Origin.Skin,GuardMesh);
+            }
+            continue;
+        }
+        const uint32 Roll=(uint32(Origin.Persistent)*2654435761u)>>8;
+        int BodyId=0;
+        switch(Origin.Trade)
+        {
+        case ETrade::Clinic: case ETrade::Care: BodyId=1+int(Roll%2);break;
+        case ETrade::Office: BodyId=3+int(Roll%2);break;
+        case ETrade::Mechanic:
+            BodyId=Roll%4==0?15:5+int(Roll%2);break;
+        case ETrade::Security: continue;
+        case ETrade::Farmer: BodyId=16+int(Roll%2);break;
+        default:
+            if(Roll%2)BodyId=18+int((Roll/2)%3);
+            break;
+        }
+        if(Map->ResidentExtras.Contains(BodyId))
+            Origin.Skin=ResidentPose::WithMesh(Origin.Skin,BodyId);
+    }
     LastWorkMinute=Life.Minute;
     LastPlanMinute=-1;
     if(Life.Active.Num()!=Expect)

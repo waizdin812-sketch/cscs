@@ -27,16 +27,45 @@ void ARidgeDoor::BeginPlay()
     if(!Body || !Body->AggGeom.GetElementCount())
         UE_LOG(LogTemp,Warning,TEXT("Door %s needs a leaf with simple collision."),*GetName());
 }
-ARidgeDoor* ARidgeDoor::Focus(APlayerController* Player)
+ARidgeDoor* ARidgeDoor::Focus(APlayerController* Player,bool bIncludeOpenFrame)
 {
     if(!Player || !Player->GetPawn())return nullptr;
     FVector Eye; FRotator Aim;
     Player->GetPlayerViewPoint(Eye,Aim);
     FHitResult Hit;
     FCollisionQueryParams Q(SCENE_QUERY_STAT(RidgeDoor),false,Player->GetPawn());
-    if(!Player->GetWorld()->LineTraceSingleByChannel(Hit,Eye,Eye+Aim.Vector()*235.,ECC_Visibility,Q))return nullptr;
-    ARidgeDoor* Door=Cast<ARidgeDoor>(Hit.GetActor());
-    return Door && Door->Leaf==Hit.GetComponent() ? Door : nullptr;
+    UWorld* Scene=Player->GetWorld();
+    constexpr double Reach=235.;
+    const FVector End=Eye+Aim.Vector()*Reach;
+    Scene->LineTraceSingleByChannel(Hit,Eye,End,ECC_Visibility,Q);
+    ARidgeDoor* Best=Cast<ARidgeDoor>(Hit.GetActor());
+    if(Best&&Best->Leaf!=Hit.GetComponent())Best=nullptr;
+    if(!bIncludeOpenFrame)return Best;
+
+    // A swung leaf moves out of the sight line. Test its closed bounds only
+    // for interaction, without adding collision to the empty doorway.
+    double Limit=Hit.bBlockingHit?Hit.Time:1.;
+    TArray<FOverlapResult> Nearby;
+    Scene->OverlapMultiByChannel(Nearby,Eye,FQuat::Identity,ECC_Visibility,
+        FCollisionShape::MakeSphere(Reach+200.),Q);
+    for(const FOverlapResult& Contact:Nearby)
+    {
+        auto* Door=Cast<ARidgeDoor>(Contact.GetActor());
+        if(!Door||Door==Best||!Door->Opening||Door->Leaf!=Contact.GetComponent())continue;
+        const UStaticMesh* Mesh=Door->Leaf->GetStaticMesh();
+        if(!Mesh)continue;
+        const FTransform Closed=Door->Leaf->GetRelativeTransform()*
+            FTransform(Door->Rest,Door->GetActorLocation(),Door->GetActorScale3D());
+        FVector Point,Normal;
+        float Fraction=0.f;
+        if(FMath::LineExtentBoxIntersection(Mesh->GetBoundingBox(),Closed.InverseTransformPosition(Eye),
+            Closed.InverseTransformPosition(End),FVector::ZeroVector,Point,Normal,Fraction)&&Fraction<Limit)
+        {
+            Best=Door;
+            Limit=Fraction;
+        }
+    }
+    return Best;
 }
 void ARidgeDoor::Toggle()
 {
@@ -64,7 +93,8 @@ void ARidgeDoor::Tick(float Dt)
         GetWorld()->ComponentOverlapMulti(Contacts,Leaf,Pose.GetLocation(),Pose.GetRotation(),Q,Objects);
         if(!Contacts.IsEmpty())
         {
-            // Reverse the next request, never force a character through the frame.
+            // A blocked close must remain closable once the doorway clears.
+            Opening=Angle!=0.f;
             SetActorTickEnabled(false);
             return;
         }

@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "CoastRail.h"
 #include "RidgeIsland.generated.h"
 
 class UProceduralMeshComponent;
@@ -17,19 +18,25 @@ public:
     ARidgeIsland();
     bool Enter(ARidgePawn* Player,bool UseTide);
     virtual void Tick(float Delta) override;
+    virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
     FString Status() const;
+    bool PineCounter(bool bUse);
     bool BreakWindow(const FHitResult& Hit);
     TArray<TPair<FVector,FVector>> Shattered;
     bool StartOnPass=false;
     void JumpPass(bool ToPass);
     bool IsArchipelago() const { return Tide; }
+    static bool VehicleRoof(const FHitResult& Contact);
+    bool BelowStreet() const { return Passenger.Underground(); }
+    bool OnTrain() const { return Passenger.Riding(); }
+    bool OnBus() const { return Passenger.Riding()&&Passenger.Bus; }
     static FVector PassOrigin() { return FVector(32000,16000,5100); }
 private:
 
     friend struct FPineClerk;
     UPROPERTY() TMap<FString,TObjectPtr<UMaterialInstanceDynamic>> ResidentMaterials;
     TMap<FString,TSharedPtr<const struct FCitizenRig>> ResidentRigs;
-    TMap<int32,TSharedPtr<const struct FOfficeWardrobe>> WorkClothes;
+    TSet<int32> ResidentExtras;
     TArray<TSharedPtr<struct FPineClerk>> Clerks;
     TWeakObjectPtr<class UPointLightComponent> StreetBounce;
     TArray<float> Idle;
@@ -41,22 +48,100 @@ private:
     TMap<int,TWeakObjectPtr<class UProceduralMeshComponent>> TurnedBack;
     void BedLinen(const struct FIslandBedrooms& Rooms,const FVector& Here);
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> CafeAtlas;
+    // Per island, not per household. Distant rooms only need their furniture.
+    UPROPERTY(Transient) TObjectPtr<class UMediaPlayer> Tuner;
+    UPROPERTY(Transient) TObjectPtr<class UMediaTexture> Picture;
+    UPROPERTY(Transient) TObjectPtr<class UMediaSoundComponent> Speakers;
+    UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> Phosphor;
+    UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> PanelMesh;
+    struct FProgramme
+    {
+        FString File;
+        int32 Width=0,Height=0;
+        bool Continuation=false,Audio=false;
+    };
+    TArray<FProgramme> Listings;
+    int32 Household=-1,Channel=-1,BadChannels=0;
+    float TuningAt=0,QuietUntil=0;
+    bool Tuned=false,KnownStations=false;
+    void TuneIn(const struct FHomeTelevision* Set,int32 Viewer,int32 DayIndex,bool ClearSound);
+    void CloseTuner();
+    bool ShowProgramme(const struct FHomeTelevision& Set);
+    void ScanChannels();
+    // All visible outdoor screens carry the same silent city channel.
+    // The separate player keeps an occupied flat's TV and speakers independent.
+    struct FStreetDisplay
+    {
+        FVector Centre;
+        FVector Frontage;
+        float Heading=0.f,Width=0.f;
+    };
+    TArray<FStreetDisplay> Displays;
+    TArray<int32> VisibleDisplays;
+    UPROPERTY(Transient) TObjectPtr<class UMediaPlayer> CityPlayer;
+    UPROPERTY(Transient) TObjectPtr<class UMediaTexture> CityTexture;
+    UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> CitySignal;
+    UPROPERTY(Transient) TArray<TObjectPtr<UProceduralMeshComponent>> DisplayPanels;
+    int32 CityClip=-1,CitySkips=0;
+    float NextDisplayCheck=0.f,CityOpened=0.f,CityRetry=0.f;
+    bool CityPlaying=false;
+    void ReadDisplays(const FString& Root);
+    FVector PlazaTreePosition(const FVector& SurveyPosition) const;
+    void UpdateDisplays();
+    void StopDisplays();
+    void AimDisplays();
     void LoadCafeAtlas();
     void CafeScreen(const TSharedPtr<FPineClerk>& Figure,int Cell,const FVector& At=FVector::ZeroVector,
                     float View=0,float W=0,float H=0);
     void WorkCase(const TSharedPtr<FPineClerk>& Figure,int Kind,const FVector& Feet,float Heading);
     void PrepareResidents(bool AtWork,bool AtHome);
-    void PineLife(APlayerController* PC);
+    void PineLife();
     struct FTile
     {
         int32 Kind,X,Y,Count,Offset;
         TArray<TWeakObjectPtr<UPrimitiveComponent>> Parts;
         TArray<FIntPoint> Slices;
-        bool Loaded=false,Solid=false;
+        bool Loaded=false,Solid=false,Deep=false,ParkedHull=false;
     };
     struct FModel { int32 Count,Indices,Offset; };
     TArray<uint8> Bytes;
     TArray<FTile> Tiles;
+    CoastRail::FLine Metro,BusLine;
+    CoastRail::FPassenger Passenger;
+    TMap<int32,FTile> RollingStock;
+    // One visible consist in each tunnel. Schedule all services independent of streaming.
+    struct FConsist
+    {
+        TArray<TWeakObjectPtr<UPrimitiveComponent>> Panels;
+        bool Visible=false;
+    };
+    FConsist Trains[2];
+    struct FCoach : FConsist
+    {
+        TSharedPtr<FPineClerk> Crew[4];
+    };
+    TArray<FCoach> Shuttles;
+    void ShowBus(FCoach& Group,int32 Number,const CoastRail::FService* Trip);
+    bool BusInput(bool Use,bool Skip);
+    void BusLanding(int32 Stop,bool Upstairs,bool RideExit);
+    TArray<TSharedPtr<FPineClerk>> RailExtras[3];
+    struct FRailAudio
+    {
+        TWeakObjectPtr<class UAudioComponent> Unit;
+        TWeakObjectPtr<class USoundWaveProcedural> Audio;
+        uint32 Random=0xa5760919u;
+        float Fan=0,Rumble=0,Body=0,Rail=0,Gain=0,Air=0,Wheel=0;
+    };
+    FRailAudio RailAudio;
+    void RailPeople(int32 Slot,const CoastRail::FFrame* Frame,int32 Seed);
+    void RailSound(double Speed,double Valves);
+    bool ReadRail(const FString& Root,uint32 Check,CoastRail::FLine& RouteData);
+    void ShowTrain(int32 Side,const CoastRail::FService* Service);
+    bool AdvanceMetro(bool Use,bool Skip);
+    void Concourse(int32 Stop,bool Entering,bool ViaHall=false);
+    void Platform(int32 SideIndex);
+    void RailLights();
+    FVector SafeEntrance() const;
     // Metre cells shared by the initial stream and all subsequent foliage pages.
     TBitArray<> StreetClearance;
     bool OnStreet(const FVector& Metres) const;
@@ -80,9 +165,11 @@ private:
     TArray<int32> DistrictHeights;
     int32 FabricBase=0;
     int32 FabricVersion=0;
+    uint32 FabricChecksum=0;
     bool ClassicFittings=false;
     uint32 ClassicKit=0;
     TMap<int32,TArray<FVector>> RoomLights;
+    TMap<int32,TArray<FVector>> StreetEmitters;
     UPROPERTY() TMap<int32,TObjectPtr<UMaterialInstanceDynamic>> IslandFinishes;
     TArray<FVector> Lamps;
     TWeakObjectPtr<ARidgePawn> Walker;
@@ -111,6 +198,27 @@ private:
     bool Tide=false;
     int32 Stops() const;
     bool Decode();
+    // District meshes, road reservations and terrain are tied to one survey.
+    // Keep the edits separate until both base checksums have matched.
+    static bool ReadDistrictSurfaces(const FString& Root,TArray<uint8>& Data);
+    bool LoadRegion(const FString& Root);
+    uint32 RegionCheck=0;
+    int32 RegionSurvey=0;
+    TWeakObjectPtr<UProceduralMeshComponent> Estuary;
+    TArray<uint8> DistrictData;
+    TMap<int32,TArray<uint8>> ReplacedFaces;
+    TArray<uint8> LaneEdit,RoofEdit,GroundCover;
+    TBitArray<> LotClearance;
+    struct FSiteFootprint { int32 Height,XY[8]; };
+    TArray<FSiteFootprint> NewFootprints;
+    UPROPERTY() TArray<TObjectPtr<class UStaticMesh>> Flora;
+    FIntPoint CoverOrigin=FIntPoint(-8,-8);
+    TMap<FIntPoint,TArray<TWeakObjectPtr<class UInstancedStaticMeshComponent>>> Underbrush;
+    void Understory(const FVector& Metres);
+    UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> CampusLetters;
+    UPROPERTY(Transient) TObjectPtr<class UTexture2D> CoastalRelief;
+    bool HasTerrainScans=false;
+    void LoadIslandSurfaces();
     void Load(FTile& Page,bool Collision);
     void Stream(bool Force);
     void Warp(int Index);

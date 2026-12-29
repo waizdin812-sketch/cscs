@@ -1,0 +1,22 @@
+Microsoft Rocketbox | https://github.com/microsoft/Microsoft-Rocketbox
+GLB | https://huggingface.co/datasets/rxr1/rocketbox-avatars-glb
+RB01 medical-female-01
+RB02 medical-male-01
+RB03 business-female-01
+RB04 business-male-01
+RB05 construction-female-01
+RB06 construction-male-01
+RB07 police-female-01
+RB08 police-male-01
+RB09 security-female-01
+RB10 security-male-01
+RB11 military-female-01
+RB12 military-male-01
+RB13 sports-female-01
+RB14 sports-male-01
+RB15 fire-male-02
+RB16 gardener-male-01
+RB17 wood-male-01
+RB18 female-adult-01
+RB19 female-adult-02
+RB20 female-adult-04

@@ -260,6 +260,15 @@ struct FRestPeriod
 
 struct FCommunity
 {
+    // Use the lifelong resident slot, never the streaming actor key.
+    struct FPhoneVisit
+    {
+        int Person=-1,From=0,Depart=0,Arrive=0,Until=0;
+        bool AtHouse=false,Inside=false;
+        FVector Feet=FVector::ZeroVector;
+        friend FArchive& operator<<(FArchive& A,FPhoneVisit& V)
+        {return A<<V.Person<<V.From<<V.Depart<<V.Arrive<<V.Until<<V.AtHouse<<V.Inside<<V.Feet;}
+    } PhoneVisit;
     // The complete authoritative state. Nothing here depends on frame rate.
     int Seed=0, Minute=-1;
     TArray<FCitizen> People;

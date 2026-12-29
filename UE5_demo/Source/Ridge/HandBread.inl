@@ -5,7 +5,7 @@
         constexpr int Slot=5,Rows=11,Cols=15;
         const bool Created=Body->GetNumSections()>Slot;
         const float Scale=LastClip==ResidentPose::Bread?Palette[63*12+7]:0.f;
-        if(Scale<=.035f||!Uniform)
+        if(Scale<=.035f)
         {
             if(Created&&Body->IsMeshSectionVisible(Slot))Body->SetMeshSectionVisible(Slot,false);
             return;

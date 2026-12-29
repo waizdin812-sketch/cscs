@@ -63,11 +63,13 @@ void FLanwan::Resort48(ARidgePawn& P)
             continue;
         }
         const FRotator Direction48(0,Bed48.Yaw,0);
+        const int SwimId=13+int(Mix48%2);
+        const bool Swimwear=!Seller48&&Island48->ResidentExtras.Contains(SwimId);
         if(Bath48)
         {
             const FVector Feet48=Site48+Direction48.RotateVector(FVector(60.85,-36,-6.0));
             const int Frame48=Bedrooms.Start[1]+int(Second48*30.+J48*11)%Bedrooms.Frames[1];
-            Island48->StreetPose(Visitor48,FString::Printf(TEXT("H%d0"),int(Mix48%3)),Feet48,Bed48.Yaw,
+            Island48->StreetPose(Visitor48,ResidentPose::WithMesh(FString::Printf(TEXT("H%d0"),int(Mix48%3)),Swimwear?SwimId:0),Feet48,Bed48.Yaw,
                 Bedrooms.Poses.GetData(),Frame48,true,0,142.7f,-1);
             ++Bathers48;
         }
@@ -87,7 +89,7 @@ void FLanwan::Resort48(ARidgePawn& P)
             const int Act48=Seller48?ResidentPose::Idle:ResidentPose::Walk;
             if(ClipCount[Act48]<=0)continue;
             const int Pose48=ClipStart[Act48]+int(Second48*30.+J48*7)%ClipCount[Act48];
-            Island48->StreetPose(Visitor48,FString::Printf(TEXT("Q%02d"),(J48*7+3)%15),Surface48.ImpactPoint+FVector(0,0,1),Bed48.Yaw+(Seller48?-90.:Phase48<600?0.:180.),Moves.GetData(),Pose48,true);
+            Island48->StreetPose(Visitor48,ResidentPose::WithMesh(FString::Printf(TEXT("Q%02d"),(J48*7+3)%15),Swimwear?SwimId:0),Surface48.ImpactPoint+FVector(0,0,1),Bed48.Yaw+(Seller48?-90.:Phase48<600?0.:180.),Moves.GetData(),Pose48,true);
             ++Walking48;
         }
     }

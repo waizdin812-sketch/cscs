@@ -16,16 +16,20 @@ void FLanwan::Chat(ARidgePawn& P,int Key)
     const int I=Life.Index(Key);
     if(!Life.Alive(I)||Fear.FindRef(Key)>World.Time)return;
     ChatPage=TalkingTo==I&&World.Time<ChatEnd?(ChatPage+1)%6:0;
-    TalkingTo=I;ChatEnd=World.Time+305;
+    PendingTask=ChatPage==0?ConversationTask(Key):-1;
+    TalkingTo=I;SpeechStarted=World.Time;ChatEnd=World.Time+305;
     Notes=false;OfferEnd=0;Guest=-1;AnswerBy=0;
-    Hail.Add(Key,World.Time+232);
-    if(Street.IsValidIndex(Key))Street[Key].ChatUntil=World.Time+232;
+    Hail.Add(Key,ChatEnd);
+    if(Street.IsValidIndex(Key))Street[Key].ChatUntil=ChatEnd;
     Life.Know(I);
     NoteIndex=0;
     const auto* Meeting=Life.Booking(I);
     SocialSound(P,*FString::Printf(TEXT("Talk%d"),(Key+ChatPage)%4),I);
     if(Meeting&&Meeting->Requester==I&&Meeting->Open(Life.Minute)&&Life.CanAsk(I)&&!ChatPage)
+    {
+        PendingTask=-1;
         SocialSound(P,TEXT("LifeNote"),-1);
+    }
 }
 
 bool FLanwan::Reply(ARidgePawn& P,bool Yes)
@@ -53,6 +57,7 @@ bool FLanwan::Reply(ARidgePawn& P,bool Yes)
             Navigate(FVector2D(Life.HelpPoint(*Booking)),0);
     }
     SocialSound(P,Yes?TEXT("LifeAgree"):TEXT("LifeDecline"),-1);
+    if(Yes&&Booking->Reply==Neighbours::EReply::Done)GiveCard(Life.Key(I));
     ChatEnd=0;NoteIndex=0;Store(P);
     return true;
 }
@@ -81,7 +86,7 @@ void FLanwan::HelpTick(ARidgePawn& P)
         {
             Say(Life.Name(I)+TEXT("   你来了，今天我请客。"));
             SocialSound(P,TEXT("Crockery"),I);
-            ChatPage=0;TalkingTo=I;ChatEnd=World.Time+218;
+            ChatPage=0;PendingTask=-1;TalkingTo=I;SpeechStarted=World.Time;ChatEnd=World.Time+218;
         }
     }
     if(Passed!=1||!Life.Plans.IsValidIndex(Life.Taken))return;
@@ -113,6 +118,7 @@ void FLanwan::HelpTick(ARidgePawn& P)
         {
             Say(FString::Printf(TEXT("%s   这回多亏你了。第%d天我请客，按 I 看地址。"),
                 *Life.Name(I),Life.People[I].NextSupper+1));
+            GiveCard(Key);
             NoteIndex=0;SocialSound(P,TEXT("LifeAgree"),-1);
             Store(P);
         }
@@ -135,9 +141,28 @@ void FLanwan::FollowNote()
     Say(TEXT("已标记   ")+V->Name);
 }
 
-void FLanwan::NeighbourInput(ARidgePawn& P,APlayerController& PC)
+void FLanwan::EndConversation()
+{
+    Hail.Remove(Listener);
+    if(Street.IsValidIndex(Listener))Street[Listener].ChatUntil=World.Time+24;
+    PendingTask=-1;TalkingTo=-1;ChatEnd=0;ChatPage=0;OfferEnd=0;SpeechStarted=-1;
+}
+
+void FLanwan::NeighbourInput(ARidgePawn& P,APlayerController& PC,bool ConfirmOffer)
 {
     auto Press=[&](FKey K){return PC.WasInputKeyJustPressed(K);};
+    if(OfferEnd>World.Time&&OfferFrom==Listener)
+    {
+        if(Press(EKeys::N)){EndConversation();Say(TEXT("已拒绝任务"));}
+        else if(ConfirmOffer){AcceptTask();EndConversation();Store(P);}
+        return;
+    }
+    if(Press(EKeys::N)&&ChatEnd>World.Time&&TalkingTo>=0&&World.Community.Key(TalkingTo)==Listener)
+    {
+        if(PendingTask<0&&Reply(P,false))return;
+        EndConversation();
+        return;
+    }
     if(Press(EKeys::I))
     {
         Notes=!Notes;NoteIndex=0;ChatEnd=0;
@@ -156,12 +181,6 @@ void FLanwan::NeighbourInput(ARidgePawn& P,APlayerController& PC)
             SocialSound(P,TEXT("LifeNote"),-1);
         }
     }
-    if(Press(EKeys::Q))
-    {
-        if(PC.IsInputKeyDown(EKeys::LeftShift)&&Listener>=0)AskForWork();
-        else Inquiry(P);
-        Store(P);
-    }
     if((Press(EKeys::Y)||Press(EKeys::N))&&Reply(P,Press(EKeys::Y)))return;
     Visit(P,Press(EKeys::U),Press(EKeys::Y),Press(EKeys::N));
 }
@@ -173,7 +192,7 @@ FString FLanwan::Notebook(int Line)const
     if(!Life.Mail.IsValidIndex(NoteIndex))
     {
         if(Line==0)return TEXT("街坊来信");
-        if(Line==1)return TEXT("还没有约定。遇到熟人，按 Q 停下来聊聊。");
+        if(Line==1)return TEXT("还没有约定。遇到熟人，按 F 停下来聊聊。");
         return {};
     }
     const auto& N=Life.Mail[Life.Mail.Num()-1-NoteIndex];
@@ -222,11 +241,9 @@ FString FLanwan::SocialHint(int Key)const
     const auto& Life=World.Community;
     const int I=Life.Index(Key);
     auto* P=Life.Booking(I);
-    if(P&&P->Requester==I&&P->Open(Life.Minute)&&Life.CanAsk(I))return TEXT("Q   问问有什么难处");
-    if(Life.Alive(I)&&Life.People[I].LeadUntil>Life.Minute)return TEXT("Q   打听街坊的近况");
-    for(int Slot=384;Slot<=386;++Slot)
-        if(PostOwner(Slot)==Key&&Available(Slot,Issue(Slot)))return TEXT("Q   聊天       Shift + Q   询问事件");
-    return TEXT("Q   聊天       I   街坊来信");
+    if(P&&P->Requester==I&&P->Open(Life.Minute)&&Life.CanAsk(I))return TEXT("F   问问有什么难处");
+    if(Life.Alive(I)&&Life.People[I].LeadUntil>Life.Minute)return TEXT("F   打听街坊的近况");
+    return TEXT("F   交谈       I   街坊来信");
 }
 
 FString FLanwan::Speech(int Line)const
@@ -259,7 +276,8 @@ FString FLanwan::Speech(int Line)const
         if(ChatPage==2&&C.LeadUntil<=Life.Minute)return Life.AimText(I);
         if(ChatPage==3&&C.LastPlayer>=0)return Life.RecallText(I,C.PlayerMemory);
     }
+    if(Line==3&&PendingTask>=0)return TEXT("F   听任务        N   停止互动");
     if(Line==3)
-        return Ask?TEXT("Y   答应      N   婉拒      Q   继续聊"):TEXT("Q   再聊几句        I   街坊来信");
+        return Ask?TEXT("Y   答应      N   婉拒      F   继续聊"):TEXT("F   再聊几句        N   停止互动");
     return {};
 }

@@ -421,12 +421,9 @@ void FLanwan::Reinforce(ARidgePawn& P,float Dt)
         if(!U.Arrived)
         {
             U.DismountAt=-1.;
-            if(FVector::Dist2D(Here,At)<3500)
-            {
-                const double Progress=FMath::Clamp(1.+Elapsed/IslandActions::Seconds,0.,1.);
-                Rider(P,A,A.Driver,TEXT("Q17"),At,A.Facing,Progress,-1,At+Turn.RotateVector(FVector(10,-158,0)));
-                if(U.Crew>1)Rider(P,A,U.Officers[1].Figure,TEXT("Q17"),At,A.Facing,Progress,1,At+Turn.RotateVector(FVector(10,158,0)));
-            }
+            const double Progress=FMath::Clamp(1.+Elapsed/IslandActions::Seconds,0.,1.);
+            Rider(P,A,A.Driver,TEXT("Q17"),At,A.Facing,Progress,-1,At+Turn.RotateVector(FVector(10,-158,0)));
+            if(U.Crew>1)Rider(P,A,U.Officers[1].Figure,TEXT("Q17"),At,A.Facing,Progress,1,At+Turn.RotateVector(FVector(10,158,0)));
             continue;
         }
         if(U.DismountAt<0.)U.DismountAt=PullingIn?Now:Now-24.*IslandActions::Seconds;

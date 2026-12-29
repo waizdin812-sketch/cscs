@@ -24,10 +24,7 @@ void FLanwan::OpenOffices(ARidgePawn& P)
         Frames.Serialize(OfficeMoves.GetData()+Offset,N*ResidentPose::Width*4);
     }
     if(Frames.IsError()||!Frames.AtEnd()){OfficeMoves.Reset();return;}
-    for(int32 Model=0;Model<3;++Model)for(int32 Level=0;Level<2;++Level)
-        if(!FPaths::FileExists(Directory/FString::Printf(TEXT("Wardrobe%d_%d.bin"),Model,Level)))
-        {OfficeMoves.Reset();return;}
-    // Older layouts share the motion and wardrobe, but have no indexed desks.
+    // Office poses use the same original resident meshes as the street.
     if(Map->ClassicFittings)return;
 
     TArray<uint8> Raw;

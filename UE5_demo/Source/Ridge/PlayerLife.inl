@@ -1,10 +1,24 @@
 // These action clocks use real elapsed time. Sleeping advances the shared island
 // only after lying down, never on cancellation or again during the rise.
+bool FLanwan::CanUseBed(const ARidgePawn& P,int Index)const
+{
+    if(!Bedrooms.Beds.IsValidIndex(Index)||Bedrooms.Poses.IsEmpty())return false;
+    const auto& Site=Bedrooms.Beds[Index];
+    if(Site.Figure||Site.Phase>=0||Site.Path.IsEmpty())return false;
+    const FVector Feet=P.GetActorLocation()-FVector(0,0,P.GetSimpleCollisionHalfHeight());
+    const FVector Anchor=Site.Path.Last();
+    if(FVector::DistSquared(Feet,Anchor)>=160.*160.||FMath::Abs(Anchor.Z-Feet.Z)>70.)return false;
+    const FVector Lift(0,0,100);
+    return !P.GetWorld()->LineTraceTestByChannel(Feet+Lift,Anchor+Lift,ECC_Visibility,
+        FCollisionQueryParams(NAME_None,false,&P));
+}
+
 void FLanwan::StartPose(ARidgePawn& P,int Action,double Seconds,int Bed)
 {
     auto& S=Motion;
     if(S.Busy()||!P.Health||World.Driver==Id||Moves.IsEmpty())return;
-    S.Hotel=false;S.Action=Action;S.Time=0;S.Committed=false;S.Slept=0;S.RestSeconds=Seconds;
+    if((Seconds>0||Action==ResidentPose::RestCycle)&&!CanUseBed(P,Bed))return;
+    S.Action=Action;S.Time=0;S.Committed=false;S.Slept=0;S.RestSeconds=Seconds;
     S.Bed=Bed;S.DamageMark=P.Health;
     S.Origin=P.GetActorLocation()-FVector(0,0,P.GetSimpleCollisionHalfHeight());
     S.Facing=P.GetActorRotation().Yaw;
@@ -39,6 +53,7 @@ void FLanwan::ShowLife(ARidgePawn& P,APlayerController& PC,float Dt)
 {
     auto& S=Motion;
     auto Clear=[&](){PlayerFrame(P,nullptr,0,FVector::ZeroVector,0,false);};
+    if(P.Island.IsValid()&&P.Island->OnTrain()){Clear();return;}
     if(Playing&&!P.Health&&S.Follow&&P.Island.IsValid()&&!Moves.IsEmpty())
     {
         S.RestSeconds=0;S.Action=-1;S.Transfer=0;
@@ -56,8 +71,9 @@ void FLanwan::ShowLife(ARidgePawn& P,APlayerController& PC,float Dt)
     if(S.Action>=0)
     {
         const bool HurtNow=P.Health<S.DamageMark;
-        const bool Cancel=S.Time>0&&(PC.WasInputKeyJustPressed(EKeys::H)||PC.WasInputKeyJustPressed(EKeys::X)
-            ||PC.WasInputKeyJustPressed(EKeys::Escape));
+        const bool Cancel=(S.RestSeconds>0&&!CanUseBed(P,S.Bed))||
+            (S.Time>0&&((S.RestSeconds>0&&PC.WasInputKeyJustPressed(EKeys::F))||PC.WasInputKeyJustPressed(EKeys::X)
+            ||PC.WasInputKeyJustPressed(EKeys::Escape)));
         S.Time+=Dt;
         int Clip=S.Action,Frame=0;
         double Duration=0,CommitAt=0;
@@ -112,7 +128,6 @@ void FLanwan::ShowLife(ARidgePawn& P,APlayerController& PC,float Dt)
                 const double Span=Total-S.Slept;
                 World.Advance(Span);
                 auto& R=World.People.FindChecked(Id);
-                if(S.Hotel&&S.Slept==0)R.Cash=FMath::Max(0,R.Cash-10);
                 R.Energy=IslandActions::Restored(R.Energy,Span/3600.);
                 IslandVitals::Sleep(R,float(Span/3600.));
                 S.Slept=Total;S.Committed=Total>=S.RestSeconds;
@@ -141,7 +156,7 @@ void FLanwan::ShowLife(ARidgePawn& P,APlayerController& PC,float Dt)
     S.Stride=FMath::Fmod(S.Stride+Dt*(Move?P.GetVelocity().Size2D()/Pace:30.),double(ClipCount[Clip]));
     PlayerFrame(P,Moves.GetData(),ClipStart[Clip]+int(S.Stride),Feet,P.GetActorRotation().Yaw,false);
 }
-void FLanwan::LifeInput(ARidgePawn& P,APlayerController& PC)
+void FLanwan::LifeInput(ARidgePawn& P,APlayerController& PC,const IslandActions::FUseTarget& Target)
 {
     auto& S=Motion;
     if(S.Busy()||Panel||!P.Health||Inspect||World.Driver==Id)return;
@@ -155,18 +170,19 @@ void FLanwan::LifeInput(ARidgePawn& P,APlayerController& PC)
         ResidentPose::SquatCycle,ResidentPose::SeatConversation,ResidentPose::SeatRest,ResidentPose::Cover,
         ResidentPose::RestCycle,100,101,112,ResidentPose::Strike,ResidentPose::Seated,ResidentPose::SeatChat};
     const TCHAR* Labels[]={TEXT("交谈"),TEXT("伸手"),TEXT("拾取"),TEXT("检修"),TEXT("蹲下起身"),TEXT("入座交谈"),
-        TEXT("坐下休息"),TEXT("掩护"),TEXT("躺下休息"),TEXT("键盘办公"),TEXT("使用电脑"),TEXT("坐姿交谈"),TEXT("挥拳"),TEXT("坐下"),TEXT("坐着聊天")};
+        TEXT("坐姿"),TEXT("掩护"),TEXT("床边睡觉"),TEXT("键盘办公"),TEXT("使用电脑"),TEXT("坐姿交谈"),TEXT("挥拳"),TEXT("坐下"),TEXT("坐着聊天")};
     if(Press(EKeys::Z))
     {
         S.Selected=(S.Selected+1)%UE_ARRAY_COUNT(Clips);
         Say(FString::Printf(TEXT("%s    X 执行或停止    Z 切换"),Labels[S.Selected]));
     }
-    if(!Press(EKeys::H)&&!Press(EKeys::X))return;
+    if(Target.Kind!=IslandActions::EUse::Rest&&!Press(EKeys::X))return;
     if(Armed||P.bIsCrouched||!P.GetCharacterMovement()->IsMovingOnGround())
     {Say(TEXT("请先收起武器并站稳"));return;}
-    if(Press(EKeys::X))
+    if(Target.Kind!=IslandActions::EUse::Rest)
     {
         const int Clip=Clips[S.Selected];
+        if(Clip==ResidentPose::RestCycle){Say(TEXT("请靠近空床，按 F 睡觉"));return;}
         StartPose(P,Clip);
         if(Clip>=100)
         {
@@ -184,25 +200,8 @@ void FLanwan::LifeInput(ARidgePawn& P,APlayerController& PC)
             Clip==ResidentPose::SeatRest||Clip==ResidentPose::SeatConversation?TEXT("Caster"):TEXT("ZipBag"),S.Origin,.18f);
         return;
     }
-    auto& R=World.People.FindChecked(Id);
-    int Bed=-1;
-    double Best=160.;
-    const FVector Feet=P.GetActorLocation()-FVector(0,0,P.GetSimpleCollisionHalfHeight());
-    for(int I:Bedrooms.Nearby)
-    {
-        const auto& B=Bedrooms.Beds[I];
-        if(B.Figure||B.Path.IsEmpty())continue;
-        const double Dist=FVector::Dist(B.Path.Last(),Feet);
-        if(Dist>=Best||FMath::Abs(B.Path.Last().Z-Feet.Z)>70.)continue;
-        FCollisionQueryParams Check(NAME_None,false,&P);
-        if(P.GetWorld()->LineTraceTestByChannel(Feet+FVector(0,0,100),B.Path.Last()+FVector(0,0,100),ECC_WorldStatic,Check))continue;
-        Best=Dist;Bed=I;
-    }
-    const bool Hotel=Bed<0&&Doors.IsValidIndex(1)&&FVector::Dist2D(Feet,Doors[1])<1150;
-    if(Hotel&&R.Cash<10){Say(TEXT("云顶大厦休息需要 10 岛元"));return;}
-
-    StartPose(P,ResidentPose::RestCycle,Bed>=0?6.*3600.:Hotel?7200.:3600.,Bed);
-    S.Hotel=Hotel;
-    Say(Bed>=0?TEXT("睡 6 小时   H 取消"):Hotel?TEXT("云顶休息 2 小时   H 取消"):TEXT("就地休息 1 小时   H 取消"));
+    const int Bed=Target.Index;
+    StartPose(P,ResidentPose::RestCycle,6.*3600.,Bed);
+    if(S.RestSeconds>0)Say(TEXT("睡 6 小时   F 起床"));
 }
 

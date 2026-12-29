@@ -17,7 +17,7 @@ if(R.OnGuard&&!Dead&&!Fright&&!Hold)
     R.Heading=FMath::FixedTurn(R.Heading,Head,Dt*160.);
     R.Timer-=Dt;
     const int Pose=ClipStart[State]+int(Seconds*30+J*7)%ClipCount[State];
-    Map->StreetPose(R.Figure,TEXT("Q17"),R.Feet,R.Heading,Moves.GetData(),Pose,R.Timer<=0);
+    Map->StreetPose(R.Figure,World.Community.Outfit(Key,17),R.Feet,R.Heading,Moves.GetData(),Pose,R.Timer<=0);
     if(R.Timer<=0)R.Timer=Dist<1260?.035f:.073f;
     ++Visible;
     continue;
@@ -51,14 +51,16 @@ if(R.Activity>=0&&!OfficeMoves.IsEmpty())
             if(Plan.AtWork()&&Plan.Legs.IsValidIndex(Plan.Leg))
                 SeatedFor=Plan.Offset-Plan.Legs[Plan.Leg].Total;
         }
+        const FString DeskSkin=ResidentPose::WithMesh(R.WorkSkin(),Who<0?0:
+            ResidentPose::MeshId(World.Community.People[Who].Origin.Skin));
         if(SeatedFor>=0.&&SeatedFor<64./30.)
         {
             const int FrameInSeat=FMath::RoundToInt(SeatedFor*30.);
             if(!R.AtDesk&&SeatedFor<.15)CueAt(P,TEXT("Caster"),R.Feet,.21f);
-            Map->StreetPose(R.Figure,R.WorkSkin(),R.Feet,R.Heading,EntryWays.Motion.GetData(),
+            Map->StreetPose(R.Figure,DeskSkin,R.Feet,R.Heading,EntryWays.Motion.GetData(),
                 EntryWays.Start[R.Activity==0?2:4]+FrameInSeat,R.Timer<=0);
         }
-        else Map->StreetPose(R.Figure,R.WorkSkin(),R.Feet,R.Heading,OfficeMoves.GetData(),Pose,
+        else Map->StreetPose(R.Figure,DeskSkin,R.Feet,R.Heading,OfficeMoves.GetData(),Pose,
                         R.Timer<=0||Serve);
         if(R.Timer<=0)R.Timer=Dist<870?.044f:Dist<1610?.086f:.158f;
         R.AtDesk=true;

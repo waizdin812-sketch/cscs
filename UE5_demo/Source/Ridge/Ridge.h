@@ -62,6 +62,12 @@ public:
     void InspectView(bool Enable);
     void EmptyView(float Dt);
     void DriveView();
+    void PhoneView(float Dt);
+    UPROPERTY() TObjectPtr<class UProceduralMeshComponent> Handset;
+    float PhoneLift=0;
+    void CachePhonePress();
+    TArray<FTransform> PhonePress;
+    int PhonePressStyle=INDEX_NONE;
     UPROPERTY() TObjectPtr<class UProceduralMeshComponent> DashMesh;
     UPROPERTY() TObjectPtr<class UProceduralMeshComponent> RimMesh;
     UPROPERTY() TObjectPtr<class UPoseableMeshComponent> DriverHands;

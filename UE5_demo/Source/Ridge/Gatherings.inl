@@ -94,7 +94,7 @@ static bool Footing(UWorld* Scene,const FVector& At,double Rise,double Drop,
     auto Trace=[&](FVector From,FHitResult& Hit)
     {
         return Scene->LineTraceSingleByChannel(Hit,From+FVector(0,0,Rise),From-FVector(0,0,Drop),ECC_WorldStatic,Probe)&&
-            Hit.ImpactNormal.Z>.74;
+            Hit.ImpactNormal.Z>.74&&!ARidgeIsland::VehicleRoof(Hit);
     };
     if(Trace(At,Floor))return true;
     if(Measured)for(FVector Edge:{FVector(4.,2.,0),FVector(-2.,4.,0),
@@ -445,6 +445,8 @@ void FLanwan::Gatherings(ARidgePawn& P,float Dt)
         TArray<int> Departures;
         TMap<int,double> Rank;
         Life.FindTravellers(Departures);
+        const int Caller=Life.PhoneVisit.Person;
+        if(Life.Alive(Caller)&&Life.Minute<Life.PhoneVisit.Until)Departures.AddUnique(Caller);
         StudioIndex.Nearby(Here,[&](int I)
         {
             const FVector& Seat=Studios.FindChecked(I).Feet;
@@ -490,7 +492,7 @@ void FLanwan::Gatherings(ARidgePawn& P,float Dt)
             if(!Close)continue;
             Around.Add(I);
             const auto* Meeting=Life.Booking(I);
-            const bool Expected=Meeting&&(Meeting->ToldPlayer||Meeting->What==EActivity::Supper);
+            const bool Expected=I==Caller||(Meeting&&(Meeting->ToldPlayer||Meeting->What==EActivity::Supper));
             const auto* Seen=Guests.Find(C.Origin.Key);
             // Give a conversation its space before a newly arrived passerby
             // chooses their first step in the street. Keep ongoing walks live.
@@ -718,7 +720,9 @@ void FLanwan::Gatherings(ARidgePawn& P,float Dt)
         }
         const bool Moving=CanContinue&&FVector::DistSquared2D(Last,At)>.25;
         const bool Interacting=Hail.FindRef(Key)>Now&&!Panic;
-        FVector Face=Inside?Step.Direction:Moving?(At-Last):Interacting?Here-At:V.Facing;
+        const bool Greeting=Life.PhoneVisit.Person==I&&Life.Minute<Life.PhoneVisit.Until&&!Walking&&
+            FVector::DistSquared(At,Here)<600.*600.;
+        FVector Face=Inside?Step.Direction:Moving?(At-Last):(Interacting||Greeting)?Here-At:V.Facing;
         const int FriendKey=Life.Key(V.Partner);
         const auto* FriendBody=Guests.Find(FriendKey);
         const bool Pair=V.State==EPlaceState::Together&&FriendBody&&FriendBody->Figure&&

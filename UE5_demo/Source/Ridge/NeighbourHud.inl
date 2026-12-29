@@ -1,4 +1,4 @@
-if(!Panel&&Playing&&World.Community.Bound&&World.Driver!=Id)
+if(OfferEnd<=World.Time&&!Panel&&Playing&&World.Community.Bound&&World.Driver!=Id)
 {
     const auto& Life=World.Community;
     if(Notes)
@@ -16,10 +16,12 @@ if(!Panel&&Playing&&World.Community.Bound&&World.Driver!=Id)
         Box(356,616,1208,172,Dark);Box(356,616,5,172,Sky);
         Text(Speech(0),385,629,23,Sky,1143);
         Text(Speech(1),385,667,27,White,1143);
-        Text(Speech(2),385,711,24,White,1143);
+        FString Dialogue=Speech(2);
+        if(PendingTask>=0)Dialogue+=TEXT("  我有件事想请你帮忙。");
+        Text(Dialogue,385,711,24,White,1143);
         Text(Speech(3),385,751,21,Lime,1143);
     }
-    else if(HearUntil>World.Time&&Life.Plans.IsValidIndex(Overheard))
+    else if(Listener<0&&HearUntil>World.Time&&Life.Plans.IsValidIndex(Overheard))
     {
         const auto& Meeting=Life.Plans[Overheard];
         auto Who=SpeechTurn?Meeting.Guest:Meeting.Host;

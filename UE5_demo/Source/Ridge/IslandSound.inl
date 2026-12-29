@@ -105,6 +105,19 @@ void FLanwan::GunReflection(ARidgePawn& P,float Gain)
 // Play the same distance phase for the mesh and the footfall events.
 int FLanwan::StrideFrame(ARidgePawn& P,int Key,int Art,FVector Feet,int Clip,int Frame)
 {
+    // Play one speaking gesture per line, then listen without looping the gesture.
+    if(Clip==ResidentPose::Talk&&SpeechStarted>=0&&Key==Listener&&
+       ((ChatEnd>World.Time&&TalkingTo>=0&&World.Community.Key(TalkingTo)==Key)||
+        (OfferEnd>World.Time&&OfferFrom==Key)))
+    {
+        const int Sample=int(FMath::Max(0.,World.Time-SpeechStarted)*1.25);
+        if(Sample<ClipCount[ResidentPose::Talk])Frame=ClipStart[ResidentPose::Talk]+Sample;
+        else
+        {
+            Clip=ResidentPose::Idle;
+            Frame=ClipStart[Clip]+(Sample-ClipCount[ResidentPose::Talk])%ClipCount[Clip];
+        }
+    }
     const int Style=ResidentPose::Style(World.Seed,Key,Clip);
     const bool Custom=Style>=0&&StyleLength[Style]>0;
     const bool Close=FVector::DistSquared(P.GetActorLocation(),Feet)<=2100.*2100.;
@@ -115,7 +128,10 @@ int FLanwan::StrideFrame(ARidgePawn& P,int Key,int Art,FVector Feet,int Clip,int
     {
         static constexpr double WalkCm[]={5.258503,5.127896,4.702294,4.954051};
         static constexpr double RunCm[]={8.8455,8.6258,7.9098,8.3333};
-        const int Variant=ResidentPose::Model(Art);
+        const int ResidentIndex=World.Community.Index(Key);
+        const int ExtraId=ResidentIndex>=0?ResidentPose::MeshId(World.Community.People[ResidentIndex].Origin.Skin):0;
+        const int Variant=ExtraId&&World.Community.People[ResidentIndex].Origin.Art==Art?
+            ResidentPose::ExtraPalette(ExtraId):ResidentPose::Model(Art);
         const double Step=FVector::Dist2D(Feet,S.Last);
         if(Clip!=S.Clip||Step>135)S.GaitFrame=Frame-ClipStart[Clip];
         else

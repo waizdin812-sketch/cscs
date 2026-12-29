@@ -1,0 +1,323 @@
+// Residents with scheduled journeys keep their own identities and routes.
+// This layer supplies the people working a given counter, passing shoppers,
+// parked cars and through traffic on the elevated road. None are save keys.
+struct FIslandStreets
+{
+    struct FSample
+    {
+        FVector Center,Side;
+        double Width,Metres;
+    };
+    struct FPost
+    {
+        FVector A,B;
+        double Heading;
+        int32 Clip,Mesh,Begin,End;
+        TSharedPtr<FPineClerk> Body;
+        double RefreshAt=0;
+    };
+    struct FCar
+    {
+        FIslandTraveller Unit;
+        int32 Type=0;
+        double Metres=0.,Speed=0.;
+        FVector Position=FVector::ZeroVector;
+        FRotator Facing=FRotator::ZeroRotator;
+    };
+    TWeakObjectPtr<ARidgeIsland> City;
+    TArray<FSample> Line;
+    TArray<FVector2D> Branches[4];
+    TArray<FCar> Moving,Parking;
+    TArray<FPost> Pedestrians;
+    TSharedPtr<FStreetFleet> Fleet;
+    double Straight=0.,Lap=0.;
+    static constexpr double CurveRadius=3.85,Lead=11.2;
+    static constexpr double Arc=CurveRadius*UE_DOUBLE_PI;
+    static int32 Load(const FString& File,uint32 Check,TArray<uint8>& Bytes)
+    {
+        if(!FFileHelper::LoadFileToArray(Bytes,*File)||Bytes.Num()<16)return 0;
+        FMemoryReader In(Bytes);
+        uint32 Expected=0,Parent=0;
+        int32 Version=0,N=0;
+        In<<Expected<<Version<<Parent<<N;
+        if(Version!=16001||Parent!=Check||Expected!=FCrc::MemCrc32(Bytes.GetData()+4,Bytes.Num()-4))return 0;
+        return N;
+    }
+    static bool Point(const FVector& V)
+    {
+        return V.X>-1024.&&V.X<3072.&&V.Y>-1024.&&V.Y<3072.&&V.Z>0.&&V.Z<288.;
+    }
+    bool ReadStreet(const FString& Base,uint32 Check,double Seconds)
+    {
+        TArray<uint8> Bytes;
+        if(Load(Base/TEXT("Weathered/Express.rdg"),Check,Bytes)!=5)return false;
+        FMemoryReader Input(Bytes);
+        Input.Seek(16);
+        TArray<FSample> Deck;
+        TArray<FVector2D> Approaches[4];
+        for(int32 K=0;K<5;++K)
+        {
+            int32 N=0;
+            Input<<N;
+            if(Input.IsError()||N<5||N>8000||N*32>Input.TotalSize()-Input.Tell())return false;
+            double Previous=-3.;
+            for(int32 I=0;I<N;++I)
+            {
+                float V[8];
+                Input.Serialize(V,sizeof(V));
+                const FVector Center(V[0],V[1],V[2]),Side(-V[4],V[3],V[6]);
+                if(!Point(Center)||!(V[5]>2.5f&&V[5]<12.f)||!(Side.SizeSquared2D()>.99&&Side.SizeSquared2D()<1.01)
+                    ||!(FMath::Abs(Side.Z)<.12)||!(V[7]>Previous&&V[7]-Previous<6.)||(!I&&V[7]!=0.f))return false;
+                Previous=V[7];
+                if(!K)Deck.Add({Center,Side,V[5],V[7]});
+                else Approaches[K-1].Emplace(Center);
+            }
+        }
+        if(Input.IsError()||!Input.AtEnd()||Deck.Last().Metres<100.)return false;
+        Line=MoveTemp(Deck);
+        for(int32 K=0;K<4;++K)Branches[K]=MoveTemp(Approaches[K]);
+        Straight=Line.Last().Metres-Lead*2.;
+        Lap=2.*(Straight+Arc);
+        // A single through lane per direction leaves a clear overtaking lane.
+        constexpr int32 Number=38;
+        for(int32 K=0;K<Number;++K)
+        {
+            auto& C=Moving.AddDefaulted_GetRef();
+            C.Unit.Index=21000+K;
+            C.Type=(K*7+K/4)%8;
+            C.Metres=FMath::Fmod(Seconds*10.4+(K+.237*FMath::Sin(K*2.31))*Lap/Number,Lap);
+            C.Speed=8.7;
+        }
+        return true;
+    }
+    bool ReadPeople(const FString& Base,uint32 Check)
+    {
+        TArray<uint8> Bytes;
+        const int32 N=Load(Base/TEXT("Weathered/MarketDay.rdg"),Check,Bytes);
+        if(N<=0||N>8192||Bytes.Num()!=16+44*N)return false;
+        FMemoryReader Input(Bytes);
+        Input.Seek(16);
+        TArray<FPost> Entries;
+        TArray<FCar> Bays;
+        for(int32 I=0;I<N;++I)
+        {
+            float V[7];
+            Input.Serialize(V,sizeof(V));
+            int32 Clip=0,Mesh=0,Open=0,Close=0;
+            Input<<Clip<<Mesh<<Open<<Close;
+            const FVector A(V[0],V[1],V[2]),B(V[3],V[4],V[5]);
+            if(Input.IsError()||!Point(A)||!Point(B)||!FMath::IsFinite(V[6])||Mesh<0||Mesh>ResidentPose::ExtraCount||
+                Open<0||Open>=Close||Close>24||Clip<0||(Clip>=ResidentPose::Count&&!(Clip>=30&&Clip<38)))return false;
+            if(Clip>=30)
+            {
+                auto& C=Bays.AddDefaulted_GetRef();
+                C.Type=Clip-30;C.Unit.Index=23000+I;
+                C.Position=A*100.;C.Facing=FRotator(0,V[6],0);
+            }
+            else
+            {
+                if(Clip==ResidentPose::Walk&&FVector::DistSquared(A,B)<1.)return false;
+                FPost& E=Entries.AddDefaulted_GetRef();
+                E.A=A*100.;E.B=B*100.;E.Heading=V[6];
+                E.Clip=Clip;E.Mesh=Mesh;E.Begin=Open;E.End=Close;
+            }
+        }
+        if(!Input.AtEnd())return false;
+        Pedestrians=MoveTemp(Entries);Parking=MoveTemp(Bays);
+        return true;
+    }
+    FSample Ground(double Metres) const
+    {
+        const double I=Metres*(Line.Num()-1)/Line.Last().Metres;
+        const int32 J=FMath::Clamp(int32(I),0,Line.Num()-2);
+        const auto& A=Line[J];
+        const auto& B=Line[J+1];
+        const double T=FMath::Clamp((Metres-A.Metres)/(B.Metres-A.Metres),0.,1.);
+        return {FMath::Lerp(A.Center,B.Center,T),FMath::Lerp(A.Side,B.Side,T),FMath::Lerp(A.Width,B.Width,T),Metres};
+    }
+    FVector PositionAt(double Progress) const
+    {
+        Progress=FMath::Fmod(Progress+Lap,Lap);
+        const bool Reverse=Progress>=Straight+Arc;
+        const int32 Sign=Reverse?-1:1;
+        const double T=Progress-(Reverse?Straight+Arc:0.);
+        const double S=FMath::Min(T,Straight);
+        const double Coordinate=Lead+(Reverse?Straight-S:S);
+        double Offset=0.,Across=0.;
+        if(T>Straight)
+        {
+            const double Phase=(T-Straight)/CurveRadius;
+            Across=CurveRadius*FMath::Cos(Phase);
+            Offset=CurveRadius*FMath::Sin(Phase);
+        }
+        else
+        {
+            const double Blend=FMath::SmoothStep(0.,43.,FMath::Min(Straight-S,S));
+            Across=FMath::Lerp(CurveRadius,6.028,Blend);
+        }
+        const auto Road=Ground(Coordinate+Sign*Offset);
+        return (Road.Center+Road.Side*(Sign*Across))*100.+FVector(0.,0.,1.2);
+    }
+    void Run(float Dt,const FVector& Player,const FVector& Rental,const FRotator& Heading)
+    {
+        const double Step=FMath::Clamp(double(Dt),0.,.1);
+        for(int32 J=0;J<Moving.Num();++J)
+        {
+            auto& C=Moving[J];
+            const double S=C.Metres;
+            C.Position=PositionAt(S);
+            C.Facing=(PositionAt(S+1.28)-PositionAt(S-1.28)).Rotation();
+            const double Local=FMath::Fmod(S,Straight+Arc);
+            const double Remain=Local>Straight?0.:FMath::Min(Local,Straight-Local);
+            const double SpeedLimit=FMath::Lerp(2.42,12.3+.16*(J%6),FMath::SmoothStep(0.,44.,Remain));
+            const double Gap=FMath::Fmod(Moving[(J+1)%Moving.Num()].Metres-S+Lap,Lap);
+            double Free=Gap-6.5;
+            for(const FVector& Avoid:{Player,Rental})
+            {
+                const FVector V=C.Facing.UnrotateVector(Avoid-C.Position);
+                if(V.X<-60||V.X>3300||FMath::Abs(V.Z)>206.)continue;
+                const bool IsCar=Avoid==Rental;
+                double Extent=158.;
+                if(IsCar)
+                {
+                    const auto LocalX=C.Facing.UnrotateVector(Heading.Vector());
+                    Extent+=FMath::Abs(LocalX.X)*82.+FMath::Abs(LocalX.Y)*224.;
+                }
+                if(FMath::Abs(V.Y)<Extent)Free=FMath::Min(Free,V.X*.01-(IsCar?6.13:4.173));
+            }
+            const double Target=FMath::Min(SpeedLimit,FMath::Sqrt(2.*4.9*FMath::Max(0.,Free)));
+            C.Speed=FMath::FInterpConstantTo(C.Speed,Target,Step,C.Speed<Target?2.51:6.32);
+            C.Speed=FMath::Min(C.Speed,FMath::Max(0.,Free)*10.);
+            C.Metres=FMath::Fmod(S+C.Speed*Step,Lap);
+        }
+    }
+};
+
+
+void FLanwan::StreetScenery(ARidgePawn& P,float Dt,FCollisionQueryParams& RoadQuery)
+{
+    ARidgeIsland* District=P.Island.Get();
+    if(!District||!District->RegionCheck)return;
+    if(!Streets||Streets->City.Get()!=District)
+    {
+        Streets=MakeShared<FIslandStreets>();
+        Streets->City=District;
+        const auto BaseDir=FPaths::ProjectContentDir()/TEXT("RidgeData");
+        Streets->ReadStreet(BaseDir,District->RegionCheck,World.Time/24.);
+        Streets->ReadPeople(BaseDir,District->RegionCheck);
+        Streets->Fleet=StreetCars;
+        if(!Streets->Fleet&&(!Streets->Moving.IsEmpty()||!Streets->Parking.IsEmpty()))
+        {
+            auto Roster160=MakeShared<FStreetFleet>();
+            if(Roster160->Load(BaseDir/TEXT("Union/Fleet.rdg")))Streets->Fleet=MoveTemp(Roster160);
+        }
+        UE_LOG(LogTemp,Display,TEXT("ISLAND street life passers=%d parked=%d motorway=%d vehicles=%d"),
+            Streets->Pedestrians.Num(),Streets->Parking.Num(),Streets->Moving.Num(),Streets->Fleet.IsValid());
+    }
+    auto& Scene160=*Streets;
+    const FVector Viewpoint160=P.GetActorLocation();
+    const double T160=World.Time/24.;
+    const int32 Hour160=int32(FMath::Fmod(World.Time/3600.,24.));
+    const bool Surface160=!District->BelowStreet();
+    auto Drop160=[District](TSharedPtr<FPineClerk>& Unit)
+    {
+        if(Unit)District->StreetPose(Unit,FString(),FVector::ZeroVector,0,nullptr,0,false);
+    };
+    int32 Made160=0;
+    auto Show160=[&](FIslandStreets::FCar& C,bool Active)
+    {
+        auto& Unit=C.Unit;
+        const double D2=FVector::DistSquared(C.Position,Viewpoint160);
+        const bool Seen=Unit.Vehicle.IsValid();
+        const double Range=Active?15400.:9910.;
+        if(!Scene160.Fleet||!Surface160||D2>FMath::Square(Range+(Seen?1770.:0.)))
+        {
+            if(Seen||Unit.Driver||Unit.Gear)HideCar(P,Unit);
+            return;
+        }
+        const bool Detail160=D2<FMath::Square(Unit.Gear&&Unit.Gear->Detailed?4450.:3720.);
+        if(!Seen||(Unit.Gear&&Unit.Gear->Detailed!=Detail160))
+        {
+            if(Made160>=2&&!Seen)return;
+            if(Made160<2)
+            {
+                if(!Seen)
+                {
+                    for(const FVector& Other160:{Viewpoint160,World.CarPos})
+                    {
+                        const FVector V=C.Facing.UnrotateVector(Other160-C.Position);
+                        if(FMath::Abs(V.Z)<182.&&FMath::Abs(V.X)<487.&&FMath::Abs(V.Y)<192.)return;
+                    }
+                }
+                ++Made160;
+                if(Seen)HideCar(P,Unit);
+                Unit.Gear=MakeShared<FRidgeVehicle>();
+                Scene160.Fleet->Assemble(District,District->Surfaces,Unit,*Unit.Gear,C.Type,Unit.Index,Detail160);
+            }
+        }
+        if(!Unit.Vehicle.IsValid()||!Unit.Gear)return;
+        if(Unit.Hull.IsValid())RoadQuery.AddIgnoredComponent(Unit.Hull.Get());
+        Unit.CarFeet=C.Position;
+        if(Active||!Seen||!Unit.Vehicle->GetComponentLocation().Equals(C.Position,1.))
+            Unit.Vehicle->SetWorldLocationAndRotation(C.Position,C.Facing);
+        Unit.Gear->SetMovement(*Unit.Vehicle.Get(),Dt,Active&&C.Speed<1.?2:0,0.f,Active&&(Hour160<6||Hour160>=18));
+        if(Active&&Detail160&&D2<FMath::Square(2760.))
+        {
+            const int32 Model160=18+Unit.Index%3;
+            const FString Who=ResidentPose::WithMesh(TEXT("Q02"),District->ResidentExtras.Contains(Model160)?Model160:0);
+            Rider(P,Unit,Unit.Driver,Who,C.Position,C.Facing.Yaw,1.,-1,C.Position);
+        }
+        else Drop160(Unit.Driver);
+    };
+    Scene160.Run(Dt,Viewpoint160,World.CarPos,FRotator(0,World.Yaw,0));
+    for(auto& C:Scene160.Moving)Show160(C,true);
+    for(auto& C:Scene160.Parking)Show160(C,false);
+
+    int32 New160=0;
+    for(int32 J=0;J<Scene160.Pedestrians.Num();++J)
+    {
+        auto& Post=Scene160.Pedestrians[J];
+        const double Reach160=Post.Body?3870.:3210.;
+        if(!Surface160||Hour160<Post.Begin||Hour160>=Post.End||
+           !FBox(Post.A.ComponentMin(Post.B),Post.A.ComponentMax(Post.B)).ExpandBy(Reach160).IsInside(Viewpoint160))
+        {
+            Drop160(Post.Body);continue;
+        }
+        const bool Walking160=Post.Clip==ResidentPose::Walk;
+        int32 Clip160=Post.Clip;
+        FVector At160=Post.A;
+        double Heading160=Post.Heading;
+        double Stride160=29.;
+        if(Walking160)
+        {
+            const double Speed160=111.+double((J*17)%24);
+            const double Walk160=FVector::Dist(Post.A,Post.B)/Speed160;
+            const double Duration160=Walk160+1.32+(J%3)*.42;
+            const double Along160=FMath::Fmod(T160+J*3.17,Duration160*2.);
+            const bool Back160=Along160>=Duration160;
+            const double Elapsed160=Along160-(Back160?Duration160:0.);
+            const double U160=FMath::Min(1.,Elapsed160/Walk160);
+            At160=FMath::Lerp(Post.A,Post.B,Back160?1.-U160:U160);
+            Heading160=(Post.B-Post.A).Rotation().Yaw+(Back160?180.:0.);
+            Stride160=30.*Speed160/122.;
+            if(Elapsed160>=Walk160)
+            {
+                Clip160=ResidentPose::Idle;
+                Heading160+=FMath::SmoothStep(Duration160-.83,Duration160,Elapsed160)*180.;
+            }
+        }
+        const double Dist160=FVector::DistSquared(Viewpoint160,At160);
+        if(Dist160>FMath::Square(Reach160)||!ClipCount[Clip160])
+        {
+            Drop160(Post.Body);continue;
+        }
+        if(!Post.Body&&New160++>=2)continue;
+        const bool Draw160=!Post.Body||District->Age>=Post.RefreshAt;
+        if(!Draw160&&!Walking160)continue;
+        if(Draw160)Post.RefreshAt=District->Age+(Dist160<1090.*1090.?.029:Dist160<2240.*2240.?.065:.129);
+        const int32 Variant160=District->ResidentExtras.Contains(Post.Mesh)?Post.Mesh:0;
+        const auto Outfit160=ResidentPose::WithMesh(FString::Printf(TEXT("Q%02d"),(J+1)%3),Variant160);
+        const int32 Sample160=ClipStart[Clip160]+int32(FMath::Fmod(T160*Stride160+J*31.,double(ClipCount[Clip160])));
+        District->StreetPose(Post.Body,Outfit160,At160,float(Heading160),Moves.GetData(),Sample160,Draw160);
+    }
+}

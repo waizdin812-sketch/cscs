@@ -5,6 +5,20 @@
 // ResidentDaily.bin is frame-major. Each frame contains all four skinning palettes.
 namespace ResidentPose
 {
+    // Mesh IDs are independent of the four interleaved motion palettes.
+    constexpr int ExtraCount=20;
+    inline int ExtraPalette(int Number){return Number>=7&&Number<=12?3:0;}
+    inline FString WithMesh(const FString& Identity,int MeshId)
+    {
+        if(MeshId<1||MeshId>ExtraCount)return Identity;
+        FString Result=Identity.Left(3);
+        Result.AppendChar(TCHAR('A'+MeshId-1));
+        return Result;
+    }
+    inline int MeshId(const FString& Identity)
+    {
+        return Identity.Len()==4&&Identity[3]>='A'&&Identity[3]<'A'+ExtraCount?Identity[3]-'A'+1:0;
+    }
     constexpr int Models=4, Bones=64, Palette=Bones*12, Width=Models*Palette;
     enum EClip
     {

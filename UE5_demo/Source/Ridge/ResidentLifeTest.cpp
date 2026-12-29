@@ -83,6 +83,26 @@ bool Reload(FCommunity& Life)
 }
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRidgeResidentMeshes,"Ridge.Neighbours.ResidentMeshes",
+    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FRidgeResidentMeshes::RunTest(const FString&)
+{
+    TestEqual(TEXT("Existing dye code"),ResidentPose::MeshId(TEXT("W12h")),0);
+    TestEqual(TEXT("Existing officer"),ResidentPose::MeshId(TEXT("Q17")),0);
+    TestEqual(TEXT("Invalid extension"),ResidentPose::MeshId(TEXT("W12U")),0);
+    TestEqual(TEXT("No installed mesh"),ResidentPose::WithMesh(TEXT("W12d"),0),FString(TEXT("W12d")));
+    for(int32 Number=1;Number<=ResidentPose::ExtraCount;++Number)
+    {
+        for(const TCHAR* Original:{TEXT("W12d"),TEXT("H10"),TEXT("Q13")})
+        {
+            const FString Visual=ResidentPose::WithMesh(Original,Number);
+            TestEqual(TEXT("Original motion code"),Visual.Left(3),FString(Original).Left(3));
+            TestEqual(TEXT("Mesh survives activity changes"),ResidentPose::MeshId(Visual),Number);
+        }
+    }
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRidgeIslandContinuity,"Ridge.Neighbours.Continuity",
     EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
 bool FRidgeIslandContinuity::RunTest(const FString&)

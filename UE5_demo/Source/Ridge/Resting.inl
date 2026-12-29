@@ -1,11 +1,13 @@
 // Household motion. The character's work shift, travel and obligations decide
 // when to sleep. A bed only supplies geometry, never a second copy of a person.
+#include "EveningTelevision.inl"
 void FIslandBedrooms::Load(const FLanwan& Island,ARidgeIsland& Map)
 {
     if(Map.FabricVersion!=8133&&!Map.ClassicFittings)return;
     const auto Dir=FPaths::ProjectContentDir()/TEXT("RidgeData/Citizens");
     TArray<uint8> Binary;
     if(!FFileHelper::LoadFileToArray(Binary,*(Dir/(Map.ClassicFittings?TEXT("ClassicBeds.bin"):TEXT("RestSites.bin")))))return;
+    if(Map.RegionSurvey==1&&!Map.ClassicFittings)Evening::RevisedHouseholds(Binary,Map.FabricChecksum);
     TMap<int,int> Flats,Farms,RowHouses;
     for(int J=0;J<Island.Rooms.Num();++J)
     {
@@ -60,6 +62,8 @@ void FIslandBedrooms::Load(const FLanwan& Island,ARidgeIsland& Map)
         }
         if(In.IsError()||!In.AtEnd()||Slots.IsEmpty())return;
     }
+    if(!Map.ClassicFittings&&(Map.RegionSurvey==1||Map.RegionSurvey==2))
+        Evening::Receivers(Slots,FCrc::MemCrc32(Binary.GetData(),Binary.Num()),Map.RegionSurvey==2);
     if(!FFileHelper::LoadFileToArray(Binary,*(Dir/TEXT("BedMotion.bin"))))return;
     FMemoryReader In(Binary);
     int Tag=0,Count=0,Models=0;
@@ -121,6 +125,7 @@ void FLanwan::AssignBeds(ARidgeIsland& Map)
         }
         if(Person!=B.Index)
         {
+            if(B.Television.Viewer)Map.StreetPose(B.Television.Viewer,FString(),B.Television.Seat,0,nullptr,0,false);
             if(B.Figure)Map.StreetPose(B.Figure,FString(),B.Feet,0,nullptr,0,false);
             B.Index=Person;B.Phase=-1;B.Stamp=-1;B.AirAt=-1;
         }
@@ -180,6 +185,7 @@ void FLanwan::RestTick(ARidgePawn& P)
         for(int J:D.Nearby)if(!Close(J))
         {
             auto& B=D.Beds[J];
+            if(B.Television.Viewer)Map->StreetPose(B.Television.Viewer,FString(),B.Television.Seat,0,nullptr,0,false);
             if(B.Figure)Map->StreetPose(B.Figure,FString(),B.Feet,0,nullptr,0,false);
             B.Phase=-1;
         }
@@ -270,7 +276,8 @@ void FLanwan::RestTick(ARidgePawn& P)
         if(!B.Figure||Change||Fresh||Now>=B.Cadence)
         {
             const int Model=ResidentPose::Model(Person.Origin.Art);
-            Map->StreetPose(B.Figure,FString::Printf(TEXT("H%d0"),Model),B.Feet,B.Angle,Data,Pose,true,0,B.Mattress,B.LinenTone());
+            const FString SleepSkin=ResidentPose::WithMesh(FString::Printf(TEXT("H%d0"),Model),ResidentPose::MeshId(Person.Origin.Skin));
+            Map->StreetPose(B.Figure,SleepSkin,B.Feet,B.Angle,Data,Pose,true,0,B.Mattress,B.LinenTone());
             B.Cadence=Now+(B.Phase==2?2.4:.795);
         }
         if(!B.Figure)continue;
@@ -320,6 +327,7 @@ void FLanwan::RestTick(ARidgePawn& P)
             Room.Heading=B.Angle;
         }
     }
+    LivingRooms(P,*Map);
     Map->BedLinen(D,Here);
 }
 

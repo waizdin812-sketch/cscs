@@ -6,6 +6,29 @@
 class UProceduralMeshComponent;
 namespace IslandActions
 {
+    enum class EUse { None, Car, Resident, Street, Pickup, Remains, Rest, Delivery, TaskPoint, Witness, PublicPhone };
+    enum class EBeam { Off, Near, Far };
+    inline EBeam NextBeam(bool Lit,bool High)
+    {
+        if(!Lit)return EBeam::Near;
+        return High?EBeam::Off:EBeam::Far;
+    }
+    inline bool RunRequested(bool Walk,bool Crouched,bool Aiming,bool InMenu)
+    {
+        return !Walk&&!Crouched&&!Aiming&&!InMenu;
+    }
+    struct FUseTarget
+    {
+        EUse Kind=EUse::None;
+        int Index=INDEX_NONE;
+        FString OwnerId;
+        double Score=-1.;
+        void Consider(EUse Candidate,int Slot,double Alignment,double Distance)
+        {
+            const double Rank=Alignment-Distance*.00035;
+            if(Rank>Score){Kind=Candidate;Index=Slot;Score=Rank;}
+        }
+    };
     constexpr int Samples=73;
     constexpr double Seconds=2.4;
     struct FTransfer
@@ -34,7 +57,7 @@ namespace IslandActions
         if(Energy<=0)Winded=true;
         if(Energy>=20.f)Winded=false;
         const bool Run=Moving&&WantsRun&&!Winded;
-        Energy=FMath::Clamp(Energy+Dt*(Run?-12.f:Moving?3.f:6.f),0.f,100.f);
+        Energy=FMath::Clamp(Energy+Dt*(Run?-4.f:Moving?3.f:6.f),0.f,100.f);
         if(Energy<=0)Winded=true;
         return Run&&!Winded;
     }
@@ -50,7 +73,7 @@ namespace IslandActions
     };
     struct FPlayer
     {
-        bool Winded=false,Run=false,Follow=false,Visible=false,Hotel=false,Committed=false;
+        bool Winded=false,Run=false,Follow=false,Visible=false,Committed=false;
         int Action=-1,Selected=0,Bed=-1,DamageMark=0,Side=-1;
         double Slept=0,Time=0,RestSeconds=0,Stride=0,ShowAt=0;
         int Transfer=0;

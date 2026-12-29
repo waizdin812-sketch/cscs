@@ -421,15 +421,45 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRidgeLifeActionTest,"Ridge.Survival.SharedActi
 bool FRidgeLifeActionTest::RunTest(const FString&)
 {
     using namespace IslandActions;
+    TestTrue(TEXT("Default run"),RunRequested(false,false,false,false));
+    TestFalse(TEXT("Hold Shift to walk"),RunRequested(true,false,false,false));
+    TestFalse(TEXT("No sprint while aiming, crouching or browsing"),RunRequested(false,false,true,false)||
+        RunRequested(false,true,false,false)||RunRequested(false,false,false,true));
+    TestTrue(TEXT("Flashlight cycle"),NextBeam(false,false)==EBeam::Near&&
+        NextBeam(true,false)==EBeam::Far&&NextBeam(true,true)==EBeam::Off&&
+        NextBeam(false,true)==EBeam::Near);
+    FUseTarget Selected;
+    Selected.Consider(IslandActions::EUse::Pickup,3,.5,100.);
+    Selected.Consider(IslandActions::EUse::Resident,8,.99,210.);
+    Selected.Consider(IslandActions::EUse::Car,-1,.62,150.);
+    TestTrue(TEXT("Pick one aimed interaction"),Selected.Kind==IslandActions::EUse::Resident&&Selected.Index==8);
+    auto City=MakeUnique<FLanwan>();
+    City->Trips.SetNum(2);
+    City->Trips[0].Arc={0.f,6450.f};
+    City->Trips[1].Arc={0.f,6450.f};
+    FIslandTraveller Patrol;
+    Patrol.Police=true;Patrol.Home=19;Patrol.Day=0;
+    Patrol.Agenda.Emplace(0,8);Patrol.Agenda.Emplace(1,0);
+    City->World.Time=100.;Patrol.NextEvent=100.;
+    City->DriveDay(Patrol);
+    TestTrue(TEXT("Patrol departs"),Patrol.Driving&&!Patrol.PatrolStop());
+    City->World.Time=Patrol.Arrival;
+    City->DriveDay(Patrol);
+    TestTrue(TEXT("Dismount keeps the incoming route"),Patrol.PatrolStop()&&Patrol.Trip==0);
+    Patrol.Parked=true;Patrol.CarFeet=FVector(17,23,1);Patrol.Feet=FVector(27,-135,1);
+    TestEqual(TEXT("Officer and parked hull have separate positions"),Patrol.VehiclePoint(),Patrol.CarFeet);
+    City->World.Time=Patrol.NextEvent;
+    City->DriveDay(Patrol);
+    TestTrue(TEXT("Officer boards for next leg"),Patrol.Driving&&!Patrol.PatrolStop()&&Patrol.Trip==1);
     for(int Rate:{30,60,144})
     {
         float Stamina=100.f;bool Empty=false;
         for(int J=0;J<Rate*10;++J)Exert(Stamina,Empty,false,true,1.f/Rate);
         TestEqual(TEXT("Walking costs nothing"),Stamina,100.f);
         int Steps=0;
-        while(Exert(Stamina,Empty,true,true,1.f/Rate)&&Steps<Rate*10)++Steps;
+        while(Exert(Stamina,Empty,true,true,1.f/Rate)&&Steps<Rate*30)++Steps;
         TestEqual(TEXT("Run to zero"),Stamina,0.f);
-        TestTrue(TEXT("Consistent drain"),FMath::Abs(float(Steps)/Rate-100.f/12.f)<.04f);
+        TestTrue(TEXT("Consistent drain"),FMath::Abs(float(Steps)/Rate-25.f)<.04f);
         TestFalse(TEXT("Cannot sprint through exhaustion"),Exert(Stamina,Empty,true,true,1.f/Rate));
         Stamina+=Nutrition(42,0);
         TestTrue(TEXT("Meal releases walk lock"),Exert(Stamina,Empty,true,true,1.f/Rate));

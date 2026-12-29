@@ -1,5 +1,6 @@
 #include "RidgeWeather.h"
 #include "Ridge.h"
+#include "RidgeIsland.h"
 #include "EngineUtils.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/SkyLight.h"
@@ -122,7 +123,6 @@ void FRidgeWeather::Advance(ARidgePawn& Pawn,APlayerController& PC,float Dt,bool
         for(int32 I=0;I<int32(UE_ARRAY_COUNT(RidgeSky::Route));++I)if(RidgeSky::Route[I]==Front){RouteIndex=I;break;}
     }
     if(PC.WasInputKeyJustPressed(EKeys::O))Visible=!Visible;
-    if(PC.WasInputKeyJustPressed(EKeys::K))Offset=FMath::Max(-30.f,Offset-2.f);
     if(PC.WasInputKeyJustPressed(EKeys::L))Offset=FMath::Min(30.f,Offset+2.f);
     }
     FVector Eye;FRotator View;Pawn.GetActorEyesViewPoint(Eye,View);
@@ -138,7 +138,8 @@ void FRidgeWeather::Advance(ARidgePawn& Pawn,APlayerController& PC,float Dt,bool
     {
         LastProbe=Eye;Probe=.12f;
         FCollisionQueryParams Query(NAME_None,true,&Pawn);
-        Covered=Pawn.GetWorld()->LineTraceTestByChannel(Eye,Eye+FVector(0,0,8000),ECC_Visibility,Query);
+        Covered=(Pawn.Island.IsValid()&&Pawn.Island->BelowStreet())||
+            Pawn.GetWorld()->LineTraceTestByChannel(Eye,Eye+FVector(0,0,8000),ECC_Visibility,Query);
         if(Air.IsValid())
         {
             Air->SetWorldRotation(Drift.Rotation());Air->SetSpeed(Speed/10.f);Air->SetStrength(Speed/17.f);

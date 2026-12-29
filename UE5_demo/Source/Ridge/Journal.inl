@@ -5,12 +5,12 @@ struct FCard {int Door;const TCHAR* Name;const TCHAR* Action;};
 static constexpr FCard Cards[]={
     {3,TEXT("初到中庭"),TEXT("跟随白色导航带走到创新园中庭门口")},
     {1,TEXT("清点背包"),TEXT("在云顶大厦门口打开个人档案查看背包")},
-    {7,TEXT("艺术馆夜巡"),TEXT("在缪斯艺术馆门口打开手电")},
-    {9,TEXT("市民问路"),TEXT("在市民大厦附近面向居民询问委托")},
+    {7,TEXT("艺术馆夜巡"),TEXT("在缪斯艺术馆门口按 C 打开手电")},
+    {9,TEXT("市民问路"),TEXT("在市民大厦附近面向居民按 F 交谈")},
     {8,TEXT("港口低姿"),TEXT("在海港中心门口蹲下")},
-    {68,TEXT("早班快跑"),TEXT("在面包店门前按住加速跑动")},
+    {68,TEXT("早班快跑"),TEXT("在面包店门前松开 Shift 跑动")},
     {140,TEXT("商场寻物"),TEXT("在日光商场附近拾取一件物品")},
-    {2,TEXT("远光信号"),TEXT("在南埠中心门口打开手电并切换远光")},
+    {2,TEXT("远光信号"),TEXT("在南埠中心门口按 C 切到远光")},
     {4,TEXT("查看街区"),TEXT("在太平洋中心门口放大地图查看街道")},
     {6,TEXT("回家小路"),TEXT("在椴树公馆门口打开地图查看撤离点")}
 };
@@ -72,16 +72,17 @@ void FLanwan::Practice(ARidgePawn& P,bool Sprint)
     case 0:Done=!Panel;break;
     case 1:Done=Panel==1;break;
     case 2:Done=Lit;break;
-    case 3:Done=Listener>=0&&P.GetController()&&Cast<APlayerController>(P.GetController())->WasInputKeyJustPressed(EKeys::Q);break;
+    case 3:Done=Listener>=0&&P.GetController()&&Cast<APlayerController>(P.GetController())->WasInputKeyJustPressed(EKeys::F);break;
     case 4:Done=P.bIsCrouched;break;
     case 5:Done=Sprint;break;
     case 6:Done=Pickup121;break;
     case 7:Done=Lit&&FarBeam;break;
     case 8:Done=Panel==2&&MapRadius<35000;break;
-    case 9:Done=Panel==2&&!ChartTab&&Results==World.Exits;break;
+    case 9:Done=Panel==2&&!ChartTab&&!World.Exits.IsEmpty()&&MapRadius>=180000;break;
     }
     if(!Done)return;
     World.Lessons|=1<<I;World.Tracking=-1;World.People.FindChecked(Id).Cash+=25;
+    if(Panel==2&&!ChartTab&&Filter.IsEmpty())Search();
     if(TargetDoor==Card.Door){Navigating=false;++Generation;Path.Reset();}
     Say(FString(Card.Name)+TEXT("   已完成   +25 岛元"));Store(P);
 }
@@ -283,6 +284,7 @@ void FLanwan::RefreshJournal()
     for(const auto& Pair:World.Contracts)if(Pair.Key<0)Personal.Add(Pair.Key);
     Personal.Sort([](int A,int B){return A>B;});
     PageStart=0;ChosenJob=Personal.IsEmpty()?0:Personal[0];ConfirmDrop=false;
+    if(Panel==2&&!ChartTab&&Filter.IsEmpty())Search();
 }
 void FLanwan::EndPersonal(int Index)
 {
@@ -305,7 +307,7 @@ void FLanwan::ExpirePersonal(FVector Here)
             (Job.Fight==1&&(!World.Site||World.Cases!=Job.CaseId)))Ended.Add(Pair.Key);
     }
     for(int Index:Ended)EndPersonal(Index);
-    if(Ended.Num())Say(TEXT("委托已结束"));
+    if(Ended.Num())Say(TEXT("任务已结束"));
 }
 void FLanwan::TrackPersonal(int Index)
 {
@@ -359,51 +361,51 @@ bool FLanwan::Take(int Who,int Slot,int Serial)
     World.Claimed.Add(Slot,Serial);
     return true;
 }
-void FLanwan::AskForWork()
+int FLanwan::ConversationTask(int Key)const
 {
-    if(Listener<0||World.Injuries.FindRef(Listener)>=100||World.Converted.Contains(Listener))return;
-    for(const auto& Pair:World.Contracts)if(Pair.Value.Source==Listener)
-    {
-        OfferEnd=0;
-        Say(Pair.Key<0?TEXT("已接取，请在我的委托中查看"):TEXT("已有其他人接下委托"));
-        return;
-    }
-    if(OfferEnd>World.Time&&OfferFrom==Listener)
-    {
-        OfferEnd=0;
-        if(OfferSlot>=0)
-        {
-            if(PostOwner(OfferSlot)!=Listener||!Available(OfferSlot,OfferSerial))
-            {Say(TEXT("委托已结束，请重新询问"));return;}
-            World.Claimed.Add(OfferSlot,OfferSerial);
-        }
-        const int Index=-2-Listener;
-        StartRequest(Index,Listener,OfferBook);
-        auto& Job=World.Contracts.FindChecked(Index);
-        Job.Fight=OfferedFight();Job.CaseId=OfferSerial;
-        if(Rooms.IsValidIndex(Listener-20000))
-        {
-            int ListenerDoor=Rooms[Listener-20000].Door;
-            if(ListenerDoor!=Job.First&&ListenerDoor>0&&ListenerDoor<=Built)Job.Last=ListenerDoor;
-        }
-        if(Job.Fight==1)Job.Deadline=World.Dispatch;
-        TrackPersonal(Index);
-        Say(TEXT("已接取委托   /   我的委托"));
-        return;
-    }
-    OfferSlot=-1;
-    // Resolve the offer only for the person in front of the player.
+    if(Key<0||Rooms.IsEmpty()||Tales.Num()<8192)return -1;
+    // Share the existing posting and claim with other adventurers.
     for(int Slot=386;Slot>=0;--Slot)
     {
-        if(PostOwner(Slot)!=Listener||!Available(Slot,Issue(Slot)))continue;
-        OfferSlot=Slot;break;
+        if(Slot<384&&Key<24&&Slot!=Key)continue;
+        if(PostOwner(Slot)==Key&&Available(Slot,Issue(Slot),true))return Slot;
     }
-    if(OfferSlot<0&&World.Community.Bound){OfferEnd=0;Say(TEXT("这里没有需要处理的事件。按 Q 聊聊近况。"));return;}
-    OfferFrom=Listener;OfferEnd=World.Time+300;
-    OfferSerial=OfferSlot<0?0:Issue(OfferSlot);
-    OfferBook=OfferSlot<0?NewOffer(Listener):PostStory(OfferSlot,OfferSerial);
-    Hail.Add(Listener,World.Time+230);
-    if(Listener<24)Street[Listener].ChatUntil=World.Time+230;
+    return -1;
+}
+
+void FLanwan::OfferTask()
+{
+    OfferSlot=PendingTask;PendingTask=-1;
+    if(OfferSlot<0||Listener<0||PostOwner(OfferSlot)!=Listener||
+       !Available(OfferSlot,Issue(OfferSlot),true))
+    {Say(TEXT("这件事已经有人处理了。"));return;}
+    ChatEnd=0;Notes=false;
+    OfferFrom=Listener;SpeechStarted=World.Time;OfferEnd=World.Time+600;
+    OfferSerial=Issue(OfferSlot);
+    OfferBook=PostStory(OfferSlot,OfferSerial);
+    Hail.Add(Listener,OfferEnd);
+    if(Street.IsValidIndex(Listener))Street[Listener].ChatUntil=OfferEnd;
+}
+
+void FLanwan::AcceptTask()
+{
+    if(OfferEnd<=World.Time||Listener<0||OfferFrom!=Listener)return;
+    OfferEnd=0;
+    if(OfferSlot<0||PostOwner(OfferSlot)!=Listener||!Available(OfferSlot,OfferSerial,true))
+    {Say(TEXT("任务已结束，请重新询问"));return;}
+    World.Claimed.Add(OfferSlot,OfferSerial);
+    const int Index=-2-Listener;
+    StartRequest(Index,Listener,OfferBook);
+    auto& Job=World.Contracts.FindChecked(Index);
+    Job.Fight=OfferedFight();Job.CaseId=OfferSerial;
+    if(Rooms.IsValidIndex(Listener-20000))
+    {
+        int ListenerDoor=Rooms[Listener-20000].Door;
+        if(ListenerDoor!=Job.First&&ListenerDoor>0&&ListenerDoor<=Built)Job.Last=ListenerDoor;
+    }
+    if(Job.Fight==1)Job.Deadline=World.Dispatch;
+    TrackPersonal(Index);
+    Say(Navigating?TEXT("任务已接取，已开始导航"):TEXT("任务已接取，可在地图中查看"));
 }
 void FLanwan::ResolveFight(int Kind)
 {
@@ -421,16 +423,17 @@ void FLanwan::ResolveFight(int Kind)
     R.Cash+=Reward(Kind,Job.Story);if(Kind!=3)++R.Trust;
     Say(Kind==3?FString(TEXT("阿凯拿到了旧账本。老李已死，警方正在追查   +260")):Resident(Job.Source)+(Kind==1?TEXT(" 已得到消息，袭击者已死   +190"):TEXT(" 已带人离开危险区   +145")));
     ++World.Memories.FindOrAdd(Job.Source);
+    GiveCard(Job.Source);
     EndPersonal(Index);
 }
 
 bool FLanwan::BulletinInput(ARidgePawn& P,bool Click,bool Released)
 {
-    if(Click&&Lan::In(Mouse,146,152,492,32))
+    if(Click&&Lan::In(Mouse,74,22,492,40))
     {
-        ChartTab=FMath::Clamp(int(Mouse.X-146)/164,0,2);ConfirmDrop=false;Dragging=false;
+        ChartTab=FMath::Clamp(int(Mouse.X-74)/164,0,2);ConfirmDrop=false;Dragging=false;
         if(ChartTab==2)RefreshJournal();
-        if(ChartTab==0){Search();MapRadius=204800;Center={102400,102400};}
+        if(ChartTab==0){Filter.Reset();Search();MapRadius=204800;Center={102400,102400};}
         return true;
     }
     if(!ChartTab)return false;
@@ -439,7 +442,7 @@ bool FLanwan::BulletinInput(ARidgePawn& P,bool Click,bool Released)
         for(int I=0;I<10;++I)
         {
             FVector2D At=Badge(I);
-            if((At-Mouse).Size()<=20&&Lan::In(At,112,164,1144,800))
+            if((At-Mouse).Size()<=20&&Lan::In(At,20,20,1240,1040))
             {Dragging=false;TrackLesson(P,I);return true;}
         }
     }
@@ -475,7 +478,7 @@ bool FLanwan::BulletinInput(ARidgePawn& P,bool Click,bool Released)
     else if(Lan::In(Mouse,1630,914,180,68))
     {
         if(!ConfirmDrop){ConfirmDrop=true;return true;}
-        EndPersonal(ChosenJob);Store(P);Say(TEXT("已放弃委托"));
+        EndPersonal(ChosenJob);Store(P);Say(TEXT("已放弃任务"));
     }
     else ConfirmDrop=false;
     return true;
@@ -483,7 +486,7 @@ bool FLanwan::BulletinInput(ARidgePawn& P,bool Click,bool Released)
 FVector2D FLanwan::Badge(int I)const
 {
     const int Door=Lessons121::Cards[I].Door;
-    const FVector2D Exact=Lan::Middle+(FVector2D(Doors[Door])-Center)*(420/MapRadius);
+    const FVector2D Exact=Lan::Middle+(FVector2D(Doors[Door])-Center)*(Lan::MapHalfHeight/MapRadius);
     if(MapRadius<34000)return Exact;
     // Fan out close landmarks on the overview. Keep the original endpoint for routing.
     static const FVector2D Offset[]={{95,-65},{90,0},{20,-119},{-92,-36},{-80,72},{-165,-100},{167,16},{85,80},{-22,-64},{0,122}};

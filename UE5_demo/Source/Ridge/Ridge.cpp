@@ -26,6 +26,7 @@
 #include "Camera/CameraActor.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/BoxComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/InputComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -921,12 +922,19 @@ void ARidgePawn::Tick(float Dt)
             if(PC->WasInputKeyJustPressed(EKeys::MouseScrollDown))OrbitDistance=FMath::Min(560.f,OrbitDistance+30);
         }
         Lan.Update(*this,*PC,Dt);
-        DriveView();
+        if(Lan.Panel==8||PhoneLift>0.f)PhoneView(Dt);
+        else DriveView();
         Lan.ShowLife(*this,*PC,Dt);
         if(Lan.Motion.Visible||Lan.Motion.Busy())
         {
             if(Palms)Palms->SetVisibility(false);
             if(Lan.Motion.Busy()||!Lan.Armed)return;
+        }
+        if(Lan.Panel==8||PhoneLift>0.f)
+        {
+            if(Palms)Palms->SetVisibility(false);
+            Gun->SetVisibility(false,true);ViewArms->SetVisibility(false,true);UniMesh->SetVisibility(false,true);
+            return;
         }
         if(Lan.Playing&&!Lan.Inspect&&!Lan.Armed&&Health>0&&Lan.World.Driver!=Lan.Id&&!Lan.Panel)EmptyView(Dt);
         else if(Palms)Palms->SetVisibility(false);
@@ -960,6 +968,7 @@ void ARidgePawn::Tick(float Dt)
     if(PC->WasInputKeyJustPressed(EKeys::F))
     {
         if(auto* Door=ARidgeDoor::Focus(PC))Door->Toggle();
+        else if(Island.IsValid())Island->PineCounter(true);
     }
     AddMovementInput(Island.IsValid() && GetCharacterMovement()->IsFlying()?PC->GetControlRotation().Vector():GetActorForwardVector(),int(PC->IsInputKeyDown(EKeys::W))-int(PC->IsInputKeyDown(EKeys::S)));
     AddMovementInput(GetActorRightVector(),int(PC->IsInputKeyDown(EKeys::D))-int(PC->IsInputKeyDown(EKeys::A)));
@@ -1181,6 +1190,7 @@ void ARidgePawn::LobbyFrame()
 
 void ARidgePawn::EndPlay(const EEndPlayReason::Type Reason)
 {
+    Lan.EndAddressEdit();
     if(Hook.IsValid())UGameViewportClient::OnScreenshotCaptured().Remove(Hook);
     if(Lan.Playing)Lan.Store(*this);
     Super::EndPlay(Reason);
@@ -1653,6 +1663,7 @@ void ARidgePawn::UpdateView(float Dt)
 
 // Only the skinned hand layer renders. The original skeleton supplies the finger motion.
 #include "Steering.inl"
+#include "PhoneView.inl"
 void ARidgePawn::EmptyView(float Dt)
 {
     if(!EmptyRig)
@@ -1753,6 +1764,6 @@ void ARidgePawn::InspectView(bool Enable)
     Lan.Inspect=true;
     Gun->SetVisibility(false,true);ViewArms->SetVisibility(false,true);UniMesh->SetVisibility(false,true);
     if(Palms)Palms->SetVisibility(false);
-    if(Lan.Torch.IsValid())Lan.Torch->SetVisibility(false);
+    Lan.SetTorchVisible(false);
     Stage->Observe(true,0,Lan.Armed?Lan.InspectWeapon:INDEX_NONE);
 }

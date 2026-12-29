@@ -141,7 +141,8 @@ void Grip(TArray<FTransform>& Pose,bool MaleRig)
 
 void ARidgePawn::DriveView()
 {
-    if(!Lan.Playing||Lan.World.Driver!=Lan.Id||Lan.Motion.Transfer||!Health||!Island.IsValid())
+    const bool Calling=Lan.Panel==8||PhoneLift>0;
+    if(!Lan.Playing||(!Calling&&Lan.World.Driver!=Lan.Id)||Lan.Motion.Transfer||!Health||!Island.IsValid())
     {
         if(DashMesh&&DashMesh->IsVisible())DashMesh->SetVisibility(false,true);
         return;
@@ -221,6 +222,14 @@ void ARidgePawn::DriveView()
         DrivingStyle=int(HandStyle);
         UE_LOG(LogTemp,Display,TEXT("Driving hands %s, %d bones"),*Skin->GetName(),Snapshot.Num());
     }
+    if(Calling)
+    {
+        DashMesh->SetVisibility(false,true);
+        LastStyle=-1;
+        return;
+    }
+    if(DriverHands->GetAttachParent()!=DashMesh.Get())
+        DriverHands->AttachToComponent(DashMesh,FAttachmentTransformRules::SnapToTargetIncludingScale);
     DashMesh->SetWorldLocationAndRotation(Lan.World.CarPos+FRotator(0,Lan.World.Yaw,0).RotateVector(FVector(12,-38,122)),FRotator(-6,Lan.World.Yaw,0));
     if(!DashMesh->IsVisible())DashMesh->SetVisibility(true,true);
     if(LastSteer==Lan.WheelAngle&&LastStyle==DrivingStyle)return;

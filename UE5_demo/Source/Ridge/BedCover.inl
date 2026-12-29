@@ -1,10 +1,10 @@
-// Included by FPineClerk. The fitted knit mesh drives a light throw on top
+// Included by FPineClerk. The original body mesh drives a light throw on top
 // of the permanent linen. All calculations are in the resident's local cm.
 // The side of the bed and amount turned back are authored on the clip.
     void BedCover(const float* Bones)
     {
         constexpr int Slot=4;
-        if(LastClip!=ResidentPose::Bed||!Uniform)
+        if(LastClip!=ResidentPose::Bed)
         {
             if(Body->GetNumSections()>Slot&&Body->IsMeshSectionVisible(Slot))
                 Body->SetMeshSectionVisible(Slot,false);
@@ -49,8 +49,7 @@
         };
         if(Sleeper&&Fold<.999)
         {
-            Drape(Sleeper->Sections[3].Points);
-            if(Fold<.45)Drape(Sleeper->Sections[0].Points);
+            Drape(Sleeper->Sections[0].Points);
         }
         TArray<FVector> Position,Normals;
         TArray<FProcMeshTangent> Tangents;
