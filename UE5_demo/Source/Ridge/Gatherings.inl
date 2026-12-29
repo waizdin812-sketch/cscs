@@ -464,10 +464,10 @@ void FLanwan::Gatherings(ARidgePawn& P,float Dt)
             bool Close=FVector::DistSquared2D(Target,Here)<5750.*5750.;
             if(V.State==EPlaceState::Outward||V.State==EPlaceState::Returning)
             {
-                OnTheWay::FWalk Path;
+                OnTheWay::FWalk GuestWalk;
                 FPassageSample Sample;
-                if(!Path.Prepare(*this,V))continue;
-                if(Path.Locate(*this,V,Target,Sample))
+                if(!GuestWalk.Prepare(*this,V))continue;
+                if(GuestWalk.Locate(*this,V,Target,Sample))
                 {
                     // A street can detour around a whole block. Admit by the
                     // actual path, including its floor, never the door chord.
@@ -476,14 +476,14 @@ void FLanwan::Gatherings(ARidgePawn& P,float Dt)
                 }
                 else
                 {
-                    const FVector A=Path.A,B=Path.B;
+                    const FVector A=GuestWalk.A,B=GuestWalk.B;
                     if(!Close)
                     {
                         if(FVector::DistSquared2D(A,B)>25000.*25000.)
                             Close=FVector::DistSquared2D(A,Here)<9600.*9600.||FVector::DistSquared2D(B,Here)<9600.*9600.;
                         else Close=FMath::PointDistToSegment(FVector(Here.X,Here.Y,A.Z),A,B)<8300.;
                     }
-                    const double Part=FMath::Clamp((Now/60.-Path.Began)/FMath::Max(1.,Path.End-Path.Began),0.,1.);
+                    const double Part=FMath::Clamp((Now/60.-GuestWalk.Began)/FMath::Max(1.,GuestWalk.End-GuestWalk.Began),0.,1.);
                     Target=FMath::Lerp(A,B,Part);
                 }
             }
@@ -772,11 +772,11 @@ void FLanwan::Gatherings(ARidgePawn& P,float Dt)
             Pose=EntryWays.Start[Step.Clip]+Time;
             if(Step.Stage==4)
             {
-                for(int Mark:{19,49,83,103})
+                for(int BiteFrame:{19,49,83,103})
                 {
-                    if(B.LastBite>=Mark||Time<Mark)continue;
-                    B.LastBite=Mark;
-                    if(!Fresh&&Time-Mark<7)Play(Mark==103?TEXT("ZipBag"):TEXT("PaperSlide"),Mark==103?.24f:.16f);
+                    if(B.LastBite>=BiteFrame||Time<BiteFrame)continue;
+                    B.LastBite=BiteFrame;
+                    if(!Fresh&&Time-BiteFrame<7)Play(BiteFrame==103?TEXT("ZipBag"):TEXT("PaperSlide"),BiteFrame==103?.24f:.16f);
                 }
             }
             else if(Stair)
@@ -822,13 +822,13 @@ void FLanwan::Gatherings(ARidgePawn& P,float Dt)
                 Anim=MealPoses.GetData();
                 Pose=AtFrame;
                 if(B.LastBite<0&&AtFrame<=5&&!Fresh)Play(TEXT("PaperSlide"),.23f);
-                for(int Mark:{0,70,141,212,232})
+                for(int BiteFrame:{0,70,141,212,232})
                 {
-                    if(B.LastBite<Mark&&AtFrame>=Mark)
+                    if(B.LastBite<BiteFrame&&AtFrame>=BiteFrame)
                     {
-                        B.LastBite=Mark;
-                        if(!Fresh&&AtFrame-Mark<5&&Mark)
-                            Play(Mark==232?TEXT("Crumbs"):TEXT("Bite"),Mark==232?.204f:.247f);
+                        B.LastBite=BiteFrame;
+                        if(!Fresh&&AtFrame-BiteFrame<5&&BiteFrame)
+                            Play(BiteFrame==232?TEXT("Crumbs"):TEXT("Bite"),BiteFrame==232?.204f:.247f);
                     }
                 }
             }

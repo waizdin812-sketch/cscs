@@ -85,6 +85,15 @@ bool FLanwan::LoadDistrictSurfaces(ARidgePawn& P)
     if(!(Master142))return false;
     for(const TCHAR* Type142 : {TEXT("Render"),TEXT("Oak"),TEXT("Iron"),TEXT("Paver"),TEXT("Salt"),TEXT("Sand"),TEXT("Canvas")})
     {
+        // Task 154 scans are projected in world space, so they replace the 142 UV sheets directly.
+        const TCHAR* Real154=FCString::Strcmp(Type142,TEXT("Render"))==0?TEXT("Plaster"):FCString::Strcmp(Type142,TEXT("Oak"))==0?TEXT("Timber"):
+            FCString::Strcmp(Type142,TEXT("Iron"))==0?TEXT("Metal"):FCString::Strcmp(Type142,TEXT("Paver"))==0?TEXT("Setts"):nullptr;
+        if(Real154)
+            if(auto* Scan154=LoadObject<UMaterialInterface>(nullptr,*FString::Printf(TEXT("/Game/Real154/M_%s154.M_%s154"),Real154,Real154)))
+            {
+                Finish142.Add(UMaterialInstanceDynamic::Create(Scan154,Island.Get()));
+                continue;
+            }
         auto* Instance142=UMaterialInstanceDynamic::Create(Master142,Island.Get());
         for(const TCHAR* Map142 : {TEXT("Pigment"),TEXT("Relief")})
         {

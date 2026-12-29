@@ -93,7 +93,7 @@ void FLanwan::AssignBeds(ARidgeIsland& Map)
     if(Previous<0)D.Owners.Reset();
     else for(const auto& B:D.Beds)
         if(B.Index>=0&&Changed(B.Address))D.Owners.Remove(Life.Key(B.Index));
-    int Flats=0,Spare=0,Farms=0,Town=0;
+    int FlatCount=0,Spare=0,Farms=0,Town=0;
     for(int J=0;J<D.Beds.Num();++J)
     {
         auto& B=D.Beds[J];
@@ -126,13 +126,13 @@ void FLanwan::AssignBeds(ARidgeIsland& Map)
         }
         if(Person<0)continue;
         D.Owners.Add(Life.Key(Person),J);
-        if(B.Kind==0)++Flats;
+        if(B.Kind==0)++FlatCount;
         else if(B.Kind==1)++Spare;
         else if(B.Kind==4)++Town;
         else ++Farms;
     }
     if(Previous<0)UE_LOG(LogTemp,Display,TEXT("HOUSEHOLDS beds=%d primary=%d secondary=%d country=%d rows=%d"),
-        D.Beds.Num(),Flats,Spare,Farms,Town);
+        D.Beds.Num(),FlatCount,Spare,Farms,Town);
 }
 
 namespace Evening
@@ -196,7 +196,7 @@ void FLanwan::RestTick(ARidgePawn& P)
         if(B.Index<0||Motion.Bed==Idx)continue;
         auto& Person=Life.People[B.Index];
         const int Key=Person.Origin.Key;
-        const FVector Anchor=B.Path.Last();
+        const FVector BedAnchor=B.Path.Last();
         auto Release=[&]()
         {
             if(B.Figure)Map->StreetPose(B.Figure,FString(),B.Feet,0,nullptr,0,false);
@@ -204,7 +204,7 @@ void FLanwan::RestTick(ARidgePawn& P)
         };
         Neighbours::FRestPeriod Sleep;
         if(World.Injuries.FindRef(Key)>=100||Guests.Contains(Key)||!Life.RestAt(B.Index,Now,Sleep)||
-           FMath::Abs(Anchor.Z+90.-Here.Z)>171.||FVector::DistSquared2D(Here,Anchor)>1980.*1980.)
+           FMath::Abs(BedAnchor.Z+90.-Here.Z)>171.||FVector::DistSquared2D(Here,BedAnchor)>1980.*1980.)
         {Release();continue;}
         if(Fear.FindRef(Key)>Now||Cover.FindRef(Key)>Now)
         {
@@ -242,7 +242,7 @@ void FLanwan::RestTick(ARidgePawn& P)
         else
         {
             B.Phase=Raised>=0?3:Elapsed<Approach+Down?1:2;
-            B.Feet=Anchor;B.Angle=B.Yaw;
+            B.Feet=BedAnchor;B.Angle=B.Yaw;
             const int Clip=Base+B.Phase-1;
             double At=B.Phase==3?Raised:Elapsed-Approach;
             if(B.Phase==2)At=FMath::Fmod(At-Down+B.Index*.43,D.Frames[Clip]/30.);

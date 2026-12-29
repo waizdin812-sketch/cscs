@@ -5,8 +5,8 @@ void FLanwan::LoadPoliceRoads(ARidgePawn& P)
 {
     if(PoliceRoads.Num())return;
     TArray<uint8> Bytes;
-    const FString Path=FPaths::ProjectContentDir()/TEXT("RidgeData/Lanwan/PoliceRoads.bin");
-    if(!FFileHelper::LoadFileToArray(Bytes,*Path))
+    const FString PoliceRoadsPath=FPaths::ProjectContentDir()/TEXT("RidgeData/Lanwan/PoliceRoads.bin");
+    if(!FFileHelper::LoadFileToArray(Bytes,*PoliceRoadsPath))
     {
         UE_LOG(LogTemp,Warning,TEXT("Missing PoliceRoads.bin, district expansion unavailable"));return;
     }

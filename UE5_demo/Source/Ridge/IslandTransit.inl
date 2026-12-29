@@ -334,13 +334,13 @@ void FLanwan::StreetService(ARidgePawn& P,FIslandTraveller& A,float Dt,int& Load
     const auto& Frame=S.Now;
     const bool Entering=S.Stage==EStage::BoardCar;
     const bool Transfer=S.Boarding();
-    double Motion=0.,Open=0.;
+    double TransferProgress=0.,Open=0.;
     if(Transfer)
     {
         const auto& Visit=S.Legs[S.Leg];
         const double Unit=FMath::Clamp((S.Offset-(Entering?Visit.Walk:Visit.EndDrive))/IslandTransit::Board,0.,1.);
         const double Through=Entering?Unit:1.-Unit;
-        Motion=Through;
+        TransferProgress=Through;
         Open=IslandActions::FTransfer(Through,-1).Open;
     }
     auto Dress=[&](){return S.Role>=0?Rooms[S.Role].WorkSkin():World.Community.Outfit(S.Key,A.Art);};
@@ -424,7 +424,7 @@ void FLanwan::StreetService(ARidgePawn& P,FIslandTraveller& A,float Dt,int& Load
         if(A.Figure&&!A.Driver)Swap(A.Figure,A.Driver);
         else Release();
         const auto Turn=A.Vehicle->GetComponentRotation();
-        const double Phase=Transfer?Motion:1.;
+        const double Phase=Transfer?TransferProgress:1.;
         A.Cadence-=Dt;
         if(A.Cadence<=0||Transfer)Rider(P,A,A.Driver,Dress(),A.CarFeet,Turn.Yaw,Phase,-1,FVector(Bay.Line[0]));
         if(A.Cadence<=0)A.Cadence=.096f;
@@ -507,7 +507,7 @@ void FLanwan::StreetService(ARidgePawn& P,FIslandTraveller& A,float Dt,int& Load
     const bool Panic=Fear.FindRef(Key)>World.Time;
     const bool Paused=Hail.FindRef(Key)>World.Time&&!Panic;
     const bool Following=A.Figure&&FVector::DistSquared(A.Feet,Ground)<FMath::Square(323.);
-    bool Stand=Paused||!Walking;
+    bool bStanding=Paused||!Walking;
     if(!Following)
     {
         if(!Footing(Ground)||!PedestrianSpace(*this,Key,Ground)||FVector::DistSquared(Ground,Here)<FMath::Square(97.))
@@ -548,7 +548,7 @@ void FLanwan::StreetService(ARidgePawn& P,FIslandTraveller& A,float Dt,int& Load
             if(Paused||(!Step(A.Feet+Ahead*32.+Side*(84.*Bias))&&!Step(A.Feet+Ahead*32.-Side*(84.*Bias))))
             {
                 Ground=A.Feet;
-                Stand=true;
+                bStanding=true;
             }
             S.Hold+=Dt;
             DelayClock(FMath::Min(double(Dt),S.Offset));
@@ -565,7 +565,7 @@ void FLanwan::StreetService(ARidgePawn& P,FIslandTraveller& A,float Dt,int& Load
     if(Paused)Heading=(Here-Ground).Rotation().Yaw;
     A.Facing=FMath::FixedTurn(A.Facing,Heading,Dt*280.);
     A.Feet=Ground;
-    const int Pose=Paused?ResidentPose::Talk:!Stand?(Panic?ResidentPose::Run:ResidentPose::Walk):
+    const int Pose=Paused?ResidentPose::Talk:!bStanding?(Panic?ResidentPose::Run:ResidentPose::Walk):
         Transfer?ResidentPose::Reach:Home?ResidentPose::Idle:S.Job==5?ResidentPose::Reach:ResidentPose::Talk;
     const int Sample=ClipStart[Pose]+int(Seconds*30.+7*Key)%ClipCount[Pose];
     A.Cadence-=Dt;

@@ -633,16 +633,16 @@ struct FLanwan
     TArray<FIslandLocal> Locals;
     TMap<int,double> Fear,Hail,Cover,GuardFire;
     TMap<int,FVector> Threat;
-    FVector Escape(int Key,FVector Feet,FVector Goal) const
+    FVector Escape(int Key,FVector Feet,FVector DestinationPoint) const
     {
-        const auto* From=Threat.Find(Key);
-        if(!From||Fear.FindRef(Key)<=World.Time)return Goal;
-        const FVector Away=(Feet-*From).GetSafeNormal2D();
-        if(FVector::DistSquared2D(Feet,*From)>2450.*2450.||Away.IsNearlyZero())return Goal;
-        const FVector Planned=(Goal-Feet).GetSafeNormal2D();
-        if((Planned|Away)>.35)return Goal;
+        const auto* ThreatPosition=Threat.Find(Key);
+        if(!ThreatPosition||Fear.FindRef(Key)<=World.Time)return DestinationPoint;
+        const FVector Away=(Feet-*ThreatPosition).GetSafeNormal2D();
+        if(FVector::DistSquared2D(Feet,*ThreatPosition)>2450.*2450.||Away.IsNearlyZero())return DestinationPoint;
+        const FVector PlannedDirection=(DestinationPoint-Feet).GetSafeNormal2D();
+        if((PlannedDirection|Away)>.35)return DestinationPoint;
         const FVector Side(-Away.Y,Away.X,0);
-        const double Sign=FMath::Abs(Planned|Side)>.1?FMath::Sign(Planned|Side):(Key%2?1.:-1.);
+        const double Sign=FMath::Abs(PlannedDirection|Side)>.1?FMath::Sign(PlannedDirection|Side):(Key%2?1.:-1.);
         return Feet+(Away+Side*Sign*.56)*170.;
     }
     float BanditYaw=0;

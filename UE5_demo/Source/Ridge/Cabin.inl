@@ -17,7 +17,7 @@ void FLanwan::Swing(ARidgePawn& P,UProceduralMeshComponent* Body,IslandActions::
         {
             auto* Src=Body->GetProcMeshSection(M);
             if(!Src)continue;
-            FProcMeshSection Panel,Fixed=*Src;
+            FProcMeshSection DoorSection,Fixed=*Src;
             Fixed.ProcIndexBuffer.Reset();
             TMap<uint32,uint32> Reindex;
             for(int K=0;K+2<Src->ProcIndexBuffer.Num();K+=3)
@@ -34,15 +34,15 @@ void FLanwan::Swing(ARidgePawn& P,UProceduralMeshComponent* Body,IslandActions::
                     {
                         auto V=Src->ProcVertexBuffer[Index];
                         V.Position-=Pivot;
-                        Panel.SectionLocalBox+=V.Position;
-                        Reindex.Add(Index,Panel.ProcVertexBuffer.Add(V));
+                        DoorSection.SectionLocalBox+=V.Position;
+                        Reindex.Add(Index,DoorSection.ProcVertexBuffer.Add(V));
                     }
-                    Panel.ProcIndexBuffer.Add(Reindex.FindChecked(Index));
+                    DoorSection.ProcIndexBuffer.Add(Reindex.FindChecked(Index));
                 }
             }
-            if(!Panel.ProcIndexBuffer.IsEmpty())
+            if(!DoorSection.ProcIndexBuffer.IsEmpty())
             {
-                Leaf->SetProcMeshSection(M,Panel);
+                Leaf->SetProcMeshSection(M,DoorSection);
                 Leaf->SetMaterial(M,Body->GetMaterial(M));
                 Body->SetProcMeshSection(M,Fixed);
             }

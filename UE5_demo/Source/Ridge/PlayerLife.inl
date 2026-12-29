@@ -12,7 +12,7 @@ void FLanwan::StartPose(ARidgePawn& P,int Action,double Seconds,int Bed)
     P.StopJumping();P.ConsumeMovementInputVector();
     if(Seconds>0)CueAt(P,TEXT("Bedding"),S.Origin,.46f);
 }
-void FLanwan::PlayerFrame(ARidgePawn& P,const float* Data,int Frame,FVector At,double Yaw,bool Anchor)
+void FLanwan::PlayerFrame(ARidgePawn& P,const float* Data,int Frame,FVector At,double Yaw,bool bAnchorPose)
 {
     auto& S=Motion;
     if(!Stand.IsValid())return;
@@ -30,7 +30,7 @@ void FLanwan::PlayerFrame(ARidgePawn& P,const float* Data,int Frame,FVector At,d
     if(Refresh)
     {
         S.ShowAt=Now+.026;
-        Stand->IslandPose(Data,Frame,At,Yaw,Anchor);
+        Stand->IslandPose(Data,Frame,At,Yaw,bAnchorPose);
     }
     else Stand->AddActorWorldOffset(At-S.LastFeet);
     S.LastFeet=At;

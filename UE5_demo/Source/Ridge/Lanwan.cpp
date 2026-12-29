@@ -1382,19 +1382,19 @@ bool FIslandRun::HasProfit(int Nerve) const
 
 void FLanWorld::ShopAI(FLanPeer& Peer)
 {
-    auto& Stock=Peer.Collection;
+    auto& PeerItems=Peer.Collection;
     // Liquidate trade goods only. Keep equipment, crafting supplies and keepsakes.
-    for(int J=Stock.Num()-1;J>=0;--J)
+    for(int J=PeerItems.Num()-1;J>=0;--J)
     {
-        const auto& Item=Stock[J];
+        const auto& Item=PeerItems[J];
         if(Item.Kind!=16&&Item.Kind!=17)continue;
         Peer.Cash+=Lan::Refund(Item.Kind)*Item.Count;
-        Stock.RemoveAt(J);
+        PeerItems.RemoveAt(J);
     }
-    auto Buy=[&](int K){return Lan::Trade(*this,Stock,Peer.Cash,K,false);};
-    if(!Stock.ContainsByPredicate([](const FLanItem& I){return FIslandRun::IsFood(I.Kind);}))Buy(1);
-    if(!Lan::Have(Stock,2)&&!Lan::Have(Stock,30))Buy(2);
-    if(!Lan::Have(Stock,4)&&!Lan::Have(Stock,6))
+    auto Buy=[&](int K){return Lan::Trade(*this,PeerItems,Peer.Cash,K,false);};
+    if(!PeerItems.ContainsByPredicate([](const FLanItem& I){return FIslandRun::IsFood(I.Kind);}))Buy(1);
+    if(!Lan::Have(PeerItems,2)&&!Lan::Have(PeerItems,30))Buy(2);
+    if(!Lan::Have(PeerItems,4)&&!Lan::Have(PeerItems,6))
     {
         int Best=0;
         for(int J=0;J<RidgeArmory().Num();++J)
@@ -1405,11 +1405,11 @@ void FLanWorld::ShopAI(FLanPeer& Peer)
         }
         if(Best)Buy(Best);
     }
-    if(!Stock.ContainsByPredicate([](const FLanItem& I){return I.Kind>=19&&I.Kind<=24;}))Buy(19);
-    const int Ammo=Lan::Have(Stock,6)?8:Lan::Have(Stock,4)?7:0;
-    if(Ammo&&!Lan::Have(Stock,Ammo))Buy(Ammo);
-    if(!Lan::Have(Stock,11)&&!Lan::Have(Stock,12))Buy(11);
-    if(!Lan::Have(Stock,9)&&!Lan::Have(Stock,10))Buy(9);
+    if(!PeerItems.ContainsByPredicate([](const FLanItem& I){return I.Kind>=19&&I.Kind<=24;}))Buy(19);
+    const int Ammo=Lan::Have(PeerItems,6)?8:Lan::Have(PeerItems,4)?7:0;
+    if(Ammo&&!Lan::Have(PeerItems,Ammo))Buy(Ammo);
+    if(!Lan::Have(PeerItems,11)&&!Lan::Have(PeerItems,12))Buy(11);
+    if(!Lan::Have(PeerItems,9)&&!Lan::Have(PeerItems,10))Buy(9);
 }
 
 
@@ -3226,7 +3226,7 @@ void FLanwan::Update(ARidgePawn& P,APlayerController& PC,float Dt)
             if(Key(EKeys::MouseScrollUp))--Cursor;
             if(Key(EKeys::MouseScrollDown))++Cursor;
         }
-        if(Hit(1230,Panel==5?326:262,580,Panel==5?456:528))
+        if(!(Panel==4&&ShowCarry)&&Hit(1230,Panel==5?326:262,580,Panel==5?456:528))
         {
             int Row=(Panel==5?Lan::Page(Cursor):FMath::Max(0,Cursor)/8*8)+int(Mouse.Y-(Panel==5?326:262))/(Panel==5?57:66);
             auto* Inv=World.People.Find(World.Owner);
@@ -3247,10 +3247,23 @@ void FLanwan::Update(ARidgePawn& P,APlayerController& PC,float Dt)
         if(Key(EKeys::Down))++Cursor;
         if(Key(EKeys::Up))--Cursor;
         if(Panel!=4)return;
-        if(Hit(1174,176,146,48)||Hit(1328,176,146,48)){ShowCarry=Mouse.X>=1328;Cursor=0;return;}
+        if(Hit(1174,168,146,44)||Hit(1328,168,146,44)){ShowCarry=Mouse.X>=1328;Cursor=0;return;}
+        if(ShowCarry&&Click)
+        {
+            // Same grid as the field bag; rack items are picked from the weapon and armour column.
+            FIntPoint Cell=Lan::FBoard(R.Size).Cell(Mouse);
+            for(int I=0;I<R.Bag.Num();++I)if(R.Bag[I].Cell>=0&&Lan::Bounds(R.Bag[I],R.Size).Contains(Cell))Cursor=I;
+            for(int I=0;I<5;++I)if(Hit(582,224+I*114,521,108)&&Lan::Mounted(R,I)>=0)Cursor=Lan::Mounted(R,I);
+            for(int I=0;I<2;++I)if(Hit(583+I*265,793,263,60))
+            {
+                int64 Worn=I?R.Armor:R.Helmet;
+                int J=R.Bag.IndexOfByPredicate([Worn](auto& It){return It.Id==Worn;});
+                if(J>=0)Cursor=J;
+            }
+        }
         int Count=ShowCarry?R.Bag.Num():R.Vault.Num();
         Cursor=FMath::Clamp(Cursor,0,FMath::Max(0,Count-1));
-        if(Panel==4&&Hit(1482,176,156,48)){Panel=7;Locker=true;PageShop=Offer=FilterShop=0;return;}
+        if(Panel==4&&Hit(1482,168,156,44)){Panel=7;Locker=true;PageShop=Offer=FilterShop=0;return;}
         if(Use&&Count)
         {
             if(ShowCarry)
@@ -3346,13 +3359,13 @@ void FLanwan::Update(ARidgePawn& P,APlayerController& PC,float Dt)
     R.Position=P.GetActorLocation();
     if(!P.Health)return;
     const auto& Climate=P.Atmosphere;
-    const bool Shelter=World.Driver==Id||Climate.Covered;
+    const bool bSheltered=World.Driver==Id||Climate.Covered;
     float Exposure=1.f;
     for(const auto& Piece:R.Bag)if(Piece.Loaded&&Lan::Catalog[Piece.Kind].Warmth)
         Exposure=FMath::Min(Exposure,1.f-.01f*Lan::Catalog[Piece.Kind].Warmth);
     const float Before=R.Rest;
     const int Loss=IslandVitals::Tick(R,Dt,Motion.Run&&!Motion.Busy()&&World.Driver!=Id,
-        Shelter?21.f:Climate.Temperature,Shelter?0.f:Climate.Precip,Shelter?0.f:Climate.Speed,Exposure,RestTime);
+        bSheltered?21.f:Climate.Temperature,bSheltered?0.f:Climate.Precip,bSheltered?0.f:Climate.Speed,Exposure,RestTime);
     if((Before>=40&&R.Rest<40)||Loss)CueAt(P,TEXT("SleepAir"),R.Position,.32f);
     if(Loss){Hurt(P,Loss);if(!P.Health)return;}
     LifeInput(P,PC);
@@ -4432,10 +4445,10 @@ void FLanwan::Paint(ARidgePawn& P,UCanvas* C)
         double NoticeY=AlertY+(R.Due?111:0)+(World.Site?68:0);
         for(int J=0;J<FMath::Min(5,ReportsHUD.Num());++J)
         {
-            const auto& Notice=ReportsHUD[J];
+            const auto& HudReport=ReportsHUD[J];
             Box(AlertX,NoticeY,446,45,Dark);
-            Box(AlertX,NoticeY,4,45,Notice.Dead?Red:Lime);
-            Text(Notice.Text,AlertX+16,NoticeY+9,22,Notice.Dead?Red:Lime,420);
+            Box(AlertX,NoticeY,4,45,HudReport.Dead?Red:Lime);
+            Text(HudReport.Text,AlertX+16,NoticeY+9,22,HudReport.Dead?Red:Lime,420);
             NoticeY+=49;
         }
         if(R.Due)
@@ -4526,7 +4539,7 @@ void FLanwan::Paint(ARidgePawn& P,UCanvas* C)
             int Y=224+I*114,J=Lan::Mounted(R,I);
             bool Equipped=J>=0&&R.Equipped==R.Bag[J].Id;
             Box(582,Y,521,108,Equipped?High:Base);
-            Box(582,Y,4,108,Equipped?Lime:Rule);
+            Box(582,Y,4,108,Equipped||(Panel==4&&ShowCarry&&J>=0&&J==Cursor)?Lime:Rule);
             Text(Slots[I],605,Y+14,21,Equipped?Lime:Grey);
             Text(J>=0?(Lan::Code(World,R.Bag[J])<0?Lan::Label(Lan::Code(World,R.Bag[J])):FString(SlotNames[I])):FString(TEXT("空槽")),605,Y+54,25,J>=0?White:Rule,112);
             if(J>=0&&Lan::Code(World,R.Bag[J])<0)Preview(Lan::Code(World,R.Bag[J]),726,Y+6,282,96);
@@ -4553,12 +4566,22 @@ void FLanwan::Paint(ARidgePawn& P,UCanvas* C)
             int X=588+I*131;
             Text(Titles[I],X,878,22,Grey);Text(Num(Stats[I]),X,915,32,I==0?Lime:White,119);
         }
-        if(Panel==1)
+        const bool Carry=Panel==4&&ShowCarry;
+        if(Panel==1||Carry)
         {
             Lan::FBoard Board(R.Size);
-            Text(TEXT("背包"),1181,174,30,White);
-            Button(1312,168,138,44,Workshop?TEXT("返回"):TEXT("工坊"));
-            if(Workshop)
+            if(Carry)
+            {
+                Button(1174,168,146,44,TEXT("大厅仓库"));
+                Button(1328,168,146,44,TEXT("随身背包"),true);
+                Button(1482,168,156,44,TEXT("出售赠送"));
+            }
+            else
+            {
+                Text(TEXT("背包"),1181,174,30,White);
+                Button(1312,168,138,44,Workshop?TEXT("返回"):TEXT("工坊"));
+            }
+            if(!Carry&&Workshop)
             {
                 for(int I=0;I<4;++I)
                 {
@@ -4575,7 +4598,8 @@ void FLanwan::Paint(ARidgePawn& P,UCanvas* C)
             {
             int Used=0;
             for(auto& It:R.Bag)if(It.Cell>=0)Used+=Lan::Span(It).X*Lan::Span(It).Y;
-            Text(FString::Printf(TEXT("%d x %d     %d / %d 格"),Board.W,Board.H,Used,Board.W*Board.H),1470,180,22,Grey);
+            if(Carry)Text(FString::Printf(TEXT("%d / %d 格"),Used,Board.W*Board.H),1652,180,22,Grey,170);
+            else Text(FString::Printf(TEXT("%d x %d     %d / %d 格"),Board.W,Board.H,Used,Board.W*Board.H),1470,180,22,Grey);
             Box(1178,220,620,553,Base);
             for(int Y=0;Y<Board.H;++Y)for(int X=0;X<Board.W;++X)
             {
@@ -4598,7 +4622,7 @@ void FLanwan::Paint(ARidgePawn& P,UCanvas* C)
                 if((It.Loaded&&Lan::Catalog[It.Kind].Warmth)||It.Id==R.Equipped||It.Id==R.Armor||It.Id==R.Helmet)Box(X+4,Y+4,11,11,Sky);
             };
             for(int J=0;J<R.Bag.Num();++J)if(R.Bag[J].Cell>=0)Tile(R.Bag[J],J==Cursor?Lime:Rule,J==Cursor);
-            if(R.Bag.IsValidIndex(Grab)&&(Mouse-DragFrom).Size()>4)
+            if(!Carry&&R.Bag.IsValidIndex(Grab)&&(Mouse-DragFrom).Size()>4)
             {
                 if(Lan::Fits(R,Ghost,Grab))Tile(Ghost,Sky,true);
                 else {Box(Mouse.X-32,Mouse.Y-32,64,64,Red);Art(Ghost.Kind,Mouse.X-29,Mouse.Y-29,58,58,White);}
@@ -4609,11 +4633,15 @@ void FLanwan::Paint(ARidgePawn& P,UCanvas* C)
                 Text(K==Lan::Pass?TEXT("好友卡  /  ")+this->Names.FindRef(World.Contacts.FindRef(It.Id)):FString(Lan::Category(K))+TEXT("  /  ")+Lan::Label(Lan::Code(World,It)),1183,799,26,Lime,321);
                 Text(FString::Printf(TEXT("%d 格     %d g"),It.Cell<0?0:Lan::Span(It).X*Lan::Span(It).Y,Lan::Catalog[K].Grams*It.Count),1509,802,23,Grey);
                 Text(Lan::Catalog[K].Warmth?TEXT("降低冷暴露    ")+Num(Lan::Catalog[K].Warmth)+TEXT("%"):(K==1||Lan::Catalog[K].Food)?Nutrition(K):K==0?TEXT("委托货物    /    送至指定门牌"):K==17?TEXT("日光商场收购    /    105"):K>=13&&K<=15?TEXT("与另两种材料一起修补防具"):K>=9&&K<=12?TEXT("耐久    ")+Num(It.Durability)+TEXT("%"):TEXT("数量    ")+Num(It.Count),1183,842,21,Grey);
+                if(Carry)Button(1230,880,560,68,TEXT("存入大厅仓库"),true);
+                else
+                {
                 if(K!=0&&K!=Lan::Pass)Button(1182,890,132,64,TEXT("丢弃"));
                 if(It.Cell>=0)Button(1324,890,132,64,TEXT("旋转"));
                 Button(1484,890,308,64,K==Lan::Pass?TEXT("携卡撤离解锁"):World.Driver==Id?TEXT("行车中仅可查看"):K==0?TEXT("查看交付地点"):K>=31&&Lan::Catalog[K].Food?(Lan::Catalog[K].Energy?TEXT("饮用"):TEXT("食用")):K>=31&&Lan::Catalog[K].Warmth?(R.Bag.IsValidIndex(Cursor)&&R.Bag[Cursor].Loaded?TEXT("脱下"):TEXT("穿戴")):(K==3||K==29||K>=31)?TEXT("撤离后可存仓"):K==27||K==28?TEXT("打开工坊"):K>=13&&K<=15?TEXT("修补防具"):K==17?TEXT("交付瓷器箱"):TEXT("使用或切换装备"),true);
+                }
             }
-            else Text(TEXT("背包为空"),1183,809,26,Grey);
+            else Text(Carry?TEXT("随身背包为空"):TEXT("背包为空"),1183,809,26,Grey);
             }
         }
         else
@@ -4629,12 +4657,12 @@ void FLanwan::Paint(ARidgePawn& P,UCanvas* C)
         if(Panel==5)Text(TEXT("区域库存"),1230,186,32,White);
         if(Panel==4)
         {
-            Button(1174,176,146,48,TEXT("大厅仓库"),!ShowCarry);
-            Button(1328,176,146,48,TEXT("随身背包"),ShowCarry);
-            Button(1482,176,156,48,TEXT("出售赠送"));
+            Button(1174,168,146,44,TEXT("大厅仓库"),true);
+            Button(1328,168,146,44,TEXT("随身背包"));
+            Button(1482,168,156,44,TEXT("出售赠送"));
         }
         Text(FString::Printf(TEXT("%02d  /  %02d"),Count?Cursor+1:0,Count),1650,190,21,Grey);
-        if(!Count)Text(Panel==4&&!ShowCarry?TEXT("该角色的仓库为空"):TEXT("随身背包为空"),1260,318,28,Grey);
+        if(!Count)Text(Panel==4?TEXT("该角色的仓库为空"):TEXT("随身背包为空"),1260,318,28,Grey);
         int First=Panel==5?Lan::Page(Cursor):Cursor/8*8;
         int End=Panel==5?Lan::ShelfEnd(Cursor):Count;
         for(int I=First;I<End&&I<First+8;++I)
@@ -4668,7 +4696,7 @@ void FLanwan::Paint(ARidgePawn& P,UCanvas* C)
                     Bar(1405,755,327,Items[Cursor].Durability,Sky);
             }
             Text(FString(Lan::Category(K))+TEXT("  /  ")+Detail,1234,814,23,Grey,550);
-            Button(1230,880,560,68,Panel==5?TEXT("购买"):Panel==4?(ShowCarry?TEXT("存入大厅仓库"):TEXT("取出至随身背包")):World.Driver==Id?TEXT("行车中仅可查看"):K==0?TEXT("查看交付地点"):K>=31&&Lan::Catalog[K].Food?(Lan::Catalog[K].Energy?TEXT("饮用"):TEXT("食用")):K>=31&&Lan::Catalog[K].Warmth?(R.Bag.IsValidIndex(Cursor)&&R.Bag[Cursor].Loaded?TEXT("脱下"):TEXT("穿戴")):(K==3||K==29||K>=31)?TEXT("撤离后可存仓"):K==27||K==28?TEXT("打开工坊"):K>=13&&K<=15?TEXT("修补防具"):K==17?TEXT("交付瓷器箱"):TEXT("使用或切换装备"),true);
+            Button(1230,880,560,68,Panel==5?TEXT("购买"):Panel==4?TEXT("取出至随身背包"):World.Driver==Id?TEXT("行车中仅可查看"):K==0?TEXT("查看交付地点"):K>=31&&Lan::Catalog[K].Food?(Lan::Catalog[K].Energy?TEXT("饮用"):TEXT("食用")):K>=31&&Lan::Catalog[K].Warmth?(R.Bag.IsValidIndex(Cursor)&&R.Bag[Cursor].Loaded?TEXT("脱下"):TEXT("穿戴")):(K==3||K==29||K>=31)?TEXT("撤离后可存仓"):K==27||K==28?TEXT("打开工坊"):K>=13&&K<=15?TEXT("修补防具"):K==17?TEXT("交付瓷器箱"):TEXT("使用或切换装备"),true);
         }
         }
     }
@@ -4698,11 +4726,11 @@ void FLanwan::Paint(ARidgePawn& P,UCanvas* C)
                 const auto& TravellerInfo=Travellers[World.TravelSlot(Listener)];
                 const TCHAR* Roles[]={TEXT("快递员"),TEXT("店员"),TEXT("职员"),TEXT("司机"),TEXT("学生"),TEXT("居民")};
                 Title=TravellerInfo.Police?TEXT("巡警"):Roles[TravellerInfo.Task%6];
-                if(const auto* S=Transit.For(Listener))
+                if(const auto* ListenerSchedule=Transit.For(Listener))
                 {
                     const TCHAR* Trade[]={TEXT("职员"),TEXT("技工"),TEXT("居民"),TEXT("种植户"),TEXT("市集商户"),
                         TEXT("配送员"),TEXT("客运司机"),TEXT("夜班职员"),TEXT("照护者")};
-                    Title=Trade[S->Job];
+                    Title=Trade[ListenerSchedule->Job];
                 }
             }
             Box(1180,316,688,94,Dark);Box(1180,316,4,94,Sky);
@@ -4820,13 +4848,13 @@ void FLanwan::SyncGun(ARidgePawn& P)
     }
 }
 
-void FLanwan::Fright(ARidgePawn& P,float Cost)
+void FLanwan::Fright(ARidgePawn& P,float RestCost)
 {
     const double Now=P.GetWorld()->GetTimeSeconds();
     if(!P.Health||Now-LastScare<15.)return;
     LastScare=Now;
     auto& R=World.People.FindChecked(Id);
-    R.Rest=FMath::Max(0.f,R.Rest-Cost);
+    R.Rest=FMath::Max(0.f,R.Rest-RestCost);
     CueAt(P,TEXT("SleepAir"),P.GetActorLocation(),.55f);
 }
 void FLanwan::Encounter(ARidgePawn& P)
@@ -5048,9 +5076,9 @@ void FLanwan::Car(ARidgePawn& P,APlayerController& PC,float Dt)
         auto& Person=W.Town[Index];
         // Use a rental for a clear stretch. Stop at obstructions rather than
         // bypassing collisions or continuing a pedestrian route in a vehicle.
-        int Goal=Run->Goal;
-        if(!Run->Leaving)if(const auto* Job=W.Contracts.Find(Index))Goal=Job->Stage==1?Job->Last:Job->First;
-        FVector Delta=Goal&&(Doors.IsValidIndex(Goal)||W.Exits.Contains(Goal))?Marker(Goal)-W.CarPos:FVector::ZeroVector;
+        int TargetAddress=Run->Goal;
+        if(!Run->Leaving)if(const auto* Job=W.Contracts.Find(Index))TargetAddress=Job->Stage==1?Job->Last:Job->First;
+        FVector Delta=TargetAddress&&(Doors.IsValidIndex(TargetAddress)||W.Exits.Contains(TargetAddress))?Marker(TargetAddress)-W.CarPos:FVector::ZeroVector;
         float Angle=FMath::FindDeltaAngleDegrees(float(W.Yaw),float(Delta.Rotation().Yaw));
         FRotator Heading(0,W.Yaw+FMath::Clamp(Angle,-45.f*Dt,45.f*Dt),0);
         CarSpeed=FMath::FInterpConstantTo(CarSpeed,720.f,Dt,350.f);

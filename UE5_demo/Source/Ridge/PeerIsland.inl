@@ -61,16 +61,16 @@ void FLanwan::StepPeer(ARidgePawn& P,int I,float Dt,bool Near,bool Panic,int& Bu
         if(Near)CueAt(P,TEXT("ZipBag"),C.Feet,.4f);
         return;
     }
-    int Goal=Run.Goal;
-    if(!Run.Leaving)if(auto* Job=World.Contracts.Find(I))Goal=Job->Stage==1?Job->Last:Job->First;
-    if(!Goal||(!Doors.IsValidIndex(Goal)&&!(Run.Leaving&&World.Exits.Contains(Goal)))){Run.Goal=0;return;}
+    int TargetAddress=Run.Goal;
+    if(!Run.Leaving)if(auto* Job=World.Contracts.Find(I))TargetAddress=Job->Stage==1?Job->Last:Job->First;
+    if(!TargetAddress||(!Doors.IsValidIndex(TargetAddress)&&!(Run.Leaving&&World.Exits.Contains(TargetAddress)))){Run.Goal=0;return;}
     const bool EscapeNow=Panic&&Threat.Contains(I);
-    if(Walk.To!=Goal||Walk.Fleeing!=EscapeNow)
+    if(Walk.To!=TargetAddress||Walk.Fleeing!=EscapeNow)
     {
-        Walk=FNeighbourBody{};Walk.To=Goal;Walk.Fleeing=EscapeNow;S.PlanAt=0;
+        Walk=FNeighbourBody{};Walk.To=TargetAddress;Walk.Fleeing=EscapeNow;S.PlanAt=0;
     }
     if(Now<S.PlanAt)return;
-    FVector2D Here(C.Feet),Destination(Marker(Goal));
+    FVector2D Here(C.Feet),Destination(Marker(TargetAddress));
     if(auto* Sweep=RoomSearches.Find(I))
     {
         if(!Near||Panic||Run.Leaving||World.Contracts.Contains(I)||Now>=Sweep->Until)
@@ -113,7 +113,7 @@ void FLanwan::StepPeer(ARidgePawn& P,int I,float Dt,bool Near,bool Panic,int& Bu
     if(Near&&!Panic&&!Run.Seen&&World.Driver.IsEmpty()&&World.Fuel>0&&Peer.Cash>=20&&
        CarModel.IsValid()&&FVector::Dist(World.CarPos,C.Feet)<365&&
        FVector::Dist2D(P.GetActorLocation(),World.CarPos)>600&&(Destination-Here).Size()>6000&&
-       (FRotator(0,World.Yaw,0).Vector()|(Marker(Goal)-World.CarPos).GetSafeNormal2D())>.8)
+       (FRotator(0,World.Yaw,0).Vector()|(Marker(TargetAddress)-World.CarPos).GetSafeNormal2D())>.8)
     {
         FVector Local=FRotator(0,World.Yaw,0).UnrotateVector(C.Feet-World.CarPos);
         if(FMath::Abs(Local.X-10)<125&&FMath::Abs(Local.Y)>104&&FMath::Abs(Local.Y)<247)
@@ -129,10 +129,10 @@ void FLanwan::StepPeer(ARidgePawn& P,int I,float Dt,bool Near,bool Panic,int& Bu
 
     {
         if(Run.Seen&&!Run.Leaving)return;
-        C.Stop=C.Target=Goal;Peer.From=Goal;Peer.To=0;
+        C.Stop=C.Target=TargetAddress;Peer.From=TargetAddress;Peer.To=0;
         if(Near&&!Run.Leaving&&!World.Contracts.Contains(I))
         {
-            if(auto* Leaf=Flats.FindRef(Goal).Get())
+            if(auto* Leaf=Flats.FindRef(TargetAddress).Get())
                 if(!Leaf->Opening)Leaf->Toggle();
             RoomSearches.FindOrAdd(I).Until=Now+156;
             C.Until=Now+156;return;
@@ -144,7 +144,7 @@ void FLanwan::StepPeer(ARidgePawn& P,int I,float Dt,bool Near,bool Panic,int& Bu
         }
         return;
     }
-    C.Target=Goal;Peer.To=Goal;
+    C.Target=TargetAddress;Peer.To=TargetAddress;
     if(Walk.Leg<0||Walk.Leg>=Walk.Walk.Num()||
         (Here-Walk.Walk[Walk.Leg]).SizeSquared()>240.*240.)
     {

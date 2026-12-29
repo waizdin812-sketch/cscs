@@ -346,9 +346,9 @@ FIntPoint FCitizen::SleepWindow(int When)const
     // Keep both sides of midnight in the same sleep interval. Use stable
     // traits for the normal wake time even as the previous day's pay settles.
     const int Cycle=FMath::FloorToInt((When-Starts+Day/2)/double(Day))*Day;
-    const bool Work=AtWork(Cycle+O.Begin);
+    const bool bWorkDay=AtWork(Cycle+O.Begin);
     const int Rest=FMath::Clamp(7*60+int(Patient)/2,240,FMath::Max(240,Day-O.Duration-2*O.Journey-65));
-    int Wake=Cycle+Starts+(Work?0:38+int(Sociable)/3);
+    int Wake=Cycle+Starts+(bWorkDay?0:38+int(Sociable)/3);
     int Start=Cycle+Starts-Rest;
     return FIntPoint(Start,Wake);
 }

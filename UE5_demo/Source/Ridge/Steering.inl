@@ -228,14 +228,14 @@ void ARidgePawn::DriveView()
     const FQuat Rotation=FRotator(-12,0,0).Quaternion()*FQuat(FVector::ForwardVector,-FMath::DegreesToRadians(Lan.WheelAngle));
     const FVector Center(54,0,-24);
     RimMesh->SetRelativeLocationAndRotation(Center,Rotation);
-    const FTransform Frame(Rotation,Center);
+    const FTransform WheelTransform(Rotation,Center);
     for(int I=1;I<DrivingPose.Num();++I)
     {
         if(HandStyle==Male&&I==20)continue; // auxiliary root, not a hand
-        FTransform Bone=DrivingPose[I]*Frame;
+        FTransform Bone=DrivingPose[I]*WheelTransform;
         if(I==1||I==21)
         {
-            const FVector Wrist=Frame.TransformPosition(DrivingPose[I+1].GetLocation());
+            const FVector Wrist=WheelTransform.TransformPosition(DrivingPose[I+1].GetLocation());
             const FVector Direction=(FVector(15,I==1?30:-30,-42)-Wrist).GetSafeNormal();
             const FVector Arm=Bone.GetLocation()-Wrist;
             Bone.SetRotation(FQuat::FindBetweenNormals(Arm.GetSafeNormal(),Direction)*Bone.GetRotation());

@@ -7,10 +7,10 @@ void FLanwan::OpenOffices(ARidgePawn& P)
     if(!Map||(Map->FabricVersion!=8133&&!Map->ClassicFittings))return;
     const FString Directory=FPaths::ProjectContentDir()/
         (Map->ClassicFittings?TEXT("RidgeData/Citizens"):TEXT("RidgeData/Union"));
-    TArray<uint8> Motion;
+    TArray<uint8> MotionBytes;
     const FString Bank=IslandLayout::Survey()?FPaths::ProjectContentDir()/TEXT("RidgeData/Survey/OfficeMotion.bin"):Directory/TEXT("OfficeMotion.bin");
-    if(!FFileHelper::LoadFileToArray(Motion,*Bank))return;
-    FMemoryReader Frames(Motion);
+    if(!FFileHelper::LoadFileToArray(MotionBytes,*Bank))return;
+    FMemoryReader Frames(MotionBytes);
     int32 Codec=0,Clips=0;
     Frames<<Codec<<Clips;
     if(Frames.IsError()||Codec!=13243||(Clips!=14&&Clips!=16))return;

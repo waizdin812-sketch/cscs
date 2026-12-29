@@ -896,6 +896,7 @@ bool ARidgeIsland::Enter(ARidgePawn* Player,bool UseTide)
             IslandFinishes.Add(Pair142.Key,UMaterialInstanceDynamic::Create(Master142,this));
             UE_LOG(LogTemp,Display,TEXT("GROUND142 loaded %s"),*Path142);
         }
+#include "Real154.inl"
     }
     for(const TCHAR* N:{TEXT("Spruce0"),TEXT("Spruce1"),TEXT("Brush"),TEXT("Spruce2"),TEXT("Tuft")})
         Trees.Add(LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Field/%s.%s"),N,N)));

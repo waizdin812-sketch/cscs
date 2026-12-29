@@ -73,12 +73,12 @@ void FLanwan::PeerGunSound(ARidgePawn& P,FVector At,int Code,bool Pistol,bool Re
     if(Spec)
     {
         const FName Clip=Reloading?(Spec->Magazine.IsEmpty()?NAME_None:Spec->Magazine[0].Sound):Spec->Report;
-        const auto* Motion=Spec->MotionSource();
-        if(!Clip.IsNone()&&Motion)
+        const auto* WeaponMotion=Spec->MotionSource();
+        if(!Clip.IsNone()&&WeaponMotion)
         {
-            const FString Path=((Spec->IsRevival()||Spec->IsFrontier())?Motion->Directory():FString(TEXT("/Game/CSCS/University/Sounds/")))+Clip.ToString();
-            auto& Wave=P.PeerAudio.FindOrAdd(Path);
-            if(!Wave)Wave=LoadObject<USoundBase>(nullptr,*Path);
+            const FString SoundPath=((Spec->IsRevival()||Spec->IsFrontier())?WeaponMotion->Directory():FString(TEXT("/Game/CSCS/University/Sounds/")))+Clip.ToString();
+            auto& Wave=P.PeerAudio.FindOrAdd(SoundPath);
+            if(!Wave)Wave=LoadObject<USoundBase>(nullptr,*SoundPath);
             if(Wave)
             {
                 const bool Wall=IslandMuffled(P,Ear,At);
@@ -313,18 +313,18 @@ void FLanwan::Soundscape(ARidgePawn& P,float Dt)
         auto& E=Sources.FindOrAdd(Key);
         const double Travel=FVector::Dist2D(E.Last,A.VehiclePoint());
         const bool Continuous=E.Stamp>0&&Travel<Elapsed*2200.&&Elapsed<.35f;
-        const float Motion=Continuous?FMath::Clamp(float(Travel/(Elapsed*850)),0.f,1.f):0.f;
+        const float SpeedRatio=Continuous?FMath::Clamp(float(Travel/(Elapsed*850)),0.f,1.f):0.f;
         const float Radial=Continuous?FMath::Clamp(float((E.Distance-D)/(Elapsed*34300.f)),-.055f,.055f):0.f;
         E.Last=A.VehiclePoint();E.Distance=D;E.Stamp=Now;
         const FVector Pos=A.VehiclePoint()+FVector(0,0,68);
         const float Screen=BlockedPath(Pos)?FMath::Max(.74f,Enclosure):Enclosure*.62f;
-        if(Continuous&&E.Speed>.55f&&Motion<.08f&&Now>=E.BrakeAt&&D<2050)
+        if(Continuous&&E.Speed>.55f&&SpeedRatio<.08f&&Now>=E.BrakeAt&&D<2050)
         {
             E.BrakeAt=Now+4;
             E.Stalled=Now;
             CueAt(P,TEXT("Brake"),Pos,.29f);
         }
-        if(Motion>.1f)E.Stalled=0;
+        if(SpeedRatio>.1f)E.Stalled=0;
         if(E.Stalled>0&&Now>E.Stalled+2.4)
         {
             E.Stalled=0;
@@ -334,7 +334,7 @@ void FLanwan::Soundscape(ARidgePawn& P,float Dt)
                 CueAt(P,TEXT("Beep"),Pos,.39f);
             }
         }
-        E.Speed=FMath::FInterpTo(E.Speed,Motion,Elapsed,5.f);
+        E.Speed=FMath::FInterpTo(E.Speed,SpeedRatio,Elapsed,5.f);
         const float V=E.Speed,Pitch=1.f/(1.f-Radial);
         Loop(Key,FString::Printf(TEXT("Motor%d"),J%4),Pos,.29f+.39f*V,(.68f+.57f*V)*Pitch,5500,Screen);
         if(I<3&&D<2650)
@@ -376,13 +376,13 @@ void FLanwan::Soundscape(ARidgePawn& P,float Dt)
     for(int Site=0;Site<2;++Site)
     {
         const bool Graves=Site==0;
-        const FVector Centre=Graves?FVector(-46000,132200,850):FVector(283400,69200,865);
-        const double Distance=FVector::Dist(Here,Centre);
+        const FVector SiteCentre=Graves?FVector(-46000,132200,850):FVector(283400,69200,865);
+        const double Distance=FVector::Dist(Here,SiteCentre);
         const int Channel=-5-Site;
         if(Distance>=5600.)continue;
         const float Night=FMath::Clamp(float(FMath::Abs(Hour-12.f)-5.f)*.5f,0.f,1.f);
         const float Proximity=1.f-FMath::SmoothStep(1250.f,5600.f,float(Distance));
-        const FVector WindAt=Here+(Centre-Here)*.125;
+        const FVector WindAt=Here+(SiteCentre-Here)*.125;
         Loop(Channel,Graves?TEXT("HollowPines"):TEXT("FlueDraft"),WindAt,
             Proximity*(.158f+.139f*Night+.051f*Wet),1.f-.092f*Night,4800,.4f*Enclosure);
         FEmitter* Bed=Sources.Find(Channel);
@@ -399,7 +399,7 @@ void FLanwan::Soundscape(ARidgePawn& P,float Dt)
                                TEXT("RustHinge"),TEXT("Clatter0"),TEXT("Clatter1")};
         const FVector Offset=Graves?(Choice?FVector(Choice==1?-660:560,280,0):FVector(0,-900,170)):
             (Choice?FVector(Choice==1?640:-730,-320,-70):FVector(-410,0,230));
-        CueAt(P,Sounds[Site*3+Choice],Centre+Offset,.35f+.23f*Night,1.f-.11f*Night);
+        CueAt(P,Sounds[Site*3+Choice],SiteCentre+Offset,.35f+.23f*Night,1.f-.11f*Night);
     }
     if(Now>=RoomAt)
     {

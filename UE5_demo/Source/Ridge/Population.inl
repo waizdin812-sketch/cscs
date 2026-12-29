@@ -288,9 +288,9 @@ void FLanwan::OpenCommunity(ARidgePawn& P)
     {
         for(auto& Bed:Bedrooms.Beds)
         {
-            const int* Id=EntryWays.ByRoom.Find(Bed.Room);
-            if(!Id||Bed.Path.IsEmpty())continue;
-            const auto& Way=EntryWays.Legs[*Id];
+            const int* WayIndex=EntryWays.ByRoom.Find(Bed.Room);
+            if(!WayIndex||Bed.Path.IsEmpty())continue;
+            const auto& Way=EntryWays.Legs[*WayIndex];
             if(!Way.Anchor.Equals(Bed.Path[0],1.)||Bed.Address==Way.Door)continue;
             auto& R=Rooms[Bed.Room];
             if(R.Village||R.Role!=0||R.Door!=Bed.Address)continue;
@@ -467,7 +467,7 @@ void FLanwan::OpenCommunity(ARidgePawn& P)
                 Reason==9?-15:Reason==3||Reason==10||Reason==13?-8:0;
             if(!Bill)continue;
             O.Services.Add({-1,Address(Transit.Links[Leg.Drive].End),
-                FMath::CeilToInt(Leg.Begin+Leg.Total*IslandTransit::Rate),Bill,Leg.Days,Meal,Clinic});
+                static_cast<int>(FMath::CeilToInt(Leg.Begin+Leg.Total*IslandTransit::Rate)),Bill,Leg.Days,Meal,Clinic});
         }
         int First=1440,Last=0;
         for(const auto& Leg:S.Legs)if(Leg.Days&1)
