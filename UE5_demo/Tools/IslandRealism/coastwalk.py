@@ -60,7 +60,9 @@ def clearances(p):
     s=p.sites[0][1]
     for a in (-1,1):
         for x in (3.771,5.731,6.81,8.836):
-            footprint(s,x*a,-140.344,1.32,1.583,0)
+            # One row at -140.5 m covers the 23 cm steel tube and
+            # player radius. The next row is the approach pavement.
+            footprint(s,x*a,-140.344,1.32,1.026,0)
         footprint(s,3.524*a,-134.34,1.261,7.53,0)
         footprint(s,5.144*a,-134.451,3.521,6.552,0)
     footprint(s,0.,-135.12,3.15,18.442,1,0,1)

@@ -313,9 +313,9 @@ def pave(p,key,road,primary=False,arm=False):
                 d.beam(8,SEAMS,pos(j,-.443,.007),pos(j+1,side*(lane-.5),.007),.013,.049,(0,0,1))
         tile.put(g,10,True);tile.put(f,10,True);tile.put(b,11);tile.put(d,1)
     root=Local(p,(.0,.0,.0),0.)
-    for k,(a,z) in enumerate(((.0,.013),(w-1.032,.083),(-w+1.032,.083))):
+    for track_id,(a,z) in enumerate(((.0,.013),(w-1.032,.083),(-w+1.032,.083))):
         pts=[at(i,a,z)for i in range(n+1)]
-        trace(root,'ridge_%s_%d'%(key,k),pts)
+        trace(root,'ridge_%s_%d'%(key,track_id),pts)
     if primary:
         for ix,u in enumerate((28.,606.,1264.,1724.,2125.,v[-1]-52.)):
             i=np.argmin(abs(v-u))

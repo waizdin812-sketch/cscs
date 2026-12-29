@@ -225,8 +225,8 @@ void ARidgePawn::PhoneView(float Dt)
         for(int J=1;J<20;++J)
             Bones[J].Blend(PhonePress[A*20+J],PhonePress[(A+1)*20+J],float(Phase-A));
         const FVector Pad=Bones[10].GetLocation()+(Bones[10].GetLocation()-Bones[9].GetLocation())*1.08;
-        const FQuat Orient=Tilt*FRotator(18,0,0).Quaternion()*FQuat(FVector::UpVector,PI);
-        const FVector Touch=FMath::Lerp(FVector(29,13,-27),Device.TransformPosition(KeyPoint+FVector(-3.55+1.88*Tap,0,0)),Reach);
+        const FQuat Orient=Tilt*FRotator(28,-17,0).Quaternion()*FQuat(FVector::UpVector,PI);
+        const FVector Touch=FMath::Lerp(FVector(29,13,-27),Device.TransformPosition(KeyPoint+FVector(-3.55+1.88*Tap,0,1.05)),Reach);
         for(int J=1;J<20;++J)
         {
             Bones[J].SetLocation(Touch+Orient.RotateVector(Bones[J].GetLocation()-Pad));
@@ -250,7 +250,7 @@ void ARidgePawn::PhoneView(float Dt)
     {
         if(HandStyle==Male&&J==20)continue;
         auto& Bone=Bones[J];
-        if(J==1||J==21)
+        if((J==1&&PhonePress.IsEmpty())||J==21)
         {
             const FVector Wrist=Bones[J+1].GetLocation();
             const FVector Arm=Bone.GetLocation()-Wrist;
