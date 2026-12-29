@@ -12,6 +12,15 @@ class ARidgePawn;
 class UCanvas;
 struct FCollisionQueryParams;
 
+// One timeline for the contact panel, physical keypad and fingertip.
+namespace IslandPhone
+{
+    constexpr float Lead=.36f,Step=.22f,Connect=Lead+8*Step,End=4.35f;
+    inline int NumberValue(int Person){return 7000001+Person;}
+    inline double Beat(double Time){return FMath::Clamp((Time-Lead)/Step,0.,8.);}
+    inline int Digits(double Time){return FMath::Min(7,int(Beat(Time)+.55));}
+}
+
 // Time is measured in island seconds. Never use the host clock for deadlines.
 struct FLanItem
 {
@@ -775,6 +784,9 @@ struct FLanwan
     };
     TMap<int,FEmitter> Sources;
     TMap<FString,TArray<uint8>> Samples;
+    TSharedPtr<struct FPlaceSounds> PlaceSounds;
+    using FPlaceMixer=TFunctionRef<void(int,const FString&,FVector,float,float,float,float)>;
+    void MixPlaces(ARidgePawn&,FVector,double,float,FPlaceMixer);
     TSet<FString> MaleOperators;
     TMap<int,double> NextPain;
     void OperatorVoice(ARidgePawn&,int,bool);
@@ -853,6 +865,7 @@ struct FLanwan
     TWeakObjectPtr<class UPointLightComponent> PickupLight;
     void RefreshDrops(ARidgePawn& P);
     bool Discard(ARidgePawn& P,FLanRunner& R,int Index);
+    static bool ScannedMesh(UProceduralMeshComponent* Component,int Kind);
     IslandActions::FUseTarget Interaction(ARidgePawn& P)const;
     bool Recover(FLanRunner& R,int Index);
     int FilterShop=0,PageShop=0,Offer=0,Recipient=0;

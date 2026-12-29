@@ -141,6 +141,22 @@ def shell(s,k,floors,title):
         if j%2==0:t.plant(4,x*.014,.0,.0,1.234+.521*(j%3),j*.713)
     # Only register the doorway and a short dry strip up to the staircase.
     e=a*(1.5-n*.5)
+    # The graded plateau falls away towards the road. Run the lip of the
+    # porch into the actual heightfield to avoid an abrupt concrete edge.
+    door=s.sub(e,.0)
+    landing=Mesh()
+    profile=[(-4.451,None),(-2.689,.034),(-.257,.052),(.123,.065)]
+    def endpt(side,point):
+        y,z=point
+        x=side*1.635
+        if z is None:z=float(height(s.scene.h,[door.xy(x,y)])[0])-s.origin[2]-.031
+        return x,y,z
+    for r,v in zip(profile,profile[1:]):
+        landing.face(60,COBBLE,[endpt(-1,r),endpt(1,r),endpt(1,v),endpt(-1,v)],normal=(0,0,1))
+        for sign in (-1,1):
+            l,u=endpt(sign,r),endpt(sign,v)
+            landing.face(0,STONE,[l,u,(*u[:2],-.494),(*l[:2],-.494)],normal=(sign,0,0))
+    door.put(landing,10,True)
     footprint(s,e,1.311,1.946,7.497,2,1,1)
     footprint(s,(e+sx)*.5,2.532,abs(e-sx)+1.766,1.271,2,1,1)
     footprint(s,sx-.813,(sy+2.41)*.5,1.281,sy-1.496,2,1,1)

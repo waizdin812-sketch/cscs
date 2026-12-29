@@ -281,6 +281,9 @@ class Plan:
         if hasattr(self,'line'):self.line.save(self,crc(raw))
         if hasattr(self,'coach'):self.coach.save(self,crc(raw))
         if hasattr(self,'express'):self.express.save(self,crc(raw))
+        if hasattr(self,'ambient'):
+            import acoustics
+            acoustics.save(self,crc(raw))
         if self.activity:
             from visitors import bake
             bake(self,crc(raw))

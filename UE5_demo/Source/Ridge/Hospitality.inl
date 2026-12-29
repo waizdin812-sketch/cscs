@@ -140,6 +140,7 @@ void FLanwan::Visit(ARidgePawn& P,bool Knock,bool Yes,bool No)
         for(auto& Pair:Flats)if(Door&&Pair.Value.Get()==Door){Guest=Pair.Key;break;}
         if(Guest<0){Say(TEXT("请走近住宅木门，对准门板按 U 敲门"));return;}
         CueAt(P,FString::Printf(TEXT("Tap%d"),Guest%4),Door->Leaf->GetComponentLocation(),.62f);
+        Motion.Hands.Play(IslandActions::EHands::Knock,.88,-1,Door->Leaf->GetComponentLocation());
         auto& R=Rooms[Guest];
         const auto& Call=World.Community.PhoneVisit;
         if(Call.AtHouse&&Call.Inside&&Call.Person==World.Community.Index(20000+Guest)&&World.Time>=60.*Call.Arrive&&

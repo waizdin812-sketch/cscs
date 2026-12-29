@@ -83,6 +83,54 @@ bool Reload(FCommunity& Life)
 }
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRidgePhoneContacts,"Ridge.Neighbours.PhoneContacts",
+    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FRidgePhoneContacts::RunTest(const FString&)
+{
+    auto State=MakeUnique<FLanwan>();
+    auto& Life=State->World.Community;
+    Tests::Streets(Life);
+    Life.Advance(0);
+    const int Resident=Life.Index(500);
+    if(!TestTrue(TEXT("Contact exists"),Life.Alive(Resident)))return false;
+    State->Id=TEXT("OperatorA");
+    State->GiveCard(-1);
+    TestTrue(TEXT("An unknown source cannot issue a card"),State->World.AddressBooks.IsEmpty());
+    State->GiveCard(500);State->GiveCard(501);State->GiveCard(500);
+    auto& Books=State->World.AddressBooks;
+    TestEqual(TEXT("Progress is per resident"),Books.FindChecked(State->Id).Completed.FindRef(Resident),2);
+    State->GiveCard(500);
+    TestTrue(TEXT("The third payout gives the card"),State->Notice.Contains(TEXT("名片")));
+    State->Notice.Reset();
+    State->GiveCard(500);
+    TestTrue(TEXT("Further payouts do not duplicate the card"),State->Notice.IsEmpty()&&
+        Books.FindChecked(State->Id).Completed.FindRef(Resident)==3);
+    State->Id=TEXT("OperatorB");
+    State->GiveCard(500);
+    TestEqual(TEXT("Each adventurer earns their own card"),Books.FindChecked(State->Id).Completed.FindRef(Resident),1);
+    auto& Trip=Life.PhoneVisit;
+    Trip.Person=Resident;Trip.From=Life.People[Resident].Home;
+    Trip.Depart=1;Trip.Arrive=10;Trip.Until=100;Trip.Feet=FVector(187,211,91);
+    FVisit Visit;
+    TestTrue(TEXT("Travels instead of appearing immediately"),Life.VisitAt(Resident,120,Visit)&&
+        Visit.State==EPlaceState::Outward&&Life.Away(500,120));
+    TestTrue(TEXT("Meets at the call location"),Life.VisitAt(Resident,601,Visit)&&
+        Visit.State==EPlaceState::Waiting&&Visit.Seat.Equals(Trip.Feet)&&!Visit.Indoor);
+    Trip.Inside=Trip.AtHouse=true;
+    TestTrue(TEXT("Waits inside an invited home"),Life.VisitAt(Resident,601,Visit)&&
+        Visit.Indoor&&Visit.Place==Life.People[Resident].Home);
+    TestFalse(TEXT("Wait expires"),Life.VisitAt(Resident,6000,Visit)&&Visit.Seat.Equals(Trip.Feet));
+    TArray<uint8> Bytes;
+    FMemoryWriter Out(Bytes);Out<<Books<<Trip;
+    Books.Reset();Trip={};
+    FMemoryReader In(Bytes);In<<Books<<Trip;
+    TestTrue(TEXT("Contacts and appointment survive saving"),!In.IsError()&&In.AtEnd()&&
+        Books.Num()==2&&Trip.Inside&&Trip.Person==Resident&&Books.FindChecked(State->Id).Completed.FindRef(Resident)==1);
+    TestEqual(TEXT("First digit at contact, not on lift"),IslandPhone::Digits(IslandPhone::Lead),0);
+    TestEqual(TEXT("All digits before the call"),IslandPhone::Digits(IslandPhone::Connect),7);
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRidgeResidentMeshes,"Ridge.Neighbours.ResidentMeshes",
     EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
 bool FRidgeResidentMeshes::RunTest(const FString&)

@@ -1663,6 +1663,7 @@ void ARidgePawn::UpdateView(float Dt)
 
 // Only the skinned hand layer renders. The original skeleton supplies the finger motion.
 #include "Steering.inl"
+#include "PhoneModel.inl"
 #include "PhoneView.inl"
 void ARidgePawn::EmptyView(float Dt)
 {

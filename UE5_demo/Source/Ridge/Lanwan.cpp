@@ -1614,6 +1614,7 @@ bool FLanwan::Befriend(FLanRunner& R,int Peer)
     if(!R.Put({World.Serial+1,Lan::Pass})){Say(TEXT("请为好友卡留出一格"));return false;}
     ++World.Runs.FindOrAdd(World.OperatorCode(B.Id)).Bonds.FindOrAdd(TEXT("@player"));
     ++B.Trust;World.Contacts.Add(++World.Serial,B.Id);
+    Motion.Hands.Play(IslandActions::EHands::Card,1.8);
     Say(Names.FindRef(B.Id)+TEXT("   交友成功，携卡撤离后可选用"));return true;
 }
 bool FLanwan::Depart(FLanRunner& R,FVector Location)
@@ -2196,6 +2197,7 @@ FString FLanwan::DestinationText(int Key)const
 #include "VillageLife.inl"
 #include "IslandTransit.inl"
 #include "IslandStreets.inl"
+#include "AmbientPlaces.inl"
 #include "Journal.inl"
 #include "InteriorPaths.inl"
 #include "EntryMotion.inl"
@@ -3022,6 +3024,7 @@ void FLanwan::Action(FLanRunner& R,int Key)
         --World.Orders;
         R.Destination=R.Done%3==0?39:R.Done%3==1?68:140;
         if(Near(R.Destination))R.Destination=1;
+        Motion.Hands.Play(IslandActions::EHands::Take,1.55,0);
         R.Due=World.Time+14400;Mark=R.Destination;Say(TEXT("已取餐箱   四小时内送达"));
     }
     if(Key==1)
@@ -3030,6 +3033,7 @@ void FLanwan::Action(FLanRunner& R,int Key)
         if(I<0||!R.Due||!Near(R.Destination)){Say(TEXT("需携带餐箱到指定门牌"));return;}
         R.Bag.RemoveAll([](const auto& Item){return Item.Kind==0;});R.Cash+=120;++R.Done;++R.Trust;
         R.Destination=0;R.Due=0;Mark=0;
+        Motion.Hands.Play(IslandActions::EHands::Give,1.24,0);
         const int Goods[]={13,14,15,5};
         int Bonus=Goods[R.Done%4];
         if(R.Done%6==0)Bonus=448+((World.Seed+R.Done/6)%35);
@@ -3060,7 +3064,7 @@ void FLanwan::Action(FLanRunner& R,int Key)
     }
 }
 // Assets are streamed per visible object. Textures live on their individual material instances.
-static bool ScannedMesh(UProceduralMeshComponent* Component,int Kind)
+bool FLanwan::ScannedMesh(UProceduralMeshComponent* Component,int Kind)
 {
     TArray<uint8> Bytes;
     FString File=FPaths::ProjectContentDir()/FString::Printf(TEXT("RidgeData/Lanwan/Objects/%d.mesh"),Kind);
@@ -3468,6 +3472,8 @@ void FLanwan::Update(ARidgePawn& P,APlayerController& PC,float Dt)
     if(Blocked){return;}
     auto& R=World.People.FindChecked(Id);
     bool WasDead=R.Return>0,WasDown=R.Down>0;
+    using Hand=IslandActions::EHands;
+    auto& Hands=Motion.Hands;
     World.Advance(Dt*24.);
     const bool RailInput=!Panel&&!R.Return&&!R.Down&&!Motion.Busy()&&P.Health>0;
     const bool UsePressed=RailInput&&Key(EKeys::F);
@@ -3507,12 +3513,16 @@ void FLanwan::Update(ARidgePawn& P,APlayerController& PC,float Dt)
         if(R.Down&&Key(EKeys::H)&&(R.Find(2)>=0||R.Bank>=50))
         {
             int I=R.Find(2);if(I>=0)R.Bag.RemoveAt(I);else R.Bank-=50;
-            P.Health=40;R.Down=0;Menu(P,PC,0);Store(P);
+            P.Health=40;R.Down=0;Menu(P,PC,0);Hands.Play(Hand::Treat,2.1,2);Store(P);
         }
         SyncGun(P);if(Interval>10)Store(P,true);
         return;
     }
-    if(!Panel&&Key(EKeys::C))BeamMode(P);
+    if(!Panel&&Key(EKeys::C))
+    {
+        BeamMode(P);
+        if(!Motion.Busy()&&World.Driver!=Id)Hands.Play(Hand::Light,.68);
+    }
     AimTorch(P);
     if(World.Time>=World.OutbreakAt)Wave(P);
     const auto* ActiveRequest=World.Contracts.Find(-1);
@@ -3548,7 +3558,13 @@ void FLanwan::Update(ARidgePawn& P,APlayerController& PC,float Dt)
         else if(auto* Door=ARidgeDoor::Focus(&PC))
         {
             if(Door->ActorHasTag(TEXT("Flat"))&&!Door->Opening)Visit(P,true,false,false);
-            else Door->Toggle();
+            else
+            {
+                const bool ClosingDoor=Door->Opening;
+                Door->Toggle();
+                if(ClosingDoor!=Door->Opening)
+                    Hands.Play(ClosingDoor?Hand::Pull:Hand::Push,.79,-1,Door->Leaf->GetComponentLocation());
+            }
         }
         else if(!P.Island->PineCounter(true))Target=Interaction(P);
     }
@@ -3618,7 +3634,7 @@ void FLanwan::Update(ARidgePawn& P,APlayerController& PC,float Dt)
         {
             if(World.Driver!=Id)for(int I=0;I<4;++I)if(Hit(1180,252+I*119,600,106))
             {
-                if(Lan::Assemble(R,I,World.Serial+1)){++World.Serial;Store(P);Say(TEXT("制作完成"));}
+                if(Lan::Assemble(R,I,World.Serial+1)){++World.Serial;Hands.Play(Hand::Mend,1.6);Store(P);Say(TEXT("制作完成"));}
                 else Say(TEXT("材料、空间或负重不足"));
             }
             SyncGun(P);Encounter(P);if(Interval>=10)Store(P,true);return;
@@ -3681,11 +3697,27 @@ void FLanwan::Update(ARidgePawn& P,APlayerController& PC,float Dt)
         if(Grab<0&&World.Driver!=Id&&R.Bag.IsValidIndex(Cursor))
         {
             int K=R.Bag[Cursor].Kind;
+            const bool Holdable=Lan::Weapon(K)<0&&K!=Lan::Pass&&!IslandPhone::Handset(K);
+            if(Holdable&&Hit(1482,168,224,44))
+            {
+                const int64 Chosen=R.Bag[Cursor].Id;
+                const bool Stow=Hands.Carried==Chosen;
+                Hands.Carried=Stow?0:Chosen;
+                if(!Stow)R.Equipped=0;
+                Hands.Play(Stow?Hand::Give:Hand::Present,.62,K);
+                Menu(P,PC,0);SyncGun(P);Store(P);return;
+            }
+            auto Animate=[&](Hand Cue,double Seconds)
+            {
+                Hands.Play(Cue,Seconds,K);
+                Menu(P,PC,0);
+            };
             if(K==Lan::Pass){if(Use)Say(TEXT("携卡成功撤离后解锁角色"));}
             else if(Use&&IslandPhone::Handset(K)){OpenContacts(P,PC,-1);return;}
             else if(Hit(1182,890,132,64)&&K!=0)
             {
                 Dirty=Discard(P,R,Cursor);Cursor=0;Say(Dirty?TEXT("已放到地面"):TEXT("此处无法放置"));
+                if(Dirty)Hands.Play(Hand::Give,.92,K);
             }
             else if(Use&&K>=31&&(Lan::Catalog[K].Food||Lan::Catalog[K].Warmth))
             {
@@ -3700,14 +3732,15 @@ void FLanwan::Update(ARidgePawn& P,APlayerController& PC,float Dt)
                     for(auto& Piece:R.Bag)if(Lan::Catalog[Piece.Kind].Warmth)Piece.Loaded=0;
                     R.Bag[Cursor].Loaded=Wear?1:0;
                     Say(Wear?TEXT("已穿戴保暖衣物"):TEXT("已脱下衣物"));
+                    Hands.Play(Hand::Adjust,1.);
                 }
                 if(Spec.Food)
                 {
-                    CueAt(P,Spec.Energy?TEXT("PaperSlide"):TEXT("Bite"),R.Position,.3f);
-                    if(!Armed&&!Spec.Energy){StartPose(P,ResidentPose::Bread);if(Motion.Busy())Menu(P,PC,0);}
+                    if(Motion.Follow&&!Armed&&!Spec.Energy)StartPose(P,ResidentPose::Bread);
+                    else Hands.Play(Spec.Energy?Hand::Drink:Hand::Eat,Spec.Energy?2.25:2.04,K);
                 }
                 if(Spec.Food&&--R.Bag[Cursor].Count==0)R.Bag.RemoveAt(Cursor);
-                Dirty=true;if(Spec.Food)Say(Spec.Energy?TEXT("已饮用"):TEXT("已用餐"));
+                Dirty=true;if(Spec.Food){Say(Spec.Energy?TEXT("已饮用"):TEXT("已用餐"));Menu(P,PC,0);}
             }
             else if(Use&&(K==3||K==29||K>=31))
             {
@@ -3718,6 +3751,7 @@ void FLanwan::Update(ARidgePawn& P,APlayerController& PC,float Dt)
             {
                 P.Health=FMath::Min(100,P.Health+30);R.Illness=0;R.BodyC=IslandVitals::Balance(R.BodyC,1.f);CueAt(P,TEXT("ZipBag"),R.Position,.32f);
                 if(--R.Bag[Cursor].Count==0)R.Bag.RemoveAt(Cursor);
+                Animate(Hand::Treat,2.1);
                 Dirty=true;
             }
             else if(Use&&K==0&&R.Due)
@@ -3738,16 +3772,18 @@ void FLanwan::Update(ARidgePawn& P,APlayerController& PC,float Dt)
                     --R.Bag[A].Count;--R.Bag[B].Count;--R.Bag[C].Count;
                     R.Bag.RemoveAll([](auto& I){return I.Count<=0;});
                     Cursor=0;Dirty=true;Say(TEXT("防具已修补"));
+                    Animate(Hand::Mend,1.62);
                 }
             }
             else if(Use&&K==17)
             {
                 if(FVector::Dist(R.Position,Doors[140])>1150)Say(TEXT("瓷器箱可送至日光商场换取 105 岛元"));
-                else{R.Cash+=105;R.Bag.RemoveAt(Cursor);Dirty=true;Say(TEXT("商场已收货   +105"));}
+                else{R.Cash+=105;R.Bag.RemoveAt(Cursor);Dirty=true;Animate(Hand::Give,1.24);Say(TEXT("商场已收货   +105"));}
             }
             else if(Use&&K>=18&&K<=24)
             {
                 Dirty=R.SwapPack(Cursor);
+                if(Dirty)Hands.Play(Hand::Adjust,1.1);
                 Say(Dirty?TEXT("换包完成"):TEXT("无法放下全部物品和旧包"));
                 Cursor=0;
             }
@@ -3764,11 +3800,14 @@ void FLanwan::Update(ARidgePawn& P,APlayerController& PC,float Dt)
                 if(K==5)P.Health=FMath::Min(100,P.Health+15);
                 if(K==16)R.Cash+=50;
                 if(--R.Bag[Cursor].Count==0)R.Bag.RemoveAt(Cursor);
+                if(K==5)Animate(Hand::Wrap,2.1);
+                else Hands.Play(K==16?Hand::Card:Hand::Adjust,.94,K);
                 Dirty=true;
             }
             else if(Use&&K>=9&&K<=12)
             {
                 Dirty=Lan::Wear(R,Cursor);
+                if(Dirty)Hands.Play(Hand::Adjust,1.);
                 if(!Dirty)Say(TEXT("没有空间收纳换下的防具"));
             }
             else if(Use&&Lan::Weapon(K)>=0)
@@ -3781,12 +3820,15 @@ void FLanwan::Update(ARidgePawn& P,APlayerController& PC,float Dt)
                     Swap(R.Bag[J].Vertical,R.Bag[Cursor].Vertical);Cursor=J;
                 }
                 R.Equipped=R.Equipped==R.Bag[Cursor].Id?0:R.Bag[Cursor].Id;Dirty=true;
+                Hands.Carried=0;Hands.Clear();
             }
             else if(Use&&(K==1||K==2))
             {
-                if(K==1){CueAt(P,TEXT("Bite"),R.Position,.32f);if(!Armed)StartPose(P,ResidentPose::Bread);R.Energy=FMath::Min(100.f,R.Energy+21.f);R.Food=FMath::Min(100.f,R.Food+42);if(R.BodyC<37)R.BodyC=IslandVitals::Balance(R.BodyC,.35f);}
+                if(K==1){R.Energy=FMath::Min(100.f,R.Energy+21.f);R.Food=FMath::Min(100.f,R.Food+42);if(R.BodyC<37)R.BodyC=IslandVitals::Balance(R.BodyC,.35f);}
                 else P.Health=FMath::Min(100,P.Health+45);
                 R.Bag.RemoveAt(Cursor);Dirty=true;
+                if(K==1&&Motion.Follow&&!Armed){StartPose(P,ResidentPose::Bread);Menu(P,PC,0);}
+                else Animate(K==1?Hand::Eat:Hand::Treat,2.04);
             }
             else if(R.Bag[Cursor].Cell>=0&&(Key(EKeys::R)||Hit(1324,890,132,64))&&Lan::Catalog[K].Width!=Lan::Catalog[K].Height)
             {
@@ -3816,27 +3858,32 @@ void FLanwan::Update(ARidgePawn& P,APlayerController& PC,float Dt)
             return;
         case UseKind::TaskPoint:
         case UseKind::Witness:
+            Hands.Play(Hand::Sign,1.1);
             Inquiry(P,Target.Index);
             Dirty=true;
             break;
         case UseKind::Pickup:
+        {
+            const int Kind=World.Drops.IsValidIndex(Target.Index)?World.Drops[Target.Index].Item.Kind:INDEX_NONE;
             Dirty=Recover(R,Target.Index);Pickup121=Dirty;
+            if(Dirty)Hands.Play(Hand::Take,1.26,Kind);
             Say(Dirty?TEXT("已拾取"):TEXT("空间或负重不足"));
             break;
+        }
         case UseKind::Resident:
         case UseKind::Street:
         {
             const int PersonIndex=World.Community.Index(Target.Index);
             const bool Speaking=Target.Index==Listener&&PersonIndex>=0&&PersonIndex==TalkingTo&&ChatEnd>World.Time;
             if(OfferEnd>World.Time)break;
-            if(ServiceKind(Target.Index)>=0)CounterService(R,Target.Index);
+            if(ServiceKind(Target.Index)>=0){Hands.Play(Hand::Sign,.84);CounterService(R,Target.Index);}
             else if(Speaking&&PendingTask>=0)OfferTask();
             else if(Target.Index==Listener&&PersonIndex>=0&&
                 (!Street.IsValidIndex(Listener)||(Listener<Quay::Count&&
                 (Quay::Posts[Listener].Job==Quay::EJob::Local||
                  (Street[Listener].ChatUntil<=World.Time&&ConversationTask(Listener)>=384)))))
-                Chat(P,Target.Index);
-            else if(Street.IsValidIndex(Target.Index))Converse(P,R,Target.Index);
+            {Chat(P,Target.Index);Hands.Play(Hand::Speak,1.36);}
+            else if(Street.IsValidIndex(Target.Index)){Hands.Play(Hand::Speak,1.12);Converse(P,R,Target.Index);}
             else Say(TEXT("对方现在不方便交谈"));
             Dirty=true;
             break;
@@ -3848,7 +3895,7 @@ void FLanwan::Update(ARidgePawn& P,APlayerController& PC,float Dt)
             if(auto* Lost=World.People.Find(Target.OwnerId);Lost&&!Lost->Remains.IsEmpty())
             {
                 Dirty=R.Put(Lost->Remains.Last());
-                if(Dirty)Lost->Remains.Pop();
+                if(Dirty){Hands.Play(Hand::Search,1.55,Lost->Remains.Last().Kind);Lost->Remains.Pop();}
                 Say(Dirty?TEXT("已搜取遗物"):TEXT("空间或负重不足"));
             }
             break;
@@ -4800,6 +4847,12 @@ void FLanwan::Paint(ARidgePawn& P,UCanvas* C)
             {
                 Text(TEXT("背包"),1181,174,30,White);
                 Button(1312,168,138,44,Workshop?TEXT("返回"):TEXT("工坊"));
+                if(!Workshop&&World.Driver!=Id&&R.Bag.IsValidIndex(Cursor))
+                {
+                    const auto& Choice=R.Bag[Cursor];
+                    if(Lan::Weapon(Choice.Kind)<0&&Choice.Kind!=Lan::Pass&&!IslandPhone::Handset(Choice.Kind))
+                        Button(1482,168,224,44,Motion.Hands.Carried==Choice.Id?TEXT("收起物品"):TEXT("拿在手里"));
+                }
             }
             if(!Carry&&Workshop)
             {

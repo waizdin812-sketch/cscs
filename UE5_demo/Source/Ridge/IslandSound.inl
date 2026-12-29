@@ -1,6 +1,19 @@
 #include "TimerManager.h"
+#include "IslandMoods.h"
 namespace
 {
+bool IslandSample(TArray<uint8>& PCM,const FString& Name)
+{
+    if(PCM.Num())return true;
+    const TCHAR* Directory=Name.StartsWith(TEXT("Estuary/"))?TEXT("RidgeData"):TEXT("RidgeData/Citizens");
+    if(!FFileHelper::LoadFileToArray(PCM,*(FPaths::ProjectContentDir()/Directory/(Name+TEXT(".pcm"))))||
+       PCM.Num()<2||(PCM.Num()&1)!=0)
+    {
+        PCM.Reset();
+        return false;
+    }
+    return true;
+}
 bool IslandMuffled(ARidgePawn& P,FVector From,FVector To)
 {
     // Trace by response. Vehicle hulls and character hitboxes only block
@@ -44,7 +57,7 @@ void FLanwan::CueAt(ARidgePawn& P,FString Key,FVector At,float Gain,float Pitch,
     if(FVector::DistSquared(EarLocation,At)>FMath::Square(Range+150.f))return;
     const bool Wall=FVector::DistSquared(EarLocation,At)>120.*120.&&IslandMuffled(P,EarLocation,At);
     auto& PCM=Samples.FindOrAdd(Key);
-    if(!PCM.Num()&&!FFileHelper::LoadFileToArray(PCM,*(FPaths::ProjectContentDir()/TEXT("RidgeData/Citizens")/(Key+TEXT(".pcm")))))return;
+    if(!IslandSample(PCM,Key))return;
     auto* V=IslandVoice(P,At,PCM.GetData(),PCM.Num(),24000,Gain*(Wall?.32f:1.f),Pitch*FMath::FRandRange(.96f,1.04f),Range);
     if(Wall&&V){V->SetLowPassFilterEnabled(true);V->SetLowPassFilterFrequency(1230);}
 }
@@ -250,7 +263,7 @@ void FLanwan::Soundscape(ARidgePawn& P,float Dt)
             Old->Level=0;
         }
         auto& PCM=Samples.FindOrAdd(Name);
-        if(!PCM.Num()&&!FFileHelper::LoadFileToArray(PCM,*(FPaths::ProjectContentDir()/TEXT("RidgeData/Citizens")/(Name+TEXT(".pcm")))))return;
+        if(!IslandSample(PCM,Name))return;
         Active.Add(Key);
         auto& Source=Sources.FindOrAdd(Key);
         Source.Shade=FMath::FInterpTo(Source.Shade,Screen,Elapsed,6.f);
@@ -388,6 +401,8 @@ void FLanwan::Soundscape(ARidgePawn& P,float Dt)
         }
     }
     const float Hour=FMath::Fmod(World.Time,86400.)/3600.;
+    MixPlaces(P,Here,Now,Hour,Loop);
+    const bool QuietZone=IslandMoods::SilentWildlife(Here);
     // Only the listener inside the audible perimeter keeps a loop alive.
     for(int Site=0;Site<2;++Site)
     {
@@ -447,7 +462,7 @@ void FLanwan::Soundscape(ARidgePawn& P,float Dt)
             ThunderAt=Now+FMath::FRandRange(43.f,115.f);
             CueAt(P,TEXT("Storm"),Here+Dir*710.+FVector(0,0,610),.39f);
         }
-        else if(!Active.Contains(-5)&&!Active.Contains(-6)&&P.Atmosphere.Precip<.15f&&P.Atmosphere.Temperature>5&&Enclosure<.52f&&StreetLevel<.38f)
+        else if(!QuietZone&&!Active.Contains(-5)&&!Active.Contains(-6)&&P.Atmosphere.Precip<.15f&&P.Atmosphere.Temperature>5&&Enclosure<.52f&&StreetLevel<.38f)
         {
             const FVector V=Here+Dir*FMath::FRandRange(470.f,1080.f);
             const int X=FMath::FloorToInt(V.X*.01+1024),Y=FMath::FloorToInt(V.Y*.01+1024);
@@ -463,7 +478,7 @@ void FLanwan::Soundscape(ARidgePawn& P,float Dt)
     for(int I=0;I<World.Wild.Num();++I)
     {
         const auto& Z=World.Wild[I];
-        if(Z.HP<=0||Z.Kind<0||FVector::DistSquared(Here,Z.Position)>2700.*2700.)continue;
+        if(QuietZone||Z.HP<=0||Z.Kind<0||FVector::DistSquared(Here,Z.Position)>2700.*2700.)continue;
         auto& E=Sources.FindOrAdd(100000+I);
         const bool Alert=Z.Alert>World.Time;
         const double Moved=FVector::Dist2D(Z.Position,E.Last);

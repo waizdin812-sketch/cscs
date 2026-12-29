@@ -41,7 +41,10 @@ def canvas(k):
                     u=i*.25;v=m*.25
                     quad=[pt(u,v),pt(u+.25,v),pt(u+.25,v+.25),pt(u,v+.25)]
                     g.face(51,c,quad,normal=(a*.39,0.,1.))
-                    g.face(51,CLOTH,list(reversed(quad)),normal=(-a*.39,0.,-1.))
+                    # A separate liner keeps the lit exterior from fighting
+                    # the inner cloth along the bowed tent bays.
+                    liner=[(x1,y1,z1-.035) for x1,y1,z1 in reversed(quad)]
+                    g.face(51,CLOTH,liner,normal=(-a*.39,0.,-1.))
             for h,z in ((.0,.942),(1.797,2.431)):
                 cap(g,51,c,a*2.727,y+1.209,h,.126,2.43,z-h)
             for shift in (.313,2.116):box(g,51,c,a*2.729,y+shift,1.386,.127,.628,.923)

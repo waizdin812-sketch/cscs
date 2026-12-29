@@ -26,6 +26,8 @@ import backstreets
 import aerodrome,runway,porttown,streetvideo,hangars,junctiontrain,sealink,junction,railsquare
 import quayside,passage,seaport,docktown,fishing,stevedore,garrison,coastwalk,coastalrock
 import muster,logistics,littoral,reclamation
+import southpass,valley,fieldcamp,capepower,thresholds,lostquarter
+import museum,gallery,acoustics
 
 def waterfront(plan):
     # The original addresses, ferry slips, terminal rails and gate landings
@@ -52,6 +54,16 @@ def waterfront(plan):
     muster.flight(plan)
     coastalrock.shelves(plan)
     logistics.base(plan)
+    southpass.roads(plan)
+    coastwalk.clearances(plan)
+    valley.towns(plan)
+    fieldcamp.camp(plan)
+    capepower.facility(plan)
+    thresholds.apron(plan)
+    lostquarter.ruins(plan)
+    museum.estate(plan)
+    gallery.building(plan)
+    acoustics.populate(plan)
 
 def validate(plan):
     # Require a connected pedestrian route from the gate to the staff points

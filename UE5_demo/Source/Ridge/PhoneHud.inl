@@ -32,8 +32,8 @@ if(Cards.IsValidIndex(CardIndex))
     }
     else
     {
-        Text(DialTime<1.6f?TEXT("正在拨号"):TEXT("通话中"),142,640,29,Lime);
-        Text(IslandPhone::Number(I).Left(FMath::Clamp(int((DialTime-.25f)*6),0,7)),142,710,35,White);
+        Text(DialTime<IslandPhone::Connect?TEXT("正在拨号"):TEXT("通话中"),142,640,29,Lime);
+        Text(IslandPhone::Number(I).Left(IslandPhone::Digits(DialTime)),142,710,35,White);
     }
 }
 else
@@ -42,4 +42,4 @@ else
     Text(TEXT("为同一位居民完成 3 次任务后获得名片。"),142,430,24,Sky);
 }
 if(DialTime<0)Button(142,820,680,64,TEXT("导航至最近的公用电话"));
-if(DialTime<0||DialTime>=1.6f)Text(CallStatus,142,902,23,Lime,678);
+if(DialTime<0||DialTime>=IslandPhone::Connect)Text(CallStatus,142,902,23,Lime,678);

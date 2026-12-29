@@ -30,7 +30,7 @@ void FLanwan::PlayerFrame(ARidgePawn& P,const float* Data,int Frame,FVector At,d
 {
     auto& S=Motion;
     if(!Stand.IsValid())return;
-    if(!Data)
+    if(!Data||S.FirstPerson())
     {
         if(S.Visible)Stand->IslandPose(nullptr,0,At,Yaw,false);
         S.Visible=false;
@@ -142,10 +142,23 @@ void FLanwan::ShowLife(ARidgePawn& P,APlayerController& PC,float Dt)
         if((Cancel||HurtNow||Move)&&!S.Committed&&S.Slept>0&&S.RestSeconds>0)Store(P);
         if(Cancel||HurtNow||Move||S.Time>=Duration)
         {
+            if(S.FirstPerson())S.Hands.Clear();
             if(S.RestSeconds>0)CueAt(P,TEXT("Bedding"),At,.33f);
             S.RestSeconds=0;S.Bed=-1;S.Action=-1;Clear();
         }
-        else PlayerFrame(P,Data,Frame,At,Direction,Anchored);
+        else
+        {
+            if(S.FirstPerson())
+            {
+                using Hand=IslandActions::EHands;
+                const Hand Gesture=Clip==ResidentPose::Talk?Hand::Speak:Clip==ResidentPose::Pickup?Hand::Take:
+                    Clip==ResidentPose::Repair?Hand::Mend:Clip==ResidentPose::Strike?Hand::Punch:
+                    Clip==ResidentPose::Cover?Hand::Guard:Clip==ResidentPose::Bread?Hand::Eat:Hand::Reach;
+                if(S.Time<=Dt||S.Hands.Cue!=Gesture)S.Hands.Play(Gesture,Duration,Clip==ResidentPose::Bread?1:-1);
+                S.Hands.Elapsed=S.Time;
+            }
+            PlayerFrame(P,Data,Frame,At,Direction,Anchored);
+        }
         return;
     }
     if(!S.Follow||Armed||Panel){Clear();return;}

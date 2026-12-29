@@ -139,10 +139,70 @@ void Grip(TArray<FTransform>& Pose,bool MaleRig)
 }
 }
 
+bool ARidgePawn::PrepareHands(EHandStyle Style)
+{
+    if(!DriverHands)
+    {
+        DriverHands=NewObject<UPoseableMeshComponent>(this);
+        DriverHands->SetupAttachment(Eye);
+        DriverHands->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        DriverHands->SetOnlyOwnerSee(true);
+        DriverHands->SetCastShadow(false);
+        DriverHands->SetBoundsScale(6);
+        DriverHands->RegisterComponent();
+    }
+    if(DrivingStyle!=int(Style))
+    {
+        // Both CSCS rigs use the original hand material in slot 1. Slot 0 is the knife.
+        const bool MaleRig=Style==Male;
+        auto* Source=URidgeActions::WeaponMesh(TEXT("knife"),!MaleRig,false);
+        auto* Clip=URidgeActions::WeaponAction(TEXT("knife"),!MaleRig,false,TEXT("idle"));
+        auto* Skin=Style==Bare?LoadObject<USkeletalMesh>(nullptr,TEXT("/Game/CSCS/BareHands/SK_Bare_knife")):Source;
+        auto* Mask=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/CSCS/BareHands/M_GloveOff"));
+        if(!Source||!Clip||!Skin||!Mask||Skin->GetSkeleton()!=Source->GetSkeleton())return false;
+        auto* Sample=NewObject<USkeletalMeshComponent>(this);
+        Sample->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Sample->SetVisibility(false);
+        Sample->VisibilityBasedAnimTickOption=EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+        Sample->SetSkeletalMesh(Source);
+        Sample->RegisterComponent();
+        Sample->PlayAnimation(Clip,false);
+        Sample->SetPosition(0,false);
+        Sample->TickAnimation(0,false);
+        Sample->RefreshBoneTransforms();
+        const auto Snapshot=Sample->GetComponentSpaceTransforms();
+        Sample->DestroyComponent();
+        if(Snapshot.Num()!=(MaleRig?40:39))return false;
+        // Canonical wrist, thumb and four finger chains in the female/bare rig's order.
+        constexpr int MaleOrder[]={0,3,4,5,6,19,20,21,10,11,12,7,8,9,13,14,15,16,17,18,1,22,23,34,35,36,31,32,33,28,29,30,25,26,27,37,38,39,24};
+        DrivingPose.SetNum(39);
+        for(int I=0;I<39;++I)
+        {
+            DriveIndices[I]=MaleRig?MaleOrder[I]:I;
+            DrivingPose[I]=Snapshot[DriveIndices[I]];
+        }
+        RidgeDrive::Grip(DrivingPose,MaleRig);
+        DriverHands->EmptyOverrideMaterials();
+        DriverHands->SetSkinnedAssetAndUpdate(Skin,true);
+        if(Style!=Bare)
+        {
+            DriverHands->SetMaterial(0,Mask);
+            if(Style==Ember)
+            {
+                const FString Path=TEXT("/Game/Cape/M_Ember_70c6f22ebaf4b92530");
+                if(FPackageName::DoesPackageExist(Path))
+                    DriverHands->SetMaterial(1,LoadObject<UMaterialInterface>(nullptr,*Path));
+            }
+        }
+        DrivingStyle=int(Style);
+        UE_LOG(LogTemp,Display,TEXT("Driving hands %s, %d bones"),*Skin->GetName(),Snapshot.Num());
+    }
+    return DrivingPose.Num()==39;
+}
+
 void ARidgePawn::DriveView()
 {
-    const bool Calling=Lan.Panel==8||PhoneLift>0;
-    if(!Lan.Playing||(!Calling&&Lan.World.Driver!=Lan.Id)||Lan.Motion.Transfer||!Health||!Island.IsValid())
+    if(!Lan.Playing||Lan.World.Driver!=Lan.Id||Lan.Motion.Transfer||!Health||!Island.IsValid())
     {
         if(DashMesh&&DashMesh->IsVisible())DashMesh->SetVisibility(false,true);
         return;
@@ -154,11 +214,9 @@ void ARidgePawn::DriveView()
         if(!Finish)return;
         DashMesh=NewObject<UProceduralMeshComponent>(this);
         RimMesh=NewObject<UProceduralMeshComponent>(this);
-        DriverHands=NewObject<UPoseableMeshComponent>(this);
 
         RimMesh->SetupAttachment(DashMesh);
-        DriverHands->SetupAttachment(DashMesh);
-        for(UMeshComponent* Part:TArray<UMeshComponent*>{DashMesh.Get(),RimMesh.Get(),DriverHands.Get()})
+        for(UMeshComponent* Part:TArray<UMeshComponent*>{DashMesh.Get(),RimMesh.Get()})
         {
             Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
             Part->SetOnlyOwnerSee(true);
@@ -176,62 +234,12 @@ void ARidgePawn::DriveView()
         DashLight->SetIntensity(26);
         DashLight->RegisterComponent();
     }
-    if(DrivingStyle!=int(HandStyle))
-    {
-        // Both CSCS rigs use the original hand material in slot 1. Slot 0 is the knife.
-        const bool MaleRig=HandStyle==Male;
-        auto* Source=URidgeActions::WeaponMesh(TEXT("knife"),!MaleRig,false);
-        auto* Clip=URidgeActions::WeaponAction(TEXT("knife"),!MaleRig,false,TEXT("idle"));
-        auto* Skin=HandStyle==Bare?LoadObject<USkeletalMesh>(nullptr,TEXT("/Game/CSCS/BareHands/SK_Bare_knife")):Source;
-        auto* Mask=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/CSCS/BareHands/M_GloveOff"));
-        if(!Source||!Clip||!Skin||!Mask||Skin->GetSkeleton()!=Source->GetSkeleton())return;
-        auto* Sample=NewObject<USkeletalMeshComponent>(this);
-        Sample->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-        Sample->SetVisibility(false);
-        Sample->VisibilityBasedAnimTickOption=EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
-        Sample->SetSkeletalMesh(Source);
-        Sample->RegisterComponent();
-        Sample->PlayAnimation(Clip,false);
-        Sample->SetPosition(0,false);
-        Sample->TickAnimation(0,false);
-        Sample->RefreshBoneTransforms();
-        const auto Snapshot=Sample->GetComponentSpaceTransforms();
-        Sample->DestroyComponent();
-        if(Snapshot.Num()!=(MaleRig?40:39))return;
-        // Canonical wrist, thumb and four finger chains in the female/bare rig's order.
-        constexpr int MaleOrder[]={0,3,4,5,6,19,20,21,10,11,12,7,8,9,13,14,15,16,17,18,1,22,23,34,35,36,31,32,33,28,29,30,25,26,27,37,38,39,24};
-        DrivingPose.SetNum(39);
-        for(int I=0;I<39;++I)
-        {
-            DriveIndices[I]=MaleRig?MaleOrder[I]:I;
-            DrivingPose[I]=Snapshot[DriveIndices[I]];
-        }
-        RidgeDrive::Grip(DrivingPose,MaleRig);
-        DriverHands->EmptyOverrideMaterials();
-        DriverHands->SetSkinnedAssetAndUpdate(Skin,true);
-        if(HandStyle!=Bare)
-        {
-            DriverHands->SetMaterial(0,Mask);
-            if(HandStyle==Ember)
-            {
-                const FString Path=TEXT("/Game/Cape/M_Ember_70c6f22ebaf4b92530");
-                if(FPackageName::DoesPackageExist(Path))
-                    DriverHands->SetMaterial(1,LoadObject<UMaterialInterface>(nullptr,*Path));
-            }
-        }
-        DrivingStyle=int(HandStyle);
-        UE_LOG(LogTemp,Display,TEXT("Driving hands %s, %d bones"),*Skin->GetName(),Snapshot.Num());
-    }
-    if(Calling)
-    {
-        DashMesh->SetVisibility(false,true);
-        LastStyle=-1;
-        return;
-    }
+    if(!PrepareHands(HandStyle))return;
     if(DriverHands->GetAttachParent()!=DashMesh.Get())
         DriverHands->AttachToComponent(DashMesh,FAttachmentTransformRules::SnapToTargetIncludingScale);
     DashMesh->SetWorldLocationAndRotation(Lan.World.CarPos+FRotator(0,Lan.World.Yaw,0).RotateVector(FVector(12,-38,122)),FRotator(-6,Lan.World.Yaw,0));
     if(!DashMesh->IsVisible())DashMesh->SetVisibility(true,true);
+    if(!DriverHands->IsVisible())DriverHands->SetVisibility(true);
     if(LastSteer==Lan.WheelAngle&&LastStyle==DrivingStyle)return;
     LastSteer=Lan.WheelAngle;LastStyle=DrivingStyle;
     const FQuat Rotation=FRotator(-12,0,0).Quaternion()*FQuat(FVector::ForwardVector,-FMath::DegreesToRadians(Lan.WheelAngle));
@@ -262,8 +270,3 @@ void ARidgePawn::DriveView()
     }
     DriverHands->RefreshBoneTransforms();
 }
-
-
-
-
-

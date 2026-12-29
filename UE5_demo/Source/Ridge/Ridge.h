@@ -64,9 +64,10 @@ public:
     void DriveView();
     void PhoneView(float Dt);
     UPROPERTY() TObjectPtr<class UProceduralMeshComponent> Handset;
-    float PhoneLift=0;
+    float PhoneLift=0,PhoneTime=-1,PhoneSway=0;
+    int64 DisplayState=INDEX_NONE;
     void CachePhonePress();
-    TArray<FTransform> PhonePress;
+    TArray<FTransform> PhonePress,PhoneGrip;
     int PhonePressStyle=INDEX_NONE;
     UPROPERTY() TObjectPtr<class UProceduralMeshComponent> DashMesh;
     UPROPERTY() TObjectPtr<class UProceduralMeshComponent> RimMesh;
@@ -131,6 +132,7 @@ private:
     // The current viewmodel remains the only animation driver.
     UPROPERTY() TObjectPtr<USkeletalMeshComponent> BareHands;
     enum EHandStyle : uint8 { Male, Grey, Ember, Bare };
+    bool PrepareHands(EHandStyle Style);
     EHandStyle HandStyle=Male;
     void EquipView();
     bool UsesManualFeed() const

@@ -137,7 +137,7 @@ def towers(s):
                 t.put(block,10,True)
                 named(t.sub(.0,-15.442,10.972),f'南 岬    /    0{k+1}',4.92,1.319,NAVY,material=68,kind=11)
             else:
-                named(t.sub(.0,-21.771,9.703),f'循 环 水   /   {k+1}',5.852,1.413,'#324440',material=68,kind=11)
+                named(t.sub(.0,-22.419,9.703),f'循 环 水   /   {k+1}',5.852,1.413,'#324440',material=68,kind=11)
     s.scene.stats['cooling_towers']+=2
     s.scene.stats['reactor_domes']+=2
 

@@ -8,6 +8,27 @@ namespace IslandActions
 {
     enum class EUse { None, Car, Resident, Street, Pickup, Remains, Rest, Delivery, TaskPoint, Witness, PublicPhone };
     enum class EBeam { Off, Near, Far };
+    // Short interactions are visual only. The inventory, door and quest code
+    // remain the only owners of their effects, even when a gesture is interrupted.
+    enum class EHands : uint8
+    {
+        None, Present, Take, Give, Search, Push, Pull, Knock, Reach, Speak, Sign, Card,
+        Eat, Drink, Treat, Wrap, Adjust, Mend, Punch, Guard, Light, Booth, Car
+    };
+    struct FHands
+    {
+        EHands Cue=EHands::None;
+        int Item=INDEX_NONE;
+        int64 Carried=0;
+        double Elapsed=0,Duration=0;
+        FVector Target=FVector::ZeroVector;
+        void Play(EHands Kind,double Seconds,int Object=INDEX_NONE,FVector Aim=FVector::ZeroVector)
+        {
+            Cue=Kind;Item=Object;Elapsed=0;Duration=Seconds;Target=Aim;
+        }
+        void Clear(){Play(EHands::None,0);}
+        bool Active()const{return Cue!=EHands::None&&Elapsed<Duration;}
+    };
     inline EBeam NextBeam(bool Lit,bool High)
     {
         if(!Lit)return EBeam::Near;
@@ -73,6 +94,9 @@ namespace IslandActions
     };
     struct FPlayer
     {
+        FHands Hands;
+        double DoorPhase=0;
+        FRotator EntryView=FRotator::ZeroRotator;
         bool Winded=false,Run=false,Follow=false,Visible=false,Committed=false;
         int Action=-1,Selected=0,Bed=-1,DamageMark=0,Side=-1;
         double Slept=0,Time=0,RestSeconds=0,Stride=0,ShowAt=0;
@@ -81,6 +105,18 @@ namespace IslandActions
         double Facing=0,Look=0;
         FDoor Doors[2];
         bool Busy()const{return Action>=0||Transfer!=0;}
+        bool FirstPerson()const
+        {
+            if(Follow)return false;
+            if(Transfer)return true;
+            switch(Action)
+            {
+            case ResidentPose::Talk: case ResidentPose::Reach: case ResidentPose::Pickup:
+            case ResidentPose::Repair: case ResidentPose::Strike: case ResidentPose::Cover:
+            case ResidentPose::Bread:return true;
+            default:return false;
+            }
+        }
     };
 }
 

@@ -3,7 +3,7 @@
 namespace IslandPhone
 {
 constexpr int Threshold=3;
-static FString Number(int Person){return FString::Printf(TEXT("7%06d"),Person+1);}
+static FString Number(int Person){return FString::FromInt(NumberValue(Person));}
 static bool Handset(int Kind)
 {
     if(Kind<0||Kind>=Lan::Products)return false;
@@ -26,6 +26,7 @@ void FLanwan::GiveCard(int Source)
     ++Count;
     if(Count==IslandPhone::Threshold)
     {
+        Motion.Hands.Play(IslandActions::EHands::Card,1.85);
         Say(Notice+TEXT("   /   ")+Resident(Source)+TEXT(" 给了你一张名片   T 查看"));
         MessageTime=10;
     }
@@ -114,7 +115,7 @@ void FLanwan::PhoneInput(ARidgePawn& P,APlayerController& PC,float Dt,bool Click
     if(DialTime>=0)
     {
         DialTime+=Dt;
-        if(DialTime>3.8f){Say(CallStatus);Menu(P,PC,0);}
+        if(DialTime>IslandPhone::End){Say(CallStatus);Menu(P,PC,0);}
         return;
     }
     if(Key(EKeys::J)&&PublicPhone<0&&!HasPhone())
