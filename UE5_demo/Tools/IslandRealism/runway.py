@@ -222,7 +222,8 @@ def boarding(s,x,y,target,k):
 def lighting(s):
     for x in (-143.,-71.,-.9,71.,143.):
         mast(s.sub(x,53.731,.063,pi))
-    for x in (-142.,-61.,3.,69.,142.):
+    # Keep a full wing span clear for A5's turn back to the stand.
+    for x in (-168.,-61.,3.,69.,142.):
         mast(s.sub(x,77.921,.046,.41))
         mast(s.sub(x,115.304,.046,.29))
     for x in range(-573,600,50):

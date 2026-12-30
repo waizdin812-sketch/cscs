@@ -91,6 +91,43 @@ void FLanwan::WildTick(ARidgePawn& P,float Dt)
     const FVector Here=P.GetActorLocation(),Lift(0,0,96);
     auto* Scene=P.GetWorld();auto* Map=P.Island.Get();
     const double Now=World.Time;
+    // A breach leads into a blind recess. Wake its occupant just once per
+    // wave, including across a save/reload. A negative route below INDEX_NONE
+    // identifies that recess without borrowing an above-ground patrol road.
+    if(Map&&!Map->Breaches.IsEmpty()&&Here.Z<2550.&&Here.Z>1200.&&P.Health>0&&!Panel&&
+       World.Driver!=Id&&World.Wild.Num()<FLanWorld::WildLimit&&IslandMoods::Infirmary(Here)>.9f)
+    {
+        const FVector Sole=Here-FVector(0,0,P.GetSimpleCollisionHalfHeight());
+        for(int32 AlcoveIndex=0;AlcoveIndex<Map->Breaches.Num();++AlcoveIndex)
+        {
+            const auto& Crack=Map->Breaches[AlcoveIndex];
+            if(FVector::DistSquared(Sole,Crack.Lip)>FMath::Square(138.)||
+               FMath::Abs(Sole.Z-Crack.Lip.Z)>51.)continue;
+            const int32 SiteRoute=-2-AlcoveIndex;
+            if(World.Wild.ContainsByPredicate([SiteRoute](const FLanInfected& Other)
+                { return Other.DispatchRoute==SiteRoute; }))continue;
+            FCollisionQueryParams Probe(NAME_None,false,&P);
+            FHitResult BaseHit;
+            const FVector Span(0.,0.,39.);
+            if(!Scene->LineTraceSingleByChannel(BaseHit,Crack.Recess+Span,Crack.Recess-Span,ECC_Pawn,Probe))continue;
+            if(Scene->OverlapBlockingTestByChannel(BaseHit.ImpactPoint+Lift,FQuat::Identity,ECC_Pawn,
+                FCollisionShape::MakeCapsule(31.f,84.f),Probe))continue;
+            auto& Lurker=World.Wild.AddDefaulted_GetRef();
+            Lurker.Position=BaseHit.ImpactPoint+FVector(0.,0.,3.);
+            Lurker.Goal=Here;
+            Lurker.Heading=float((Here-Lurker.Position).Rotation().Yaw);
+            Lurker.DispatchRoute=SiteRoute;
+            Lurker.HP=19;
+            Type(Lurker,World.Wild.Num()-1);
+            Lurker.Carrier=false;
+            Lurker.Alert=Now+163.;
+            Lurker.RiseAt=Now+6.;
+            Lurker.NextHit=Now+25.;
+            InitWild(P);
+            CueAt(P,TEXT("Estuary/Trestle"),Crack.Recess,.43f,.67f,1800.f);
+            break;
+        }
+    }
     int Load=2,Routes=1;
     TArray<FLanInfected> Turned;
     for(int I=0;I<Bodies.Num();++I)
@@ -140,6 +177,7 @@ void FLanwan::WildTick(ARidgePawn& P,float Dt)
         if(Now<Z.Alert)Z.Resting=false;
         if(D>8400)
         {
+            if(Z.DispatchRoute<INDEX_NONE)continue;
             if(Z.Resting||Now<B.NextMove||FVector::DistSquared2D(Z.Position,Z.Goal)<134.*134.)continue;
             B.NextMove=Now+9.6;
             for(int Angle:{0,36,-36,77,-77})
@@ -250,7 +288,7 @@ void FLanwan::WildTick(ARidgePawn& P,float Dt)
                     }
                 }
             }
-            if(Routes&&Now>B.Repath)
+            if(Routes&&Now>B.Repath&&Z.DispatchRoute>=INDEX_NONE)
             {
                 --Routes;B.Repath=Now+29;B.Path=Outing(P,Z.Position,Target);
                 if(B.Path.IsEmpty())

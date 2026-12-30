@@ -6,7 +6,10 @@ from school import SITES
 from southpass import TOWN,PLANT,CAMP,PINES,HAMLET,OLD
 from math import pi
 
-CLIPS='Croak IronDoor Seep Duct Hawser Pool Quay Derrick Pierhorn Turbine Regional Bus Rubber Rustle Basin Steam Market Trays Clinic Classbell Generator Timber Trestle Metro Platform Chiller Pass Tin Village Pulse'.split()
+CLIPS=('Croak IronDoor Seep Duct Hawser Pool Quay Derrick Pierhorn Turbine Regional Bus Rubber Rustle Basin Steam '
+       'Market Trays Clinic Classbell Generator Timber Trestle Metro Platform Chiller Pass Tin Village Pulse '
+       'Washday Grocer Counting Spray Barnyard Bovine Aerator Forebay Liftpump Welding Joiner Grinder Rotor '
+       'Porcelain Relay Mill Pierbell Turboprop Cloudseat Tarmac Practice Courtyard Workshop Toll Gondola Funfair').split()
 # Each node stores inner and outer radii, a linear gain and an optional
 # range of quiet times. Indoor and outdoor acoustics are mixed at runtime.
 def post(site,clip,x,y,z,r,gain,near=4.,hours=(0,24),gap=(0.,0.),pitch=1.):

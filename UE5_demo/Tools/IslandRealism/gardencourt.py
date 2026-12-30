@@ -27,7 +27,7 @@ def ground(s,x1,x2,y1,y2,margin=13.):
     h+=w*(s.origin[2]-.034-h)
     footprint(s,.5*(x1+x2),.5*(y1+y2),x2-x1,y2-y1,4,0,1)
 
-def walkin(s,name,front,road,width=9.3,drive=False):
+def walkin(s,name,front,road,width=9.3,drive=False,crest=None):
     """Sample the existing verge on both sides. Join the gate to it across
     the berm with a level landing that can be walked in both directions."""
     p=s.scene
@@ -35,7 +35,6 @@ def walkin(s,name,front,road,width=9.3,drive=False):
     assert road<front
     u=np.linspace(-width*.5,width*.5,2*ceil(width/3.3)+1)
     v=np.linspace(road,front+.463,ceil((front-road)/1.279)+1)
-    end=s.xy(.0,road)
     h,xy,x,y=window(s,(-.5*width,.5*width,road,front),8.)
     def z(u,v):
         world=s.origin[:2]+np.stack((u,u*0.+road),-1)@s.rot
@@ -46,6 +45,11 @@ def walkin(s,name,front,road,width=9.3,drive=False):
     X,Y=np.meshgrid(u,v)
     scene=s.origin[:2]+np.stack((X,Y),-1)@s.rot
     zz=height(p.h,scene)-s.origin[2]+.075
+    # Some streets have a raised crossing slab separate from the
+    # height survey. Fair the access over the measured slab on both sides.
+    if crest:
+        begin,end,rise=crest
+        zz+=rise*smooth((Y-road)/begin)*(1.-smooth((Y-road-end)/6.73))
     zz[-1]=.069
     g,b=Mesh(),Mesh()
     for j in range(len(v)-1):
@@ -62,6 +66,7 @@ def walkin(s,name,front,road,width=9.3,drive=False):
         for i in (0,len(u)-1):
             a=np.array([u[i],v[j],zz[j,i]])
             q=np.array([u[i],v[j+1],zz[j+1,i]])
+            if crest:g.beam(0,GRANITE,a-[.0,.0,.223],q-[.0,.0,.223],.159,.447,(1.,.0,.0))
             b.beam(0,GRANITE,a,q,.175,.133,(1.,.0,.0))
     s.put(g,10,True);s.put(b,1)
     footprint(s,.0,(road+front)*.5,width,front-road+1.3,1 if drive else 2,0,1)
@@ -104,6 +109,46 @@ def shortlamp(k):
     tube(g,68,RAIL,(0.,0.,.815),(0.,0.,.867),.134,10,.047)
     return g
 
+@lru_cache(maxsize=6)
+def boxwood(seed):
+    """Two seasons of growth around a dark, clipped centre."""
+    g=Mesh()
+    rng=np.random.default_rng(55161+seed)
+    u=rng.uniform
+    c=[(.086,.192,.031),(.043,.132,.042),(.112,.205,.066)][seed%3]
+    stem=(.118,.082,.033)
+    tube(g,6,stem,(0.,0.,-.04),(.02,.013,.434),.032,6,.014)
+    # Low, split-branch framework. Vary the live edge rather than drawing
+    # a box behind the leaves, even from the gap between two bushes.
+    for k in range(11):
+        a=k*2.4;r=.352*np.sqrt(k/11)
+        x,y,h=r*cos(a),.97*r*sin(a),.741-.203*r+u(-.114,.158)
+        tube(g,6,stem,(.0,.0,.121),(x,y,h-.079),.017,4,.006)
+        for j in range(16):
+            q=a+j*2.4+u(-.19,.23)
+            t=j/16.
+            z=h-.376+.408*t
+            p=np.array([x*.894,y*.931,z])
+            d=np.array([cos(q),sin(q),.218+.728*t])
+            e=np.array([-sin(q),cos(q),.0])
+            size=u(.156,.309)*(1.-.26*t)
+            mid=p+d*size*.57+np.array([.0,.0,.044])
+            tip=p+d*size
+            normal=np.array([d[0]*(1.-t),d[1]*(1.-t),.367+t])
+            normal/=np.linalg.norm(normal)
+            color=tint(c,u(.57,1.32)*(.59+.642*t))
+            for side in (-1,1):
+                g.face(59,tint(color,1.+side*.13),[p,mid+.092*e*side,tip,mid],normal=normal)
+    return g
+
+def hedge(s,length,k,z=.0):
+    slots=max(1,round(length/.713))
+    for j in range(slots):
+        x=length*((j+.5)/slots-.5)
+        t=s.sub(x,.062*sin(8.671*j),z-.014,.38+j*2.39)
+        t.put(boxwood((k+j)%6),3)
+        t.plant(16,.0,.0,.0,[1.328,1.309,1.+.12*cos(x)],.983,1)
+
 def border(s,w,d,k,side=1,bushes=True,glow=True,block=True):
     # Planting lip angled away from the paving. A narrow secondary band of
     # flowers, exposed soil and occasional leaf gaps under the hedge.
@@ -115,11 +160,16 @@ def border(s,w,d,k,side=1,bushes=True,glow=True,block=True):
         box(g,0,SANDSTONE,v*.5*(w-.132),.0,.243,.139,d-.19,.064)
     s.put(g,10,True)
     slots=max(1,round((w-.5)/.836))
+    if bushes:hedge(s.sub(.0,-.044*d*side),w-.74,k,.249)
     for j in range(slots):
         x=(w-.311)*((j+.5)/slots-.5)
         q=np.cos(k*2.18+j*1.677)
-        if bushes:s.plant(2+(j+k)%3,x,d*.133*side,.187,1.23+q*.228,1.34*j,1)
-        if j%6!=4:s.sub(x+.102*q,(-d*.5+.379)*side,.238,.731*j).put(petal(k%5),3)
+        if bushes:
+            s.plant(2+(j+k)%3,x,d*.218*side,.187,1.562+q*.31,1.34*j,1)
+            if d>2.6:s.plant(16,x+.06,.311*side*d,.192,1.764+.343*sin(x),1.311*x,1)
+        if j%6!=4:s.sub(x+.102*q,(-d*.5+.398)*side,.238,.731*j).put(petal(k%5),3)
+        if j%5!=3 and d>2.66:
+            s.sub(x+.267,(-d*.5+.831)*side,.239,.94*j).put(petal((k+2)%5),3)
     if glow:
         for a in (-1,1):s.sub(a*(w*.5-.413),(.301-d*.5)*side,.25).put(shortlamp(0),1)
     if block:footprint(s,0.,0.,w,d,0,0,1)

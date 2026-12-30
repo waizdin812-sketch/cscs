@@ -2168,9 +2168,9 @@ void FCommunity::SettleMove(int I,int Destination)
 bool FCommunity::VisitAt(int I,double At,FVisit& Out)const
 {
     if(!Retreats.IsEmpty()&&RetreatAt(I,FMath::FloorToInt(At/60.),Out))return true;
-    const auto& Call=PhoneVisit;
-    if(Call.Person>=0&&I==Call.Person&&Alive(I)&&At>=Call.Depart*60.&&At<Call.Until*60.)
+    if(const auto* BookingByPhone=CallWith(I,At))
     {
+        const auto& Call=*BookingByPhone;
         Out=FVisit{};
         Out.Person=I;Out.What=EActivity::Visit;Out.Partner=Player;
         Out.From=Call.From;Out.Seat=Call.Feet;

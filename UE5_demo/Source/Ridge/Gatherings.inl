@@ -445,8 +445,9 @@ void FLanwan::Gatherings(ARidgePawn& P,float Dt)
         TArray<int> Departures;
         TMap<int,double> Rank;
         Life.FindTravellers(Departures);
-        const int Caller=Life.PhoneVisit.Person;
-        if(Life.Alive(Caller)&&Life.Minute<Life.PhoneVisit.Until)Departures.AddUnique(Caller);
+        for(const auto& Booking:Life.PhoneVisits)
+            if(Life.Alive(Booking.Value.Person)&&Life.Minute<Booking.Value.Until)
+                Departures.AddUnique(Booking.Value.Person);
         StudioIndex.Nearby(Here,[&](int I)
         {
             const FVector& Seat=Studios.FindChecked(I).Feet;
@@ -492,7 +493,7 @@ void FLanwan::Gatherings(ARidgePawn& P,float Dt)
             if(!Close)continue;
             Around.Add(I);
             const auto* Meeting=Life.Booking(I);
-            const bool Expected=I==Caller||(Meeting&&(Meeting->ToldPlayer||Meeting->What==EActivity::Supper));
+            const bool Expected=Life.CallWith(I,Now)||(Meeting&&(Meeting->ToldPlayer||Meeting->What==EActivity::Supper));
             const auto* Seen=Guests.Find(C.Origin.Key);
             // Give a conversation its space before a newly arrived passerby
             // chooses their first step in the street. Keep ongoing walks live.
@@ -720,7 +721,8 @@ void FLanwan::Gatherings(ARidgePawn& P,float Dt)
         }
         const bool Moving=CanContinue&&FVector::DistSquared2D(Last,At)>.25;
         const bool Interacting=Hail.FindRef(Key)>Now&&!Panic;
-        const bool Greeting=Life.PhoneVisit.Person==I&&Life.Minute<Life.PhoneVisit.Until&&!Walking&&
+        const auto* Call=Life.CallFor(Id);
+        const bool Greeting=Call&&Call->Person==I&&!Walking&&
             FVector::DistSquared(At,Here)<600.*600.;
         FVector Face=Inside?Step.Direction:Moving?(At-Last):(Interacting||Greeting)?Here-At:V.Facing;
         const int FriendKey=Life.Key(V.Partner);

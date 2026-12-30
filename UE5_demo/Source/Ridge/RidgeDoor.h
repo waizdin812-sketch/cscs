@@ -15,6 +15,7 @@ public:
     virtual void Tick(float DeltaSeconds) override;
     static ARidgeDoor* Focus(APlayerController* Player,bool bIncludeOpenFrame=true);
     UFUNCTION(BlueprintCallable, Category="Door") void Toggle();
+    void ToggleByHand(float ReachSeconds);
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Door") TObjectPtr<class UStaticMeshComponent> Leaf;
     UPROPERTY(EditAnywhere, Category="Door", meta=(ClampMin="-150",ClampMax="150")) float OpenDegrees=98;
     UPROPERTY(EditAnywhere, Category="Door", meta=(ClampMin="10",ClampMax="240")) float DegreesPerSecond=110;
@@ -22,6 +23,6 @@ public:
     FRotator ClosedRotation() const { return Rest.Rotator(); }
 private:
     FQuat Rest=FQuat::Identity;
-    float Angle=0;
+    float Angle=0,ReachDelay=0;
 };
 

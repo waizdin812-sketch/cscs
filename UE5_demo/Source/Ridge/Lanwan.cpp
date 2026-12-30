@@ -1589,6 +1589,7 @@ FString FLanwan::MarkerName(int Key) const
     if(const auto* Site=MapSites::Lookup(Key))return Site->Title;
     if(Key<0)return FString::Printf(TEXT("撤离点 %02d"),-Key);
     if(Key==2380&&CoastPost(Key))return TEXT("西北军事基地 · 值勤楼");
+    if(IsPlannedLot(Key)&&Addresses.IsValidIndex(Key))return Addresses[Key]+TEXT("（规划用地）");
     return Addresses.IsValidIndex(Key)?Addresses[Key]:FString();
 }
 int FLanwan::ExitAtPosition(FVector Pos) const
@@ -1672,7 +1673,7 @@ bool FLanWorld::Save(bool Background)
     TArray<TArray<uint8>> Parts;
     Data.Reserve(Background?262144:65536+Community.People.Num()*700+Community.Plans.Num()*128);
     FMemoryWriter A(Data);
-    uint32 Version=0x4C570017;
+    uint32 Version=0x4C570018;
     ++Revision; A<<Version;Archive(A);A<<Drops;Extra(A);A<<Town;Crime(A);Life(A);Outbreak(A);Journal(A);ArchiveDispatch(A);
     // Keep the old runner record width and store fever separately by stable player id.
     TMap<FString,float> Illnesses;
@@ -1680,7 +1681,7 @@ bool FLanWorld::Save(bool Background)
     A<<Illnesses<<PeerHomes<<Runs<<OperatorCodes<<RaidLayout;
     Checkpoint(A);
     IslandDay(A);
-    A<<AddressBooks<<Community.PhoneVisit;
+    A<<AddressBooks<<Community.PhoneVisits;
     Community.Archive(A,Background?&Parts:nullptr);
     if(A.IsError()){--Revision;return false;}
     auto Commit=[Path,Bytes=MoveTemp(Data),Players=WarehouseText(false),AI=WarehouseText(true),Tail=MoveTemp(Parts)]() mutable
@@ -1721,7 +1722,7 @@ bool FLanWorld::Load()
         FMemory::Memcpy(&Sum,Data.GetData()+Data.Num()-4,4);
         if(FCrc::MemCrc32(Data.GetData(),Data.Num()-4)!=Sum)continue;
         FMemoryReader A(Data);uint32 Version=0;A<<Version;
-        if(Version<0x4C570005||Version>0x4C570017)continue;
+        if(Version<0x4C570005||Version>0x4C570018)continue;
         FLanWorld W;W.Archive(A);
         if(Version>=0x4C570006)A<<W.Drops;
         if(Version>=0x4C570007)W.Extra(A);
@@ -1782,8 +1783,26 @@ bool FLanWorld::Load()
         if(Version>=0x4C570016)W.IslandDay(A);
         if(Version>=0x4C570017)
         {
-            A<<W.AddressBooks<<W.Community.PhoneVisit;
-            if(A.IsError()||W.Community.PhoneVisit.Feet.ContainsNaN())continue;
+            A<<W.AddressBooks;
+            if(Version==0x4C570017)
+            {
+                Neighbours::FPhoneVisit Previous;
+                A<<Previous;
+                // The first contact format stored one unnamed appointment.
+                // Give it back only when there is a unique cardholder.
+                FString Holder;
+                for(const auto& Book:W.AddressBooks)
+                    if(Book.Value.Completed.FindRef(Previous.Person)>=IslandPhone::Threshold)
+                    {
+                        if(!Holder.IsEmpty()){Holder.Reset();break;}
+                        Holder=Book.Key;
+                    }
+                if(!Holder.IsEmpty())W.Community.PhoneVisits.Add(Holder,Previous);
+            }
+            else A<<W.Community.PhoneVisits;
+            for(const auto& Pair:W.Community.PhoneVisits)
+                if(Pair.Value.Feet.ContainsNaN()){A.SetError();break;}
+            if(A.IsError())continue;
         }
         if(W.PlayerAway&&!W.HasIsland())continue;
         if(!W.RegisterOperators())continue;
@@ -2197,6 +2216,7 @@ FString FLanwan::DestinationText(int Key)const
 #include "VillageLife.inl"
 #include "IslandTransit.inl"
 #include "IslandStreets.inl"
+#include "CoastWheel.h"
 #include "AmbientPlaces.inl"
 #include "Journal.inl"
 #include "InteriorPaths.inl"
@@ -2325,6 +2345,20 @@ void FLanwan::Guide(ARidgePawn& P)
     int Current=Cell(Here);
     bool Inside=Roof.IsValidIndex(Current)&&Roof[Current]&&
         P.GetWorld()->LineTraceTestByChannel(Start,Start+FVector(0,0,1200),ECC_Pawn,FCollisionQueryParams(NAME_None,false,&P));
+    // The map route serves the exterior entrance. Once the player reaches
+    // the host's landing, don't send them back out to the street waypoint.
+    if(const auto* VisitPlan=World.Community.CallFor(Id);TargetDoor&&VisitPlan&&VisitPlan->AtHouse&&VisitPlan->Inside)
+    {
+        const int HomeSlot=PhoneRoom(VisitPlan->Person);
+        if(HomeSlot>=0&&Rooms[HomeSlot].UnitNumber&&Rooms[HomeSlot].Door==TargetDoor)
+        {
+            const FVector Offset=Rooms[HomeSlot].Landing-Start;
+            if(Offset.SizeSquared2D()<740.*740.&&FMath::Abs(Offset.Z+P.GetCapsuleComponent()->GetScaledCapsuleHalfHeight())<175.)
+            {
+                Navigating=false;Indoors=false;HasExit=false;Path.Reset();++Generation;return;
+            }
+        }
+    }
     if(Inside!=Indoors)
     {
         Indoors=Inside;HasExit=false;ExitAt=0;RetryAt=0;Path.Reset();++Generation;
@@ -2812,6 +2846,17 @@ void FLanwan::Enter(ARidgePawn& P)
     Percent->Store(94);
     LoadPoliceRoads(P);
     if(Blocked)return;
+    // Unbuilt parcels in the historical plan (244..2306) only have XY
+    // survey pins. Their pre-grading levels can be deep under a hillside.
+    // Retain the original identifiers and actual door sill elevations.
+    if(Stations.Num()>1)
+    {
+        for(int32 Parcel=Built+1;Parcel<Stations[1].Door&&Doors.IsValidIndex(Parcel);++Parcel)
+        {
+            auto& Pin=Doors[Parcel];
+            Pin.Z=100.*P.Island->Elevation(float(Pin.X*.01),float(Pin.Y*.01));
+        }
+    }
     OpenOffices(P);
     OpenHomes(P);
     OpenVillages(P);
@@ -2839,13 +2884,14 @@ void FLanwan::Enter(ARidgePawn& P)
             if(World.Injuries.FindRef(I)>=100)Run.Settle(B,World.Drops,World.Town[I].Feet,false);
         }
     }
-    if(World.RaidLayout==IslandLayout::Coast&&Doors.Num()==2380)
+    auto RegisterLandmarks=[&](bool IncludeStaff)
     {
         auto Add48=[&](const TCHAR* Name48,double X48,double Y48,double Z48,double,double){
             Doors.Emplace(X48*100,Y48*100,Z48*100);
             Addresses.Add(Name48);
         };
         auto Staff48=[&](int Num48,double X48,double Y48,double Z48,double XX48,double YY48,double Heading48,int K48){
+            if(!IncludeStaff)return;
             auto& Post48=Rooms.AddDefaulted_GetRef();
             Post48.Door=Num48;
             const auto& Address48=Addresses[Num48];
@@ -2857,13 +2903,37 @@ void FLanwan::Enter(ARidgePawn& P)
             Post48.Appearance=Post48.Role==1?K48%3:-1;Post48.Outfit=K48%3;
         };
 #include "Posts48.inl"
-    }
+    };
+    if(World.RaidLayout==IslandLayout::Coast&&Doors.Num()==2380)RegisterLandmarks(true);
     UE_LOG(LogTemp,Display,TEXT("POSTS48 doors=%d rooms=%d"),Doors.Num(),Rooms.Num());
     OpenCommunity(P);
     // The original door and staff indices belong to the save format. Public
     // waypoints are appended only after the last identity has been resolved.
-    if(P.Island->Metro.Operational()&&World.RaidLayout==IslandLayout::Coast&&Doors.Num()==2410)
+    // Existing 8132 and road survey saves keep their original household
+    // identities. Add only navigation addresses after population setup.
+    if(P.Island->Metro.Operational()&&Doors.Num()==2380)RegisterLandmarks(false);
+    if(P.Island->Metro.Operational()&&Doors.Num()==2410)
     {
+        // Storefront names belong to this survey. Keep save indices, street
+        // numbers and all roster entries tied to the original door records.
+        // A mixed installation must never rename a different address.
+        TArray<FString> StorefrontRows;
+        if(FFileHelper::LoadFileToStringArray(StorefrontRows,*(FPaths::ProjectContentDir()/TEXT("RidgeData/Weathered/Shopfronts.tsv"))))
+        {
+            int32 RenamedCount=0;
+            for(const FString& StorefrontRow:StorefrontRows)
+            {
+                TArray<FString> StorefrontFields;
+                StorefrontRow.ParseIntoArray(StorefrontFields,TEXT("\t"),false);
+                if(StorefrontFields.Num()!=3||StorefrontFields[2].IsEmpty())continue;
+                const int32 StorefrontDoor=FCString::Atoi(*StorefrontFields[0]);
+                if(StorefrontDoor<=0||StorefrontDoor>Built||!Addresses.IsValidIndex(StorefrontDoor))continue;
+                if(Addresses[StorefrontDoor]!=StorefrontFields[1])continue;
+                Addresses[StorefrontDoor]=StorefrontFields[2];
+                ++RenamedCount;
+            }
+            UE_LOG(LogTemp,Display,TEXT("ISLAND street names=%d/%d"),RenamedCount,StorefrontRows.Num());
+        }
         TArray<FString> Points;
         FFileHelper::LoadFileToStringArray(Points,*(FPaths::ProjectContentDir()/TEXT("RidgeData/Weathered/Places.tsv")));
         for(const auto& Line:Points)
@@ -2908,7 +2978,18 @@ bool FLanwan::Store(ARidgePawn& P,bool Background)
         World.Searches=RoomSearches;World.AlarmUntil=Fear;
         World.Danger=Threat;World.CoverUntil=Cover;
         auto& R=World.People.FindChecked(Id);
-        if(P.Island.IsValid()&&(P.Island->BelowStreet()||P.Island->OnBus()))
+        if(P.Island.IsValid()&&P.Island->OnFlight())
+        {
+            const int32 SafeGate=P.Island->Departure;
+            R.Position=P.Island->AirEntrance(SafeGate);
+            R.Face=FRotator(-4.,P.Island->Flight.Gates[SafeGate].Yaw+180.,0.);
+        }
+        else if(P.Island.IsValid()&&P.Island->OnWheel())
+        {
+            R.Position=P.Island->WheelEntrance();
+            R.Face=FRotator(-5.,P.Island->WheelBase.Rotator().Yaw-90.,0.);
+        }
+        else if(P.Island.IsValid()&&(P.Island->BelowStreet()||P.Island->OnBus()))
         {
             // A resumed game opens on the last visited concourse, clear of
             // the gate. Never serialize the submerged tunnel or a moving car.
@@ -2957,6 +3038,8 @@ void FLanwan::Hurt(ARidgePawn& P,int Damage,bool Head,bool Front)
     {
         if(P.Island.IsValid()&&P.Island->BelowStreet())P.Island->Concourse(P.Island->Passenger.Station,false);
         if(P.Island.IsValid()&&P.Island->OnBus())P.Island->BusLanding(P.Island->Passenger.Station,false,true);
+        if(P.Island.IsValid()&&P.Island->OnFlight())P.Island->AirLanding(P.Island->Departure);
+        if(P.Island.IsValid()&&P.Island->OnWheel())P.Island->LeaveWheel();
         for(int S:{-1,1})if(Motion.Doors[S>0].Last>0)Swing(P,CarModel.Get(),Motion.Doors[S>0],S,0.);
         R.Position=P.GetActorLocation();if(World.Driver==Id)
         {
@@ -2972,9 +3055,18 @@ void FLanwan::Hurt(ARidgePawn& P,int Damage,bool Head,bool Front)
 void FLanwan::Action(FLanRunner& R,int Key)
 {
     auto Near=[&](int Stop){return Doors.IsValidIndex(Stop)&&FVector::Dist2D(R.Position,Doors[Stop])<1150 && FMath::Abs(R.Position.Z-Doors[Stop].Z)<360;};
+    // Look up the appended service points by their map names. Legacy door
+    // numbers belong to saves, and the order of new streets can change.
+    auto AtFacility=[&](const TCHAR* VenueName)
+    {
+        for(int32 Entry160=2410;Entry160<Addresses.Num();++Entry160)
+            if(Addresses[Entry160]==VenueName&&Near(Entry160))return true;
+        return false;
+    };
     auto Add=[&](int Kind)
     {
         if(!R.Put({World.Serial+1,Kind})){Say(TEXT("背包空间不足"));return false;}
+        Motion.Hands.Play(IslandActions::EHands::Take,1.24,Kind);
         ++World.Serial;return true;
     };
     // DISPATCH
@@ -2985,6 +3077,7 @@ void FLanwan::Action(FLanRunner& R,int Key)
         {
             ++World.Reports;World.Dispatch=World.Time+480;
         }
+        Motion.Hands.Play(IslandActions::EHands::Speak,1.36);
         Say(TEXT("已通知巡逻队   请远离现场"));
     }
     if(Key==8)
@@ -3007,6 +3100,7 @@ void FLanwan::Action(FLanRunner& R,int Key)
         {
             if(Peer.Cash<30||Peer.To||!Near(Peer.From))continue;
             Peer.Cash-=30;++Peer.Trust;Peer.Collection.Add(R.Bag[I]);
+            Motion.Hands.Play(IslandActions::EHands::Give,1.17,3);
             R.Bag.RemoveAt(I);R.Cash+=30;Say(Peer.Id+TEXT(" 收下旧渡票   +30"));return;
         }
         Say(TEXT("附近没有愿意收购的同行"));
@@ -3033,7 +3127,7 @@ void FLanwan::Action(FLanRunner& R,int Key)
         if(I<0||!R.Due||!Near(R.Destination)){Say(TEXT("需携带餐箱到指定门牌"));return;}
         R.Bag.RemoveAll([](const auto& Item){return Item.Kind==0;});R.Cash+=120;++R.Done;++R.Trust;
         R.Destination=0;R.Due=0;Mark=0;
-        Motion.Hands.Play(IslandActions::EHands::Give,1.24,0);
+        Motion.Hands.HandOverDelivery();
         const int Goods[]={13,14,15,5};
         int Bonus=Goods[R.Done%4];
         if(R.Done%6==0)Bonus=448+((World.Seed+R.Done/6)%35);
@@ -3046,16 +3140,29 @@ void FLanwan::Action(FLanRunner& R,int Key)
     if(Key==2||Key==3)
     {
         int Price=Key==2?12:45;
-        if(!Near(39)&&!Near(68)&&!Near(1)&&!Near(140)){Say(TEXT("请到医院或商场等补给点"));return;}
+        const bool ServedHere=Key==2?
+            (AtFacility(TEXT("明湾里公共食堂"))||AtFacility(TEXT("银桂生活超市"))||AtFacility(TEXT("海峡食品配给站"))):
+            (AtFacility(TEXT("海峡应急物资仓库"))||AtFacility(TEXT("西汀海上救援站"))||AtFacility(TEXT("澜湾中心医院急诊分诊")));
+        if(!ServedHere&&!Near(39)&&!Near(68)&&!Near(1)&&!Near(140))
+        {
+            Say(Key==2?TEXT("可到明湾里公共食堂或银桂生活超市购买热食"):TEXT("可到医院、海上救援站或应急物资仓库购买急救箱"));
+            return;
+        }
         if(R.Cash<Price||!World.Stock){Say(TEXT("余额或库存不足"));return;}
         if(Add(Key-1)){--World.Stock;R.Cash-=Price;Say(TEXT("已放入背包"));}
     }
     if(Key==4||Key==5)
     {
-        if(!Near(39)&&!Near(1)){Say(TEXT("银行终端在医院和云顶大厦"));return;}
+        if(!Near(39)&&!Near(1)&&!AtFacility(TEXT("澜湾银行银桂支行")))
+        {Say(TEXT("请到澜湾银行银桂支行、医院或云顶大厦的银行终端"));return;}
         int& Source=Key==4?R.Cash:R.Bank;
         int& Dest=Key==4?R.Bank:R.Cash;
-        if(Source>=50){Source-=50;Dest+=50;Say(TEXT("转账成功"));}
+        if(Source>=50)
+        {
+            Source-=50;Dest+=50;
+            Motion.Hands.Play(IslandActions::EHands::Button,.94);
+            Say(TEXT("转账成功"));
+        }
         else Say(TEXT("余额不足"));
     }
     if(Key==6 && R.Done && R.Trust>=1 && R.Find(3)<0)
@@ -3155,7 +3262,14 @@ bool FLanwan::Discard(ARidgePawn& P,FLanRunner& R,int Index)
     if(R.Helmet==D.Item.Id)R.Helmet=0;
     if(R.Armor==D.Item.Id)R.Armor=0;
     R.Bag.RemoveAt(Index);Lan::FillRack(R);
-    RefreshDrops(P);SyncGun(P);return true;
+    RefreshDrops(P);SyncGun(P);
+    Motion.Hands.Play(IslandActions::EHands::Give,1.17,D.Item.Kind);
+    if(D.Mesh.IsValid())
+    {
+        Motion.Hands.Placed=D.Mesh;
+        Motion.Hands.GroundPose=D.Mesh->GetComponentTransform();
+    }
+    return true;
 }
 
 IslandActions::FUseTarget FLanwan::Interaction(ARidgePawn& P)const
@@ -3268,7 +3382,7 @@ void FLanwan::Update(ARidgePawn& P,APlayerController& PC,float Dt)
 {
     if(!World.FinishWrite(false)){Say(TEXT("自动保存失败，将重试"));Interval=7.f;}
     auto Key=[&](FKey K){return PC.WasInputKeyJustPressed(K);};
-    if(Playing&&!Motion.Busy()&&World.Driver!=Id&&!Panel&&(!P.Island.IsValid()||(!P.Island->BelowStreet()&&!P.Island->OnBus()))&&
+    if(Playing&&!Motion.Busy()&&World.Driver!=Id&&!Panel&&(!P.Island.IsValid()||(!P.Island->BelowStreet()&&!P.Island->OnBus()&&!P.Island->OnScenicRide()))&&
         (Key(EKeys::L)||(Inspect&&(Key(EKeys::Escape)||!P.Health))))
     {
         const bool Leaving=Inspect;
@@ -3369,7 +3483,7 @@ void FLanwan::Update(ARidgePawn& P,APlayerController& PC,float Dt)
         const float Yaw=P.GetControlRotation().Yaw;
         ScreenYaw=HeadingSet?ScreenYaw+FMath::FindDeltaAngleDegrees(ScreenYaw,Yaw)*(1.f-FMath::Exp(-18.f*Dt)):Yaw;
         HeadingSet=true;
-        if(!Panel&&!P.Island->BelowStreet()&&!P.Island->OnBus())
+        if(!Panel&&!P.Island->BelowStreet()&&!P.Island->OnBus()&&!P.Island->OnScenicRide())
         {
             const FVector2D Pos=FVector2D(P.GetActorLocation())+FVector2D(102400,102400);
             TSet<int> Visible;
@@ -3384,7 +3498,7 @@ void FLanwan::Update(ARidgePawn& P,APlayerController& PC,float Dt)
             }
             for(auto It=Tiles.CreateIterator();It;++It)if(!Visible.Contains(It.Key()))It.RemoveCurrent();
         }
-        if(!P.Island->BelowStreet()&&!P.Island->OnBus())Guide(P);
+        if(!P.Island->BelowStreet()&&!P.Island->OnBus()&&!P.Island->OnScenicRide())Guide(P);
         if(!AddressEdit&&!Motion.Busy()&&(Key(EKeys::Tab)||Key(EKeys::J)||Key(EKeys::B)||Key(EKeys::M)||Key(EKeys::P)))
         {
             int Next=Key(EKeys::M)?2:Key(EKeys::P)?3:Key(EKeys::J)?5:1;
@@ -3480,9 +3594,20 @@ void FLanwan::Update(ARidgePawn& P,APlayerController& PC,float Dt)
     // Consume this press before accepting closes the offer and exposes world interactions.
     const bool ConfirmOffer=UsePressed&&OfferEnd>World.Time&&OfferFrom==Listener&&Listener>=0;
     const bool Interact=UsePressed&&!ConfirmOffer;
+    auto PassengerView=[&]()
+    {
+        return IslandActions::FTransitView{P.Island->OnTrain()||P.Island->OnScenicRide(),
+            P.Island->Passenger.Alight,P.GetActorLocation().Z};
+    };
+    const auto BeforeTransit=P.Island.IsValid()?PassengerView():IslandActions::FTransitView{};
     const bool MetroAction=P.Island.IsValid()&&P.Island->AdvanceMetro(Interact,RailInput&&Key(EKeys::F7));
+    if(MetroAction&&RailInput)
+    {
+        const auto Cue=BeforeTransit.Change(PassengerView(),Interact);
+        if(Cue!=Hand::None)Hands.Play(Cue,Cue==Hand::Button?.91:1.32);
+    }
     const bool InMetro=P.Island.IsValid()&&P.Island->BelowStreet();
-    const bool InTransit=InMetro||(P.Island.IsValid()&&P.Island->OnBus());
+    const bool InTransit=InMetro||(P.Island.IsValid()&&(P.Island->OnBus()||P.Island->OnScenicRide()));
     Gatherings(P,Dt);
     TownTick(P,Dt);
     if(Booths.IsEmpty())PlacePhones(P);
@@ -3561,9 +3686,9 @@ void FLanwan::Update(ARidgePawn& P,APlayerController& PC,float Dt)
             else
             {
                 const bool ClosingDoor=Door->Opening;
-                Door->Toggle();
+                Door->ToggleByHand(.23f);
                 if(ClosingDoor!=Door->Opening)
-                    Hands.Play(ClosingDoor?Hand::Pull:Hand::Push,.79,-1,Door->Leaf->GetComponentLocation());
+                    ReachDoor(P,*Door,ClosingDoor?Hand::Pull:Hand::Push);
             }
         }
         else if(!P.Island->PineCounter(true))Target=Interaction(P);
@@ -3588,7 +3713,7 @@ void FLanwan::Update(ARidgePawn& P,APlayerController& PC,float Dt)
     if((Before>=40&&R.Rest<40)||Loss)CueAt(P,TEXT("SleepAir"),R.Position,.32f);
     if(Loss){Hurt(P,Loss);if(!P.Health)return;}
     if(!InTransit)LifeInput(P,PC,Target);
-    if(InTransit&&P.Island->OnTrain()&&!Panel)
+    if(InTransit&&(P.Island->OnTrain()||P.Island->OnScenicRide())&&!Panel)
     {
         Motion.Run=false;
         SyncGun(P);
@@ -3624,7 +3749,12 @@ void FLanwan::Update(ARidgePawn& P,APlayerController& PC,float Dt)
             else if(!Price)Say(TEXT("只可通过订单或关系获得"));
             else if(R.Cash<Price||!World.Stock)Say(TEXT("余额或库存不足"));
             else if(!R.Put(Item))Say(TEXT("空间不足或已达负重上限"));
-            else{++World.Serial;--World.Stock;R.Cash-=Price;Dirty=true;Say(TEXT("已购入")); }
+            else
+            {
+                ++World.Serial;--World.Stock;R.Cash-=Price;Dirty=true;
+                Hands.Play(Hand::Take,1.24,Item.Kind);
+                Say(TEXT("已购入"));
+            }
         }
     }
     else if(Panel==1)
@@ -3704,7 +3834,7 @@ void FLanwan::Update(ARidgePawn& P,APlayerController& PC,float Dt)
                 const bool Stow=Hands.Carried==Chosen;
                 Hands.Carried=Stow?0:Chosen;
                 if(!Stow)R.Equipped=0;
-                Hands.Play(Stow?Hand::Give:Hand::Present,.62,K);
+                Hands.Play(Stow?Hand::Stow:Hand::Present,.62,K);
                 Menu(P,PC,0);SyncGun(P);Store(P);return;
             }
             auto Animate=[&](Hand Cue,double Seconds)
@@ -3717,7 +3847,6 @@ void FLanwan::Update(ARidgePawn& P,APlayerController& PC,float Dt)
             else if(Hit(1182,890,132,64)&&K!=0)
             {
                 Dirty=Discard(P,R,Cursor);Cursor=0;Say(Dirty?TEXT("已放到地面"):TEXT("此处无法放置"));
-                if(Dirty)Hands.Play(Hand::Give,.92,K);
             }
             else if(Use&&K>=31&&(Lan::Catalog[K].Food||Lan::Catalog[K].Warmth))
             {
@@ -3732,7 +3861,7 @@ void FLanwan::Update(ARidgePawn& P,APlayerController& PC,float Dt)
                     for(auto& Piece:R.Bag)if(Lan::Catalog[Piece.Kind].Warmth)Piece.Loaded=0;
                     R.Bag[Cursor].Loaded=Wear?1:0;
                     Say(Wear?TEXT("已穿戴保暖衣物"):TEXT("已脱下衣物"));
-                    Hands.Play(Hand::Adjust,1.);
+                    Hands.Play(Wear?Hand::Adjust:Hand::Unfasten,1.,K);
                 }
                 if(Spec.Food)
                 {
@@ -3783,7 +3912,7 @@ void FLanwan::Update(ARidgePawn& P,APlayerController& PC,float Dt)
             else if(Use&&K>=18&&K<=24)
             {
                 Dirty=R.SwapPack(Cursor);
-                if(Dirty)Hands.Play(Hand::Adjust,1.1);
+                if(Dirty)Hands.Play(Hand::Adjust,1.1,K);
                 Say(Dirty?TEXT("换包完成"):TEXT("无法放下全部物品和旧包"));
                 Cursor=0;
             }
@@ -3801,13 +3930,14 @@ void FLanwan::Update(ARidgePawn& P,APlayerController& PC,float Dt)
                 if(K==16)R.Cash+=50;
                 if(--R.Bag[Cursor].Count==0)R.Bag.RemoveAt(Cursor);
                 if(K==5)Animate(Hand::Wrap,2.1);
-                else Hands.Play(K==16?Hand::Card:Hand::Adjust,.94,K);
+                else if(K==16)Animate(Hand::Take,1.12);
+                else Hands.Play(Hand::Adjust,.94,K);
                 Dirty=true;
             }
             else if(Use&&K>=9&&K<=12)
             {
                 Dirty=Lan::Wear(R,Cursor);
-                if(Dirty)Hands.Play(Hand::Adjust,1.);
+                if(Dirty)Hands.Play((K<11?R.Helmet:R.Armor)?Hand::Adjust:Hand::Unfasten,1.,K);
                 if(!Dirty)Say(TEXT("没有空间收纳换下的防具"));
             }
             else if(Use&&Lan::Weapon(K)>=0)
@@ -3858,15 +3988,21 @@ void FLanwan::Update(ARidgePawn& P,APlayerController& PC,float Dt)
             return;
         case UseKind::TaskPoint:
         case UseKind::Witness:
-            Hands.Play(Hand::Sign,1.1);
+            Hands.Play(Target.Kind==UseKind::Witness?Hand::Speak:Hand::Sign,1.1);
             Inquiry(P,Target.Index);
             Dirty=true;
             break;
         case UseKind::Pickup:
         {
-            const int Kind=World.Drops.IsValidIndex(Target.Index)?World.Drops[Target.Index].Item.Kind:INDEX_NONE;
+            if(!World.Drops.IsValidIndex(Target.Index))break;
+            const auto& Drop=World.Drops[Target.Index];
+            const int Kind=Drop.Item.Kind;
+            // Recover releases the world mesh. Keep its last transform only,
+            // so a cancelled gesture can never duplicate an inventory item.
+            const FTransform Origin=Drop.Mesh.IsValid()?Drop.Mesh->GetComponentTransform():
+                FTransform(FRotator(0,Drop.Yaw,0),Drop.Pos);
             Dirty=Recover(R,Target.Index);Pickup121=Dirty;
-            if(Dirty)Hands.Play(Hand::Take,1.26,Kind);
+            if(Dirty)Hands.PickUp(Kind,Origin);
             Say(Dirty?TEXT("已拾取"):TEXT("空间或负重不足"));
             break;
         }
@@ -3876,7 +4012,7 @@ void FLanwan::Update(ARidgePawn& P,APlayerController& PC,float Dt)
             const int PersonIndex=World.Community.Index(Target.Index);
             const bool Speaking=Target.Index==Listener&&PersonIndex>=0&&PersonIndex==TalkingTo&&ChatEnd>World.Time;
             if(OfferEnd>World.Time)break;
-            if(ServiceKind(Target.Index)>=0){Hands.Play(Hand::Sign,.84);CounterService(R,Target.Index);}
+            if(ServiceKind(Target.Index)>=0)CounterService(R,Target.Index);
             else if(Speaking&&PendingTask>=0)OfferTask();
             else if(Target.Index==Listener&&PersonIndex>=0&&
                 (!Street.IsValidIndex(Listener)||(Listener<Quay::Count&&
@@ -3911,7 +4047,7 @@ void FLanwan::Update(ARidgePawn& P,APlayerController& PC,float Dt)
     Motion.Run=Sprint;
     if(!WasWinded&&Motion.Winded)
     {
-        Say(TEXT("体力耗尽，恢复至 20 后可再跑"));
+        Say(TEXT("体力不足，恢复至 20 后可再跑"));
         CueAt(P,TEXT("SleepAir"),R.Position,.42f);
     }
     if(World.Tracking>=0)Practice(P,Sprint);
@@ -4309,7 +4445,7 @@ void FLanwan::Paint(ARidgePawn& P,UCanvas* C)
         Box(630,0,660,50,Dark);Text(TargetDoor?MarkerName(TargetDoor):TEXT("自定义目的地"),645,10,26,White,440);
         Text(FString::Printf(TEXT("%.0f m"),(Goal-Here).Size()*.01),1110,10,26,Sky,165);
     }
-    if(!Driving&&!Panel&&(!WithResident||Navigating)&&!P.Island->BelowStreet()&&!P.Island->OnBus())
+    if(!Driving&&!Panel&&(!WithResident||Navigating)&&!P.Island->BelowStreet()&&!P.Island->OnBus()&&!P.Island->OnScenicRide())
     {
         // Keep the chart flush against the physical viewport, including ultrawide.
         const V A=-O/S, Ext(592,444), B=A+Ext;
@@ -4671,7 +4807,7 @@ void FLanwan::Paint(ARidgePawn& P,UCanvas* C)
         if(ExitAtPosition(P.GetActorLocation()))Text(TEXT("已进入撤离区    /    设置中确认撤离"),670,658,27,Sky);
         int Visitor=Meet(P.GetActorLocation());
         if(Visitor>=0&&FocusTown<0)Text(TEXT("附近同行    /    ")+Names.FindRef(World.Peers[Visitor].Id)+TEXT("    在城区调度中结交"),640,700,24,Sky,750);
-        if(!Motion.Busy()&&P.Island.IsValid()&&!P.Island->OnTrain()&&P.Island->Passenger.Banner.IsEmpty())
+        if(!Motion.Busy()&&P.Island.IsValid()&&!P.Island->OnTrain()&&!P.Island->OnScenicRide()&&P.Island->Passenger.Banner.IsEmpty())
         {
             using HintKind=IslandActions::EUse;
             if(Prompt.Kind==HintKind::PublicPhone)Text(TEXT("F  公用电话   /   每次 1 岛元"),758,738,25,Lime);
@@ -4707,7 +4843,8 @@ void FLanwan::Paint(ARidgePawn& P,UCanvas* C)
             Text(Num(P.Ammo[P.Slot]),1710,958,44,White);
             Text(TEXT("/ ")+Num(P.Reserve[P.Slot]),1782,974,22,Lime);
         }
-        if(!Driving&&(World.Driver==Id||FVector::Dist(P.GetActorLocation(),World.CarPos)<440))
+        if(!Driving&&!Motion.Transfer&&!Motion.Hands.Active()&&
+           (World.Driver==Id||FVector::Dist(P.GetActorLocation(),World.CarPos)<440))
         {
             Box(740,935,440,68,Dark);
             Text(World.Driver==Id?FString::Printf(TEXT("%.0f km/h     油量 %.1f"),FMath::Abs(CarSpeed)*.036,World.Fuel):TEXT("F  租车    /    20 岛元"),779,952,30,Lime);
@@ -4977,7 +5114,8 @@ void FLanwan::Paint(ARidgePawn& P,UCanvas* C)
     {
         const auto ContactTarget=Interaction(P);
         using ContactKind=IslandActions::EUse;
-        const bool ShowContact=!WithResident&&OfferEnd<=World.Time&&World.Driver!=Id&&
+        const bool HandsInUse=Motion.Hands.Active()||Motion.Transfer;
+        const bool ShowContact=!HandsInUse&&!WithResident&&OfferEnd<=World.Time&&World.Driver!=Id&&
             (ContactTarget.Kind==ContactKind::Resident||ContactTarget.Kind==ContactKind::Street);
         if(ShowContact&&ContactTarget.Index==Listener&&!Street.IsValidIndex(Listener)&&World.Injuries.FindRef(Listener)<100)
         {
@@ -5045,7 +5183,7 @@ void FLanwan::Paint(ARidgePawn& P,UCanvas* C)
             Text(Summary,LeftEdge+2,TopEdge+2,Height,Color(0,0,0,.95));
             Text(Summary,LeftEdge,TopEdge,Height,White);
         }
-        else if(Listener>=0&&ChatEnd<=World.Time&&!Notes)
+        else if(!HandsInUse&&Listener>=0&&ChatEnd<=World.Time&&!Notes)
         {
             FString Errand=World.Community.Away(Listener,World.Time)?FString():DestinationText(Listener);
             if(!Errand.IsEmpty()){Box(604,611,712,48,Dark);Text(Errand,623,622,22,Sky,664);}
@@ -5122,7 +5260,8 @@ void FLanwan::Paint(ARidgePawn& P,UCanvas* C)
         }
         else
         {
-            const int Y=Panel?984:Driving?80:OfferEnd>World.Time?898:803;
+            const bool Handling=Motion.Hands.Active()||Motion.Hands.Carried||Motion.Transfer;
+            const int Y=Panel?984:Driving||Handling?80:OfferEnd>World.Time?898:803;
             Box(570,Y,780,48,Dark);Text(Notice,593,Y+9,25,Lime,733);
         }
     }
@@ -5441,6 +5580,7 @@ void FLanwan::Car(ARidgePawn& P,APlayerController& PC,float Dt,bool Use)
         {Say(TEXT("车门旁有障碍物"));return;}
         P.GetCharacterMovement()->StopMovementImmediately();
         P.StopJumping();
+        Motion.EntryView=PC.GetControlRotation();Motion.Hands.Clear();Motion.Hands.Carried=0;
         WheelAngle=0;MirrorClock=0;Motion.Transfer=1;Motion.Time=0;Motion.Origin=P.GetActorLocation()-FVector(0,0,P.GetSimpleCollisionHalfHeight());
         R.Cash-=20;W.Driver=Id;Driver=true;R.Equipped=0;SyncGun(P);Use=false;
         Store(P);
@@ -5494,6 +5634,7 @@ void FLanwan::Car(ARidgePawn& P,APlayerController& PC,float Dt,bool Use)
             if(!FloorAt(W.CarPos+FRotator(0,W.Yaw,0).RotateVector(FVector(0,Side*188,0)),Exit))continue;
             Exit.Z+=90;
             if(Scene->OverlapBlockingTestByChannel(Exit,FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(34,88),Q))continue;
+            Motion.EntryView=FRotator(0,W.Yaw,0);
             Motion.Transfer=-1;Motion.Time=0;Motion.Side=Side;Motion.Exit=Exit;CarSpeed=0;
             break;
         }
@@ -5501,8 +5642,6 @@ void FLanwan::Car(ARidgePawn& P,APlayerController& PC,float Dt,bool Use)
     }
     if(Motion.Transfer)
     {
-        Mesh->SetVisibility(true);
-        for(auto& Door:Motion.Doors)if(Door.Leaf.IsValid())Door.Leaf->SetVisibility(true);
         auto& S=Motion;
         P.GetCharacterMovement()->DisableMovement();
         S.Time+=Dt;
@@ -5511,6 +5650,26 @@ void FLanwan::Car(ARidgePawn& P,APlayerController& PC,float Dt,bool Use)
         const double U=FMath::Clamp((S.Time-Wait)/IslandActions::Seconds,0.,1.);
         const IslandActions::FTransfer Step(S.Transfer>0?U:1.-U,S.Side);
         const FRotator Heading(0,W.Yaw,0);
+        S.DoorPhase=Step.Phase;
+        Mesh->SetWorldLocationAndRotation(W.CarPos,Heading);
+        const bool Exterior=!S.FirstPerson()||Step.Slide<.40;
+        Mesh->SetVisibility(Exterior);
+        for(auto& Door:S.Doors)if(Door.Leaf.IsValid())Door.Leaf->SetVisibility(Exterior);
+        if(S.FirstPerson())
+        {
+            // Start looking at the handle on the approach. Both doors lead to
+            // the same driver's seat, including when the player enters on the right.
+            const double LookDown=FMath::SmoothStep(-FMath::Min(Wait,.28),.12,
+                S.Transfer>0?(S.Time-Wait)/IslandActions::Seconds:Step.Phase);
+            const double FaceRoad=FMath::SmoothStep(.25,.70,Step.Phase);
+            const double CheckDoor=FMath::SmoothStep(.55,.68,Step.Phase)*(1.-FMath::SmoothStep(.76,.94,Step.Phase));
+            const double FollowHandle=FMath::SmoothStep(.115,.29,Step.Phase);
+            const FQuat Handle=FRotator(-45.-4.*FollowHandle,W.Yaw-S.Side*(90.-24.*FollowHandle),0).Quaternion();
+            const FQuat Look=FQuat::Slerp(S.EntryView.Quaternion(),Handle,LookDown);
+            const FQuat Road=FRotator(-6.-18.*CheckDoor,W.Yaw+S.Side*42.*CheckDoor,0).Quaternion();
+            PC.SetControlRotation(FQuat::Slerp(Look,Road,FaceRoad).Rotator());
+            P.Eye->SetRelativeLocation(FVector(0,0,73));
+        }
         const FVector Outside=W.CarPos+Heading.RotateVector(FVector(10,S.Side*158,0));
         if(S.Transfer>0)
         {
@@ -5526,10 +5685,23 @@ void FLanwan::Car(ARidgePawn& P,APlayerController& PC,float Dt,bool Use)
                 return;
             }
         }
-        const FVector Seat=W.CarPos+Heading.RotateVector(FVector(10,S.Side*38,1));
+        const FVector Seat=W.CarPos+Heading.RotateVector(S.FirstPerson()?FVector(12,-38,1):FVector(10,S.Side*38,1));
         const FVector At=Step.At(S.Transfer>0?Outside:S.Exit-FVector(0,0,90),Seat);
         P.SetActorLocation(At+FVector(0,0,90));
         Swing(P,Mesh,S.Doors[S.Side>0],S.Side,Step.Open);
+        if(S.FirstPerson())
+        {
+            const double Lean=FMath::SmoothStep(.0,.107,Step.Phase)*(1.-FMath::SmoothStep(.17,.38,Step.Phase));
+            const double Back=FMath::SmoothStep(.115,.263,Step.Phase)*(1.-FMath::SmoothStep(.27,.475,Step.Phase));
+            const double Lower=FMath::SmoothStep(.22,.68,Step.Phase);
+            const FVector Shift(-8.*Lean-20.*Back,S.Side*(-8.*Lean+25.*Back),
+                163.-41.*Lower-10.*FMath::Sin(PI*Lower)-22.*Lean-10.*Back);
+            FVector EyePoint=At+Heading.RotateVector(Shift);
+            const double DoorLean=FMath::SmoothStep(.55,.715,Step.Phase)*(1.-FMath::SmoothStep(.76,.94,Step.Phase));
+            EyePoint+=Heading.RotateVector(FVector(5,S.Side*9.,-6.)*DoorLean);
+            if(S.Transfer<0)EyePoint+=(Outside-S.Exit+FVector(0,0,90))*Lean;
+            P.Eye->SetWorldLocation(EyePoint);
+        }
         PlayerFrame(P,Cabin.GetData(),Step.Frame,At,W.Yaw-S.Side*89*(1-Step.Turn),true);
         S.Look=W.Yaw+S.Side*112;
         if(U>=1.)
@@ -5544,6 +5716,8 @@ void FLanwan::Car(ARidgePawn& P,APlayerController& PC,float Dt,bool Use)
             S.Transfer=0;R.Position=P.GetActorLocation();Store(P);
             if(Driver&&W.Driver==Id)
             {
+                P.Eye->SetWorldLocation(W.CarPos+Heading.RotateVector(FVector(12,-38,122)));
+                PC.SetControlRotation(FRotator(-6,W.Yaw,0));
                 Mesh->SetVisibility(false);
                 for(auto& Door:Motion.Doors)if(Door.Leaf.IsValid())Door.Leaf->SetVisibility(false);
                 PlayerFrame(P,nullptr,0,At,0,false);

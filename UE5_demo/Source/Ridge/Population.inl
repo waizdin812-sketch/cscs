@@ -536,6 +536,14 @@ void FLanwan::OpenCommunity(ARidgePawn& P)
         int Work=House?Nearby(Door,false,Key):Door;
         ETrade Trade=Trades[R.Role];
         const TCHAR* Job=JobsAt[R.Role];
+        if(R.Role==1&&R.ActivitySound==TEXT("Projector"))
+        {
+            Start=12;Length=10;Job=TEXT("放映员");
+        }
+        else if(R.Role==1&&R.ActivitySound==TEXT("Tools"))
+        {
+            Trade=ETrade::Mechanic;Job=TEXT("维修技工");
+        }
         if(R.Appearance>=0)
         {
             Art=12+R.Appearance;

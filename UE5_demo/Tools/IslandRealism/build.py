@@ -28,6 +28,26 @@ import quayside,passage,seaport,docktown,fishing,stevedore,garrison,coastwalk,co
 import muster,logistics,littoral,reclamation
 import southpass,valley,fieldcamp,capepower,thresholds,lostquarter
 import museum,gallery,acoustics
+import nightferry,cangquan,steam
+import blackwater,rottendock,stilts
+import feverwood,undercroft,sealedward,clinical,sanatorium
+import publicworks,laurel,sprout,silverguillemot,refuge,guild,westair
+import beacon,keel,townscape,recovery
+import tillages,saltings,windbreak,airview,headwaters
+import filterhouse,brine,outfall
+import powerstation,weatherpost,sidings
+import strait,coastroad,westridge,quayservices,railbank
+import recess,gardenflats,precinctlife,entrances,firepost,qiaoxi,bogs
+import airmargin,civicfit
+import birch,headlands,aquatics,overlook,oldair,heritage,bathgarden,airgarden,airdrive
+import moonmarket
+import goldcourt
+import priory
+import skyride
+import farmverge
+import tracery
+import thermal
+import baywindows,wildlodges
 
 def waterfront(plan):
     # The original addresses, ferry slips, terminal rails and gate landings
@@ -63,6 +83,73 @@ def waterfront(plan):
     lostquarter.ruins(plan)
     museum.estate(plan)
     gallery.building(plan)
+    nightferry.club(plan)
+    nightferry.alcoves(plan)
+    cangquan.spa(plan)
+    steam.power(plan)
+    blackwater.basin(plan)
+    bogs.habitat(plan)
+    rottendock.route(plan)
+    stilts.hamlet(plan)
+    feverwood.approach(plan)
+    undercroft.maze(plan)
+    sealedward.shell(plan)
+    clinical.furnished(plan)
+    sanatorium.hospital(plan)
+    laurel.square(plan)
+    sprout.school(plan)
+    silverguillemot.street(plan)
+    refuge.centre(plan)
+    guild.trades(plan)
+    westair.link(plan)
+    beacon.station(plan)
+    keel.yard(plan)
+    recovery.depot(plan)
+    tillages.cooperative(plan)
+    saltings.farm(plan)
+    headwaters.reservoir(plan)
+    filterhouse.station(plan)
+    brine.plant(plan)
+    outfall.works(plan)
+    powerstation.site(plan)
+    weatherpost.yard(plan)
+    sidings.terminal(plan)
+    strait.crossharbour(plan)
+    coastroad.circuit(plan)
+    westridge.access(plan)
+    quayservices.guide(plan)
+    railbank.shelter(plan)
+    recess.stadium(plan)
+    gardenflats.terraces(plan)
+    precinctlife.equip(plan)
+    qiaoxi.street(plan)
+    firepost.stations(plan)
+    entrances.concourses(plan)
+    airmargin.complete(plan)
+    civicfit.decorate(plan)
+    birch.cottage(plan)
+    headlands.doors(plan)
+    aquatics.baths(plan)
+    overlook.trails(plan)
+    oldair.apron(plan)
+    heritage.visit(plan)
+    bathgarden.forecourt(plan)
+    airgarden.grounds(plan)
+    airdrive.grade(plan)
+    moonmarket.square(plan)
+    goldcourt.refurbish(plan)
+    priory.rebuild(plan)
+    skyride.fair(plan)
+    farmverge.restore(plan)
+    tracery.details(plan)
+    thermal.estuary(plan)
+    baywindows.halls(plan)
+    wildlodges.mount(plan)
+    # Resolve every streetlight against the finished terrain and road shoulders.
+    lights(plan)
+    airview.landmarks(plan)
+    townscape.skyline(plan)
+    windbreak.groves(plan)
     acoustics.populate(plan)
 
 def validate(plan):
@@ -124,9 +211,10 @@ def build(data,source,out,font):
     print('expressway',monotonic()-tick)
     backstreets.district(plan)
     print('frontages',monotonic()-tick)
-    lights(plan)
     waterfront(plan)
     littoral.streets(plan)
+    headlands.clear_thresholds(plan)
+    publicworks.certify(plan)
     porttown.writewalks(plan)
     reclamation.fill(plan)
     scatter(plan)

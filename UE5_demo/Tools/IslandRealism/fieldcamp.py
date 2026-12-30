@@ -12,10 +12,10 @@ EARTH=(.382,.321,.209)
 FLAP=(.138,.171,.105)
 GAUZE=(.116,.119,.083)
 
-@lru_cache(maxsize=3)
-def canvas(k):
+@lru_cache(maxsize=6)
+def canvas(k,cover=None):
     g,b,d=Mesh(),Mesh(),Mesh()
-    c=(KHAKI,CLOTH,MOSS)[k]
+    c=cover or (KHAKI,CLOTH,MOSS)[k]
     for a in (-1,1):
         # A ridge pole and two rows of uprights hold individual bowed bays.
         for x in (1.217,2.682):
@@ -139,4 +139,3 @@ def camp(p):
     walk(s,-12.034,1.78,38.751,1.78,.059,12,ALL)
     trace(s,'camp_gate',[(-19.,-47.,.055),(-19.,-38.031,.071),(-19.,31.634,.05)])
     trace(s,'camp_path',[(-19.,2.342,.068),(38.62,2.342,.065)])
-

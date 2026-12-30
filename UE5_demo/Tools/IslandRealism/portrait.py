@@ -1,12 +1,10 @@
-"""Extract the approved, dressed Pose 01 figure from the owner-supplied FBX.
+"""Cast Pose 01 directly from the owner-supplied FBX, without its optional jacket.
 Run using Blender as a module, with the FBX path and output directory.
 All displayed parts are cast, including the stand and hand-held prop.
 """
 import sys,hashlib
 from pathlib import Path
 import numpy as np
-from math import pi,sin,cos
-from collections import defaultdict
 import bpy
 
 SOURCE='0801399b7c19988c3e0106c7a2357de7820b7a2f989674dc07692e9894e43e52'
@@ -18,7 +16,7 @@ def read(path):
     scene=bpy.context.scene
     graph=bpy.context.evaluated_depsgraph_get()
     parts={}
-    keep={'MHXX_Body','MHXX_Hair_withHat','MHXX_Hat','MHXX_Jacket','MHXX_Bikini',
+    keep={'MHXX_Body','MHXX_Hair_withHat','MHXX_Hat','MHXX_Bikini',
           'MHXX_Eyes','MHXX_Weapon','Cylinder001','MHXX_Eyelash'}
     for ob in scene.objects:
         if ob.type!='MESH'or ob.name not in keep:continue
@@ -38,7 +36,10 @@ def read(path):
         m.loop_triangles.foreach_get('vertices',f.ravel())
         m.loop_triangles.foreach_get('loops',u.ravel())
         for i,mat in enumerate(m.materials):
-            if mat.name.endswith('Hide'):continue
+            # Pose 01 hides upper-arm panels to clear the optional sleeves.
+            # Restore them with the jacket removed. The other hidden surfaces
+            # stay covered by the original swimsuit.
+            if mat.name.endswith('Hide') and mat.name!='MHXX_Body_ArmsHide':continue
             mask=np.array([t.material_index==i for t in m.loop_triangles])
             if not mask.any():continue
             nm=(ob.name,mat.name)
@@ -47,66 +48,16 @@ def read(path):
         view.to_mesh_clear()
     assert keep=={k[0]for k in parts}
     return parts
-def survey(parts):
-    xyz=parts['MHXX_Body','MHXX_Body'][0]
-    for z in np.arange(.43,1.456,.031):
-        verts=xyz.reshape(-1,3)
-        near=verts[np.abs(verts[:,2]-z)<.029]
-        if not len(near):continue
-        print(round(float(z),3),' '.join('%.3f'%p for p in np.r_[near.min(0)[:2],near.max(0)[:2],np.median(near,axis=0)[:2]]))
-if __name__=='__main__' and sys.argv[3]=='inspect':survey(read(Path(sys.argv[1])))
-
-# The sculpted outer coat follows the lean of the original counterpose.
-# The pleats end clear of both calves. Double lines mark the belt and hem.
-def regalia(parts):
-    rows=np.array([
-      [.594,.014,-.106,.231,.227],[.622,.013,-.111,.225,.224],
-      [.701,.009,-.121,.211,.216],[.802,.012,-.129,.193,.202],
-      [.884,.013,-.149,.182,.183],[.958,.001,-.165,.174,.171],
-      [.996,.001,-.186,.159,.16],[1.024,-.006,-.213,.148,.157],
-      [1.058,-.016,-.254,.153,.189],[1.098,-.033,-.284,.165,.204],
-      [1.144,-.056,-.306,.174,.197],[1.191,-.072,-.322,.181,.171],
-      [1.266,-.074,-.317,.17,.143],[1.305,-.071,-.313,.153,.143],
-      [1.34,-.071,-.317,.126,.116],[1.37,-.076,-.331,.073,.075]])
-    def point(z,t,dr=.0):
-        x,y,w,d=[np.interp(z,rows[:,0],val)for val in rows.T[1:]]
-        lower=np.clip((.996-z)/.431,0.,1.)**.83
-        sculpt=(.013*cos(19*t+z*3.2)+.007*sin(11*t-z*3.8)+.0055*cos(26*t))*lower
-        extra=.012*max(0.,1.-abs(z-1.16)/.174)*max(0.,cos(t))**3
-        # Two raised lapels, the folds at the hem and a long windward side.
-        angle=abs((t+pi)%(2.*pi)-pi)
-        lapel=.011*max(.0,1.-abs(angle-.29-(z-1.145)*.951)*9.)*float(z>1.001)
-        r=dr+sculpt+extra+lapel
-        return np.array([x+(w+r)*sin(t),y-(d+r)*cos(t),z+lower*.072*(sin(t+.1)+.1*sin(3.*t))])
-    def ribbon(name,levels,n=144):
-        p=np.array([[point(z,2.*pi*i/n,x)for i in range(n)] for z,x in levels])
-        a=np.gradient(p,axis=0);b=np.roll(p,-1,axis=1)-np.roll(p,1,axis=1)
-        normals=np.cross(b,a)
-        normals/=np.maximum(1.e-7,np.linalg.norm(normals,axis=2,keepdims=True))
-        def quads(v):
-            u=np.roll(v,-1,axis=1)
-            return np.stack([v[:-1],u[:-1],u[1:],v[:-1],u[1:],v[1:]],axis=-2).reshape(-1,3,3)
-        parts['Art',name]=quads(p),quads(normals)
-    ribbon('Drape',[(.605,-.018),(.592,-.013),(.591,-.003)]+[(h,.0)for h in np.linspace(.594,1.37,42)])
-    ribbon('Sash',[(.955,-.007),(.956,.011),(.963,.014),(.997,.014),(1.005,.008),(1.011,-.007)])
-    for i,z in enumerate((.6,.619,.9613,.9984)):
-        r=.016 if z>.9 else .003
-        ribbon('Piping'+str(i),[(z-.003,r-.004),(z-.002,r),(z+.002,r+.001),(z+.003,r-.004)])
+if __name__=='__main__' and sys.argv[3]=='inspect':read(Path(sys.argv[1]))
 
 def forge(parts,out):
-    regalia(parts)
     from math import cos,sin
     angle=.38
     turn=np.array([[cos(angle),sin(angle),0],[-sin(angle),cos(angle),0],[0.,0.,1.]])
     triangles=[];title={}
     for (ob,m),(points,directions)in parts.items():
-        # Hair and the hat are the matching pose pair. Retain all exterior
-        # clothing; faces fully inside the mantle do not need to be streamed.
-        if ob=='MHXX_Body'and m=='MHXX_Body':
-            lo=points[:,:,2].min(1);hi=points[:,:,2].max(1)
-            centre=points.mean(1)
-            keep=(lo<.677)|(hi>1.31)|(centre[:,1]>.027)|(abs(centre[:,0])>.177)
-            points=points[keep];directions=directions[keep]
+        # Keep the entire visible surface, including all three original
+        # swimwear materials and the body triangles previously under the drape.
         raw=(points.reshape(-1,3)@turn)*9.08
         normals=directions.reshape(-1,3)@turn
         n=raw.shape[0]
@@ -117,10 +68,10 @@ def forge(parts,out):
         flip=np.sum(geom*normals.reshape(-1,3,3).mean(1),axis=1)<0.
         # Pigment describes the alloy, while normals and local oxidation
         # pick up the ridges of the face, casting, trim and shaft.
-        deep=m in ('MHXX_Hair','MHXX_Hat','MHXX_Eyes','MHXX_Eyelash','Core','Sash')
-        gold=m.startswith('Piping')or m=='Rim'
+        deep=m in ('MHXX_Hair','MHXX_Hat','MHXX_Eyes','MHXX_Eyelash','Core')
+        gold=m=='Rim'
         bronze=np.array([.32,.163,.057]if deep else [.847,.497,.145] if gold else
-                        [.434,.208,.079]if m in ('MHXX_Jacket','Drape','MHXX_Weapon') else [.576,.302,.119])
+                        [.434,.208,.079]if m in ('MHXX_Bikini','MHXX_Bikini_Bra','MHXX_Bikini_Panties','MHXX_Weapon') else [.576,.302,.119])
         x,y,z=raw.T
         q=.571*np.sin(x*3.213+y*2.018+z*.782)+.351*np.sin(y*7.18-z*4.314)+.181*np.sin(z*9.241+x*11.91)+.12*np.cos(21.682*y)
         slope=normals[:,2]
@@ -131,7 +82,9 @@ def forge(parts,out):
         vertices[flip]=vertices[flip,::-1]
         vertices=vertices[ok]
         if len(vertices):
-            triangles.append(vertices);title[m]=len(vertices)
+            triangles.append(vertices);title[m]=title.get(m,0)+len(vertices)
+    assert all(title[n]==count for n,count in {'MHXX_Body':11430,'MHXX_Body_ArmsHide':1040,'MHXX_Bikini':3976,
+        'MHXX_Bikini_Bra':3024,'MHXX_Bikini_Panties':3256}.items())
     a=np.concatenate(triangles).reshape(-1,11)
     assert np.isfinite(a).all()
     _,idx,inv=np.unique(a.view('V44').ravel(),return_index=True,return_inverse=True)

@@ -478,6 +478,25 @@ def parasol():
         for z in (1.021,1.178):box(b,69,ORANGE,.0,.0,z,.441,.59,.076)
     return g,b
 
+def staff_exit(s):
+    # Keep the last fence panels between the platform and the main
+    # line. The opening aligns with the independent transfer walk.
+    wirework.fence(s,42.146,-67.209,50.078,-67.209,False,True)
+    wirework.fence(s,54.637,-67.209,58.,-67.209,False,True)
+    g,b=Mesh(),Mesh()
+    for x in (50.078,54.637):
+        cap(g,68,PINE,x,-67.209,.0,.218,.316,3.256)
+        cap(g,0,STONE,x,-67.209,.049,.461,.49,.591)
+        for z in (.771,.962,1.153):box(b,69,AMBER,x,-67.209,z,.236,.328,.091)
+    box(g,68,PINE,52.358,-67.209,3.289,5.223,.542,.132)
+    for x in (51.112,53.63):box(b,67,GLINT,x,-67.209,3.172,.613,.188,.067)
+    s.put(g,10,True);s.put(b,1)
+    named(s.sub(52.358,-67.209,2.824,pi),'铁路货场   ↑   货运查验',4.187,.604,BOARD,
+          back=False,style='plain',material=68)
+    named(s.sub(52.358,-67.297,2.824),'↑   涧口站   /   1 站台',4.187,.604,BOARD,
+          back=False,style='plain',material=68)
+    footprint(s,52.358,-67.209,3.82,2.384,2,0,1)
+
 def platform(s):
     # Keep 52m along the walking line clear, plus the whole edge strip.
     # The former 4m apron belonged to the demolished platform.
@@ -545,8 +564,8 @@ def platform(s):
     box(g,70,GLASS,.061,.0,4.543,12.127,7.103,.081)
     s.sub(37.169,17.5,.051).put(g,10,True)
     hanging(s.sub(43.125,17.483,3.313,pi*.5),'出 站 口    ↑',4.23,1.107,bg=BOARD,back='1    站 台    ↑')
-    for j in range(2):
-        wirework.fence(s,42.146,(-67.209,102.141)[j],58.,(-67.209,102.141)[j],False,True)
+    staff_exit(s)
+    wirework.fence(s,42.146,102.141,58.,102.141,False,True)
     trace(s,'jk_platform',[(52.,-63.24,.076),(52.,99.251,.08)])
     s.scene.stats['station_canopy_m']+=154
 

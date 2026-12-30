@@ -263,7 +263,7 @@ def carriage(k):
     return g,b,d
 
 @indoor
-def truck(s,k=0):
+def truck(s,k=0,branding='北湾   /   航空配餐'):
     g,b,d=carriage(k)
     s.put(g,10,True);s.put(b,11);s.put(d,3)
     footprint(s,0.,.0,2.582,8.741,0,None,1)
@@ -271,7 +271,7 @@ def truck(s,k=0):
         a=Mesh()
         for side in (-1,1):
             if k:
-                s.scene.atlas.label(a,'北湾   /   航空配餐',(side*1.214,.962,2.514),3.824,.689,'#174557','#fffadd',(side,0.,0.),'plain')
+                s.scene.atlas.label(a,branding,(side*1.214,.962,2.514),3.824,.689,'#174557','#fffadd',(side,0.,0.),'plain')
             else:
                 s.scene.atlas.label(a,'消 防',(side*1.221,-2.916,1.632),.796,.162,'#951d13','#f6ebcf',(side,0.,0.),'plain')
         s.put(a,1)

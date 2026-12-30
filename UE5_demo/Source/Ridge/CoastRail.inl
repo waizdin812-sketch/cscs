@@ -253,6 +253,8 @@ bool ARidgeIsland::AdvanceMetro(bool Use,bool Skip)
     Passenger.Banner.Reset();
     Passenger.Hint.Reset();
     const FVector Where=Rider.GetActorLocation();
+    if(Flight.Operational()&&AdvanceFlight(Use,Skip))return true;
+    if(HasWheel&&WheelInput(Use,Skip))return true;
     if(BusLine.Operational()&&BusInput(Use,Skip))return true;
     if(!BelowStreet())
     {

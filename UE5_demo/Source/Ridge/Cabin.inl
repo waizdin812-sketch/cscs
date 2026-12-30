@@ -8,7 +8,7 @@ void FLanwan::Swing(ARidgePawn& P,UProceduralMeshComponent* Body,IslandActions::
         Door.Prepared=true;
         auto* Leaf=NewObject<UProceduralMeshComponent>(Body->GetOwner());
         Leaf->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-        const FVector Pivot(82,Side*91,0);
+        const FVector Pivot=IslandActions::FTransfer::Hinge(Side);
         Leaf->SetupAttachment(Body);
         Leaf->SetRelativeLocation(Pivot);
         Leaf->RegisterComponent();
@@ -50,7 +50,7 @@ void FLanwan::Swing(ARidgePawn& P,UProceduralMeshComponent* Body,IslandActions::
     }
     if(auto* Leaf=Door.Leaf.Get())
     {
-        Leaf->SetRelativeRotation(FRotator(0,-Side*56.*Open,0));
+        Leaf->SetRelativeRotation(IslandActions::FTransfer::Rotation(Side,Open));
         if((Door.Last>.035)!=(Open>.035))
             CueAt(P,Open>.035?TEXT("Latch"):TEXT("Shut"),Leaf->GetComponentLocation()+FVector(0,0,86),.49f);
     }

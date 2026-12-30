@@ -135,6 +135,18 @@ bool FLanwan::OpenBlocks(ARidgePawn& P,FArchive& In)
         else if(Role==2)Room.ActivitySound=TEXT("Crockery");
         else Room.ActivitySound=TEXT("Latch");
         Room.A=Site.Point(-218,-108,2);Room.B=Site.Point(-176,90,2);
+        if(DetailedBlocks&&Room.ActivitySound==TEXT("Projector"))
+        {
+            // Keep the attendant at the side of the screen. The original
+            // office strip would leave them standing among the seats.
+            Room.A=Site.Point(-236,-313,2);
+            Room.B=Site.Point(-152,-286,2);
+        }
+        else if(DetailedBlocks&&Site.Name.EndsWith(TEXT("机修厂")))
+        {
+            Room.A=Site.Point(-118,199,2);
+            Room.B=Site.Point(-124,-173,2);
+        }
         if(DetailedBlocks&&Role==0)
         {
             // The row houses have their own street-facing door. The knock
@@ -241,7 +253,7 @@ void FLanwan::Dispatch(ARidgePawn* ListenerPawn)
     TMap<int,int> Groups;
     for(auto& Z:World.Wild)
     {
-        if(!Z.HP)continue;
+        if(!Z.HP||Z.DispatchRoute<INDEX_NONE)continue;
         if(!PoliceRoads.IsValidIndex(Z.DispatchRoute))
         {
             double Best=DBL_MAX;

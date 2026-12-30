@@ -19,8 +19,12 @@ IDLE,WALK,TALK,SEATED,CHAT,REST=0,1,3,12,13,18
 def spot(s,x,y,turn=-90.,mesh=-1,z=0.,hours=DAILY,clip=IDLE,end=None):
     p=s.scene
     a=s.sub(x,y,z).origin
-    b=a if end is None else s.sub(*end,z).origin
+    b=a if end is None else (s.sub(*end).origin if len(end)==3 else s.sub(*end,z).origin)
     index=len(p.activity)
+    # Keep assigned uniforms, original residents and parked vehicles fixed.
+    if mesh<=0 and mesh!=-2 and clip<30:
+        if not hasattr(p,'free_cast'):p.free_cast=[]
+        p.free_cast.append(index)
     if mesh==-2:mesh=0
     elif mesh<=0:mesh=CIVILIANS[(index*7+index//5+13)%len(CIVILIANS)]
     assert 0<=mesh<=20 and 0<=hours[0]<hours[1]<=24
@@ -37,6 +41,8 @@ def park(s,x,y,yaw,key,z=.015):
     spot(s,x,y,yaw,0,z,ALL,30+key%8)
 
 def bake(p,check):
+    import casting
+    casting.arrange(p)
     payload=bytearray(struct.pack('<iII',16001,check,len(p.activity)))
     for item in p.activity:
         payload.extend(struct.pack('<7f4i',*item))

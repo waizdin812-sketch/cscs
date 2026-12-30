@@ -48,11 +48,11 @@ auto Fill=[&](Ring Points,Color Tint)
         T.V0_Color=T.V1_Color=T.V2_Color=Tint;
     }
 };
-auto Stroke=[&](V From,V To,double Width,Color Tint)
+auto Stroke=[&](V LineStart,V LineEnd,double Width,Color Tint)
 {
-    V D=(To-From).GetSafeNormal();
+    V D=(LineEnd-LineStart).GetSafeNormal();
     V N=V(-D.Y,D.X)*(.5*Width);
-    Fill({From+N,To+N,To-N,From-N},Tint);
+    Fill({LineStart+N,LineEnd+N,LineEnd-N,LineStart-N},Tint);
 };
 auto Disc=[&](V At,double Radius,Color Tint)
 {
@@ -236,6 +236,7 @@ if(Detail)
 // when its remaining segment is shorter than the normal screen tolerance.
 const Color MetroInk(.034,.827,.628);
 const Color MotorInk(.908,.398,.097),CoachInk(.384,.628,1.);
+const Color IslandRoadInk(.775,.596,.289);
 auto RouteOnChart=[&](const auto& Nodes,auto XY,Color Pigment,double Breadth)
 {
     if(Nodes.Num()<2)return;
@@ -255,6 +256,7 @@ auto RouteOnChart=[&](const auto& Nodes,auto XY,Color Pigment,double Breadth)
 };
 if(Streets.IsValid())
 {
+    RouteOnChart(Streets->Circuit,[](const V& Position){return Position;},IslandRoadInk,Detail?2.4:1.45);
     RouteOnChart(Streets->Line,[](const auto& Sample){return V(Sample.Center);},MotorInk,2.8);
     if(Detail)for(const auto& SlipRoad:Streets->Branches)
         RouteOnChart(SlipRoad,[](const V& Position){return Position;},MotorInk,1.4);
@@ -264,6 +266,36 @@ if(P.Island.IsValid()&&P.Island->Metro.Operational())
     auto AtRail=[](const FVector& Node){return V(Node);};
     RouteOnChart(P.Island->BusLine.Rail,AtRail,CoachInk,2.4);
     RouteOnChart(P.Island->Metro.Rail,AtRail,MetroInk,3.3);
+}
+// A broken line separates the actual sky route from navigable streets
+// and the rails. Follow a single leg so the return does not double it.
+const Color WingInk(.921,.788,.384);
+if(P.Island.IsValid()&&P.Island->Flight.Operational())
+{
+    const auto& Journey=P.Island->Flight;
+    V PreviousMark=Project(V(Journey.Samples[0].At));
+    double AlongLine=0.;
+    for(int32 I=3;I<Journey.Samples.Num()/2;I+=3)
+    {
+        const V EndMark=Project(V(Journey.Samples[I].At));
+        const V Span=EndMark-PreviousMark;
+        const double Distance=Span.Size();
+        if(Distance<1.27)continue;
+        if(FMath::Max(PreviousMark.X,EndMark.X)>=A.X&&FMath::Min(PreviousMark.X,EndMark.X)<=B.X&&
+           FMath::Max(PreviousMark.Y,EndMark.Y)>=A.Y&&FMath::Min(PreviousMark.Y,EndMark.Y)<=B.Y)
+        {
+            for(double CursorAt=-AlongLine;CursorAt<Distance;CursorAt+=15.)
+            {
+                const double Until=FMath::Min(Distance,CursorAt+8.8);
+                if(Until<=0.)continue;
+                const V Left=PreviousMark+Span*(FMath::Max(CursorAt,0.)/Distance);
+                const V Right=PreviousMark+Span*(Until/Distance);
+                Stroke(Left,Right,3.1,Ink);Stroke(Left,Right,1.66,WingInk);
+            }
+        }
+        AlongLine=FMath::Fmod(AlongLine+Distance,15.);
+        PreviousMark=EndMark;
+    }
 }
 TArray<V> Ribbon;
 if(Navigating&&Path.IsValidIndex(StepIndex)&&(Indoors?HasExit:!Steering.IsNearlyZero()))
@@ -360,7 +392,44 @@ auto LabelAt=[&](V At,FString Name,Color Accent,bool District=false)
         return;
     }
 };
-// Reserve the three regional hubs before placing district and daily exit labels.
+if(P.Island.IsValid()&&P.Island->Flight.Operational())
+{
+    const auto& Timetable=P.Island->Flight;
+    const double CurrentSecond=World.Time/24.;
+    const auto Aircraft=Timetable.Sample(CurrentSecond);
+    const V CentrePoint=Project(V(Aircraft.At));
+    if(Inside(CentrePoint,17))
+    {
+        const V Forward=V(1.,0.).GetRotated(Aircraft.Attitude.Yaw);
+        const V Wing=V(-Forward.Y,Forward.X);
+        Disc(CentrePoint,13.81,Ink);
+        Stroke(CentrePoint-Forward*10.,CentrePoint+Forward*10.,3.,WingInk);
+        for(int32 Side:{-1,1})
+        {
+            Stroke(CentrePoint+Forward*3.,CentrePoint-Forward*2.+Wing*(10.*Side),2.75,WingInk);
+            Stroke(CentrePoint-Forward*7.,CentrePoint-Forward*9.+Wing*(4.*Side),1.85,WingInk);
+        }
+        Occupied.Emplace(CentrePoint-V(15,15),CentrePoint+V(15,15));
+        if(Detail||Aircraft.Stage>0)
+            LabelAt(CentrePoint,FString::Printf(TEXT("LC 16%d  %s"),Aircraft.Leg+1,Aircraft.Leg?TEXT("往北湾"):TEXT("往西汀")),WingInk);
+    }
+    for(int32 Gate=0;Gate<2;++Gate)
+    {
+        const V Pt=Project(V(Timetable.Gates[Gate].Feet));
+        if(!Inside(Pt,9.))continue;
+        Disc(Pt,7.2,Ink);Disc(Pt,5.3,WingInk);Disc(Pt,2.74,Ink);
+        Occupied.Emplace(Pt-V(9,9),Pt+V(9,9));
+        FString GateText=Gate?TEXT("西汀 W1"):TEXT("北湾 A5");
+        if(Detail)
+        {
+            const bool Ready=Aircraft.Leg==Gate&&Aircraft.Door>.988&&Aircraft.Seconds<Timetable.Gates[Gate].Dwell-7.84;
+            const double Remaining=CoastRail::Wrap(Gate*CoastAir::FSchedule::Period+3.12-CurrentSecond,2.*CoastAir::FSchedule::Period);
+            GateText+=Ready?FString(TEXT(" 登机")):FString::Printf(TEXT(" %d秒"),FMath::CeilToInt32(Remaining));
+        }
+        LabelAt(Pt,GateText,WingInk);
+    }
+}
+// Reserve regional transfers before placing district and daily exit labels.
 if(P.Island.IsValid())for(const auto& Stop:P.Island->Metro.Stops)
 {
     const V Pt=Project(V(Stop.Lift.At)*100.);
@@ -387,6 +456,12 @@ if(P.Island.IsValid()&&Detail)for(const auto& Stop:P.Island->BusLine.Stops)
     Disc(Pt,6.3,Ink);Disc(Pt,4.6,CoachInk);
     if(Stop.Lift.Along.X>0.)LabelAt(Pt,TEXT("B1  ")+Stop.Title,CoachInk);
 }
+if(Streets.IsValid()&&Detail&&!Streets->Circuit.IsEmpty())
+    for(int32 J=0;J<Streets->Circuit.Num()-1;J+=FMath::Max(1,Streets->Circuit.Num()/9))
+    {
+        const V Pt=Project(Streets->Circuit[J]*100.);
+        if(Inside(Pt,11))LabelAt(Pt,TEXT("G2  环岛公路"),IslandRoadInk);
+    }
 if(Streets.IsValid()&&Detail)for(int32 J:{88,393,621})
     if(Streets->Line.IsValidIndex(J))
     {

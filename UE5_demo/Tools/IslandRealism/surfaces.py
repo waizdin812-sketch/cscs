@@ -243,14 +243,29 @@ BIOME="""
 float3 p=float3(WorldCm)*.01;
 float3 n=normalize(float3(Geo));
 float slope=1.-abs(n.z);
-float low=.55*Basin.b+.45*Region.g;
+// Normal and colour use exactly the same multiscale weathering field.
+// Break up the long bands across the island's rounded ridge crests.
+float elevation=smoothstep(25.,163.,p.z);
+float distant=smoothstep(4700.,31400.,RangeCm);
+float plate=saturate(.66*Fold.r+.34*Fold.g+.38*(Basin.g-.5)+.22*(Wide.b-.5));
+float friable=smoothstep(.226,.8,plate+.34*(Basin.b-.5)+.27*(Fine.b-.5));
+float humid=saturate(.39*Fold.b+.41*Basin.b+.23*Wide.g+.117*(n.x-n.y));
+float low=saturate(.44*Basin.b+.36*Region.g+.31*Route.b);
 float litter=smoothstep(.12,.69,Basin.r+.51*(Fine.r-.5));
 float grassZone=.64*Basin.g+.21*Wide.r+.15*Fine.r;
-float path=smoothstep(.19,.68,Route.r+.15*(Fine.b-.5));
-float verge=smoothstep(.05,.49,Route.r+.28*(Fine.r-.46))*(1.-smoothstep(.48,.87,Route.r));
-float strata=sin(p.z*1.7+1.86*Wide.r+.36*p.x+.19*p.y+Fine.b*.41)*.5+.5;
+// Street surveys are projected vertically. Keep asphalt off a cliff
+// where a new cutting or a stepped footpath replaces the original road.
+float roadgrade=1.-smoothstep(.022,.078,slope);
+float path=roadgrade*smoothstep(.19,.68,Route.r+.15*(Fine.b-.5));
+float verge=roadgrade*smoothstep(.05,.49,Route.r+.28*(Fine.r-.46))*(1.-smoothstep(.48,.87,Route.r));
+// Shoulders feather into gravel in reaction to bare patches and runoff.
+float shoulder=smoothstep(.22,.84,Route.g+.357*(Fine.b-.5)+.458*(Wide.r-.5));
+verge=max(verge,shoulder*.92*(1.-path));
+float phase=p.z*(.98+.147*Fold.g)+.109*p.x+.157*p.y+9.41*Fold.r+1.41*Wide.g;
+float strata=sin(phase+.861*sin(phase*.57+2.4*Fold.b)+.61*Fine.b)*.5+.5;
 float outcrop=max(.81*Region.b,smoothstep(.03,.34,slope));
 float rock=smoothstep(.53,.91,outcrop+.31*(Fine.r-.5)+.38*(Basin.g-.5)+.18*(Wide.r-.5)+.09*strata)*(1.-path);
+rock*=1.-.77*friable*(1.-smoothstep(.22,.66,slope));
 float grain=smoothstep(.21,.79,Fine.r*.56+Wide.r*.44);
 float bare=smoothstep(.49,.72,.32*Wide.r+.23*Fine.r+.26*Basin.g+.18*low+.21*Region.r+.14*(Fine.b-.5));
 float soil=saturate(.88*bare+Region.r*.79+verge*.97+.036*low);
@@ -259,26 +274,37 @@ float drygrass=smoothstep(.47,.787,grassZone+.11*(Fine.b-.5)-.17*low+.10*slope);
 float seam=smoothstep(.25,.67,Fine.r*.72+Wide.r*.28);
 float axisMix=smoothstep(-.24,.24,abs(n.x)-abs(n.y));
 float steep=smoothstep(.054,.27,slope);
+float blocks=smoothstep(.14,.84,.58*plate+.42*Wide.g+.16*(Basin.b-.5)+.089*(Fine.g-.5));
+float faceScale=lerp(.21,.78,distant)*(.78+.26*blocks);
 """
 WILD=BIOME+"""
-float3 blade=lerp(float3(Grass.rgb)*float3(.268,.587,.328),float3(DryGrass.rgb)*float3(.48,.513,.285),drygrass*.93);
+float3 blade=lerp(float3(Grass.rgb)*float3(.259,.464,.291),float3(DryGrass.rgb)*float3(.477,.453,.279),drygrass*.93);
+blade*=lerp(float3(1.063,.919,.798),float3(.712,.856,.747),humid);
 float3 shade=lerp(float3(Mud.rgb)*.96,float3(Trail.rgb)*.62,seam);
 float3 turf=lerp(blade,shade,soil);
 float3 fall=lerp(turf,float3(Litter.rgb)*float3(.475,.591,.57),litter*(.53+.42*grain));
 float3 stone=lerp(float3(Cliff.rgb),lerp(float3(FaceY.rgb),float3(FaceX.rgb),axisMix),steep);
-stone=lerp(stone,stone.bgr,.278)*(.56+.37*Wide.r+.12*Fine.b+.15*strata);
+float3 outer=lerp(float3(Shelf.rgb),lerp(float3(BedY.rgb),float3(BedX.rgb),axisMix),steep);
+stone=lerp(stone,outer,faceScale);
+stone=lerp(stone,stone.bgr,.347)*(.49+.36*Wide.r+.11*Fine.b+.108*strata+.119*Fold.g);
+stone*=lerp(float3(.698,.727,.821),float3(1.193,1.164,1.069),smoothstep(.19,.77,plate));
 stone*=lerp(float3(.79,.858,.812),float3(1.28,1.18,1.05),smoothstep(.31,.765,Basin.g));
 float colonised=smoothstep(.33,.76,.51*low+.23*Basin.g+.28*Fine.r+.27*Wide.r-.33*slope);
-stone=lerp(stone,float3(Scree.rgb)*float3(.56,.61,.47),.38*colonised);
+float seams=smoothstep(.4,.88,.421*Fold.g+.217*Wide.g+.189*Basin.b+.264*Fine.r-.127*n.x);
+stone=lerp(stone,float3(Scree.rgb)*float3(.56,.61,.47),.42*colonised+.17*(1.-blocks));
+stone=lerp(stone,blade*float3(.48,.494,.41),saturate(.693*seams+.281*humid*friable));
+stone*=1.-.286*seams*smoothstep(.46,.91,humid);
 float3 land=lerp(fall,stone,rock);
 land=lerp(land,float3(Sand.rgb)*float3(1.46,1.25,1.08),beach);
 land=lerp(land,float3(Farm.rgb)*.95,Region.a*.91);
+land*=lerp(.76,1.131,plate)*(1.-.112*elevation);
 land*=.79+.19*Wide.r+.29*Basin.g+.19*(Fine.b-.5)-.24*low-.26*litter;
 float3 road=lerp(float3(Tarmac.rgb)*1.05,float3(Trail.rgb)*.93,verge);
 road*=1.-.64*Fault.r*(.29+.7*Wide.b)-.25*Fault.b;
 float3 colour=lerp(land,road,path);
 float moisture=saturate(1.-Dry);
-float water=smoothstep(.46,.76,.58*low+.29*Wide.r+.27*Fine.r)*moisture*(1.-steep);
+float water=smoothstep(.46,.76,.58*low+.29*Wide.r+.27*Fine.r+.14*Route.b)*moisture*(1.-steep);
+colour*=1.-.134*Route.b*(1.-path)*(.43+.96*Fine.g);
 float rough=lerp(.88,.76,path)-.35*water;
 colour*=1.-.37*moisture-.24*water;
 return float4(clamp(colour,.006,.81),clamp(rough-.31*water,.11,.96));
@@ -293,16 +319,33 @@ float3 bump=float3(t.xy,0.);
 float3 rx=float3(0.,NX.x*sign(n.x),-NX.y);
 float3 ry=float3(-NY.x*sign(n.y),0.,-NY.y);
 float3 cliff=lerp(float3(NTop.xy,0.),lerp(ry,rx,axisMix),steep);
-bump=lerp(bump,cliff*1.51+.24*float3(NMud.xy,0.),rock);
+float3 bx=float3(0.,BigX.x*sign(n.x),-BigX.y);
+float3 by=float3(-BigY.x*sign(n.y),0.,-BigY.y);
+float3 slab=lerp(float3(BigTop.xy,0.),lerp(by,bx,axisMix),steep);
+cliff=lerp(cliff,slab,faceScale);
+bump=lerp(bump,cliff*lerp(1.48,.89,distant)+.22*float3(NMud.xy,0.),rock);
 return normalize(n*.82+bump-n*dot(bump,n));
 """
 def terrain():
+    # Import the two freshly baked masks before constructing M_Tide.
+    # Interchange imports during graph editing can leave TextureSample
+    # without its texture in a game load even when editor reload succeeds.
+    for key in ('T_Woodland_M','T_Routes_M'):
+        texture(key)
     start('Tide')
     frame()
     plane=custom('return float2(W.xy)*.01;',dict(W=wp),2,-2720,100)
-    args=dict(WorldCm=wp,Geo=vn,Basin=tex('T_Woodland_M',world,0),
+    # The rotation and low-frequency warp are in metres. The two cliff
+    # scales are independent, so exposed faces do not form a tiled grid
+    # when viewed from a climbing or banking aircraft.
+    folded=custom("""float2 q=float2(World.xy)*.01;
+        float2 seed=q+.167*float(World.z)*.01+7.1*sin(.0221*q.yx-.0118*q);
+        return float2(.73*seed.x-.487*seed.y,.487*seed.x+.73*seed.y)/143.731;""",
+        dict(World=wp),2,-2280,-510)
+    args=dict(WorldCm=wp,Geo=vn,RangeCm=dist,Fold=tex('T_Weather_M',folded,-510),
+              Basin=tex('T_Woodland_M',world,0),
               Region=(tex('/Game/Ground142/LW_ReliefMap',world,310,'M'),'RGBA'),
-              Route=tex('/Game/Cape/Tide_R',world,620,'M'),
+              Route=tex('T_Routes_M',world,620,'M'),
               Fine=tex('T_Weather_M',freq(6.13,940,plane),940),
               Wide=tex('T_Weather_M',coord(plane,'float2(.022*Q.x-.019*Q.y,.022*Q.y+.019*Q.x)',1250),1250))
     col=dict(args,Dry=dry,Fault=tex('T_Fracture_M',freq(7.94,1580,plane),1580))
@@ -313,14 +356,25 @@ def terrain():
            ('Scree','Grit',3.16,'')]
     for i,(key,asset,size,nm) in enumerate(scans):
         y=1900+i*530
-        uv=freq(size,y,plane)
+        uv=(custom("""float2 q=float2(Q);
+            q+=.87*sin(q.yx*.137+q*.189)+1.843*sin(q*.136-q.yx*.084);
+            return float2(.814*q.x-.581*q.y,.581*q.x+.814*q.y)/5.05;""",
+            dict(Q=plane),2,-2170,y)if key=='Cliff' else freq(size,y,plane))
         col[key]=tex('T_'+asset+'_C',uv,y)
         if nm:norm[nm]=tex('T_'+asset+'_N',uv,y+250)
     for i,(key,axis) in enumerate([('X','float2(W.y*sign(N.x),-W.z)'),('Y','float2(-W.x*sign(N.y),-W.z)')]):
         y=7320+i*530
-        uv=custom('float2 q='+axis+'*.01; return (q+.32*sin(q.yx*.39)+.27*sin(q.yx*.22+q*.24))/5.48;',dict(W=wp,N=vn),2,-2170,y)
+        uv=custom('float2 q='+axis+'*.01; return (q+.77*sin(q.yx*.37)+1.212*sin(q.yx*.113+q*.203)+2.16*sin(q.yx*.082-q*.117))/5.48;',dict(W=wp,N=vn),2,-2170,y)
         col['Face'+key]=tex('T_Granite_C',uv,y)
         norm['N'+key]=tex('T_Granite_N',uv,y+250)
+    for i,(key,axis) in enumerate([('X','float2(W.y*sign(N.x),-W.z)'),
+                                   ('Y','float2(-W.x*sign(N.y),-W.z)'),('Top','float2(W.xy)')]):
+        y=8510+i*530
+        uv=custom('float2 q='+axis+'''*.01;
+            float2 w=q+6.31*sin(q.yx*.051-q*.067)+4.12*sin(.103*q.yx+.045*q);
+            return w/float2(24.013,17.331);''',dict(W=wp,N=vn),2,-2170,y)
+        col['Shelf' if key=='Top' else 'Bed'+key]=tex('T_Granite_C',uv,y)
+        norm['Big'+key]=tex('T_Granite_N',uv,y+250)
     emit(custom(WILD,col,4,-700,400),custom(WILD_NORMAL,norm,3,-700,2850))
 def execute():
     # Balanced vertex tint for everything which carries authored livery.

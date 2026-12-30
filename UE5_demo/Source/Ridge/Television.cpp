@@ -96,6 +96,7 @@ void ARidgeIsland::CloseTuner()
 
 void ARidgeIsland::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+    EnableVeil(false);
     StopDisplays();
     if(CityTexture)CityTexture->SetMediaPlayer(nullptr);
     CloseTuner();
@@ -214,7 +215,7 @@ void ARidgeIsland::ReadDisplays(const FString& Root)
     int32 Version=0,Count=0;
     uint32 SurveyCrc=0,PayloadCrc=0;
     Reader<<Version<<SurveyCrc<<PayloadCrc<<Count;
-    if(Version!=16001||SurveyCrc!=RegionCheck||Count<1||Count>96||Data.Num()!=16+Count*24||
+    if((Version!=16001&&Version!=16002)||SurveyCrc!=RegionCheck||Count<1||Count>96||Data.Num()!=16+Count*24||
        FCrc::MemCrc32(Data.GetData()+16,Data.Num()-16)!=PayloadCrc)return;
     for(int32 Index=0;Index<Count;++Index)
     {
@@ -222,8 +223,11 @@ void ARidgeIsland::ReadDisplays(const FString& Root)
         FVector3f Point;
         FStreetDisplay Screen;
         Reader<<Mask<<Point.X<<Point.Y<<Point.Z<<Screen.Heading<<Screen.Width;
+        Screen.Auditorium=Version>=16002&&(Mask&8)!=0;
+        if(Screen.Auditorium)Mask&=~8;
+        const float ShortestPanel=Screen.Auditorium?380.f:600.f;
         if(Reader.IsError()||Mask<1||Mask>7||!(Mask&RegionSurvey)||Point.ContainsNaN()||
-           !FMath::IsFinite(Screen.Heading)||!(Screen.Width>=600.f&&Screen.Width<=2400.f))continue;
+           !FMath::IsFinite(Screen.Heading)||!(Screen.Width>=ShortestPanel&&Screen.Width<=2400.f))continue;
         Screen.Centre=FVector(Point);
         Screen.Frontage=FRotator(0.,Screen.Heading-90.,0.).Vector();
         Displays.Add(Screen);
@@ -238,6 +242,7 @@ FVector ARidgeIsland::PlazaTreePosition(const FVector& SurveyPosition) const
     // keeping the authored offsets and leaving adjacent streets intact.
     for(const auto& Screen:Displays)
     {
+        if(Screen.Auditorium)continue;
         const FVector Delta=SurveyPosition-Screen.Centre*.01;
         if(Delta.SizeSquared2D()>125.||Delta.Z < -9.2||Delta.Z > 1.)continue;
         const FVector& Across=Screen.Frontage;
@@ -268,7 +273,8 @@ void ARidgeIsland::AimDisplays()
     {
         if(!DisplayPanels.IsValidIndex(I))DisplayPanels.Add(Broadcast::NewPanel(this,CitySignal));
         const auto& Screen=Displays[VisibleDisplays[I]];
-        Broadcast::FitPicture(DisplayPanels[I],CitySignal,Screen.Centre,Screen.Heading,
+        auto* OutputSignal=Screen.Auditorium&&ProjectorSignal?ProjectorSignal.Get():CitySignal.Get();
+        Broadcast::FitPicture(DisplayPanels[I],OutputSignal,Screen.Centre,Screen.Heading,
                               Screen.Width,double(Show.Width)/Show.Height);
         DisplayPanels[I]->SetVisibility(CityPlaying);
     }
@@ -292,7 +298,7 @@ void ARidgeIsland::UpdateDisplays()
         {
             const auto& Screen=Displays[J];
             const FVector ToScreen=Screen.Centre-Eye;
-            if(ToScreen.SizeSquared()>FMath::Square(15300.))continue;
+            if(ToScreen.SizeSquared()>FMath::Square(Screen.Auditorium?2450.:15300.))continue;
             if(FVector::DotProduct(FRotator(0.,Screen.Heading,0.).Vector(),ToScreen)<5.)continue;
             InRange.Add(J);
         }
@@ -325,6 +331,11 @@ void ARidgeIsland::UpdateDisplays()
         CityTexture->UpdateResource();
         CitySignal=UMaterialInstanceDynamic::Create(Material,this);
         CitySignal->SetTextureParameterValue(TEXT("Programme"),CityTexture);
+        // A dark interior needs a lower white point than the signs in
+        // full sun. Both panels can use one decoded public programme.
+        ProjectorSignal=UMaterialInstanceDynamic::Create(Material,this);
+        ProjectorSignal->SetTextureParameterValue(TEXT("Programme"),CityTexture);
+        ProjectorSignal->SetScalarParameterValue(TEXT("Power"),.416f);
     }
 
     if(CityClip>=0)
@@ -354,7 +365,7 @@ void ARidgeIsland::UpdateDisplays()
         while(CityClip>=0&&Listings[CityClip+1].Continuation)--CityClip;
     }
 
-    // Select wide outdoor programming. A household's personal files never
+    // Select wide public programming. A household's personal files never
     // appear in public. There is no media sound component for the street.
     for(int32 Attempt=0;Attempt<Listings.Num()&&CitySkips<5;++Attempt)
     {

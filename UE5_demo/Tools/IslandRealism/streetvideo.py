@@ -116,6 +116,10 @@ def towers(p):
     install(p,catalog)
 
 def save(p,island_crc):
+    assert 1<=len(p.displays)<=96
+    # The low three bits retain the street survey mask. Bit three identifies
+    # a smaller indoor screen, read only near a cinema doorway.
+    version=16002 if any(r[0]&8 for r in p.displays) else 16001
     data=b''.join(struct.pack('<i5f',*r)for r in p.displays)
-    head=struct.pack('<iIIi',16001,island_crc,crc(data),len(p.displays))
+    head=struct.pack('<iIIi',version,island_crc,crc(data),len(p.displays))
     (p.out/'Displays.rdg').write_bytes(head+data)

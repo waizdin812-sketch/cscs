@@ -19,6 +19,7 @@ void FLanwan::StartPose(ARidgePawn& P,int Action,double Seconds,int Bed)
     if(S.Busy()||!P.Health||World.Driver==Id||Moves.IsEmpty())return;
     if((Seconds>0||Action==ResidentPose::RestCycle)&&!CanUseBed(P,Bed))return;
     S.Action=Action;S.Time=0;S.Committed=false;S.Slept=0;S.RestSeconds=Seconds;
+    S.AtDesk=false;S.BedTrack={};
     S.Bed=Bed;S.DamageMark=P.Health;
     S.Origin=P.GetActorLocation()-FVector(0,0,P.GetSimpleCollisionHalfHeight());
     S.Facing=P.GetActorRotation().Yaw;
@@ -26,6 +27,55 @@ void FLanwan::StartPose(ARidgePawn& P,int Action,double Seconds,int Bed)
     P.StopJumping();P.ConsumeMovementInputVector();
     if(Seconds>0)CueAt(P,TEXT("Bedding"),S.Origin,.46f);
 }
+
+namespace IslandActions
+{
+// ResidentDaily, OfficeMotion and BedMotion store skinning matrices, so
+// sample an eye point in bind space, not the translation of the head joint.
+// The world meshes swap forward and lateral axes. The capsule stays put.
+inline FVector LifeHead(const float* Data,int Frame)
+{
+    const float* Head=Data+Frame*ResidentPose::Width+2*12;
+    auto Coordinate=[&](int Row){return 6.*Head[Row+1]+158.*Head[Row+2]+Head[Row+3];};
+    return FVector(Coordinate(4),Coordinate(0),Coordinate(8));
+}
+inline void LifeView(UCameraComponent& Eye,const FPlayer& State,const FRotator& Control,
+    const FVector& Base,double Heading,FVector Head)
+{
+    const EHands Cue=State.Hands.Cue;
+    const bool Low=Cue==EHands::Squat;
+    const bool Rest=Cue==EHands::Sleep;
+    const bool Office=Cue==EHands::Type||Cue==EHands::Computer;
+    const bool Chair=Cue==EHands::Sit||Cue==EHands::SeatedRest||Cue==EHands::SeatedTalk;
+    if(!Low&&!Rest&&!Office&&!Chair)return;
+    const double Span=State.Hands.Duration;
+    const double Time=State.Time;
+    const double Ramp=FMath::Min(Span*.27,Rest?.86:Office?.62:.49);
+    const double Weight=FMath::SmoothStep(0.,Ramp,Time)*FMath::SmoothStep(0.,Ramp,Span-Time);
+    double Pitch=Low?-23.:Office?-24.:Cue==EHands::SeatedTalk?-12.:-19.;
+    double Yaw=Heading,Roll=0.;
+    if(Rest)
+    {
+        const auto& Bed=State.BedTrack;
+        const double Lying=Bed.Recline();
+        Yaw-=90.*Bed.Side*Bed.Turn();
+        Pitch=-20.+72.*Lying;
+        Roll=Bed.Side*(2.6*Lying+4.5*FMath::Sin(PI*Lying));
+    }
+    else if(!State.AtDesk)
+    {
+        Head.X=Low?(Head.X-10.)*.7:Head.X*.25;
+        Head.Y*=.38;
+        Yaw=Control.Yaw;
+    }
+    const FVector Target=Base+FRotator(0,Heading,0).RotateVector(Head);
+    const FQuat Look=FRotator(Pitch,Yaw,Roll).Quaternion();
+    Eye.bUsePawnControlRotation=false;
+    Eye.SetWorldLocationAndRotation(FMath::Lerp(Eye.GetComponentLocation(),Target,Weight),
+        FQuat::Slerp(Control.Quaternion(),Look,Weight));
+}
+}
+
 void FLanwan::PlayerFrame(ARidgePawn& P,const float* Data,int Frame,FVector At,double Yaw,bool bAnchorPose)
 {
     auto& S=Motion;
@@ -53,7 +103,7 @@ void FLanwan::ShowLife(ARidgePawn& P,APlayerController& PC,float Dt)
 {
     auto& S=Motion;
     auto Clear=[&](){PlayerFrame(P,nullptr,0,FVector::ZeroVector,0,false);};
-    if(P.Island.IsValid()&&P.Island->OnTrain()){Clear();return;}
+    if(P.Island.IsValid()&&(P.Island->OnTrain()||P.Island->OnScenicRide())){Clear();return;}
     if(Playing&&!P.Health&&S.Follow&&P.Island.IsValid()&&!Moves.IsEmpty())
     {
         S.RestSeconds=0;S.Action=-1;S.Transfer=0;
@@ -80,6 +130,15 @@ void FLanwan::ShowLife(ARidgePawn& P,APlayerController& PC,float Dt)
         FVector At=S.Origin;
         double Direction=S.Facing;
         const float* Data=Moves.GetData();
+        int NextFrame=0;
+        double Subframe=0.;
+        auto Sample=[&](double Tick,int Start,int Count)
+        {
+            const double Local=FMath::Clamp(Tick,0.,double(Count-1));
+            Frame=Start+int(Local);
+            NextFrame=FMath::Min(Frame+1,Start+Count-1);
+            Subframe=FMath::Frac(Local);
+        };
         bool Anchored=false;
         if(S.RestSeconds>0&&Bedrooms.Beds.IsValidIndex(S.Bed)&&!Bedrooms.Poses.IsEmpty())
         {
@@ -90,14 +149,15 @@ void FLanwan::ShowLife(ARidgePawn& P,APlayerController& PC,float Dt)
             CommitAt=Down+2.;
             Duration=CommitAt+Bedrooms.Frames[Base+2]/30.;
             const int Part=S.Time<Down?0:S.Time<CommitAt?1:2;
-            Frame=Bedrooms.Start[Base+Part]+FMath::Clamp(int((S.Time-(Part==0?0.:Part==1?Down:CommitAt))*30.),0,Bedrooms.Frames[Base+Part]-1);
+            S.BedTrack.Sample(S.Time,Down,CommitAt,Duration,B.Mirror);
+            Sample((S.Time-(Part==0?0.:Part==1?Down:CommitAt))*30.,Bedrooms.Start[Base+Part],Bedrooms.Frames[Base+Part]);
             Data=Bedrooms.Poses.GetData();
         }
         else if(Clip==ResidentPose::Bread&&!MealPoses.IsEmpty())
         {
             Data=MealPoses.GetData();
             const int N=MealPoses.Num()/ResidentPose::Width;
-            Frame=FMath::Min(N-1,int(S.Time*30));
+            Sample(S.Time*30.,0,N);
             Duration=N/30.;
             if(S.Time-Dt<70./30&&S.Time>=70./30)CueAt(P,TEXT("Bite"),S.Origin,.34f);
         }
@@ -105,9 +165,15 @@ void FLanwan::ShowLife(ARidgePawn& P,APlayerController& PC,float Dt)
         {
             Data=OfficeMoves.GetData();
             const int Slot=Clip-100;
-            Frame=OfficeStart[Slot]+int(S.Time*16)%OfficeLength[Slot];
+            Sample(FMath::Fmod(S.Time*16.,double(OfficeLength[Slot])),OfficeStart[Slot],OfficeLength[Slot]);
             Duration=FMath::Max(4.,OfficeLength[Slot]/16.);
-            if(int(S.Time*2)!=int((S.Time-Dt)*2))CueAt(P,Slot?TEXT("Click"):TEXT("HomeType"),At,.14f);
+            if(!Cancel&&!HurtNow&&!Move)
+                for(const auto& Stroke:IslandActions::Strokes(IslandActions::LifeGesture(Clip)))
+                    if(S.Time-Dt<Stroke.Time&&S.Time>=Stroke.Time)
+                    {
+                        CueAt(P,TEXT("Click"),At+FVector(0,0,78),Slot?.14f:.10f,Slot?1.f:1.38f);
+                        break;
+                    }
         }
         else
         {
@@ -115,7 +181,7 @@ void FLanwan::ShowLife(ARidgePawn& P,APlayerController& PC,float Dt)
             const int N=ClipCount[Clip];
             Duration=N/30.;
             CommitAt=Duration*.55;
-            Frame=ClipStart[Clip]+FMath::Min(N-1,int(S.Time*30));
+            Sample(S.Time*30.,ClipStart[Clip],N);
         }
         if(!Cancel&&!HurtNow&&!Move&&!S.Committed&&S.RestSeconds>0&&CommitAt>0)
         {
@@ -150,12 +216,12 @@ void FLanwan::ShowLife(ARidgePawn& P,APlayerController& PC,float Dt)
         {
             if(S.FirstPerson())
             {
-                using Hand=IslandActions::EHands;
-                const Hand Gesture=Clip==ResidentPose::Talk?Hand::Speak:Clip==ResidentPose::Pickup?Hand::Take:
-                    Clip==ResidentPose::Repair?Hand::Mend:Clip==ResidentPose::Strike?Hand::Punch:
-                    Clip==ResidentPose::Cover?Hand::Guard:Clip==ResidentPose::Bread?Hand::Eat:Hand::Reach;
-                if(S.Time<=Dt||S.Hands.Cue!=Gesture)S.Hands.Play(Gesture,Duration,Clip==ResidentPose::Bread?1:-1);
+                const auto Gesture=IslandActions::LifeGesture(S.Action);
+                if(S.Time<=Dt||S.Hands.Cue!=Gesture)S.Hands.Play(Gesture,Duration,S.Action==ResidentPose::Bread?1:-1);
                 S.Hands.Elapsed=S.Time;
+                const FVector Head=FMath::Lerp(IslandActions::LifeHead(Data,Frame),
+                    IslandActions::LifeHead(Data,NextFrame),Subframe);
+                IslandActions::LifeView(*P.Eye,S,PC.GetControlRotation(),At,Direction,Head);
             }
             PlayerFrame(P,Data,Frame,At,Direction,Anchored);
         }
@@ -179,38 +245,56 @@ void FLanwan::LifeInput(ARidgePawn& P,APlayerController& PC,const IslandActions:
         S.Follow=!S.Follow;
         Say(S.Follow?TEXT("空手第三人称   O 返回"):TEXT("第一人称"));
     }
-    constexpr int Clips[]={ResidentPose::Talk,ResidentPose::Reach,ResidentPose::Pickup,ResidentPose::Repair,
-        ResidentPose::SquatCycle,ResidentPose::SeatConversation,ResidentPose::SeatRest,ResidentPose::Cover,
-        ResidentPose::RestCycle,100,101,112,ResidentPose::Strike,ResidentPose::Seated,ResidentPose::SeatChat};
-    const TCHAR* Labels[]={TEXT("交谈"),TEXT("伸手"),TEXT("拾取"),TEXT("检修"),TEXT("蹲下起身"),TEXT("入座交谈"),
-        TEXT("坐姿"),TEXT("掩护"),TEXT("床边睡觉"),TEXT("键盘办公"),TEXT("使用电脑"),TEXT("坐姿交谈"),TEXT("挥拳"),TEXT("坐下"),TEXT("坐着聊天")};
+    using IslandActions::LifeChoices;
     if(Press(EKeys::Z))
     {
-        S.Selected=(S.Selected+1)%UE_ARRAY_COUNT(Clips);
-        Say(FString::Printf(TEXT("%s    X 执行或停止    Z 切换"),Labels[S.Selected]));
+        S.Selected=(S.Selected+1)%UE_ARRAY_COUNT(LifeChoices);
+        Say(FString::Printf(TEXT("%s    X 执行或停止    Z 切换"),LifeChoices[S.Selected].Label));
     }
     if(Target.Kind!=IslandActions::EUse::Rest&&!Press(EKeys::X))return;
     if(Armed||P.bIsCrouched||!P.GetCharacterMovement()->IsMovingOnGround())
     {Say(TEXT("请先收起武器并站稳"));return;}
     if(Target.Kind!=IslandActions::EUse::Rest)
     {
-        const int Clip=Clips[S.Selected];
+        const int Clip=LifeChoices[S.Selected].Clip;
         if(Clip==ResidentPose::RestCycle){Say(TEXT("请靠近空床，按 F 睡觉"));return;}
         StartPose(P,Clip);
+        if(S.Action!=Clip)return;
         if(Clip>=100)
         {
             double Best=150.;
-            StudioIndex.Nearby(S.Origin,[&](int J){
+            const FVector Feet=S.Origin;
+            auto TrySeat=[&](const FVector& Seat,float Yaw)
+            {
+                const double Range=FVector::Dist(Seat,Feet);
+                if(Range>=Best||FMath::Abs(Seat.Z-Feet.Z)>55.)return;
+                const FVector Lift(0,0,128);
+                if(P.GetWorld()->LineTraceTestByChannel(Feet+Lift,Seat+Lift,ECC_Visibility,
+                    FCollisionQueryParams(NAME_None,false,&P)))return;
+                Best=Range;S.Origin=Seat;S.Facing=Yaw;S.AtDesk=true;
+            };
+            // Prefurnished maps keep keyboard and mouse stations in the
+            // room directory. Ignore standing counters and non-computer jobs.
+            RoomIndex.Nearby(Feet,[&](int J){
+                if(!Rooms.IsValidIndex(J))return;
+                const auto& Room=Rooms[J];
+                if(Room.Role!=1||Room.Activity<0||Room.Activity>1||Room.OnGuard)return;
+                if(Room.Figure&&(Room.AtDesk||FVector::DistSquared(Room.Feet,Room.A)<80.*80.))return;
+                TrySeat(Room.A,Room.StationYaw);
+            });
+            StudioIndex.Nearby(Feet,[&](int J){
                 const auto* Post=Studios.Find(J);
                 if(!Post)return;
-                const double Range=FVector::Dist(Post->Feet,S.Origin);
-                if(Range>=Best)return;
-                if(Rooms.IsValidIndex(J)&&Rooms[J].Figure)return;
-                Best=Range;S.Origin=Post->Feet;S.Facing=Post->Heading;
+                // Studios are keyed by community person index. The visible
+                // occupant is a guest at this second address, not Rooms[J].
+                if(!World.Community.People.IsValidIndex(J))return;
+                const auto* Occupant=Guests.Find(World.Community.People[J].Origin.Key);
+                if(Occupant&&Occupant->Figure&&FVector::DistSquared(Occupant->Feet,Post->Feet)<80.*80.)return;
+                TrySeat(Post->Feet,Post->Heading);
             });
         }
-        CueAt(P,Clip==ResidentPose::Repair?TEXT("Clatter0"):Clip==ResidentPose::RestCycle?TEXT("Bedding"):
-            Clip==ResidentPose::SeatRest||Clip==ResidentPose::SeatConversation?TEXT("Caster"):TEXT("ZipBag"),S.Origin,.18f);
+        CueAt(P,Clip==ResidentPose::Repair?TEXT("Clatter0"):
+            S.AtDesk||Clip==ResidentPose::SeatRest||Clip==ResidentPose::SeatConversation?TEXT("Caster"):TEXT("ZipBag"),S.Origin,.18f);
         return;
     }
     const int Bed=Target.Index;

@@ -1,5 +1,5 @@
 """Make lossless UE import maps from local CC0 Poly Haven 2k JPG sets.
-Usage: python bake.py path/to/src RidgeData Art/Surfaces
+Usage: python bake.py path/to/src RidgeData Art/Surfaces [Weathered overlay]
 The source directories contain diff, nor (OpenGL), rough, ao and disp JPGs.
 The engine only needs the cooked packages. No downloads at runtime.
 """
@@ -93,10 +93,63 @@ def wear(n=2048):
     normal=np.dstack((-grad(1),-grad(0),np.ones_like(h)))
     save(out/'T_Fracture_N.png',.5+.5*normal/np.linalg.norm(normal,axis=2,keepdims=True))
 
-def geography(data):
+def route_texture(h,overlay):
+    """Retire obsolete hill tracks where the new roads have taken over.
+    The G channel carries a non-repeating bare earth edge for the shoulders.
+    B holds a filtered drainage index. All measurements use metres."""
+    road=np.array(Image.open(Path(__file__).resolve().parents[1]/'IslandFabric/Tide_R.png').convert('L'))
+    assert road.shape==overlay.shape
+    def grow(a):
+        return cv2.resize(a,(4096,4096),interpolation=cv2.INTER_LINEAR)
+    dy,dx=np.gradient(h,2.)
+    grade=grow(np.hypot(dx,dy))
+    low=grow(cv2.GaussianBlur(h,(0,0),7.)-h)
+    culled=(grade>.27)&(road>18)
+    # Do not paint asphalt under the new open stairs. Fade out the
+    # demolished spurs well before the old sheer cuts.
+    retired=np.zeros_like(road)
+    for path,width in (
+        ([(-781.,64.),(-699.,34.),(-680.,-2.)],15),
+        ([(-733.,5.),(-677.,104.),(-663.,132.),(-639.,159.),(-597.,109.)],16),
+        ([(-639.,153.),(-613.,91.),(-562.,76.),(-468.,95.),(-439.,92.)],17),
+        ([(-445.,153.),(-415.,161.),(-414.,233.),(-445.,252.),(-412.,267.),(-367.,267.)],14),
+        ([(-453.,161.),(-449.,241.),(-426.,261.)],19),
+        ([(-393.,225.),(-401.,264.),(-368.,266.),(-337.,266.),(-340.,337.),(-257.,390.)],15),
+        ([(-345.,232.),(-324.,266.),(-292.,260.),(-287.,233.)],17),
+        ([(-213.,173.),(-140.,175.),(-147.,247.),(-196.,228.)],15),
+        ([(-216.,212.),(-155.,175.),(-147.,131.)],15),
+        ([(-211.,307.),(-197.,345.),(-157.,341.),(-99.,310.)],17),
+        ([(-78.,938.),(-81.,902.)],8),
+        ([(-58.,949.),(-31.,999.)],8)):
+        cv2.polylines(retired,[np.int32(np.array(path)+1024.)],False,255,width)
+    # Main roads and laid yards on the final navigation overlay take
+    # precedence over the older plan. Preserve existing junctions.
+    obsolete=np.maximum(cv2.dilate(np.uint8(culled)*255,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(7,7))),retired)
+    live=np.uint8(overlay==1)
+    protect=cv2.dilate(live,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(7,7)))
+    factor=cv2.GaussianBlur(obsolete,(0,0),1.54)*(1.-protect)
+    lane=road*(1.-factor/255.)
+    if np.any(overlay!=255):
+        import meadowroad
+        meadowroad.erase(lane)
+    edge=cv2.distanceTransform(np.uint8(live==0),cv2.DIST_L2,5)
+    verge=sat((edge-2.54)/2.08)*sat((8.31-edge)/3.84)
+    verge*=sat(1.21-.98*grade)*(lane<89)
+    collection=sat(.237+low*.611)*sat(1.21-2.17*grade)
+    save(out/'T_Routes_M.png',np.dstack((lane/255.,verge,collection)))
+    print('route cells retired',np.count_nonzero((road>64)&(lane<20.)))
+
+def geography(data,region=None):
     # Signed terrain height with centimetre-scale precision, shelf grime and
     # tree-floor distribution. No use of repeated local UVs at page joins.
     h,m,p,doors,b=union.scene(data)
+    if region:
+        from audit_landmarks import decode
+        h,overlay,clear=decode(data,region,include_clearance=True)
+    else:
+        overlay=np.full((4096,4096),255,'u1')
+        clear=np.zeros_like(overlay)
+    route_texture(h,overlay)
     assert h.min()>-40 and h.max()<216
     u=sat((h+40)/256)
     # UE texture streaming with 2048 texels across the world. Store height
@@ -107,22 +160,25 @@ def geography(data):
     for k,x,y,rows in p:
         if k!=4:continue
         a=rows[np.isin(rows.view('<i4')[:,0],[-1,-2,-4])]
+        x,y=np.floor(a[:,[9,17]]+1024).astype(int).clip(0,4095).T
+        a=a[clear[y,x]==0]
         ix,iy=np.floor((a[:,[9,17]]+1024)*.5).astype(int).clip(0,2047).T
         np.add.at(trees,(iy,ix),1)
     shadow=sat(cv2.GaussianBlur(trees,(0,0),1.5)*8.4)
     damp=cv2.GaussianBlur(h,(0,0),3.)-h
     ridge=cv2.resize(damp,(2048,2048))
+    local=np.random.default_rng(160817)
     def field(n):
-        return cv2.resize(rng.standard_normal((n,n),dtype='f'),(2048,2048),interpolation=cv2.INTER_CUBIC)
+        return cv2.resize(local.standard_normal((n,n),dtype='f'),(2048,2048),interpolation=cv2.INTER_CUBIC)
     cover=.48+.15*field(61)+.12*field(170)+.071*field(421)+.038*field(1246)
     save(out/'T_Woodland_M.png',np.dstack([shadow,cover,.48+ridge*.34+.16*field(245)]))
     print('Terrain',h.min(),h.max(),'Woodland',shadow.mean(),flush=True)
 
 if __name__=='__main__':
-    src,data,out=map(Path,sys.argv[1:])
+    src,data,out=map(Path,sys.argv[1:4])
     out.mkdir(parents=True,exist_ok=True)
     with ThreadPoolExecutor(6) as pool:meta=dict(pool.map(prepare,SCANS))
     (out/'surfaces.json').write_text(json.dumps(meta,indent=2))
     print('PBR',len(meta),flush=True)
     wear()
-    geography(data)
+    geography(data,Path(sys.argv[4]) if len(sys.argv)>4 else None)

@@ -29,15 +29,15 @@ def payload(folder):
         data=b''.join(f.read_bytes() for f in parts)
         check(len(data)==n and zlib.crc32(data)==crc,'island parts')
     n,crc=struct.unpack_from('<iI',data)
-    check(0<n<=512*1024**2,'uncompressed size')
+    check(0<n<=704*1024**2,'uncompressed size')
     raw=zlib.decompress(data[8:])
     check(len(raw)==n and zlib.crc32(raw)==crc,'island checksum')
     return raw
 
-def decode(root,folder):
+def decode(root,folder,*,include_clearance=False):
     raw=payload(folder)
     version,district,key,masks=struct.unpack_from('<iIIi',raw)
-    check(16001<=version<=16005 and 0<=masks<=512,'version/masks')
+    check(16001<=version<=16012 and 0<=masks<=512,'version/masks')
     check(zlib.crc32((root/'DistrictSurfaces.bin').read_bytes())==district,'district checksum')
     survey=bytearray()
     for i in range(16):
@@ -51,8 +51,11 @@ def decode(root,folder):
     old=np.frombuffer(survey,'<f4',HEIGHTS,16).reshape(2049,2049)
     check(zlib.crc32(old)==key,'terrain checksum')
     k=16
+    previous=-1
     for _ in range(masks):
-        _,n,span=struct.unpack_from('<iii',raw,k)
+        batch,n,span=struct.unpack_from('<iii',raw,k)
+        check(previous<batch<512,'unordered district masks')
+        previous=batch
         check(0<n<=10_000_000 and span==(n+7)//8,'mask size')
         k+=12+((span+3)//4)*4
     if version>=16002:
@@ -63,6 +66,9 @@ def decode(root,folder):
     dz=np.frombuffer(raw,'<i2',HEIGHTS,k).reshape(2049,2049)
     h=old+.01*dz.astype('f')
     overlay=np.frombuffer(raw,'u1',CELLS,k+2*HEIGHTS+2).reshape(4096,4096)
+    if include_clearance:
+        clear=np.frombuffer(raw,'u1',CELLS,k+2*HEIGHTS+2+2*CELLS).reshape(4096,4096)
+        return h,overlay.copy(),clear.copy()
     return h,overlay.copy()
 
 def main_component(mask):

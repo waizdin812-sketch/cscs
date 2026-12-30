@@ -142,7 +142,7 @@ void Refresh(UProceduralMeshComponent& Mesh,int64& Previous,int Minute,int Numbe
     {
         int Value=Number;
         for(int K=I;K<6;++K)Value/=10;
-        const double X=324+(I-(Count-1)*.5)*59+(Count<=3?0:I<3?-8:8);
+        const double X=324+(I-3)*59+(I<3?-8:8);
         Tiles.Glyph(Value%10,X,310,64,92);
     }
     if(Active>=0)

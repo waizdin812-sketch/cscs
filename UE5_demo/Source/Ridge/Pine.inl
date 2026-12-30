@@ -648,6 +648,9 @@ bool ARidgeIsland::PineCounter(bool bUse)
         if(J==0)Walker->Health=100;
         if(J==1)for(int Slot:{0,1,3,5})
             Walker->Reserve[Slot]=FMath::Max(Walker->Reserve[Slot],4*Walker->Capacity[Slot]);
+        if(Walker->Lan.Playing)
+            Walker->Lan.Motion.Hands.Play(J==0?IslandActions::EHands::Treat:IslandActions::EHands::Take,
+                J==0?2.1:1.24,J==0?2:8);
         Available[J]=Age+30;
         UE_LOG(LogTemp,Display,TEXT("PINE_SERVICE %d"),J);
         return true;

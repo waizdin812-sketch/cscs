@@ -414,10 +414,21 @@ class Survey:
             # Reserve sub-metre precision along both merging approaches.
             self.axes.append(np.c_[path,road.direction,road.w,road.roll,v].astype('<f4'))
     def save(self,p,checksum):
-        body=bytearray(struct.pack('<iII',16001,checksum,len(self.axes)))
-        for axis in self.axes:
+        # Keep the five carriageways of the original S1 together. The
+        # optional sixth alignment carries the South Sound traffic. Follow
+        # it with the surveyed 2D centreline for the full coastal circuit.
+        circuit=hasattr(p,'circuit')
+        axes=self.axes+([p.bay] if circuit else [])
+        body=bytearray(struct.pack('<iII',16001,checksum,len(axes)))
+        for axis in axes:
             body.extend(writeint(len(axis)))
             body.extend(axis.tobytes())
+        if circuit:
+            loop=np.asarray(p.circuit,'<f4')
+            assert loop.shape[1]==2 and 20<=len(loop)<=24000
+            assert np.array_equal(loop[0],loop[-1]) and np.linalg.norm(np.diff(loop,axis=0),axis=1).max()<32.
+            body.extend(writeint(len(loop)))
+            body.extend(loop.tobytes())
         (p.out/'Express.rdg').write_bytes(struct.pack('<I',crc(body))+body)
         with (p.out.parent/'S1.tsv').open('w') as f:
             print('road','x','y','z','vx','vy','half','tilt','metres',sep='\t',file=f)

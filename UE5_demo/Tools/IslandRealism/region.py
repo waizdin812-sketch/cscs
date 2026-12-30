@@ -44,12 +44,12 @@ class Atlas:
             self.fonts[n]=face
         return self.fonts[n]
     def label(self,g,title,at,width,height,bg,fg='#f2ecd6',normal=(0,-1,0),style='frame',second=''):
-        tall=height>width*.57
+        tall=height>width*.57 and style!='square'
         key=(title,bg,fg,style,second,tall)
         if key not in self.keys:
             k=self.index
             self.index+=1
-            # Keep the lower 992 rows for the transit map and illustrations.
+            # Rows 3104..4095 are reserved for transit maps and illustrations.
             # Render typesetting at the original scale so long names retain
             # consistent kerning regardless of the number of shops added.
             # Keep the early signs and the diagram strip at their original
@@ -61,13 +61,26 @@ class Atlas:
             elif k<562:
                 w,h=364,66
                 px,py=((k-408)%22)*w,2112+((k-408)//22)*h
-            elif k<758:
-                w,h=288,53
-                px,py=((k-562)%28)*w,2574+((k-562)//28)*h
+            elif k<672:
+                w,h=368,68
+                px,py=((k-562)%22)*w,2574+((k-562)//22)*h
+            elif k<1335:
+                # Expand below the diagrams in small increments, keeping
+                # the original scale for new signs and long district names.
+                w,h=480,88
+                px,py=((k-672)%17)*w,4096+((k-672)//17)*h
             else:
-                w,h=216,39
-                px,py=((k-758)%37)*w,2945+((k-758)//37)*h
-            assert py+h<=3104,('full signage atlas',k,title)
+                # The old shop signs are chiefly short, one-line names.
+                # Share the final 664 scanlines without resizing any of the
+                # wayfinding graphics that use absolute texel coordinates.
+                w,h=348,64
+                px,py=((k-1335)%23)*w,7528+((k-1335)//23)*h
+            assert py+h<=8192 and (py+h<=3104 or py>=4096),('full signage atlas',k,title)
+            if py+h>self.im.height:
+                expanded=Image.new('RGB',(8192,((py+h+511)//512)*512))
+                expanded.paste(self.im)
+                self.im=expanded
+                self.draw=ImageDraw.Draw(expanded)
             tile=Image.new('RGB',(682,124),bg)
             d=ImageDraw.Draw(tile)
             x=y=0
@@ -87,6 +100,8 @@ class Atlas:
                 size=28
                 while self.font(size).getlength(second)>607 and size>13:size-=1
                 d.text((x+341,y+88),second,fill=fg,font=self.font(size),anchor='mm')
+            if style=='square':
+                tile=tile.crop((279,0,403,124))
             self.im.paste(tile.resize((w,h),Image.Resampling.LANCZOS),(px,py))
             self.keys[key]=px,py,w,h
         x,y,w,h=self.keys[key]
@@ -175,22 +190,43 @@ class Plan:
         assert -1024.<xyz[0]<3072. and -1024.<xyz[1]<3072.
         assert not any(row[0]==label for row in self.destinations)
         self.destinations.append((label,*xyz))
-    def add(self,v,f,mat,tr,kind,solid,shade=(1.,1.,1.),detail=False):
+    def intern(self,v,f):
         v=np.ascontiguousarray(v,dtype='<f4')
         f=np.ascontiguousarray(f,dtype='<i4').reshape(-1,3)
         assert v.shape[1]==11 and len(v)>2 and f.min()>=0 and f.max()<len(v)
-        assert np.isfinite(v).all() and np.isfinite(tr).all()
-        assert not solid or kind in (5,10,21)
-        if kind in (5,6):assert mat==16 and (kind==5)==solid
-        assert kind!=21 or (solid and mat==32)
+        assert np.isfinite(v).all()
         data=writeint(len(v),f.size)+v.tobytes()+f.tobytes()
         sig=hashlib.sha256(data).digest()
         if sig not in self.index:
             self.index[sig]=len(self.pool);self.pool.append(data)
-        self.record(self.index[sig],mat,tr,kind,solid,shade,detail)
+        return self.index[sig]
+    def add(self,v,f,mat,tr,kind,solid,shade=(1.,1.,1.),detail=False):
+        assert np.isfinite(tr).all()
+        assert not solid or kind in (5,10,21)
+        if kind in (5,6):assert mat==16 and (kind==5)==solid
+        assert kind!=21 or (solid and mat==32)
+        self.record(self.intern(v,f),mat,tr,kind,solid,shade,detail)
     def instance(self,index,xyz,angle,scale,kind=1):
         if np.isscalar(scale):scale=[scale]*3
         self.record(-1-index,0,transform(xyz,angle,scale),kind,False,(1,1,1),False)
+    def ward_gate(self,hinge,leaf):
+        # A dedicated hinge page keeps the existing movable simple body,
+        # focus trace and swept rotation. The art lives in hinge space.
+        x,y,_=hinge.origin
+        key=(12,round(x),round(y),0)
+        assert key not in self.groups
+        records=self.groups[key]
+        def part(index,mat,tr):
+            records.append(struct.pack('<ii20f',index,mat,-1.,1.,1.,1.,*tr))
+        part(0,32,hinge.coord())
+        for mat,v,f in leaf.arrays():
+            points=np.asarray(v,'<f4')
+            faces=np.asarray(f,'<i4').reshape(-1,3)
+            assert np.isfinite(points).all() and 0<=faces.min()<=faces.max()<len(points)
+            part(len(self.pool),mat,transform((0.,0.,0.)))
+            self.pool.append(writeint(len(points),faces.size)+points.tobytes()+faces.tobytes())
+        assert 1<len(records)<32
+        self.stats['iron_ward_doors']+=1
     def record(self,i,mat,tr,kind,solid,shade,detail):
         if self.transit_finish:
             mat={9:68,19:70,20:68,59:69}.get(mat,mat)
@@ -199,7 +235,7 @@ class Plan:
             # Movable templates are assembled once in actor-local space.
             self.groups[80,kind-80,0,0].append(struct.pack('<ii20f',i,mat,-1.,*shade,*tr))
             return
-        cell={0:64,1:32,2:16,3:24,5:32,6:32,10:32,11:48,14:24,15:12,21:32}[kind]
+        cell={0:64,1:32,2:16,3:24,5:32,6:32,10:32,11:48,14:24,15:12,21:32,22:32,23:96}[kind]
         # Below the deepest seabed all pages belong to the underground line.
         layer=100 if tr[7]<-43 else 0
         key=(layer+kind,int(round(x/cell))*cell,int(round(y/cell))*cell,int(detail))
@@ -230,6 +266,9 @@ class Plan:
             else:
                 for i,(title,site) in enumerate(self.sites):
                     if i<6 and i!=1:continue
+                    # DistrictSurfaces predates the move out of the two
+                    # shop lots at Qiaoxi. Only cut the OLD footprint.
+                    if i==28:site=Local(self,(702.,4.,6.104728),pi*.5)
                     big=i==1
                     ids=np.flatnonzero((abs(cen-site.origin[:2])<(148 if big else 25)).all(1))
                     if not len(ids):continue
@@ -244,10 +283,19 @@ class Plan:
         # Byte-aligned bit masks precede the regular, four-byte aligned meshes.
         horizon=any(kind==0 for kind,x,y,layout in self.groups)
         assert not horizon or hasattr(self,'coach')
-        version=16005 if horizon else 16004 if hasattr(self,'coach') else 16003
+        version=16006 if self.stats['iron_ward_doors'] or hasattr(self,'breaches') else (
+            16005 if horizon else 16004 if hasattr(self,'coach') else 16003)
+        if any(kind==22 for kind,_,_,_ in self.groups):version=16007
+        if any(kind==23 for kind,_,_,_ in self.groups):version=16008
+        if getattr(self,'rotors',None):version=16010 if any(row[1]>4 for row in self.rotors) else 16009
+        if version==16010 and any(row[1]>6 for row in self.rotors):version=16011
+        if version==16011 and any(row[1]>8 for row in self.rotors):version=16012
         raw=bytearray(struct.pack('<iII',version,crc(self.raw),crc(self.orig)))
         raw.extend(writeint(len(self.removals)))
-        for j,mask in self.removals.items():
+        # The runtime scans the district triangles once, in ascending
+        # batch order. A later road pass may also cut the earlier farm rows.
+        for j,mask in sorted(self.removals.items()):
+            assert len(mask)==(len(self.legacy[j][2])+7)//8
             raw.extend(writeint(j,len(self.legacy[j][2]),len(mask)))
             raw.extend(mask);raw.extend(bytes(-len(mask)%4))
         for variant,folder in ((1,'Union'),(2,'Survey'),(4,'Classic')):
@@ -264,12 +312,42 @@ class Plan:
         raw.extend(writeint(len(self.blocks)))
         for info in self.blocks:raw.extend(info.tobytes())
         raw.extend(writeint(len(self.pool),len(self.groups)))
-        for pack in self.pool:raw.extend(pack)
+        # Mesh UVs are authored against a 4096-row datum, including the
+        # diagrams. Normalise once at export without altering the pool or
+        # the content-addressed mesh cache. V is the last of 11 floats.
+        signs=set()
+        if self.atlas.im.height!=4096:
+            seen=set()
+            for records in self.groups.values():
+                for rec in records:
+                    model,slot=struct.unpack_from('<ii',rec)
+                    if model>=0:(signs if slot==63 else seen).add(model)
+            assert signs and not (seen&signs)
+        for i,pack in enumerate(self.pool):
+            if i in signs:
+                pack=bytearray(pack)
+                n=struct.unpack_from('<i',pack)[0]
+                uv=np.frombuffer(pack,'<f4',11*n,8).reshape(-1,11)[:,9:]
+                uv[:,1]*=4096./self.atlas.im.height
+                assert uv.min()>=0. and uv.max()<=1.,('sign texture coordinates',i)
+            raw.extend(pack)
+        self.stats['atlas_rows']=self.atlas.im.height
         for key,records in sorted(self.groups.items()):
             raw.extend(writeint(*key,len(records)))
             raw.extend(b''.join(records))
+        if version>=16006:
+            breaches=getattr(self,'breaches',[])
+            assert len(breaches)<=16
+            raw.extend(writeint(len(breaches)))
+            for lip,recess in breaches:raw.extend(np.rint(np.r_[lip,recess]*100.).astype('<i4').tobytes())
+        if version>=16009:
+            assert 0<len(self.rotors)<=512
+            raw.extend(writeint(len(self.rotors)))
+            for row in self.rotors:
+                assert len(row)==10 and self.groups[80,row[0],0,0]
+                raw.extend(writeint(*row))
         assert len(raw)%4==0
-        assert len(raw)<512*1024*1024 and len(self.pool)<=50000 and len(self.groups)<=50000
+        assert len(raw)<704*1024*1024 and len(self.pool)<=50000 and len(self.groups)<=50000
         packed=struct.pack('<iI',len(raw),crc(raw))+zlib.compress(raw,5)
         region_payload(self.out,packed)
         if self.stats.get('landmark_checks'):
@@ -281,6 +359,7 @@ class Plan:
         if hasattr(self,'line'):self.line.save(self,crc(raw))
         if hasattr(self,'coach'):self.coach.save(self,crc(raw))
         if hasattr(self,'express'):self.express.save(self,crc(raw))
+        if hasattr(self,'flights'):self.flights.save(self,crc(raw))
         if hasattr(self,'ambient'):
             import acoustics
             acoustics.save(self,crc(raw))

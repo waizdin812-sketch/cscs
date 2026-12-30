@@ -2,7 +2,6 @@
 // passes have their own inventory, trust and extraction rules.
 namespace IslandPhone
 {
-constexpr int Threshold=3;
 static FString Number(int Person){return FString::FromInt(NumberValue(Person));}
 static bool Handset(int Kind)
 {
@@ -26,23 +25,33 @@ void FLanwan::GiveCard(int Source)
     ++Count;
     if(Count==IslandPhone::Threshold)
     {
-        Motion.Hands.Play(IslandActions::EHands::Card,1.85);
+        Motion.Hands.Play(IslandActions::EHands::Card,2.35,I);
         Say(Notice+TEXT("   /   ")+Resident(Source)+TEXT(" 给了你一张名片   T 查看"));
         MessageTime=10;
     }
+}
+int FLanwan::PhoneRoom(int Person)const
+{
+    const auto& Life=World.Community;
+    if(!Life.People.IsValidIndex(Person))return INDEX_NONE;
+    const int Room=Life.Key(Person)-20000;
+    return Rooms.IsValidIndex(Room)&&Rooms[Room].Role==0&&Rooms[Room].Door==Life.People[Person].Home?Room:INDEX_NONE;
 }
 FString FLanwan::PhoneAddress(int I)const
 {
     const auto& Life=World.Community;
     const auto* Site=Life.People.IsValidIndex(I)?Life.Site(Life.People[I].Home):nullptr;
     if(!Site)return TEXT("暂无住址");
-    if(Site->Door>0&&Addresses.IsValidIndex(Site->Door))return Addresses[Site->Door];
-    return Site->DistrictName+TEXT(" ")+Site->Name;
+    FString Address=Site->Door>0&&Addresses.IsValidIndex(Site->Door)?Addresses[Site->Door]:
+        Site->DistrictName+TEXT(" ")+Site->Name;
+    const int Room=PhoneRoom(I);
+    if(Room>=0&&Rooms[Room].UnitNumber)Address+=TEXT("  ")+Rooms[Room].UnitLabel();
+    return Address;
 }
 void FLanwan::OpenContacts(ARidgePawn& P,APlayerController& PC,int Booth)
 {
     Menu(P,PC,8);
-    PublicPhone=Booth;DialTime=-1;CardIndex=0;CallStatus.Reset();Cards.Reset();
+    PublicPhone=Booth;DialTime=-1;HangUpTime=0;CardIndex=0;CallStatus.Reset();Cards.Reset();
     if(Booth<0&&!HasPhone())CallStatus=TEXT("J  补给站购买手机，或使用公用电话。");
     if(const auto* Book=World.AddressBooks.Find(Id))
         for(const auto& Pair:Book->Completed)
@@ -54,7 +63,6 @@ bool FLanwan::Dial(ARidgePawn& P,bool VisitHome)
 {
     if(!Cards.IsValidIndex(CardIndex)||DialTime>=0)return false;
     auto& Life=World.Community;
-    auto& Trip=Life.PhoneVisit;
     const int I=Cards[CardIndex];
     const auto* Book=World.AddressBooks.Find(Id);
     if(!Book||Book->Completed.FindRef(I)<IslandPhone::Threshold)return false;
@@ -69,7 +77,8 @@ bool FLanwan::Dial(ARidgePawn& P,bool VisitHome)
         if(R.Cash<1)return Fail(TEXT("现金不足   需要 1 岛元"));
     }
     else if(!HasPhone())return Fail(TEXT("请先获得手机，或使用公用电话"));
-    if(Trip.Until>Life.Minute&&Life.Alive(Trip.Person))return Fail(TEXT("已有约定，请稍后再打"));
+    if(Life.CallFor(Id))return Fail(TEXT("已有约定，请稍后再打"));
+    if(Life.CallWith(I,World.Time))return Fail(TEXT("对方暂时无法接听"));
     const auto& Person=Life.People[I];
     const auto* Home=Life.Site(Person.Home);
     if(!Home||Person.Hurt>=55||Fear.FindRef(Life.Key(I))>World.Time)return Fail(TEXT("对方暂时无法接听"));
@@ -77,9 +86,9 @@ bool FLanwan::Dial(ARidgePawn& P,bool VisitHome)
     const auto* OriginSite=Life.Site(From);
     if(!OriginSite)return Fail(TEXT("对方暂时无法接听"));
     FVector Destination=P.GetActorLocation()-FVector(0,0,P.GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
-    const int Room=Life.Key(I)-20000;
+    const int Room=PhoneRoom(I);
     // Interior doors stream in only when the player reaches that floor.
-    const bool Flat=VisitHome&&Rooms.IsValidIndex(Room)&&Rooms[Room].Role==0&&Rooms[Room].Door==Person.Home;
+    const bool Flat=VisitHome&&Room>=0;
     if(VisitHome)Destination=Flat?Rooms[Room].A:Home->Bays.IsEmpty()?Home->Point:Home->Bays[0];
     else
     {
@@ -95,6 +104,7 @@ bool FLanwan::Dial(ARidgePawn& P,bool VisitHome)
         }
     }
     const int Minutes=VisitHome&&From==Person.Home?0:FMath::Clamp(FMath::CeilToInt(FVector::Dist2D(OriginSite->Point,Destination)/4200.),1,45);
+    auto& Trip=Life.PhoneVisits.FindOrAdd(Id);
     Trip.Person=I;Trip.From=From;Trip.Depart=Life.Minute;Trip.Arrive=Life.Minute+Minutes;
     Trip.Until=Trip.Arrive+(VisitHome?240:90);Trip.Feet=Destination;Trip.AtHouse=VisitHome;Trip.Inside=Flat;
     LastPlanMinute=-1;
@@ -110,8 +120,17 @@ void FLanwan::PhoneInput(ARidgePawn& P,APlayerController& PC,float Dt,bool Click
 {
     auto Key=[&](FKey K){return PC.WasInputKeyJustPressed(K);};
     auto Hit=[&](int X,int Y,int W,int H){return Click&&Lan::In(Mouse,X,Y,W,H);};
-    if(!P.Health||Key(EKeys::Escape)||Key(EKeys::T)||Key(EKeys::N)||Hit(752,132,70,62))
-    {Menu(P,PC,0);return;}
+    const bool Close=Key(EKeys::Escape)||Key(EKeys::T)||Key(EKeys::N)||
+        (DialTime>=0?Hit(574,90,60,54):Hit(752,132,70,62));
+    if(!P.Health||(Close&&(DialTime<0||PublicPhone<0))){Menu(P,PC,0);return;}
+    if(Close||HangUpTime>0)
+    {
+        // Leave time to return the receiver even when the caller closes
+        // in the middle of a number. Never charge again on this branch.
+        HangUpTime+=Dt;
+        if(HangUpTime>=.48f){Menu(P,PC,0);}
+        return;
+    }
     if(DialTime>=0)
     {
         DialTime+=Dt;
@@ -136,10 +155,9 @@ void FLanwan::PhoneInput(ARidgePawn& P,APlayerController& PC,float Dt,bool Click
         if(Best<DBL_MAX){Menu(P,PC,0);Say(TEXT("已导航至最近的公用电话"));}
         return;
     }
-    auto& Trip=World.Community.PhoneVisit;
-    if(Trip.Until>World.Community.Minute&&Hit(542,196,280,48))
+    if(World.Community.CallFor(Id)&&Hit(542,196,280,48))
     {
-        Trip={};LastPlanMinute=-1;CallStatus=TEXT("已结束约定");Store(P);return;
+        World.Community.PhoneVisits.Remove(Id);LastPlanMinute=-1;CallStatus=TEXT("已结束约定");Store(P);return;
     }
     if(Cards.IsEmpty())return;
     const int Step=Key(EKeys::Left)||Hit(142,250,72,64)?-1:Key(EKeys::Right)||Hit(750,250,72,64)?1:0;

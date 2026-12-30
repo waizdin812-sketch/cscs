@@ -422,6 +422,103 @@ bool FRidgeLifeActionTest::RunTest(const FString&)
 {
     using namespace IslandActions;
     TestTrue(TEXT("Default run"),RunRequested(false,false,false,false));
+    FPlayer View;
+    TestEqual(TEXT("Every life choice has an arm track"),int(UE_ARRAY_COUNT(LifeChoices)),15);
+    for(const auto& Choice:LifeChoices)
+    {
+        View.Action=Choice.Clip;
+        TestTrue(Choice.Label,View.FirstPerson()&&LifeGesture(Choice.Clip)==Choice.Gesture);
+        View.Follow=true;
+        TestFalse(TEXT("Explicit follow takes priority"),View.FirstPerson());
+        View.Follow=false;
+    }
+    View.Action=ResidentPose::Bread;
+    TestTrue(TEXT("Eating uses both rigs"),View.FirstPerson()&&LifeGesture(View.Action)==EHands::Eat);
+    View.Action=115;
+    TestFalse(TEXT("Unmapped full body clips keep their camera"),View.FirstPerson());
+    for(int Mirror:{0,1,2})
+    {
+        FBedTrack Bed;
+        Bed.Sample(4.4,4.4,6.4,11.5,Mirror);
+        TestTrue(TEXT("Rest begins on the pillow"),Bed.Recline()==1.&&Bed.Turn()==1.&&
+            Bed.Side==(Mirror==2?0:Mirror==0?1:-1));
+        Bed.Sample(6.4,4.4,6.4,11.5,Mirror);
+        TestTrue(TEXT("Rise starts on the same pose"),Bed.Recline()==1.&&Bed.Phase==2.);
+        Bed.Sample(11.5,4.4,6.4,11.5,Mirror);
+        TestTrue(TEXT("Stand faces the aisle"),Bed.Turn()==0.&&Bed.Recline()==0.);
+    }
+    TestTrue(TEXT("Seated dialogue does not type"),Strokes(LifeGesture(112)).IsEmpty());
+    const FTransitView Platform{false,false,450.},Boarded{true,false,453.};
+    TestTrue(TEXT("F away from a door does not board"),Platform.Change(Platform,true)==EHands::None);
+    TestTrue(TEXT("Elevator button after transit"),Platform.Change({false,false,-1400.},true)==EHands::Button);
+    TestTrue(TEXT("Board on entry only"),Platform.Change(Boarded,true)==EHands::Board);
+    TestTrue(TEXT("Request a stop"),Boarded.Change({true,true,453.},true)==EHands::Button);
+    TestTrue(TEXT("Automatic stop disembarks"),Boarded.Change(Platform,false)==EHands::Alight);
+    for(const auto Gesture:{EHands::Type,EHands::Computer})
+    {
+        double Last=0;
+        for(const auto& Key:Strokes(Gesture))
+        {
+            TestTrue(TEXT("Distinct finger contacts"),Key.Time>Last&&FMath::Abs(Key.Digit)>=1&&
+                FMath::Abs(Key.Digit)<=4&&Pressure(Key.Time,Key.Time)==1.&&Pressure(Key.Time+.15,Key.Time)==0.);
+            Last=Key.Time;
+        }
+        TestTrue(TEXT("Office gesture reaches the surface"),Last>0);
+    }
+    View.Action=-1;
+    for(int Side:{-1,1})
+    {
+        View.Transfer=Side;
+        TestTrue(TEXT("Entry and exit remain in first person"),View.FirstPerson());
+    }
+    View.Transfer=0;
+    View.Hands.Carried=123;
+    View.Hands.Play(EHands::Push,.79,INDEX_NONE,FVector(67,-15,0));
+    TestTrue(TEXT("An interaction does not replace the held item"),View.Hands.Active()&&View.Hands.Carried==123&&!View.Busy());
+    View.Hands.Elapsed=.79;
+    TestFalse(TEXT("Hand gestures expire at duration"),View.Hands.Active());
+    View.Hands.Play(EHands::Drink,2.25,614);
+    TestTrue(TEXT("Interruptions reset the previous gesture"),View.Hands.Active()&&View.Hands.Item==614&&
+        View.Hands.Elapsed==0.&&View.Hands.Target.IsZero());
+    View.Hands.Clear();
+    TestTrue(TEXT("Return to the same inventory slot by identity"),!View.Hands.Active()&&View.Hands.Carried==123);
+    View.Hands.HandOverDelivery();
+    View.Hands.FinishGesture();
+    TestTrue(TEXT("Sign only after the parcel leaves the hands"),View.Hands.Cue==EHands::Give&&View.Hands.Item==0);
+    View.Hands.Elapsed=View.Hands.Duration;
+    View.Hands.FinishGesture();
+    TestTrue(TEXT("Successful delivery shows a single signature"),View.Hands.Cue==EHands::Sign&&View.Hands.Active());
+    View.Hands.Elapsed=View.Hands.Duration;
+    View.Hands.FinishGesture();
+    TestTrue(TEXT("The receipt ends without a second handoff"),!View.Hands.Active()&&View.Hands.Carried==123);
+    View.Hands.HandOverDelivery();
+    View.Hands.Play(EHands::Take,1.12,16);
+    View.Hands.Elapsed=1.12;
+    View.Hands.FinishGesture();
+    TestTrue(TEXT("An interrupted receipt never resumes later"),View.Hands.Cue==EHands::None);
+    const FTransform PickupOrigin(FRotator(0.,33.,0.),FVector(109.,-3.,19.));
+    View.Hands.PickUp(614,PickupOrigin);
+    TestTrue(TEXT("Pickup preserves the original world pose"),View.Hands.Cue==EHands::Take&&
+        View.Hands.Item==614&&View.Hands.GroundPose.IsSet()&&View.Hands.GroundPose->Equals(PickupOrigin));
+    View.Hands.Play(EHands::Take,1.12,16);
+    TestFalse(TEXT("An unrelated item never starts on the floor"),View.Hands.GroundPose.IsSet());
+    View.Hands.Clear();
+    auto Counter=MakeUnique<FLanwan>();
+    Counter->Doors.Init(FVector::ZeroVector,2);
+    Counter->World.Stock=2;
+    FLanRunner Shopper;
+    Shopper.Position=FVector::ZeroVector;
+    Shopper.Cash=0;
+    Counter->Action(Shopper,2);
+    TestTrue(TEXT("Rejected sale leaves hands and stock alone"),
+        !Counter->Motion.Hands.Active()&&Counter->World.Stock==2&&Shopper.Find(1)<0);
+    Shopper.Cash=112;
+    Counter->Action(Shopper,2);
+    TestTrue(TEXT("The purchased item determines the grip"),Counter->Motion.Hands.Cue==EHands::Take&&
+        Counter->Motion.Hands.Item==1&&Counter->World.Stock==1&&Shopper.Find(1)>=0&&Shopper.Cash==100);
+    Counter->Action(Shopper,4);
+    TestTrue(TEXT("The terminal press replaces the previous gesture"),
+        Counter->Motion.Hands.Cue==EHands::Button&&Counter->Motion.Hands.Item==INDEX_NONE&&Shopper.Cash==50);
     TestFalse(TEXT("Hold Shift to walk"),RunRequested(true,false,false,false));
     TestFalse(TEXT("No sprint while aiming, crouching or browsing"),RunRequested(false,false,true,false)||
         RunRequested(false,true,false,false)||RunRequested(false,false,false,true));

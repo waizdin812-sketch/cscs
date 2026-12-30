@@ -89,12 +89,21 @@ def edit(s,start,blocks,mask):
         if hi+1==len(raw) or not inside[hi+1]:break
         hi+=1
         if hi-hit[-1]>=4 and mask[y[hi],x[hi]]>=1.5:break
+    clear=(mask>=.64).astype('uint8')
+    clear[[0,-1],:]=0;clear[:,[0,-1]]=0
+    _,region,stats,_=cv2.connectedComponentsWithStats(clear,connectivity=8)
+    # A clear pixel can be inside an enclosed garden, or the opposite
+    # side of a wall. Join on the same public space at both ends.
+    left,right=(int(region[y[j],x[j]]) for j in (lo,hi))
+    use=left if left and left==right else int(stats[1:,cv2.CC_STAT_AREA].argmax())+1
     def seek(k):
-        if mask[y[k],x[k]]>=.79:return xy[k]
-        v,u=np.nonzero(mask>1.286)
+        if mask[y[k],x[k]]>=.79 and region[y[k],x[k]]==use:return xy[k]
+        v,u=np.nonzero((mask>1.286)&(region==use))
         select=((u-x[k])**2+(v-y[k])**2).argmin()
         return np.array((u[select],v[select]))
     a=seek(lo);b=seek(hi)
+    if left!=right:
+        print('walk join',s.origin,lo,hi,xy[lo],a,xy[hi],b)
     cost=1.+3.14*np.maximum(0.,1.951-mask)**2
     old=np.ones(mask.shape,'uint8')
     cv2.polylines(old,[xy[lo:hi+1].astype('i4')],False,0)
@@ -128,10 +137,23 @@ def routes(p,check=0):
         a+=16+12*size
     assert a==len(source)
     changed=set()
+    extra=[]
+    bounds={}
+    if p.stats.get('fair_cabins'):
+        site=p.historic_streets[182].sub(-14.,11.)
+        extra.append(('fair',site.origin,site.angle))
+        bounds['fair']=(35.8,36.8)
+    for label,site,half_size in getattr(p,'walk_districts',()):
+        extra.append((label,site.origin,site.angle))
+        bounds[label]=half_size
     with (p.out.parent/'detours.tsv').open('w') as out:
         for label,xyz,angle in [('police',(2050,235,8.16),pi/2-.04),
                 ('hospital',(1880,551,25.299513),pi/2-.39),
                 ('rail',(1919.,272.,4.557686),pi/2-.11),
+                ('crescent',(-621.,2638.,8.47),.0),
+                ('piazza',(-24.071,46.042,4.86),.13),
+                ('belfry',(-220.071,-76.958,9.81),.13),
+                *extra,
                 ('mall',(2428.,921.,4.2210555),pi/2-.085)]:
             s=Local(p,xyz,angle)
             blocks,mask=solids(p,s)
@@ -145,6 +167,9 @@ def routes(p,check=0):
                 # West of the concourse the walk joins a rising hillside.
                 # A flat plaza datum would put the route beneath the slope.
                 half=(20.,29.) if label in ('rail','mall') else (41.,42.)
+                if label=='crescent':half=(49.,49.)
+                if label in bounds:half=bounds[label]
+                if label in ('piazza','belfry'):half=(46.9,41.9)
                 outside=(abs(s.local(part[:,:2]))>half).any(1)
                 part[outside,2]=height(p.h,part[outside,:2])
                 revised=np.vstack((pts[:lo],part*100.,pts[hi+1:])).astype('<f4')
@@ -153,6 +178,9 @@ def routes(p,check=0):
                 changed.add(j);count+=1
                 print('%s_%d'%(label,j),*np.round(part.ravel(),4),sep='\t',file=out)
             print('footways',label,count)
+        if any(label=="meadow" for label,_,_ in extra):
+            import meadowwalk
+            changed.update(meadowwalk.reroute(paths,out))
     data=writeint(n)+b''.join(writeint(size,motor,u,v)+q.tobytes() for size,motor,u,v,q in paths)
     head=struct.pack('<iIII',16001,check,crc(source),crc(data))
     (p.out/'Footways.rdg').write_bytes(head+data)

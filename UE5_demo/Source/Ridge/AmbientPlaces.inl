@@ -6,7 +6,10 @@ struct FPlaceSounds
     enum EClip : int32
     {
         Croak,IronDoor,Seep,Duct,Hawser,Pool,Quay,Derrick,Pierhorn,Turbine,Regional,Bus,Rubber,Rustle,Basin,Steam,
-        Market,Trays,Clinic,Classbell,Generator,Timber,Trestle,Metro,Platform,Chiller,Pass,Tin,Village,Pulse,ClipCount
+        Market,Trays,Clinic,Classbell,Generator,Timber,Trestle,Metro,Platform,Chiller,Pass,Tin,Village,Pulse,
+        Washday,Grocer,Counting,Spray,Barnyard,Bovine,Aerator,Forebay,Liftpump,
+        Welding,Joiner,Grinder,Rotor,Porcelain,Relay,Mill,Pierbell,Turboprop,Cloudseat,Tarmac,
+        Practice,Courtyard,Workshop,Toll,Gondola,Funfair,ClipCount
     };
     static const FString& Sample(int32 Which)
     {
@@ -18,7 +21,14 @@ struct FPlaceSounds
             TEXT("Estuary/Market"),TEXT("Estuary/Trays"),TEXT("Estuary/Clinic"),TEXT("Estuary/Classbell"),
             TEXT("Estuary/Generator"),TEXT("Estuary/Timber"),TEXT("Estuary/Trestle"),TEXT("Estuary/Metro"),
             TEXT("Estuary/Platform"),TEXT("Estuary/Chiller"),TEXT("Estuary/Pass"),TEXT("Estuary/Tin"),
-            TEXT("Estuary/Village"),TEXT("Estuary/Pulse")
+            TEXT("Estuary/Village"),TEXT("Estuary/Pulse"),
+            TEXT("Estuary/Washday"),TEXT("Estuary/Grocer"),TEXT("Estuary/Counting"),TEXT("Estuary/Spray"),
+            TEXT("Estuary/Barnyard"),TEXT("Estuary/Bovine"),TEXT("Estuary/Aerator"),TEXT("Estuary/Forebay"),
+            TEXT("Estuary/Liftpump"),TEXT("Estuary/Welding"),TEXT("Estuary/Joiner"),TEXT("Estuary/Grinder"),
+            TEXT("Estuary/Rotor"),TEXT("Estuary/Porcelain"),TEXT("Estuary/Relay"),TEXT("Estuary/Mill"),
+            TEXT("Estuary/Pierbell"),TEXT("Estuary/Turboprop"),TEXT("Estuary/Cloudseat"),TEXT("Estuary/Tarmac"),
+            TEXT("Estuary/Practice"),TEXT("Estuary/Courtyard"),TEXT("Estuary/Workshop"),TEXT("Estuary/Toll"),
+            TEXT("Estuary/Gondola"),TEXT("Estuary/Funfair")
         };
         static_assert(UE_ARRAY_COUNT(Names)==ClipCount);
         return Names[Which];
@@ -34,6 +44,8 @@ struct FPlaceSounds
     TArray<FEmitter> Bank;
     TMap<FIntPoint,TArray<int32>> Cells;
     double LastEvent[ClipCount]={};
+    double HeardFlight=-1.;
+    double PreviousClock=-1.;
     static FIntPoint Cell(const FVector& Location)
     {
         return FIntPoint(FMath::FloorToInt32(Location.X/12800.),FMath::FloorToInt32(Location.Y/12800.));
@@ -101,6 +113,13 @@ void FLanwan::MixPlaces(ARidgePawn& P,FVector Here,double Now,float Hour,FPlaceM
     if(PlaceSounds->Bank.IsEmpty())return;
     constexpr int32 BaseKey=-100000000;
     const double ClockSeconds=World.Time/24.;
+    const double PreviousReading=PlaceSounds->PreviousClock;
+    PlaceSounds->PreviousClock=ClockSeconds;
+    // The bell is an event on the island time line. Do not toll upon
+    // entering a cell, loading the map, or skipping to a later train.
+    const bool StruckHour=PreviousReading>=0.&&ClockSeconds>PreviousReading&&
+        ClockSeconds-PreviousReading<1.2&&
+        FMath::FloorToDouble(ClockSeconds/150.)>FMath::FloorToDouble(PreviousReading/150.);
     if(District->BelowStreet()&&District->Metro.Operational())
     {
         const auto& Rider=District->Passenger;
@@ -130,11 +149,40 @@ void FLanwan::MixPlaces(ARidgePawn& P,FVector Here,double Now,float Hour,FPlaceM
             Mix(BaseKey-200-I,FBank::Sample(FBank::Bus),Seated?Here:Motor,.245f+.216f*Rev,.81f+.38f*Rev,4800.f,Muted);
         }
     }
+    if(District->Flight.Operational())
+    {
+        const auto Journey=District->Flight.Sample(ClockSeconds);
+        const FVector Engine=Journey.Local(2.638,.0,3.274);
+        const bool Boarded=District->OnFlight();
+        const bool Inside=Boarded&&District->AirCamera!=0;
+        const float Power=float(Journey.Throttle);
+        const float Wind=float(Journey.Speed/48.);
+        if(!Inside&&Power>.002f&&FVector::DistSquared(Here,Engine)<FMath::Square(41600.))
+        {
+            const double Closing=Boarded?0.:FVector::DotProduct((Here-Engine).GetSafeNormal(),Journey.Attitude.Vector())*Journey.Speed;
+            const float PropPitch=float(343./(343.-Closing))*(.676f+.428f*Power);
+            const float Barrier=Boarded?.21f:IslandMuffled(P,Here,Engine)?.82f:.057f;
+            Mix(BaseKey-310,FBank::Sample(FBank::Turboprop),Engine,.633f*FMath::Sqrt(Power),PropPitch,41600.f,Barrier);
+        }
+        if(Boarded)
+            Mix(BaseKey-311,FBank::Sample(FBank::Cloudseat),Here,(Inside?.419f:.092f)*(.116f+Power+.18f*Wind),
+                .742f+.293f*Power+.049f*Wind,1500.f,.04f);
+        const double Elapsed=Journey.Seconds-District->Flight.Gates[Journey.Leg].Touchdown;
+        if(Elapsed>=0.&&Elapsed<.6&&PlaceSounds->HeardFlight>=0.&&ClockSeconds>=PlaceSounds->HeardFlight&&
+           ClockSeconds-PlaceSounds->HeardFlight<1.2&&Now>=PlaceSounds->LastEvent[FBank::Tarmac])
+        {
+            PlaceSounds->LastEvent[FBank::Tarmac]=Now+2.6;
+            CueAt(P,FBank::Sample(FBank::Tarmac),Boarded?Here:Journey.At,.748f,1.f,9100.f);
+        }
+        PlaceSounds->HeardFlight=ClockSeconds;
+        if(Boarded)return;
+    }
     if(Streets&&Streets->City.Get()==District)
     {
-        for(int32 I=0;I<Streets->Moving.Num();++I)
+        const int32 ExpressCount=Streets->Moving.Num();
+        for(int32 I=0;I<ExpressCount+Streets->Crossing.Num();++I)
         {
-            const auto& Car160=Streets->Moving[I];
+            const auto& Car160=I<ExpressCount?Streets->Moving[I]:Streets->Crossing[I-ExpressCount];
             const FVector Wheels=Car160.Position+FVector(0,0,31.);
             if(Car160.Speed<1.5||FVector::DistSquared(Here,Wheels)>3900.*3900.)continue;
             const float Tyres=FMath::Clamp(float(Car160.Speed/12.3),0.f,1.f);
@@ -157,6 +205,29 @@ void FLanwan::MixPlaces(ARidgePawn& P,FVector Here,double Now,float Hour,FPlaceM
         const float Dist=float(FVector::Dist(Here,Source.At));
         if(Dist>=Source.Outer)continue;
         const float Weight=Source.Volume*(1.f-FMath::SmoothStep(Source.Inner,Source.Outer,Dist));
+        if(Source.Index==FBank::Gondola)
+        {
+            // The drive runs for nine seconds, followed by loading.
+            // Avoid firing when first entering range or skipping a ride.
+            if(PreviousReading>=0.&&ClockSeconds>PreviousReading&&ClockSeconds-PreviousReading<1.2&&
+               FMath::FloorToDouble((ClockSeconds-CoastWheel::Dwell)/CoastWheel::Interval)>
+               FMath::FloorToDouble((PreviousReading-CoastWheel::Dwell)/CoastWheel::Interval)&&
+               Now>=PlaceSounds->LastEvent[FBank::Gondola])
+            {
+                PlaceSounds->LastEvent[FBank::Gondola]=Now+9.;
+                CueAt(P,FBank::Sample(FBank::Gondola),Here+(Source.At-Here)*.37,Weight,Source.Pitch,Source.Outer);
+            }
+            continue;
+        }
+        if(Source.Index==FBank::Toll)
+        {
+            if(StruckHour&&Now>=PlaceSounds->LastEvent[FBank::Toll])
+            {
+                PlaceSounds->LastEvent[FBank::Toll]=Now+12.;
+                CueAt(P,FBank::Sample(FBank::Toll),Here+(Source.At-Here)*.21,Weight,Source.Pitch,Source.Outer);
+            }
+            continue;
+        }
         auto& Best=Winners[Source.Index];
         if(Weight>Best.Weight)Best={&Source,Weight};
     }

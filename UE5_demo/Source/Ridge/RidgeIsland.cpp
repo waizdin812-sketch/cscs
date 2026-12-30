@@ -1,4 +1,6 @@
 #include "RidgeIsland.h"
+#include "IslandMoods.h"
+#include "Camera/CameraComponent.h"
 #include "Ridge.h"
 #include "RidgeActions.h"
 #include "Engine/SkeletalMesh.h"
@@ -284,9 +286,13 @@ using namespace Coast;
 #include "ResidentRigTest.inl"
 #include "IslandRooms.inl"
 #include "IslandSurfaces.inl"
+#include "CoastWheel.h"
 #include "IslandRegion.inl"
 #include "CoastAmbient.inl"
 #include "BusLine.inl"
+#include "AirService.inl"
+#include "ObservationWheel.inl"
+#include "IslandMachinery.inl"
 #include "CoastRail.inl"
 ARidgeIsland::ARidgeIsland()
 {
@@ -531,6 +537,12 @@ void ARidgeIsland::Load(FTile& Page,bool Collision)
         Hinge->Leaf->SetRelativeScale3D(FVector(.078,1.47,2.48));
         Hinge->Leaf->SetRelativeLocation(FVector(0,74,125));
         Hinge->OpenDegrees=-102;
+        if(Page.WardGate)
+        {
+            Hinge->Tags.Add(TEXT("IronWard"));
+            Hinge->DegreesPerSecond=56.f;
+            Hinge->OpenDegrees=-94.f;
+        }
         Hinge->FinishSpawning(Pose);
     }
     int32 Slice=0,Remaining=Page.Count-(Hinge?1:0);
@@ -762,6 +774,7 @@ void ARidgeIsland::Load(FTile& Page,bool Collision)
     if(Batches.Num())
     {
         auto* Part=Surface(Hinge?static_cast<AActor*>(Hinge):this,Collision,true);
+        if(Page.FarForest)Part->SetCastShadow(false);
         if(Page.Kind==5)Part->ComponentTags.Add(TEXT("Ground"));
         if(Page.ParkedHull)Part->ComponentTags.Add(ParkedVehicleTag);
         if(Page.Kind==10||Page.Kind==13||Page.Kind==16||Page.Kind==IslandRooms::Solid)Part->ComponentTags.Add(TEXT("Interior"));
@@ -891,7 +904,8 @@ void ARidgeIsland::ClearStreetPlants()
 void ARidgeIsland::Stream(bool Force)
 {
     FVector Here=Walker->GetActorLocation()/100;
-    if(!Force && FVector::DistSquared(Here,LastPage)<(Tide?6.25:64))return;
+    const bool AtAltitude=OnFlight()&&Here.Z>105.;
+    if(!Force && FVector::DistSquared(Here,LastPage)<(AtAltitude?100.:(Tide?6.25:64.)))return;
     LastPage=Here;
     const bool High=Here.Z>85;
     const double Range[]={High?1640.:1050.,169,64,High?123.:88.,High?631.:437.,228,High?(Tide?5500.:3300.):2010.,73,High?1320.:760.,(Tour && Location!=89 && Location!=90)?0.:98.,422.,422.,10000.,54.,112.,63.,42.,21.,31.};
@@ -904,6 +918,16 @@ void ARidgeIsland::Stream(bool Force)
         // Hinge pages own persistent interactive doors. Leave their actors and
         // open/closed positions intact while swapping the visible ground layers.
         bool Want=P.Kind==12||(P.Deep==BelowStreet()&&D<FMath::Square(P.Deep?FMath::Min(154.,Range[P.Kind]):Range[P.Kind]));
+        // Far pages use the same origin as the matching facade, apron or
+        // bridge deck. Switch at exactly its outer boundary, with no flicker
+        // from drawing both levels of the same pavement at once.
+        if(P.FarBuilding)
+            Want=!BelowStreet()&&D>=FMath::Square(Range[11])&&D<FMath::Square(High?3360.:1440.);
+        if(P.FarForest)
+            Want=!BelowStreet()&&IslandFinishes.Contains(IslandSurfaces::Canopy)&&
+                D>=FMath::Square(Range[4]-47.)&&D<FMath::Square(High?2740.:1240.);
+        if(AtAltitude&&(P.Kind==2||P.Kind==3||P.Kind==9||P.Kind==13||P.Kind==14||
+            P.Kind==15||P.Kind==16||P.Kind==IslandRooms::Close||P.Kind==IslandRooms::Solid))Want=false;
         if(P.Kind==8 && D<FMath::Square(Range[3]))Want=false;
         if(P.Kind==6 && D<FMath::Square(Range[5]))Want=false;
         if(Want && (P.Kind==13||P.Kind==15||P.Kind==16||P.Kind==IslandRooms::Close||P.Kind==IslandRooms::Solid) && P.Count)
@@ -912,7 +936,7 @@ void ARidgeIsland::Stream(bool Force)
             Want=IslandRooms::OnLevel(P.Kind,Here.Z-R->V[7]);
         }
         const bool Solid=((P.Kind==10 && D<255.*255.) || P.Kind==13 || P.Kind==16 || P.Kind==IslandRooms::Solid) || ((!Tour || Tide || Location==89 || Location==90) && (P.Kind==9 || (P.Kind==5 && D<FMath::Square(129.)) ));
-        const bool Detailed=Solid && !(Tour && Tide && TideRoute[Location].Height>0);
+        const bool Detailed=Solid && !AtAltitude && !(Tour && Tide && TideRoute[Location].Height>0);
         if(P.Loaded && (!Want || P.Solid!=Detailed))
         {
             RoomLights.Remove(P.Offset);
@@ -923,13 +947,14 @@ void ARidgeIsland::Stream(bool Force)
         if(Want && !P.Loaded){P.Solid=Detailed;Add.Add(i);}
     }
     for(auto Index:Add)Load(Tiles[Index],Tiles[Index].Solid);
-    if(Tide)Understory(Here);
+    if(Tide&&!AtAltitude)Understory(Here);
 }
 bool ARidgeIsland::Enter(ARidgePawn* Player,bool UseTide)
 {
     Tide=UseTide;
     if(!Decode())return false;
     Walker=Player;
+    Lens=Player->FindComponentByClass<UCameraComponent>();
     Player->SetBase(nullptr);
     Tour=FParse::Param(FCommandLine::Get(),TEXT("CoastTour"));
     for(const TCHAR* N:{TEXT("Masonry"),TEXT("Brick"),TEXT("Heart"),TEXT("Plaster"),TEXT("Timber"),TEXT("Tile"),
@@ -962,7 +987,12 @@ bool ARidgeIsland::Enter(ARidgePawn* Player,bool UseTide)
     if(Tide)
     {
         TArray<uint8> Image;
-        if(!FFileHelper::LoadFileToArray(Image,*(FPaths::ProjectContentDir()/TEXT("RidgeData/Union/Addresses.png"))))return false;
+        // The street overlay preserves the original address UV cells. Older
+        // layouts and installations without shop names keep their old signs.
+        if(!RegionSurvey||!FFileHelper::LoadFileToArray(Image,*(FPaths::ProjectContentDir()/TEXT("RidgeData/Weathered/Addresses.png"))))
+        {
+            if(!FFileHelper::LoadFileToArray(Image,*(FPaths::ProjectContentDir()/TEXT("RidgeData/Union/Addresses.png"))))return false;
+        }
         auto* Labels=FImageUtils::ImportBufferAsTexture2D(Image);
         auto* Parent=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Lanwan/M_LanScan.M_LanScan"));
         if(!Parent||!Labels||Surfaces.Num()!=29)return false;
@@ -984,7 +1014,7 @@ bool ARidgeIsland::Enter(ARidgePawn* Player,bool UseTide)
         Market->SetTextureParameterValue(TEXT("Albedo"),Boards);
         Surfaces.Add(Market);
         Surfaces.Add(Surfaces[0].Get()); // 32 is a hidden collision surface for stairs.
-        if(FabricVersion==IslandRooms::Version)
+        if(FabricVersion==IslandRooms::Version||!DistrictHeights.IsEmpty())
             while(Surfaces.Num()<=IslandRooms::SurfaceLast)Surfaces.Add(Surfaces[0].Get());
         // Load optional scans first. A scan does not depend on the older Built package.
 #include "Real154.inl"
@@ -1004,7 +1034,7 @@ bool ARidgeIsland::Enter(ARidgePawn* Player,bool UseTide)
         };
         for(const auto& Finish:Finishes)
         {
-            if(Finish.Slot>=33 && FabricVersion!=IslandRooms::Version)continue;
+            if(Finish.Slot>=33 && FabricVersion!=IslandRooms::Version&&DistrictHeights.IsEmpty())continue;
             if(IslandFinishes.Contains(Finish.Slot))continue;
             const bool Ground=Finish.Slot==16 || Finish.Slot==28 || Finish.Slot==7 || Finish.Slot==8;
             const FString Asset=Ground
@@ -1070,8 +1100,28 @@ bool ARidgeIsland::Enter(ARidgePawn* Player,bool UseTide)
         if(Asset && Asset->GetPathName().StartsWith(TEXT("/Game/Field/")) &&
            Asset->GetFName()!=TEXT("Valley") && Local.SizeSquared2D()<10000.*10000. && Local.X>-7300)
         {
+            const FVector WorldPlacement=Local+PassOrigin()+FVector(Tide?-89600:0,0,0);
+            // Vegetation in the original pass also exists as individual
+            // level actors. Apply the same street clearance as for the
+            // instanced forest after translating into the island survey.
+            if(Tide&&LotClearance.Num()==4096*4096)
+            {
+                const int32 CellX=FMath::FloorToInt32(WorldPlacement.X*.01)+1024;
+                const int32 CellY=FMath::FloorToInt32(WorldPlacement.Y*.01)+1024;
+                if(uint32(CellX)<4096&&uint32(CellY)<4096&&LotClearance[CellX+4096*CellY])
+                {
+                    static const TSet<FName> Vegetation={TEXT("Spruce0"),TEXT("Spruce1"),
+                        TEXT("Spruce2"),TEXT("Brush"),TEXT("Tuft"),TEXT("Stone")};
+                    if(Vegetation.Contains(Asset->GetFName()))
+                    {
+                        It->SetActorHiddenInGame(true);
+                        It->SetActorEnableCollision(false);
+                        continue;
+                    }
+                }
+            }
             Mesh->SetMobility(EComponentMobility::Movable);
-            It->SetActorLocation(Local+PassOrigin()+FVector(Tide?-89600:0,0,0),false,nullptr,ETeleportType::TeleportPhysics);
+            It->SetActorLocation(WorldPlacement,false,nullptr,ETeleportType::TeleportPhysics);
             Mesh->SetMobility(EComponentMobility::Static);
             // Moving a baked mesh can recreate its physics state. Match the
             // authored collision list so grass cards and smoke never block a lane.
@@ -1153,7 +1203,11 @@ bool ARidgeIsland::Enter(ARidgePawn* Player,bool UseTide)
             const double NearIndex=FMath::Abs(Index);
             const double FarIndex=FMath::Max(NearIndex-73.,0.);
             const double Middle=FMath::Max(NearIndex-48.,0.);
-            return FMath::Sign(Index)*(.714*NearIndex+.0175*Middle*Middle+.00066*FMath::Square(FarIndex*FarIndex));
+            // Keep the coastal wave grid and extend only its last rings.
+            // The original 6 km square ended inside the cockpit view.
+            const double Outer=FMath::Max(NearIndex-110.,0.);
+            return FMath::Sign(Index)*(.714*NearIndex+.0175*Middle*Middle+
+                .00066*FMath::Square(FarIndex*FarIndex)+.371*FMath::Square(Outer*Outer));
         };
         V.Reserve(RowSea*RowSea);N.Reserve(RowSea*RowSea);I.Reserve(6*(RowSea-1)*(RowSea-1));
         for(int32 YSea=0;YSea<RowSea;++YSea)for(int32 XSea=0;XSea<RowSea;++XSea)
@@ -1214,11 +1268,28 @@ void ARidgeIsland::Warp(int Index)
     Climate(0);Surroundings();
     UE_LOG(LogTemp,Display,TEXT("COAST_ARRIVAL %s floor=%.2f"),Stop.Name,Floor);
 }
+#include "LandmarkLighting.inl"
+void ARidgeIsland::EnableVeil(bool Enable)
+{
+    if(!Lens.IsValid()||VeilEnabled==Enable)return;
+    if(Enable&&!LocalAtmosphere)
+    {
+        if(!FPackageName::DoesPackageExist(TEXT("/Game/Weathered/M_Deadwood")))return;
+        auto* Parent=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Weathered/M_Deadwood.M_Deadwood"));
+        if(!Parent)return;
+        LocalAtmosphere=UMaterialInstanceDynamic::Create(Parent,this);
+    }
+    auto& Layers=Lens->PostProcessSettings.WeightedBlendables.Array;
+    if(Enable)Layers.Add(FWeightedBlendable(1.f,LocalAtmosphere.Get()));
+    else Layers.RemoveAll([this](const FWeightedBlendable& Layer){return Layer.Object.Get()==LocalAtmosphere.Get();});
+    VeilEnabled=Enable;
+}
 void ARidgeIsland::Surroundings()
 {
     if(BelowStreet())
     {
         for(auto& Ambient:Loops)if(Ambient)Ambient->SetVolumeMultiplier(0.f);
+        for(auto& Accent:AccentLights)Accent->SetIntensity(0.f);
         return;
     }
     const FVector Here=Walker->GetActorLocation();
@@ -1226,6 +1297,7 @@ void ARidgeIsland::Surroundings()
     for(const auto& L:Lamps)if(FVector::DistSquared(Here,L)<1.6e7)Near.Add(L);
     Near.Sort([Here](const FVector& A,const FVector& B){return FVector::DistSquared(Here,A)<FVector::DistSquared(Here,B);});
     const float Dusk=Tide?1.f-FMath::SmoothStep(-.128f,.23f,FMath::Sin((Hour-6)*PI/12)):0.f;
+    if(RegionCheck)LandmarkLighting(Here,Dusk);
     TArray<FVector,TInlineAllocator<24>> Posts;
     if(Dusk>.012f)
     {
@@ -1259,7 +1331,8 @@ void ARidgeIsland::Surroundings()
             const float HighMast=FMath::SmoothStep(850.f,1410.f,float(LampAt.Z-Here.Z));
             Light->SetLightColor(FMath::Lerp(FLinearColor(1.f,.748f,.497f),FLinearColor(1.f,.918f,.823f),HighMast));
             Light->SetAttenuationRadius(2070.f+HighMast*2230.f);
-            Light->SetIntensity((22800.f+HighMast*145000.f)*Dusk*Fade);
+            const float Plinth=IslandMoods::Zone(LampAt,2037.637,660.,6.f,7.1f);
+            Light->SetIntensity((22800.f+HighMast*145000.f)*Dusk*Fade*(1.f-.76f*Plinth));
             continue;
         }
         if(!Tide && Near.IsValidIndex(i) && Near[i].X>48000 && Near[i].X<71000 && Near[i].Y<23300)
@@ -1300,18 +1373,28 @@ void ARidgeIsland::Surroundings()
         LoopObject->SetLowPassFilterFrequency(18500.f*FMath::Pow(.048f,Closed));
     }
     // Keep ambient wind below nearby footsteps even on exposed stretches.
-    const float Bed=Walker->Lan.Playing?.46f:1.f;
+    const float Bed=(Walker->Lan.Playing?.46f:1.f)*(1.f-.82f*IslandMoods::Cypress(Here));
     Loops[0]->SetVolumeMultiplier((.06f+.017f*Walker->Atmosphere.Speed+.032f*Mist)*Outside*Bed);
     if(Walker->Lan.Playing)
     {
         if(Loops[1]->IsPlaying())Loops[1]->Stop();
     }
     else Loops[1]->SetVolumeMultiplier(.002f+.16f*FMath::Min(1.f,Near.Num()*.11f));
-    Loops[2]->SetVolumeMultiplier(.002f+.47f*Water*Outside*Bed);
+    Loops[2]->SetVolumeMultiplier((.002f+.47f*Water*Outside*Bed)*(1.f-IslandMoods::Cypress(Here)));
     Loops[3]->SetVolumeMultiplier(.002f+.46f*Rain*Outside);
 }
 void ARidgeIsland::Climate(float Delta)
 {
+    const FVector PositionOnMap=Walker->GetActorLocation();
+    const bool SurfaceZone=RegionCheck&&!BelowStreet();
+    const float Swamp=SurfaceZone?IslandMoods::Cypress(PositionOnMap):0.f;
+    const float Wood=SurfaceZone?IslandMoods::Infirmary(PositionOnMap):0.f;
+    const float Wreckage=SurfaceZone?IslandMoods::Derelict(PositionOnMap):0.f;
+    const float Sombre=FMath::Max3(Swamp*.76f,Wood*.83f,Wreckage*.34f);
+    // The hill fog is also visible looking into the grove from the bend.
+    // The audible wildlife and indoor lighting still use the inner radius.
+    const bool ViewOfGrove=SurfaceZone&&IslandMoods::Zone(PositionOnMap,488.,1848.,165.f,258.f)>.0001f;
+    EnableVeil(Sombre>.001f||ViewOfGrove);
     Hour=Walker->Lan.Playing?float(FMath::Fmod(Walker->Lan.World.Time,86400.)/3600.):FMath::Fmod(Hour+Delta/100.f,24.f);
     if(BelowStreet())
     {
@@ -1354,11 +1437,23 @@ void ARidgeIsland::Climate(float Delta)
         const auto PineSun=FLinearColor::FromSRGBColor(FColor(255,240,216));
         const auto Solar=FMath::Lerp(Warm,PineSun,PineLight);
         const auto Moon=Tide?FLinearColor(.32f,.464f,.775f):FLinearColor(.19f,.32f,.62f);
-        Sun->SetLightColor(FMath::Lerp(Moon,Solar,Day));
+        const auto White=FMath::Lerp(Moon,Solar,Day);
+        Sun->SetLightColor(White*FMath::Lerp(FLinearColor::White,FLinearColor(.761f,.911f,.818f),Sombre));
         const float Beam=Tide?5.58f+.58f*PineLight:6.05f;
-        Sun->SetIntensity((Day*Beam+(1-Day)*(Tide?.79f:.36f))*(1-Overcast));
+        Sun->SetIntensity((Day*Beam+(1-Day)*(Tide?.79f:.36f))*(1-Overcast)*(1.f-1.081f*Sombre));
     }
-    if(Sky)Sky->SetIntensity(Tide?.835f+Day*(.556f-.092f*PineLight+.26f*Rain):.42f+Day*(1.04f-.12f*PineLight+.28f*Rain));
+    if(Sky)Sky->SetIntensity(Tide?(.835f+Day*(.556f-.092f*PineLight+.26f*Rain))*(1.f-.697f*Sombre):.42f+Day*(1.04f-.12f*PineLight+.28f*Rain));
+    if(VeilEnabled)LocalAtmosphere->SetScalarParameterValue(TEXT("Night"),1.f-Day);
+    if(const auto* VaporMaterial=IslandFinishes.Find(IslandSurfaces::Vapor))
+        (*VaporMaterial)->SetScalarParameterValue(TEXT("Night"),1.f-Day);
+    if(const auto* CanopyMaterial=IslandFinishes.Find(IslandSurfaces::Canopy))
+    {
+        // The canopy plates already include their own shade. Trees below a
+        // ridge still receive very little direct light at sunrise and sunset.
+        const float Exposure=.036f+.858f*FMath::SmoothStep(.18f,.63f,Arc);
+        (*CanopyMaterial)->SetScalarParameterValue(TEXT("DayVal"),
+            Exposure*Day*(1.f-.47f*Overcast)*(1.f-.82f*Sombre));
+    }
     const float Haze=Tide?.024f+.012f*PineLight:.034f;
     if(Fog)Fog->SetFogDensity(Tour?Haze+Rain*.085f+Mist*.53f:Haze+Walker->Atmosphere.Precip*.05f+Mist*.37f+.51f*FMath::Square(Walker->Atmosphere.Snow)+.09f*Rain*Rain);
     Surfaces[11]->SetScalarParameterValue(TEXT("Glow"),.091f+(1-Day)*.27f);
@@ -1429,6 +1524,7 @@ void ARidgeIsland::Tick(float Delta)
     }
     if(!Tour)Walker->Atmosphere.Advance(*Walker.Get(),*PC,Delta,true,Hour);
     Stream(false);
+    UpdateMachinery(Delta);
     const FVector Here=Walker->GetActorLocation();
     if(auto* SeaSurface=Estuary.Get())
     {
@@ -1523,6 +1619,8 @@ int ARidgeIsland::StepGroup(const UPrimitiveComponent* Floor,const FVector& At) 
         if(Name.Contains(TEXT("Duct")))Group=5;
     }
     if(Soil&&At.Z<120)Group=6;
+    if(Tide&&Soil&&At.Z<=1037.&&IslandMoods::Cypress(At)>.3f)return 6;
+    if(Tide&&At.Z<2580.&&At.Z>1300.&&IslandMoods::Infirmary(At)>.8f)return 0;
     if(Soil&&!Walker->Atmosphere.Covered&&State.World.Frost>.2f)Group=7;
     return Group;
 }
@@ -1532,7 +1630,8 @@ void ARidgeIsland::Footstep(float Gain)
     auto* Move=Walker->GetCharacterMovement();
     auto* Floor=Move->CurrentFloor.HitResult.GetComponent();
     const FVector At=Walker->GetActorLocation();
-    const int Group=StepGroup(Floor,At-FVector(0,0,88));
+    const int Group=StepGroup(Floor,Move->CurrentFloor.bBlockingHit?Move->CurrentFloor.HitResult.ImpactPoint:
+        At-FVector(0,0,Walker->GetSimpleCollisionHalfHeight()));
     int I=Group*4+StepSide*2+FMath::RandRange(0,1);StepSide^=1;
     if(!StepStarts.IsValidIndex(I))return;
     int32 Rate,BytesCount;

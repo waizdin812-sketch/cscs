@@ -11,11 +11,13 @@
 #include "UnrealClient.h"
 #include "Engine/Texture2D.h"
 #include "ImageUtils.h"
+#include "ImageCore.h"
 #include "Engine/GameInstance.h"
 #include "Sentry.h"
 #include "RidgeIsland.h"
 #include "RidgeDoor.h"
 #include "Misc/PackageName.h"
+#include "Misc/ScopeExit.h"
 #include "Materials/MaterialInterface.h"
 #include "Materials/Material.h"
 #include "RidgeActions.h"
@@ -41,6 +43,7 @@
 #include "Engine/GameViewportClient.h"
 #include "UnrealClient.h"
 #include "Misc/FileHelper.h"
+#include "Rendering/SkeletalMeshRenderData.h"
 #include "Misc/Paths.h"
 #include "HAL/FileManager.h"
 #include "Engine/Texture2D.h"
@@ -539,7 +542,14 @@ void ARidgePawn::Fire()
     }
     if(Slot==4)
     {
-        if(Fuse<=0){Released=false; Action=1.18f; if(!PlayView(TEXT("pullpin"),.32f) || Uni) Sound(7);}
+        if(Fuse<=0)
+        {
+            Released=false;Action=1.18f;
+            // The keypad, remote and mine animations include preparation.
+            // Play their full gesture once over the same gameplay interval.
+            if(SingleThrowClip()){PlayView(TEXT("shoot"),Action);Sound(7);}
+            else if(!PlayView(TEXT("pullpin"),.32f)||Uni)Sound(7);
+        }
         return;
     }
     --Ammo[Slot];
@@ -912,6 +922,13 @@ void ARidgePawn::Tick(float Dt)
     Recoil=Next;PendingKick=0;
     const bool Duck=!Lan.Motion.Busy()&&!Lan.Inspect&&PC->IsInputKeyDown(EKeys::LeftControl)&&(!Lan.Playing||(!Lan.Panel&&Lan.World.Driver!=Lan.Id&&Health>0));
     if(Duck)Crouch();else UnCrouch();
+    // The previous frame may have followed a seat, mattress or passenger
+    // view. Gameplay queries must always see the unmodified control pose.
+    if(!Eye->bUsePawnControlRotation)
+    {
+        Eye->bUsePawnControlRotation=true;
+        Eye->SetWorldRotation(PC->GetControlRotation());
+    }
     if(!Lan.Playing||Lan.World.Driver!=Lan.Id)
         Eye->SetRelativeLocation(FVector(0,0,bIsCrouched?42:73));
     if(Lan.Playing)
@@ -922,9 +939,32 @@ void ARidgePawn::Tick(float Dt)
             if(PC->WasInputKeyJustPressed(EKeys::MouseScrollDown))OrbitDistance=FMath::Min(560.f,OrbitDistance+30);
         }
         Lan.Update(*this,*PC,Dt);
+        const bool ScenicRide=Island.IsValid()&&Island->OnScenicRide();
+        if(ScenicRide&&!Island->ExteriorFlight())
+        {
+            FMinimalViewInfo CabinView;
+            if(Island->AirView(CabinView)||Island->WheelView(CabinView))
+            {
+                Eye->bUsePawnControlRotation=false;
+                Eye->SetWorldLocationAndRotation(CabinView.Location,CabinView.Rotation);
+            }
+        }
+        if(Lan.PublicPhone>=0||BoothLean>0)BoothView(Dt);
         if(Lan.Panel==8||PhoneLift>0.f)PhoneView(Dt);
         else DriveView();
         Lan.ShowLife(*this,*PC,Dt);
+        if(AdventureView(Dt)||ScenicRide)
+        {
+            EmptyView(Dt,true);
+            if(ScenicRide&&Island->ExteriorFlight())
+            {
+                if(Handset)Handset->SetVisibility(false);
+                if(DriverHands)DriverHands->SetVisibility(false);
+                if(Palms)Palms->SetVisibility(false);
+            }
+            Gun->SetVisibility(false,true);ViewArms->SetVisibility(false,true);UniMesh->SetVisibility(false,true);
+            return;
+        }
         if(Lan.Motion.Visible||Lan.Motion.Busy())
         {
             if(Palms)Palms->SetVisibility(false);
@@ -932,7 +972,7 @@ void ARidgePawn::Tick(float Dt)
         }
         if(Lan.Panel==8||PhoneLift>0.f)
         {
-            if(Palms)Palms->SetVisibility(false);
+            EmptyView(Dt,true);
             Gun->SetVisibility(false,true);ViewArms->SetVisibility(false,true);UniMesh->SetVisibility(false,true);
             return;
         }
@@ -1033,7 +1073,7 @@ void ARidgePawn::Tick(float Dt)
         float Last=Action;
         Action=FMath::Max(0.f,Action-Dt);
         if(Slot==2 && !BladeHit && Action<.39f){BladeHit=true;Trace(true);}
-        if(Slot==4 && Last>.86f && Action<=.86f)PlayView(TEXT("shoot"),.86f);
+        if(Slot==4 && Last>.86f && Action<=.86f && !SingleThrowClip())PlayView(TEXT("shoot"),.86f);
         if(Slot==4 && !Released && Action<.76f)Throw();
         if(Slot==4 && Action==0 && Ammo[4]>0)Released=false;
         if(!HasView() && Slot==3 && Last>.69f && Action<=.69f)Sound(8);
@@ -1393,6 +1433,12 @@ void ARidgeHUD::DrawHUD()
     if(P->Slot!=4)Label(FString::Printf(TEXT("/ %03d"),P->Reserve[P->Slot]),2*X-99*S,2*Y-74*S,1.1f,White);
 }
 
+bool ARidgePawn::SingleThrowClip()const
+{
+    if(Slot!=4||!HasView())return false;
+    return Uni?Uni->Tracks[4].Frames<=1:!ViewClips.Contains(TEXT("pullpin"));
+}
+
 bool ARidgePawn::PlayView(FName Key, float Duration)
 {
     if(Uni)return Uni->Play(Key,Duration);
@@ -1417,6 +1463,34 @@ void ARidgePawn::HeritageCue(FName Id)
     {
         UGameplayStatics::PlaySound2D(this,Wave,.78f);
         UE_LOG(LogTemp,Verbose,TEXT("HERITAGE_CUE %s %s"),*Names[Slot].ToString(),*Id.ToString());
+    }
+}
+
+// Weapon, idle and interaction components all use the character's CSCS
+// glove texture. The knife is hidden separately on the non-weapon views.
+void ARidgePawn::ApplyHandFinish(USkinnedMeshComponent& Arms,USkeletalMesh& Source,EHandStyle Style)
+{
+    if(FParse::Param(FCommandLine::Get(),TEXT("OriginalGloves")))return;
+    int32 Index=0;
+    for(const auto& SlotMaterial:Source.GetMaterials())
+    {
+        if(auto* Material=SlotMaterial.MaterialInterface.Get())
+        {
+            const FString Name=Material->GetName();
+            FString Path=TEXT("/Game/Coast/M_H_")+Name.Mid(2);
+            if(Style==Ember)
+            {
+                const FString EmberPath=TEXT("/Game/Cape/M_Ember_")+Name.Mid(2);
+                if(FPackageName::DoesPackageExist(EmberPath))Path=EmberPath;
+            }
+            if(Name.StartsWith(TEXT("M_"))&&FPackageName::DoesPackageExist(Path))
+                if(auto* Updated=LoadObject<UMaterialInterface>(nullptr,*Path))
+                {
+                    Arms.SetMaterial(Index,Updated);
+                    UE_LOG(LogTemp,Display,TEXT("HAND_FINISH %s %s"),*Source.GetName(),*Updated->GetName());
+                }
+        }
+        ++Index;
     }
 }
 
@@ -1504,30 +1578,7 @@ void ARidgePawn::EquipView()
     }
     ViewArms->EmptyOverrideMaterials();
     ViewArms->SetSkeletalMesh(ViewModelMesh);
-    if (!FParse::Param(FCommandLine::Get(),TEXT("OriginalGloves")))
-    {
-        int32 Index=0;
-        for (const auto& SlotMaterial:ViewModelMesh->GetMaterials())
-        {
-            if (auto* Source=SlotMaterial.MaterialInterface.Get())
-            {
-                const FString Name=Source->GetName();
-                FString Path=TEXT("/Game/Coast/M_H_")+Name.Mid(2);
-                if(HandStyle==Ember)
-                {
-                    const FString EmberPath=TEXT("/Game/Cape/M_Ember_")+Name.Mid(2);
-                    if(FPackageName::DoesPackageExist(EmberPath))Path=EmberPath;
-                }
-                if (Name.StartsWith(TEXT("M_")) && FPackageName::DoesPackageExist(Path))
-                    if(auto* Updated=LoadObject<UMaterialInterface>(nullptr,*Path))
-                    {
-                        ViewArms->SetMaterial(Index,Updated);
-                        UE_LOG(LogTemp,Display,TEXT("HAND_FINISH %s %s"),*ViewModelMesh->GetName(),*Updated->GetName());
-                    }
-            }
-            ++Index;
-        }
-    }
+    ApplyHandFinish(*ViewArms,*ViewModelMesh,HandStyle);
     if (HandStyle==Bare)
     {
         // The HD rifle has a distinct skeleton. All other slots keep their standard skeleton.
@@ -1662,11 +1713,21 @@ void ARidgePawn::UpdateView(float Dt)
 
 
 // Only the skinned hand layer renders. The original skeleton supplies the finger motion.
+#include "GloveSkin.inl"
 #include "Steering.inl"
 #include "PhoneModel.inl"
+#include "HandPlacement.inl"
+#include "GloveHands.inl"
 #include "PhoneView.inl"
-void ARidgePawn::EmptyView(float Dt)
+#include "AdventureHands.inl"
+#include "GloveTests.inl"
+void ARidgePawn::EmptyView(float Dt,bool Lowering)
 {
+    // Move idle hands through the bottom of the view while the action rig
+    // is still below the frame. Never summon bare hands over a weapon.
+    if(Lowering&&(!Palms||!Palms->IsVisible())){ReturnHands=1;return;}
+    ReturnHands=FMath::Clamp(ReturnHands+Dt*(Lowering?10.5f:-5.8f),0.f,1.f);
+    if(Lowering&&ReturnHands>=1){Palms->SetVisibility(false);return;}
     if(!EmptyRig)
     {
         EmptyRig=NewObject<USkeletalMeshComponent>(this);
@@ -1678,7 +1739,7 @@ void ARidgePawn::EmptyView(float Dt)
         EmptyRig->SetVisibility(false);
         EmptyRig->RegisterComponent();
         EmptyRig->SetRelativeScale3D(FVector(-1,-1,1));
-        Palms=NewObject<USkeletalMeshComponent>(this);
+        Palms=NewObject<UPoseableMeshComponent>(this);
         Palms->SetupAttachment(EmptyRig);
         Palms->SetOnlyOwnerSee(true);
         Palms->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -1692,30 +1753,61 @@ void ARidgePawn::EmptyView(float Dt)
     {
         Palms->SetVisibility(false);
         const bool Female=HandStyle!=Male;
-        auto* Source=URidgeActions::WeaponMesh(TEXT("knife"),Female,false);
+        const RidgeGloves::FSource Hands(HandStyle);
         auto* Clip=URidgeActions::WeaponAction(TEXT("knife"),Female,false,TEXT("idle"));
-        auto* Skin=Female?LoadObject<USkeletalMesh>(nullptr,TEXT("/Game/CSCS/BareHands/SK_Bare_knife")):Source;
-        auto* Mask=Female?nullptr:LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/CSCS/BareHands/M_GloveOff"));
-        if(!Source||!Clip||!Skin||(!Female&&!Mask)||Skin->GetSkeleton()!=Source->GetSkeleton())return;
-        Palms->SetLeaderPoseComponent(nullptr);
-        Palms->EmptyOverrideMaterials();
-        EmptyRig->SetSkeletalMesh(Source);
+        if(!Clip||!Hands.Valid())return;
+        EmptyRig->SetSkeletalMesh(Hands.Original);
         EmptyRig->PlayAnimation(Clip,true);
-        Palms->SetSkeletalMesh(Skin);
-        // The male knife rig has the blade in slot 0 and hands in slot 1.
-        if(Mask)Palms->SetMaterial(0,Mask);
-        Palms->SetLeaderPoseComponent(EmptyRig,true);
+        EmptyRig->TickAnimation(0.f,false);
+        EmptyRig->RefreshBoneTransforms();
+        Hands.Apply(*Palms);
         EmptyStyle=int(HandStyle);
     }
     Eye->SetFieldOfView(HipFov);
     const FTransform Hip=ViewGait(Dt,TEXT("knife"));
-    EmptyRig->SetRelativeLocationAndRotation(Hip.GetLocation(),Hip.GetRotation());
+    // Sample the original knife animation, including all its finger motion.
+    // Give the arms opposing strides in the rig's local (-X,-Y,+Z) space.
+    // Their common camera motion is applied only once on the parent below.
+    const auto& IdlePose=EmptyRig->GetComponentSpaceTransforms();
+    const bool MaleRig=HandStyle==Male;
+    if(IdlePose.Num()<(MaleRig?40:39)){Palms->SetVisibility(false);return;}
+    CrouchBlend=FMath::FInterpTo(CrouchBlend,bIsCrouched?1.f:0.f,Dt,11.f);
+    const double Phase=HandCycle;
+    const double Sway=FMath::Sin(Phase)*StrideAmount;
+    const double Rise=FMath::Cos(Phase*2.)*StrideAmount;
+    const double Lower=FMath::SmoothStep(0.,1.,double(ReturnHands));
+    const double Fast=FMath::SmoothStep(.48,.99,double(StrideAmount));
+    for(int ArmIndex:{1,21})
+    {
+        const double Side=ArmIndex==1?-1.:1.;
+        const double Swing=Side*Sway;
+        const double Open=FMath::Abs(AirLift)+.48*Landing;
+        const FVector Pivot=IdlePose[RidgeHands::ArmBone(MaleRig,ArmIndex+1)].GetLocation();
+        const FVector Travel(-(2.8+2.65*Fast)*Swing+.74*Open-.88*CrouchBlend,
+            Side*(.88*Fast+.59*CrouchBlend-1.4*Open),1.9*Swing+1.55*Fast+.42*Side*AirLift);
+        const FQuat Turn=FRotator(-4.*Swing,Side*(Fast*3.-2.*Open),Side*2.4*Swing).Quaternion();
+        for(int I=ArmIndex;I<ArmIndex+20&&I<39;++I)
+        {
+            if(MaleRig&&I==20)continue;
+            const int BoneIndex=RidgeHands::ArmBone(MaleRig,I);
+            FTransform Bone=IdlePose[BoneIndex];
+            Bone.SetLocation(Pivot+Travel+Turn.RotateVector(Bone.GetLocation()-Pivot));
+            Bone.SetRotation(Turn*Bone.GetRotation());
+            Palms->SetBoneTransformByName(Palms->GetBoneName(BoneIndex),Bone,EBoneSpaces::ComponentSpace);
+        }
+    }
+    Palms->RefreshBoneTransforms();
+    const FVector Shift(-1.5*StrideAmount,1.15*Sway,
+        .81*Rise-1.9*StrideAmount+AirLift*2.35-Landing*2.1-1.25*CrouchBlend-23.*Lower);
+    const FQuat Roll=FRotator(-2.35*StrideAmount-5.*Lower+1.7*AirLift,1.27*Sway,1.52*Sway).Quaternion();
+    EmptyRig->SetRelativeLocationAndRotation(Hip.GetLocation()+Shift,Roll*Hip.GetRotation());
     Palms->SetVisibility(true);
 }
 
 void ARidgePawn::CalcCamera(float Dt,FMinimalViewInfo& Out)
 {
     Super::CalcCamera(Dt,Out);
+    if(Island.IsValid()&&(Island->AirView(Out)||Island->WheelView(Out)))return;
     if(Lan.Playing&&Lan.World.Driver==Lan.Id&&!Lan.Motion.Transfer)
     {
         Out.Location=Lan.World.CarPos+FRotator(0,Lan.World.Yaw,0).RotateVector(FVector(12,-38,122));

@@ -233,7 +233,8 @@ def rails(s):
     p=s.scene
     for j,y in enumerate(range(-66,398,22)):
         q=s.sub(60.,y)
-        t=q.sub(3.376,0)
+        # Keep the switch at the north end clear for the parallel goods road.
+        t=q.sub(-3.376,0.,0.,pi) if y in (66,88) else q.sub(3.376,0.)
         g,b=mast(j%2)
         t.put(g,10,True);t.put(b,1)
         if j>=21:continue

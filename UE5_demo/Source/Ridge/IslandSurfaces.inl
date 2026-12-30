@@ -15,7 +15,11 @@ namespace IslandSurfaces
         {Sign,nullptr,29},{RedSport,TEXT("Sport"),3},{Lawn,TEXT("Lawn"),13},
         {StreetLamp,nullptr,12},{RoomLamp,nullptr,12},
         {Brushed,TEXT("Brushed"),20},{Enamel,TEXT("Enamel"),3},{SafetyGlass,TEXT("SafetyGlass"),19},
-        {15,TEXT("Estuary"),15},{Silk,TEXT("Silk"),59}
+        {15,TEXT("Estuary"),15},{Silk,TEXT("Silk"),59},
+        {Oxbow,TEXT("Oxbow"),15},{Thermal,TEXT("Thermal"),15},
+        {Vapor,TEXT("Vapor"),19},{Mooring,TEXT("Mooring"),4},
+        {Canopy,TEXT("Canopy"),Grass},
+        {Bristle,TEXT("Bristle"),3},{Twill,TEXT("Twill"),3}
     };
     static float Course(const FVector& Origin)
     {

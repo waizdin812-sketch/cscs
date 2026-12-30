@@ -14,11 +14,15 @@ void FLanwan::StartServices(ARidgePawn& P)
         return;
     }
     TMap<int32,int32> Desk,Apartment;
+    TSet<int32> CinemaDoors;
     for(int J=0;J<Rooms.Num();++J)
     {
         if(Rooms[J].WorkOrder>=0)Desk.Add(Rooms[J].WorkOrder,J);
         if(Rooms[J].FlatOrder>=0)Apartment.Add(Rooms[J].FlatOrder,J);
+        if(Rooms[J].ActivitySound==TEXT("Projector"))CinemaDoors.Add(Rooms[J].Door);
     }
+    for(auto& Stop:New.Stops)
+        Stop.Auditorium=CinemaDoors.Contains(Stop.Door)&&Stop.Line.IsValidIndex(Stop.Entrance);
     for(auto& S:New.Plans)
     {
         if(S.Order>=0)
@@ -458,8 +462,11 @@ void FLanwan::StreetService(ARidgePawn& P,FIslandTraveller& A,float Dt,int& Load
     else
     {
         const FVector Forward=(Ground-FVector(Bay.Line[Bay.Line.Num()-2])).GetSafeNormal2D();
-        // Leave the centre of the opening free when somebody is waiting.
-        Ground+=Forward*52.+FVector(-Forward.Y,Forward.X,0.)*(Key%2==0?92.:-92.);
+        // The cinema's ordinary shop offset falls on the back row. Wait
+        // beside the door, in the cross aisle behind the seated audience.
+        const FVector Across=FVector(-Forward.Y,Forward.X,0.)*(Key%2==0?1.:-1.);
+        if(Bay.Auditorium)Ground=Bay.Threshold()+Forward*98.+Across*246.;
+        else Ground+=Forward*52.+Across*92.;
         Heading=Forward.Rotation().Yaw;
     }
     const double D=FVector::DistSquared(Ground,Here);

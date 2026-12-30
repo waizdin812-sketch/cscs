@@ -222,7 +222,7 @@ def air(p):
     # Airport road, back lane and the two one-way terminal connectors.
     # Connections and crossings have a distinct elevation from adjacent
     # pavements. The east approach goes on to the bridge to Jiankou.
-    cuts=[(x,6.42) for x in (-122.,-72.,72.,137.)]+[(x,3.38)for x in (-38.,0.,38.)]
+    cuts=[(x,6.42) for x in (-132.,-72.,72.,132.)]+[(x,3.38)for x in (-38.,0.,38.)]
     yards.lane(s.sub(0.,-48.494),302.,13.096,.037,cutouts=cuts,signals=(-38.,0.,38.,91.,-90.))
     for a in (-1,1):
         x=72.*a
@@ -286,7 +286,7 @@ def air(p):
     for x in range(82,140,14):
         lamp(s.sub(x,-118.39,.063,pi),1,1.326)
         pit(s.sub(x,-95.235,.059),1+x%3,6.988)
-    for i,x in enumerate([-147.,-161.,152.,169.]):
+    for i,x in enumerate((152.,169.),2):
         for j in range(6):
             t=s.sub(x+1.71*sin(i+j),-25.-j*14.)
             h=float(height(p.h,t.xy(0,0)[None])[0])
@@ -296,4 +296,3 @@ def air(p):
     trace(s,'sky_parade',[(-58.421,-57.662,.141),(60.463,-57.662,.141)])
     p.destination('北湾机场 · 接驳站',s,-21.614,-25.454,.162)
     p.destination('空港后街',s,-14.121,-96.254,.112)
-

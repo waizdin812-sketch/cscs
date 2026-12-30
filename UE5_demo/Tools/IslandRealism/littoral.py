@@ -132,6 +132,9 @@ def chart(p,key):
     overlay[(p.nav==2)]=(119,126,125,238)
     overlay[(p.nav==3)]=(147,157,137,205)
     overlay[(p.roofs==1)&(p.clear!=0)]=(140,166,168,231)
+    for j,i in getattr(p,'freshwater',[]):
+        open_water=p.nav[j,i]==0
+        overlay[j[open_water],i[open_water]]=(132,106,54,255)
     for block in p.blocks:
         pts=np.rint(block[1:].reshape(-1,2)*.01+1024.).astype(np.int32)
         cv2.fillConvexPoly(overlay,pts,(149,164,169,240),cv2.LINE_AA)
@@ -148,6 +151,15 @@ def chart(p,key):
     for x in (-567.,567.):
         for y in (217.,223.,229.,237.,243.,249.):patch(x,y,25.,3.,(202,223,229))
     for j in range(22):patch(-525.+j*50.,233.,24.,3.,(202,223,229))
+    if hasattr(p,'flights'):
+        from flightpath import bases,TAXI
+        s=bases(p)[1]
+        patch(TAXI[1],-61.,24.,91.,(131,161,175))
+        patch(.0,.0,748.,37.6,(151,158,154))
+        for y in (-18.,18.):patch(.0,y,748.,1.7,(181,207,215))
+        for x in (-357.,357.):
+            for y in (-14.,-9.,-4.,4.,9.,14.):patch(x,y,23.,2.2,(202,223,229))
+        for x in range(-306,307,34):patch(float(x),.0,17.,2.,(202,223,229))
     overlay[overlay[:,:,3]==0]=0
     ok,png=cv2.imencode('.png',overlay,[cv2.IMWRITE_PNG_COMPRESSION,5])
     assert ok

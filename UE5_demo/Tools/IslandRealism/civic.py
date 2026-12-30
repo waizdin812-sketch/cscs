@@ -102,15 +102,6 @@ def clinic(where,title,index):
         where.nav(x,-length+.21,1.,1.)
         # Low wards on the sides, benches between the doors and partitions.
         box(g,51,CREAM,s*3.47,depth*.635,1.54,.149,depth*.68,3.)
-        for y in (depth*.388,depth*.77):
-            x=s*(a+3.47)*.5
-            cap(g,9,ZINC,x,y,.44,1.004,2.127,.162)
-            cap(g,20,LINEN,x,y,.601,1.024,2.113,.19)
-            cap(b,20,WHITE,x,y+.76,.791,.792,.461,.131)
-            cap(b,59,tone,x,y-.337,.794,1.058,1.24,.097)
-            for j in (-1,1):
-                box(b,9,IRON,x,y+j*1.014,.558,.936,.082,1.084)
-                box(b,9,ZINC,x,y+j*1.014,1.089,1.096,.126,.071)
         bench(where.sub(s*2.784,3.642,.061,-s*pi*.5),2.6)
     # Wayfinding logo is modelled, with deep shadow at the face.
     x=a-1.542 if style in (1,2) else -a+1.51
@@ -119,12 +110,9 @@ def clinic(where,title,index):
     branding(where,g,b,title,min(5.396,w-.84),3.563,-length-.244)
     desk(g,b,0,depth*.685,4.449,tone)
     where.scene.atlas.label(b,'挂号   ·   咨询',(0,depth*.685-.454,.576),3.232,.589,'#14423d')
-    for j in range(4):
-        box(g,9,LINEN,-2.213+1.478*j,depth-.491,1.221,1.46,.693,2.33)
-        for k in range(4):
-            cap(b,9,ZINC,-2.213+1.478*j,depth-.854,.37+k*.485,1.442,.06,.054)
-            for n in range(6):
-                cap(b,59,[JADE,CREAM,LINEN,RED][(j+k+n)%4],-2.784+j*1.478+n*.225,depth-.879,.422+k*.485,.138,.099,.217)
+    # Dispensary doors and shelving share a single back wall. The opening
+    # clearance and the front edge of the counter stay on the survey.
+    box(g,51,LINEN,0,depth-.434,1.237,5.984,.45,2.357)
     where.put(g,solid=True);where.put(b,kind=1)
     if index!=16:
         for s in (-1,1):plantbed(where.sub(s*(a-.747),-3.126,0,pi*.5),3.682,4.172,index+s)
@@ -149,7 +137,7 @@ def brigade(site,title,index):
         for t in (-1,1):
             box(g,59,RED,center+2.781*t,-.062,2.054,.642,.48,4.116)
             for j in range(4):box(b,59,CREAM,center+2.781*t,-.323,.316+j*.287,.619,.062,.112)
-        reach=8 if s==hand else 2
+        reach=8 if s==hand else 0
         for j in range(reach):
             z=3.726-.463*j
             box(g,19 if j in (3,4) else 59,GLASS if j in (3,4) else RED,center,-.014,z,4.982,.113,.461)
@@ -301,4 +289,3 @@ def infill(plan):
                 for j in (-1,1):
                     plantbed(s.sub(j*6.461,17.241),4.472,5.53+.45*j,i+j)
             plan.stats['civic']+=1
-

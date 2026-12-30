@@ -152,11 +152,19 @@ def departure(s,east):
         box(g,70,GLASS,.0,y+i*2.591,3.451,9.117,5.253,.176)
         for x in (-4.431,-2.047,2.047,4.431):
             box(g,68,leaf,x,y+i*2.671,3.392,.178,5.467,.211)
-            tube(g,68,BRUSH,(x,y+i*4.928,3.55),(x,y+i*.162,roof+.294),.042,7)
+            if abs(x)>4.:
+                tube(g,68,BRUSH,(x,y+i*4.928,3.55),(x,y+i*.217,4.424),.042,7)
+                box(g,68,leaf,x,y+i*.254,4.417,.364,.158,.182)
+            else:
+                # Inside outriggers stay below the name board.
+                tube(g,68,BRUSH,(x,y+i*2.923,3.327),(x,y+i*.162,3.034),.04,7)
             box(b,67,WARM,x,y+i*3.582,3.253,.151,1.714,.074)
+        for x in (-4.763,-1.55,1.55,4.763):
+            box(g,68,leaf,x,y+i*.25,5.437,.132,.289,2.022)
+        for z in (4.768,6.341):box(g,68,leaf,.0,y+i*.331,z,11.127,.107,.122)
         box(g,68,leaf,.0,y+i*5.193,3.384,9.162,.211,.191)
-        named(t.sub(.0,-.411,4.803),title,11.393,2.116,bg,'#fbf0cf',second=service,style='plain',material=68,kind=11)
-        named(t.sub(.0,-5.292,3.258),'候 船 大 厅    /    ENTRANCE' if i>0 else '抵 港   ·   到 达  /  ARRIVAL',6.326,.689,bg,material=68,style='transit',back=False)
+        named(t.sub(.0,-.461,5.564),title,11.393,1.898,bg,'#fbf0cf',second=service,style='plain',material=68,kind=11)
+        named(t.sub(.0,-5.52,3.103),'候 船 大 厅    /    ENTRANCE' if i>0 else '抵 港   ·   到 达  /  ARRIVAL',6.326,.689,bg,material=68,style='transit',back=True)
     for sign in (-1,1):
         x=R*sign
         for i,y in enumerate((4.213,D-4.213)):

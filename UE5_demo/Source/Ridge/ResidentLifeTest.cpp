@@ -87,6 +87,14 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRidgePhoneContacts,"Ridge.Neighbours.PhoneCont
     EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
 bool FRidgePhoneContacts::RunTest(const FString&)
 {
+    TestEqual(TEXT("No dial tone digits before reaching the screen"),IslandPhone::Digits(0.),0);
+    for(int N=0;N<7;++N)
+    {
+        const double Hit=IslandPhone::Lead+(N+.50)*IslandPhone::Step;
+        TestEqual(TEXT("One new digit per contact"),IslandPhone::Digits(Hit),N+1);
+        TestEqual(TEXT("Between taps the number stays still"),IslandPhone::Digits(Hit+.08),N+1);
+    }
+    TestEqual(TEXT("The call button is not an eighth digit"),IslandPhone::Digits(IslandPhone::End),7);
     auto State=MakeUnique<FLanwan>();
     auto& Life=State->World.Community;
     Tests::Streets(Life);
@@ -101,16 +109,25 @@ bool FRidgePhoneContacts::RunTest(const FString&)
     TestEqual(TEXT("Progress is per resident"),Books.FindChecked(State->Id).Completed.FindRef(Resident),2);
     State->GiveCard(500);
     TestTrue(TEXT("The third payout gives the card"),State->Notice.Contains(TEXT("名片")));
+    TestTrue(TEXT("The third payout plays receipt once"),State->Motion.Hands.Cue==IslandActions::EHands::Card);
+    TestEqual(TEXT("The printed card belongs to the actual issuer"),State->Motion.Hands.Item,Resident);
+    FIslandRoom Apartment;
+    TestTrue(TEXT("Unnumbered addresses omit the floor"),Apartment.UnitLabel().IsEmpty());
+    Apartment.UnitNumber=1202;
+    TestEqual(TEXT("High floor addresses keep all digits"),Apartment.UnitLabel(),FString(TEXT("12层 1202室")));
+    State->Motion.Hands.Clear();
     State->Notice.Reset();
     State->GiveCard(500);
-    TestTrue(TEXT("Further payouts do not duplicate the card"),State->Notice.IsEmpty()&&
+    TestTrue(TEXT("Further payouts do not duplicate the card"),!State->Motion.Hands.Active()&&State->Notice.IsEmpty()&&
         Books.FindChecked(State->Id).Completed.FindRef(Resident)==3);
     State->Id=TEXT("OperatorB");
     State->GiveCard(500);
     TestEqual(TEXT("Each adventurer earns their own card"),Books.FindChecked(State->Id).Completed.FindRef(Resident),1);
-    auto& Trip=Life.PhoneVisit;
+    auto& Trip=Life.PhoneVisits.FindOrAdd(TEXT("OperatorA"));
     Trip.Person=Resident;Trip.From=Life.People[Resident].Home;
     Trip.Depart=1;Trip.Arrive=10;Trip.Until=100;Trip.Feet=FVector(187,211,91);
+    TestTrue(TEXT("Only the caller manages a visit"),Life.CallFor(TEXT("OperatorA"))&&
+        !Life.CallFor(TEXT("OperatorB"))&&Life.CallWith(Resident,120));
     FVisit Visit;
     TestTrue(TEXT("Travels instead of appearing immediately"),Life.VisitAt(Resident,120,Visit)&&
         Visit.State==EPlaceState::Outward&&Life.Away(500,120));
@@ -121,11 +138,13 @@ bool FRidgePhoneContacts::RunTest(const FString&)
         Visit.Indoor&&Visit.Place==Life.People[Resident].Home);
     TestFalse(TEXT("Wait expires"),Life.VisitAt(Resident,6000,Visit)&&Visit.Seat.Equals(Trip.Feet));
     TArray<uint8> Bytes;
-    FMemoryWriter Out(Bytes);Out<<Books<<Trip;
-    Books.Reset();Trip={};
-    FMemoryReader In(Bytes);In<<Books<<Trip;
+    FMemoryWriter Out(Bytes);Out<<Books<<Life.PhoneVisits;
+    Books.Reset();Life.PhoneVisits.Reset();
+    FMemoryReader In(Bytes);In<<Books<<Life.PhoneVisits;
+    const auto* SavedVisit=Life.CallFor(TEXT("OperatorA"));
     TestTrue(TEXT("Contacts and appointment survive saving"),!In.IsError()&&In.AtEnd()&&
-        Books.Num()==2&&Trip.Inside&&Trip.Person==Resident&&Books.FindChecked(State->Id).Completed.FindRef(Resident)==1);
+        Books.Num()==2&&SavedVisit&&SavedVisit->Inside&&SavedVisit->Person==Resident&&
+        Books.FindChecked(State->Id).Completed.FindRef(Resident)==1&&!Life.CallFor(State->Id));
     TestEqual(TEXT("First digit at contact, not on lift"),IslandPhone::Digits(IslandPhone::Lead),0);
     TestEqual(TEXT("All digits before the call"),IslandPhone::Digits(IslandPhone::Connect),7);
     return true;

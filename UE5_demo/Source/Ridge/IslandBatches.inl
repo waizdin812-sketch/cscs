@@ -29,7 +29,11 @@ if(Tide)
         int32 Vertices=0;
         for(int32 J=0;J<Tile.Count&&Vertices<48000;++J)
             if(Models.IsValidIndex(Records[J].Model))Vertices+=Models[Records[J].Model].Count;
-        const FIntVector Key(Tile.X,Tile.Y,Kind+(Tile.Deep?100:0)+(Tile.ParkedHull?200:0));
+        // The distant layers share their material pipeline with nearby props.
+        // If their band is lost here, a sealed skyline shell covers a real door.
+        const int32 Band=Kind+(Tile.Deep?100:0)+(Tile.ParkedHull?200:0)+
+            (Tile.FarBuilding?400:0)+(Tile.FarForest?800:0);
+        const FIntVector Key(Tile.X,Tile.Y,Band);
         const int32* Prev=LastTile.Find(Key);
         if(Prev&&Vertices+Work[*Prev]<=48000)
         {

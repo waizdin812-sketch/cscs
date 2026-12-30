@@ -1,6 +1,39 @@
 if(OfferEnd<=World.Time&&!Panel&&Playing&&World.Community.Bound&&World.Driver!=Id)
 {
     const auto& Life=World.Community;
+    // Street routing ends at the building entrance. Finish with a short
+    // instruction for this appointment only, using the actual landing.
+    if(const auto* VisitPlan=Life.CallFor(Id);VisitPlan&&VisitPlan->AtHouse&&VisitPlan->Inside&&
+        !Notes&&ChatEnd<=World.Time&&!Motion.Busy()&&!Motion.Transfer&&!Motion.Hands.Active())
+    {
+        const int HomeSlot=PhoneRoom(VisitPlan->Person);
+        if(HomeSlot>=0&&Rooms[HomeSlot].UnitNumber)
+        {
+            const auto& Apartment=Rooms[HomeSlot];
+            const FVector Offset=Apartment.Landing-P.GetActorLocation();
+            const auto* LeafDoor=Flats.FindRef(HomeSlot).Get();
+            if(Offset.SizeSquared2D()<2400.*2400.&&(!LeafDoor||!LeafDoor->Opening))
+            {
+                const double HeightGap=Offset.Z+P.GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+                const FVector Ahead=FRotator(0,P.GetControlRotation().Yaw,0).UnrotateVector(Offset);
+                FString Guide;
+                if(FMath::Abs(HeightGap)>190.)Guide=HeightGap>0?TEXT("上楼"):TEXT("下楼");
+                else if(LeafDoor&&Offset.SizeSquared2D()<280.*280.&&
+                    ARidgeDoor::Focus(Cast<APlayerController>(P.GetController()),false)==LeafDoor)
+                    Guide=Life.Minute>=VisitPlan->Arrive?TEXT("F  敲门"):
+                        FString::Printf(TEXT("%d 分钟后到"),VisitPlan->Arrive-Life.Minute);
+                else
+                {
+                    Guide=Ahead.X<-.7*FMath::Abs(Ahead.Y)?TEXT("身后"):
+                        FMath::Abs(Ahead.Y)<.4*Ahead.X?TEXT("前方"):Ahead.Y>0?TEXT("右侧"):TEXT("左侧");
+                    Guide+=FString::Printf(TEXT("  %d 米"),FMath::Max(1,FMath::RoundToInt(Offset.Size2D()/100.)));
+                }
+                const FString AddressHint=Life.Name(VisitPlan->Person)+TEXT("   ")+Apartment.UnitLabel()+TEXT("   /   ")+Guide;
+                Text(AddressHint,724,617,24,Dark,500);
+                Text(AddressHint,723,615,24,White,500);
+            }
+        }
+    }
     if(Notes)
     {
         Box(1000,292,859,293,Base);Box(1000,292,5,293,Sky);
@@ -21,15 +54,16 @@ if(OfferEnd<=World.Time&&!Panel&&Playing&&World.Community.Bound&&World.Driver!=I
         Text(Dialogue,385,711,24,White,1143);
         Text(Speech(3),385,751,21,Lime,1143);
     }
-    else if(Listener<0&&HearUntil>World.Time&&Life.Plans.IsValidIndex(Overheard))
+    else if(Listener<0&&!Motion.Hands.Active()&&!Motion.Transfer&&HearUntil>World.Time&&Life.Plans.IsValidIndex(Overheard))
     {
         const auto& Meeting=Life.Plans[Overheard];
         auto Who=SpeechTurn?Meeting.Guest:Meeting.Host;
         if(Life.Alive(Who)&&FVector::DistSquared(Life.Spot(Meeting),P.GetActorLocation())<880.*880.)
         {
-            Box(440,714,1040,66,Dark);
-            Text(Life.Name(Who),464,733,24,Sky,140);
-            Text(Life.Exchange(Meeting,SpeechTurn!=0),623,731,26,White,825);
+            const int Top=Motion.Hands.Carried?151:714;
+            Box(440,Top,1040,66,Dark);
+            Text(Life.Name(Who),464,Top+19,24,Sky,140);
+            Text(Life.Exchange(Meeting,SpeechTurn!=0),623,Top+17,26,White,825);
         }
     }
     if(Life.Plans.IsValidIndex(Life.Taken))

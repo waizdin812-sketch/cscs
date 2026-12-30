@@ -8,6 +8,10 @@ from school import SITES,patch
 from civic import BRIGADES
 
 def driveway(plan,i,site):
+    if i==28:
+        from qiaoxi import apron
+        apron(site)
+        return
     campus=i in SITES or i==1
     court=i in BRIGADES
     main=i==1

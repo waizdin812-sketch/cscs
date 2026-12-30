@@ -15,6 +15,7 @@ struct FCollisionQueryParams;
 // One timeline for the contact panel, physical keypad and fingertip.
 namespace IslandPhone
 {
+    constexpr int Threshold=3;
     constexpr float Lead=.36f,Step=.22f,Connect=Lead+8*Step,End=4.35f;
     inline int NumberValue(int Person){return 7000001+Person;}
     inline double Beat(double Time){return FMath::Clamp((Time-Lead)/Step,0.,8.);}
@@ -138,7 +139,11 @@ struct FIslandRoom
     int Activity=-1,Appearance=-1,Outfit=0,WorkOffset=0,Rota=0;
     float StationYaw=0;
     bool OnGuard=false,AtDesk=false,Away=false;
-    int HomeStyle=-1;
+    int HomeStyle=-1,UnitNumber=0;
+    FString UnitLabel()const
+    {
+        return UnitNumber?FString::Printf(TEXT("%d层 %d室"),UnitNumber/100,UnitNumber):FString();
+    }
     FVector Landing=FVector::ZeroVector;
     int32 Village=0,FarmLot=-1,RuralTrade=-1;
     int32 WorkOrder=-1,FlatOrder=-1,Service=-1;
@@ -744,7 +749,8 @@ struct FLanwan
     FIslandResponse Responders[3];
     TArray<FIslandTrip> PoliceRoads;
     TArray<FIslandPrecinct> Stations;
-    bool CoastPost(int Index)const{return World.RaidLayout==IslandLayout::Coast&&Index>=2380&&Doors.IsValidIndex(Index);}
+    bool CoastPost(int Index)const{return Index>=2380&&Doors.IsValidIndex(Index);}
+    bool IsPlannedLot(int Index)const{return Index>Built&&Stations.Num()>1&&Index<Stations[1].Door;}
     bool VisibleDoor(int Index)const{return Planned||Index<=Built||CoastPost(Index)||(Stations.Num()>1&&Index>=Stations[1].Door);}
     TArray<FPoliceUnit> Units;
     FIslandTraveller MotorPool[3];
@@ -806,6 +812,7 @@ struct FLanwan
     int Guest=-1;
     double AnswerBy=0;
     void Visit(ARidgePawn&,bool,bool,bool);
+    void ReachDoor(ARidgePawn&,class ARidgeDoor&,IslandActions::EHands);
     bool AtHome(int J)const;
     bool Invite(int J,int Who);
     void FlatsTick(ARidgePawn&);
@@ -973,11 +980,13 @@ struct FLanwan
     {
         FVector Feet;
         TWeakObjectPtr<class UProceduralMeshComponent> Mesh;
+        TWeakObjectPtr<class UProceduralMeshComponent> Receiver;
+        int DisplayCode=INDEX_NONE;
     };
     TArray<FPublicPhone> Booths;
     TArray<int> Cards;
     int PublicPhone=-1,CardIndex=0;
-    float DialTime=-1;
+    float DialTime=-1,HangUpTime=0;
     FString CallStatus;
     bool HasPhone()const;
     void GiveCard(int Source);
@@ -985,6 +994,7 @@ struct FLanwan
     void OpenContacts(ARidgePawn& P,APlayerController& PC,int Booth);
     void PhoneInput(ARidgePawn& P,APlayerController& PC,float Dt,bool Click);
     bool Dial(ARidgePawn& P,bool VisitHome);
+    int PhoneRoom(int Person)const;
     FString PhoneAddress(int Key)const;
     float Interval=0,MessageTime=0,RestTime=0;
     TMap<TCHAR,int> Font;

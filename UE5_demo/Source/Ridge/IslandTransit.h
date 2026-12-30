@@ -31,6 +31,8 @@ struct FStop
 {
     int32 Door=0,Bay=0,Entrance=-1,Landing=-1,Level=1;
     bool Surveyed=false,Interior=false;
+    // Derived from the room roster when linking services, outside the file format.
+    bool Auditorium=false;
     FVector At=FVector::ZeroVector;
     float Heading=0;
     TArray<FVector3f> Line;

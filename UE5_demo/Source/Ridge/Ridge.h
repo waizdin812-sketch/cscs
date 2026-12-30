@@ -8,6 +8,8 @@
 #include "RidgeBallistics.h"
 #include "Ridge.generated.h"
 
+namespace RidgeGloves { struct FSource; }
+
 UCLASS()
 class ARidgeMode : public AGameModeBase
 {
@@ -40,6 +42,8 @@ public:
     ARidgePawn();
     FRidgeWeather Atmosphere;
     friend struct FLanwan;
+    friend struct RidgeGloves::FSource;
+    friend class FRidgeFirstPersonGloves;
     FLanwan Lan;
     UPROPERTY() TArray<TObjectPtr<class UTexture2D>> LanArms;
     UPROPERTY() TObjectPtr<class UTexture2D> LanIcons;
@@ -60,16 +64,27 @@ public:
     FString Title() const;
     virtual void CalcCamera(float Dt,FMinimalViewInfo& Out) override;
     void InspectView(bool Enable);
-    void EmptyView(float Dt);
+    void EmptyView(float Dt,bool Lowering=false);
     void DriveView();
     void PhoneView(float Dt);
+    bool AdventureView(float Dt);
+    UPROPERTY() TObjectPtr<class UProceduralMeshComponent> HeldMesh;
+    UPROPERTY() TObjectPtr<class UProceduralMeshComponent> HeldDetail;
+    TWeakObjectPtr<UProceduralMeshComponent> HiddenDrop;
+    TArray<FTransform> HandBind;
+    int HeldKind=INDEX_NONE,PrintedContact=INDEX_NONE;
+    float HandCycle=0,StrideAmount=0,AirLift=0,Landing=0,ReturnHands=0,CarriedRise=0,FlashlightRise=0;
+    bool WasAirborne=false;
+    float FloorLean=0.f;
     UPROPERTY() TObjectPtr<class UProceduralMeshComponent> Handset;
     float PhoneLift=0,PhoneTime=-1,PhoneSway=0;
+    float BoothLean=0;
+    int BoothIndex=INDEX_NONE;
+    FRotator StreetView=FRotator::ZeroRotator;
+    void BoothView(float Dt);
     int64 DisplayState=INDEX_NONE;
-    void CachePhonePress();
-    TArray<FTransform> PhonePress,PhoneGrip;
-    int PhonePressStyle=INDEX_NONE;
     UPROPERTY() TObjectPtr<class UProceduralMeshComponent> DashMesh;
+    UPROPERTY() TObjectPtr<class UProceduralMeshComponent> DoorTrim;
     UPROPERTY() TObjectPtr<class UProceduralMeshComponent> RimMesh;
     UPROPERTY() TObjectPtr<class UPoseableMeshComponent> DriverHands;
     UPROPERTY() TObjectPtr<class UPointLightComponent> DashLight;
@@ -79,7 +94,8 @@ public:
     float LastSteer=360;
     float OrbitYaw=0,OrbitPitch=0,OrbitDistance=372;
     UPROPERTY() TObjectPtr<class USkeletalMeshComponent> EmptyRig;
-    UPROPERTY() TObjectPtr<class USkeletalMeshComponent> Palms;
+    UPROPERTY() TObjectPtr<class UPoseableMeshComponent> Palms;
+    float CrouchBlend=0.f;
     int EmptyStyle=INDEX_NONE;
     void FieldJump(){if(!Lan.Motion.Busy()&&!Lan.Inspect&&!Lobby && (!Lan.Playing || (Lan.World.Driver!=Lan.Id && !Lan.Panel && Health>0 && Lan.World.People.FindChecked(Lan.Id).Energy>12)))Jump();}
     int TourEnd=0;
@@ -129,10 +145,13 @@ private:
     UPROPERTY() TObjectPtr<USkeletalMeshComponent> ViewArms;
     UPROPERTY() TMap<FName,TObjectPtr<class UAnimSequence>> ViewClips;
     bool PlayView(FName Key, float Duration=0.f);
+    bool SingleThrowClip()const;
     // The current viewmodel remains the only animation driver.
     UPROPERTY() TObjectPtr<USkeletalMeshComponent> BareHands;
     enum EHandStyle : uint8 { Male, Grey, Ember, Bare };
     bool PrepareHands(EHandStyle Style);
+    static void FitHandSurface(class USkinnedMeshComponent& Arms,EHandStyle Style);
+    static void ApplyHandFinish(class USkinnedMeshComponent& Arms,USkeletalMesh& Source,EHandStyle Style);
     EHandStyle HandStyle=Male;
     void EquipView();
     bool UsesManualFeed() const

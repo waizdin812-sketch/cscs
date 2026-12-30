@@ -63,14 +63,14 @@ bool ARidgeIsland::LoadRegion(const FString& Root)
     FScan Header{Packed};
     const int32 Size=Header.Next();
     const uint32 Check=uint32(Header.Next());
-    if(Size<Heights*2+4*Cells||Size>512*1024*1024||Size>MAX_int32-Bytes.Num())return false;
+    if(Size<Heights*2+4*Cells||Size>704*1024*1024||Size>MAX_int32-Bytes.Num())return false;
     Raw.SetNumUninitialized(Size);
     if(!FCompression::UncompressMemory(NAME_Zlib,Raw.GetData(),Size,Packed.GetData()+8,Packed.Num()-8)||
         FCrc::MemCrc32(Raw.GetData(),Size)!=Check)return false;
     Packed.Empty();
     FScan Scan{Raw};
     const int32 Version=Scan.Next();
-    if((Version<16001||Version>16005)||uint32(Scan.Next())!=FCrc::MemCrc32(DistrictData.GetData(),DistrictData.Num())||
+    if((Version<16001||Version>16012)||uint32(Scan.Next())!=FCrc::MemCrc32(DistrictData.GetData(),DistrictData.Num())||
         uint32(Scan.Next())!=FCrc::MemCrc32(Bytes.GetData()+16,Heights*4))return false;
 
     TMap<int32,TArray<uint8>> Cuts;
@@ -157,6 +157,16 @@ bool ARidgeIsland::LoadRegion(const FString& Root)
         Page.Kind=Scan.Next();Page.X=Scan.Next();Page.Y=Scan.Next();
         if(Version>=16003&&Page.Kind>=100){Page.Deep=true;Page.Kind-=100;}
         const bool Vehicle=Version>=16003&&Page.Kind==80&&!Page.Deep;
+        if(Version>=16007&&Page.Kind==22&&!Page.Deep)
+        {
+            Page.Kind=11;
+            Page.FarBuilding=true;
+        }
+        if(Version>=16008&&Page.Kind==23&&!Page.Deep)
+        {
+            Page.Kind=11;
+            Page.FarForest=true;
+        }
         // Same loading distance and blocking response as a building. Keep
         // the body in its own component for pedestrian floor queries.
         if(Version>=16004&&Page.Kind==21&&!Page.Deep)
@@ -171,16 +181,18 @@ bool ARidgeIsland::LoadRegion(const FString& Root)
         // Tall silhouettes share the base island's distance band. Their
         // ground-level skirts stay in the ordinary collision pages.
         const bool Skyline160=Version>=16005&&Page.Kind==0&&!Page.Deep;
+        Page.WardGate=Version>=16006&&Page.Kind==12&&!Page.Deep&&Page.Count>1&&Page.Count<32;
         if(Extended<0||Extended>7||Page.Count<=0||Page.Count>200000||
-            (!Vehicle&&!Skyline160&&Page.Kind!=1&&Page.Kind!=2&&Page.Kind!=3&&Page.Kind!=5&&Page.Kind!=6&&Page.Kind!=10&&
+            (!Vehicle&&!Skyline160&&!Page.WardGate&&Page.Kind!=1&&Page.Kind!=2&&Page.Kind!=3&&Page.Kind!=5&&Page.Kind!=6&&Page.Kind!=10&&
              Page.Kind!=11&&Page.Kind!=14&&Page.Kind!=15)||!Scan.Take(88LL*Page.Count))return false;
         if(Extended&&!(Extended&LayoutMask))continue;
         auto* Records=reinterpret_cast<FRecord*>(Raw.GetData()+Offset);
         for(int32 K=0;K<Page.Count;++K)
         {
             FRecord& R=Records[K];
+            if(Page.WardGate&&(R.Model<0||R.Scale>=0.f||(K==0&&R.Finish!=32)))return false;
             if(Page.ParkedHull&&(R.Finish!=32||R.Model<0))return false;
-            if(Skyline160&&(R.Scale>0.f||R.Model<0))return false;
+            if((Skyline160||Page.FarBuilding||Page.FarForest)&&(R.Scale>=0.f||R.Model<0))return false;
             // Both near and distant shoreline tiles store the finished height.
             // They are appended after the original survey has been sculpted.
             if((Page.Kind==5||Page.Kind==6)&&(Page.Deep||R.Finish!=16||R.Model<0||
@@ -196,13 +208,80 @@ bool ARidgeIsland::LoadRegion(const FString& Root)
         }
         if(Vehicle)
         {
-            if(Page.X<0||Page.X>31||VehicleModels.Contains(Page.X))return false;
+            if(Page.X<0||Page.X>(Version>=16012?39:(Version>=16011?33:31))||VehicleModels.Contains(Page.X))return false;
             VehicleModels.Add(Page.X,MoveTemp(Page));
         }
         else AddPages.Add(MoveTemp(Page));
     }
+    TArray<FBreach> Alcoves;
+    if(Version>=16006)
+    {
+        const int32 BreachCount=Scan.Next();
+        if(BreachCount<0||BreachCount>16||!Scan.Take(24LL*BreachCount))return false;
+        const int32 BeginAt=Scan.At-24*BreachCount;
+        for(int32 J=0;J<BreachCount;++J)
+        {
+            int32 Cm[6];
+            FMemory::Memcpy(Cm,Raw.GetData()+BeginAt+J*24,24);
+            const FVector Lip(Cm[0],Cm[1],Cm[2]),Recess(Cm[3],Cm[4],Cm[5]);
+            if(Lip.Z<100||Lip.Z>2600||!FBox(FVector(43000,179000,100),FVector(54600,190600,2600)).IsInside(Lip)||
+               FVector::DistSquared(Lip,Recess)>810000.||FMath::Abs(Recess.Z-Lip.Z)>125.)return false;
+            Alcoves.Add({Lip,Recess});
+        }
+    }
+    TArray<FIslandRotor> NewMachinery;
+    FTransform NewWheelBase=FTransform::Identity;
+    uint32 WheelParts=0;
+    if(Version>=16009)
+    {
+        const int32 Units=Scan.Next();
+        if(Units<=0||Units>512||!Scan.Take(40LL*Units))return false;
+        const int32 StartAt=Scan.At-40*Units;
+        for(int32 J=0;J<Units;++J)
+        {
+            int32 Data[10];
+            FMemory::Memcpy(Data,Raw.GetData()+StartAt+J*40,40);
+            if(Data[0]<17||!VehicleModels.Contains(Data[0])||Data[1]<0||Data[1]>(Version>=16012?10:(Version>=16011?8:(Version>=16010?6:4)))||
+               ((Data[1]==7||Data[1]==8)&&(Data[0]!=32+Data[1]-7||Data[6]!=0||Data[9]!=0))||
+               (Data[1]>=9&&(Data[6]!=0||Data[7]!=1000||Data[8]!=817||Data[9]%3000!=0))||
+               (Data[1]==9&&(Data[0]!=34||Data[9]!=0))||
+               (Data[1]==10&&(Data[0]<35||Data[0]>38))||
+               (Data[1]<7&&Data[0]>31&&!(Version>=16012&&Data[1]==2&&Data[0]==39))||
+               (Data[1]==5&&(Data[0]<22||Data[0]>27||Data[8]!=422))||
+               (Data[1]==6&&(Data[0]<28||Data[0]>31||Data[8]!=169))||
+               Data[2]<-102400||Data[2]>307200||Data[3]<-102400||Data[3]>307200||
+               Data[4]<-10000||Data[4]>40000||Data[5]<0||Data[5]>=36000||
+               Data[6]<-500000||Data[6]>500000||Data[7]<50||Data[7]>8000||
+               Data[8]<10||Data[8]>2000||Data[9]<0||Data[9]>=36000)return false;
+            auto& Unit=NewMachinery.AddDefaulted_GetRef();
+            Unit.Model=Data[0];
+            Unit.Mode=Data[1];
+            Unit.Pivot=FVector(Data[2],Data[3],Data[4]);
+            Unit.Mount=FRotator(0.,Data[5]*.01,0.).Quaternion();
+            Unit.Rpm=float(Data[6])*.001f;
+            Unit.Scale=float(Data[7])*.001f;
+            Unit.ReachSquared=FMath::Square(Data[8]*100.);
+            Unit.Angle=Data[9]*.01;
+            if(Unit.Mode>=9)
+            {
+                const uint32 PartBit=1u<<(Unit.Mode==9?CoastWheel::Seats:Data[9]/3000);
+                const FTransform Attachment(Unit.Mount,Unit.Pivot);
+                if((WheelParts&PartBit)!=0||(WheelParts&&!NewWheelBase.Equals(Attachment)))return false;
+                WheelParts|=PartBit;
+                NewWheelBase=Attachment;
+            }
+        }
+    }
+    if(Version>=16012&&WheelParts!=(1u<<(CoastWheel::Seats+1))-1u)return false;
     if(Scan.At!=Size)return false;
     CoastRail::FLine RailData,BusData;
+    CoastAir::FSchedule Timetable;
+    if(VehicleModels.Contains(10))
+    {
+        for(int32 J=10;J<=14;++J)if(!VehicleModels.Contains(J))return false;
+        if(VehicleModels.Contains(15)!=VehicleModels.Contains(16))return false;
+        if(!Timetable.Load(Root,Check))return false;
+    }
     if(Version>=16003)
     {
         for(int32 J=0;J<6;++J)if(!VehicleModels.Contains(J))return false;
@@ -234,27 +313,60 @@ bool ARidgeIsland::LoadRegion(const FString& Root)
     if(Outlines)FMemory::Memcpy(NewFootprints.GetData(),Raw.GetData()+ShapesAt,36*Outlines);
     ReplacedFaces=MoveTemp(Cuts);
     RegionCheck=Check;
+    Breaches=MoveTemp(Alcoves);
     RegionSurvey=LayoutMask;
     ReadDisplays(Root);
     Metro=MoveTemp(RailData);
+    Flight=MoveTemp(Timetable);
     BusLine=MoveTemp(BusData);
     RollingStock=MoveTemp(VehicleModels);
+    Machinery=MoveTemp(NewMachinery);
+    WheelBase=NewWheelBase;
+    HasWheel=WheelParts!=0;
+    WheelSeat=INDEX_NONE;
+    WheelFinish=0.;
     for(int32 Offset:Retire)reinterpret_cast<FRecord*>(Bytes.GetData()+Offset)->Model=-1000;
     UE_LOG(LogTemp,Display,TEXT("ISLAND matched street survey=%d retired components=%d"),LayoutMask,Retire.Num());
     const auto* Delta=reinterpret_cast<const int16*>(Raw.GetData()+HeightAt);
     auto* Grid=reinterpret_cast<float*>(Bytes.GetData()+16);
     for(int32 J=0;J<Heights;++J)Grid[J]+=.01f*Delta[J];
-    int32 Sculpted=0;
+    int32 Sculpted=0,ReplantedGroundCover=0,RetiredCliffPlants=0;
     for(const FTile& Page:Tiles)
     {
-        if(Page.Kind!=4&&Page.Kind!=5&&Page.Kind!=6&&Page.Kind!=7)continue;
+        if(Page.Kind!=1&&Page.Kind!=4&&Page.Kind!=5&&Page.Kind!=6&&Page.Kind!=7)continue;
         auto* Items=reinterpret_cast<FRecord*>(Bytes.GetData()+Page.Offset);
         for(int32 K=0;K<Page.Count;++K)
         {
             auto& R=Items[K];
+            // The short-range layer also stores the old tuft and brush
+            // survey. Moving just the forest left their roots above cuts.
+            // Preserve offsets in pots, raised tree pits and interior art.
+            if(Page.Kind==1&&R.Model!=-3&&R.Model!=-5)continue;
             if(R.Model<0)
             {
-                R.V[7]+=ChangeAt(Delta,R.V[3],R.V[11]);
+                if(R.Model==-1000)continue;
+                const float RootX=R.V[3],RootY=R.V[11];
+                R.V[7]+=ChangeAt(Delta,RootX,RootY);
+                if(Page.Kind==1||Page.Kind==4||Page.Kind==7)
+                {
+                    const float SoilHeight=Elevation(RootX,RootY);
+                    const float RootGap=R.V[7]-SoilHeight;
+                    if(Page.Kind==1||Page.Kind==4||RootGap<=.08f)
+                    {
+                        const float BankDX=Elevation(RootX+.75f,RootY)-Elevation(RootX-.75f,RootY);
+                        const float BankDY=Elevation(RootX,RootY+.75f)-Elevation(RootX,RootY-.75f);
+                        const float Limit=Page.Kind==4?1.78f:1.38f;
+                        if(SoilHeight<.18f||BankDX*BankDX+BankDY*BankDY>Limit*Limit)
+                        {
+                            R.Model=-1000;
+                            ++RetiredCliffPlants;
+                            continue;
+                        }
+                        const float CoverDepth=Page.Kind==4?.195f:.034f;
+                        R.V[7]=FMath::Min(SoilHeight-CoverDepth,R.V[7]);
+                        ++ReplantedGroundCover;
+                    }
+                }
                 continue;
             }
             if(R.Finish!=16||!Models.IsValidIndex(R.Model))continue;
@@ -275,6 +387,8 @@ bool ARidgeIsland::LoadRegion(const FString& Root)
             }
         }
     }
+    UE_LOG(LogTemp,Display,TEXT("ISLAND vegetation grounded=%d cliff culled=%d"),
+        ReplantedGroundCover,RetiredCliffPlants);
     UE_LOG(LogTemp,Display,TEXT("ISLAND lots=%d edited terrain vertices=%d models=%d pages=%d masks=%d"),
         Outlines,Sculpted,CountModels,AddPages.Num(),ReplacedFaces.Num());
     Bytes.Append(Raw.GetData()+ArtAt,Raw.Num()-ArtAt);

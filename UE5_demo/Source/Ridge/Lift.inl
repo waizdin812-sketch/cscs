@@ -56,6 +56,7 @@
                         P.GetCharacterMovement()->StopMovementImmediately();
                         CueAt(P,TEXT("Shut"),P.GetActorLocation(),.52f);
                         R.Cash-=Cost48;
+                        Motion.Hands.Play(IslandActions::EHands::Give,1.18,16);
                         World.Purses.FindOrAdd(Who48)+=Cost48;
                         R.Position=P.GetActorLocation();
                         World.Advance(Jump48);
@@ -92,6 +93,7 @@
         if(Quote48.Index<0)Say(TEXT("附近没有能停下的顺路车"));
         else
         {
+            Motion.Hands.Play(IslandActions::EHands::Hail,1.62);
             const auto& Plan48=Transit.Plans[Quote48.Index];
             const uint32 Choice48=uint32(Plan48.Key)*7919u+uint32(Plan48.Date)*23u+uint32(Plan48.Leg);
             if(Plan48.Job!=6&&Choice48%4==0)

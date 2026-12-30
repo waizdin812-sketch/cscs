@@ -258,17 +258,36 @@ struct FRestPeriod
     bool Interrupted=false;
 };
 
+// Use the lifelong resident slot, never the streaming actor key.
+struct FPhoneVisit
+{
+    int Person=-1,From=0,Depart=0,Arrive=0,Until=0;
+    bool AtHouse=false,Inside=false;
+    FVector Feet=FVector::ZeroVector;
+    friend FArchive& operator<<(FArchive& A,FPhoneVisit& V)
+    {return A<<V.Person<<V.From<<V.Depart<<V.Arrive<<V.Until<<V.AtHouse<<V.Inside<<V.Feet;}
+};
+
 struct FCommunity
 {
-    // Use the lifelong resident slot, never the streaming actor key.
-    struct FPhoneVisit
+    // One appointment per adventurer. The resident can only attend one
+    // meeting at a time, even if several people have obtained their card.
+    TMap<FString,FPhoneVisit> PhoneVisits;
+    const FPhoneVisit* CallFor(const FString& Adventurer)const
     {
-        int Person=-1,From=0,Depart=0,Arrive=0,Until=0;
-        bool AtHouse=false,Inside=false;
-        FVector Feet=FVector::ZeroVector;
-        friend FArchive& operator<<(FArchive& A,FPhoneVisit& V)
-        {return A<<V.Person<<V.From<<V.Depart<<V.Arrive<<V.Until<<V.AtHouse<<V.Inside<<V.Feet;}
-    } PhoneVisit;
+        const auto* Call=PhoneVisits.Find(Adventurer);
+        return Call&&Minute<Call->Until&&Alive(Call->Person)?Call:nullptr;
+    }
+    const FPhoneVisit* CallWith(int Citizen,double Seconds)const
+    {
+        for(const auto& Pair:PhoneVisits)
+        {
+            const auto& Trip=Pair.Value;
+            if(Trip.Person==Citizen&&Citizen>=0&&Seconds>=60.*Trip.Depart&&Seconds<60.*Trip.Until&&Alive(Citizen))
+                return &Trip;
+        }
+        return nullptr;
+    }
     // The complete authoritative state. Nothing here depends on frame rate.
     int Seed=0, Minute=-1;
     TArray<FCitizen> People;

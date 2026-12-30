@@ -25,9 +25,10 @@ struct FIslandStreets
         FRotator Facing=FRotator::ZeroRotator;
     };
     TWeakObjectPtr<ARidgeIsland> City;
-    TArray<FSample> Line;
+    TArray<FSample> Line,Bay;
+    TArray<FVector2D> Circuit;
     TArray<FVector2D> Branches[4];
-    TArray<FCar> Moving,Parking;
+    TArray<FCar> Moving,Crossing,Parking;
     TArray<FPost> Pedestrians;
     TSharedPtr<FStreetFleet> Fleet;
     double Straight=0.,Lap=0.;
@@ -50,12 +51,14 @@ struct FIslandStreets
     bool ReadStreet(const FString& Base,uint32 Check,double Seconds)
     {
         TArray<uint8> Bytes;
-        if(Load(Base/TEXT("Weathered/Express.rdg"),Check,Bytes)!=5)return false;
+        const int32 Routes=Load(Base/TEXT("Weathered/Express.rdg"),Check,Bytes);
+        if(Routes!=5&&Routes!=6)return false;
         FMemoryReader Input(Bytes);
         Input.Seek(16);
-        TArray<FSample> Deck;
+        TArray<FSample> Deck,Sound;
+        TArray<FVector2D> Coast;
         TArray<FVector2D> Approaches[4];
-        for(int32 K=0;K<5;++K)
+        for(int32 K=0;K<Routes;++K)
         {
             int32 N=0;
             Input<<N;
@@ -70,11 +73,32 @@ struct FIslandStreets
                     ||!(FMath::Abs(Side.Z)<.12)||!(V[7]>Previous&&V[7]-Previous<6.)||(!I&&V[7]!=0.f))return false;
                 Previous=V[7];
                 if(!K)Deck.Add({Center,Side,V[5],V[7]});
+                else if(K==5)Sound.Add({Center,Side,V[5],V[7]});
                 else Approaches[K-1].Emplace(Center);
             }
         }
+        if(Routes==6)
+        {
+            int32 Keys=0;
+            Input<<Keys;
+            if(Input.IsError()||Keys<20||Keys>24000||8*Keys!=Input.TotalSize()-Input.Tell()||
+               Sound.Last().Metres<500.)return false;
+            Coast.Reserve(Keys);
+            for(int32 I=0;I<Keys;++I)
+            {
+                float East=0,South=0;
+                Input<<East<<South;
+                if(!(East>-1024.f&&East<3072.f&&South>-1024.f&&South<3072.f))return false;
+                FVector2D Station(East,South);
+                if(I&&(Station-Coast.Last()).SizeSquared()>FMath::Square(32.))return false;
+                Coast.Add(Station);
+            }
+            if(!Coast[0].Equals(Coast.Last(),.01))return false;
+        }
         if(Input.IsError()||!Input.AtEnd()||Deck.Last().Metres<100.)return false;
         Line=MoveTemp(Deck);
+        Circuit=MoveTemp(Coast);
+        Bay=MoveTemp(Sound);
         for(int32 K=0;K<4;++K)Branches[K]=MoveTemp(Approaches[K]);
         Straight=Line.Last().Metres-Lead*2.;
         Lap=2.*(Straight+Arc);
@@ -87,6 +111,20 @@ struct FIslandStreets
             C.Type=(K*7+K/4)%8;
             C.Metres=FMath::Fmod(Seconds*10.4+(K+.237*FMath::Sin(K*2.31))*Lap/Number,Lap);
             C.Speed=8.7;
+        }
+        if(!Bay.IsEmpty())
+        {
+            const double BayLap=2.*(Bay.Last().Metres-Lead*2.+Arc);
+            constexpr int32 Vehicles=21;
+            for(int32 K=0;K<Vehicles;++K)
+            {
+                auto& C=Crossing.AddDefaulted_GetRef();
+                C.Unit.Index=21100+K;
+                C.Type=(K*5+K/3)%8;
+                C.Metres=FMath::Fmod(Seconds*11.6+(K+.218*FMath::Sin(K*2.74))*BayLap/Vehicles,BayLap);
+                C.Speed=8.4;
+            }
+            UE_LOG(LogTemp,Display,TEXT("ISLAND G2 chart=%d crossing=%.1fm vehicles=%d"),Circuit.Num(),Bay.Last().Metres,Crossing.Num());
         }
         return true;
     }
@@ -126,51 +164,64 @@ struct FIslandStreets
         Pedestrians=MoveTemp(Entries);Parking=MoveTemp(Bays);
         return true;
     }
-    FSample Ground(double Metres) const
+    static FSample SampleRoad(const TArray<FSample>& Axis,double Metres)
     {
-        const double I=Metres*(Line.Num()-1)/Line.Last().Metres;
-        const int32 J=FMath::Clamp(int32(I),0,Line.Num()-2);
-        const auto& A=Line[J];
-        const auto& B=Line[J+1];
+        const double I=Metres*(Axis.Num()-1)/Axis.Last().Metres;
+        const int32 J=FMath::Clamp(int32(I),0,Axis.Num()-2);
+        const auto& A=Axis[J];
+        const auto& B=Axis[J+1];
         const double T=FMath::Clamp((Metres-A.Metres)/(B.Metres-A.Metres),0.,1.);
         return {FMath::Lerp(A.Center,B.Center,T),FMath::Lerp(A.Side,B.Side,T),FMath::Lerp(A.Width,B.Width,T),Metres};
     }
-    FVector PositionAt(double Progress) const
+    FSample Ground(double Metres) const {return SampleRoad(Line,Metres);}
+    FVector PositionAt(double Progress,bool OnBay=false) const
     {
-        Progress=FMath::Fmod(Progress+Lap,Lap);
-        const bool Reverse=Progress>=Straight+Arc;
+        const auto& Axis=OnBay?Bay:Line;
+        const double RunLength=Axis.Last().Metres-2.*Lead;
+        const double CycleLength=2.*(RunLength+Arc);
+        Progress=FMath::Fmod(Progress+CycleLength,CycleLength);
+        const bool Reverse=Progress>=RunLength+Arc;
         const int32 Sign=Reverse?-1:1;
-        const double T=Progress-(Reverse?Straight+Arc:0.);
-        const double S=FMath::Min(T,Straight);
-        const double Coordinate=Lead+(Reverse?Straight-S:S);
+        const double T=Progress-(Reverse?RunLength+Arc:0.);
+        const double S=FMath::Min(T,RunLength);
+        const double Coordinate=Lead+(Reverse?RunLength-S:S);
         double Offset=0.,Across=0.;
-        if(T>Straight)
+        if(T>RunLength)
         {
-            const double Phase=(T-Straight)/CurveRadius;
+            const double Phase=(T-RunLength)/CurveRadius;
             Across=CurveRadius*FMath::Cos(Phase);
             Offset=CurveRadius*FMath::Sin(Phase);
         }
         else
         {
-            const double Blend=FMath::SmoothStep(0.,43.,FMath::Min(Straight-S,S));
-            Across=FMath::Lerp(CurveRadius,6.028,Blend);
+            const double Blend=FMath::SmoothStep(0.,OnBay?67.:43.,FMath::Min(RunLength-S,S));
+            Across=FMath::Lerp(CurveRadius,OnBay?5.952:6.028,Blend);
         }
-        const auto Road=Ground(Coordinate+Sign*Offset);
+        const auto Road=SampleRoad(Axis,Coordinate+Sign*Offset);
+        if(OnBay)Across=FMath::Min(Across,Road.Width-1.387);
         return (Road.Center+Road.Side*(Sign*Across))*100.+FVector(0.,0.,1.2);
     }
     void Run(float Dt,const FVector& Player,const FVector& Rental,const FRotator& Heading)
     {
+        Advance(Moving,false,Dt,Player,Rental,Heading);
+        Advance(Crossing,true,Dt,Player,Rental,Heading);
+    }
+    void Advance(TArray<FCar>& Flow,bool OnBay,float Dt,const FVector& Player,const FVector& Rental,const FRotator& Heading)
+    {
+        if(Flow.IsEmpty())return;
+        const double RunLength=(OnBay?Bay:Line).Last().Metres-Lead*2.;
+        const double CycleLength=2.*(RunLength+Arc);
         const double Step=FMath::Clamp(double(Dt),0.,.1);
-        for(int32 J=0;J<Moving.Num();++J)
+        for(int32 J=0;J<Flow.Num();++J)
         {
-            auto& C=Moving[J];
+            auto& C=Flow[J];
             const double S=C.Metres;
-            C.Position=PositionAt(S);
-            C.Facing=(PositionAt(S+1.28)-PositionAt(S-1.28)).Rotation();
-            const double Local=FMath::Fmod(S,Straight+Arc);
-            const double Remain=Local>Straight?0.:FMath::Min(Local,Straight-Local);
+            C.Position=PositionAt(S,OnBay);
+            C.Facing=(PositionAt(S+1.28,OnBay)-PositionAt(S-1.28,OnBay)).Rotation();
+            const double Local=FMath::Fmod(S,RunLength+Arc);
+            const double Remain=Local>RunLength?0.:FMath::Min(Local,RunLength-Local);
             const double SpeedLimit=FMath::Lerp(2.42,12.3+.16*(J%6),FMath::SmoothStep(0.,44.,Remain));
-            const double Gap=FMath::Fmod(Moving[(J+1)%Moving.Num()].Metres-S+Lap,Lap);
+            const double Gap=FMath::Fmod(Flow[(J+1)%Flow.Num()].Metres-S+CycleLength,CycleLength);
             double Free=Gap-6.5;
             for(const FVector& Avoid:{Player,Rental})
             {
@@ -188,7 +239,7 @@ struct FIslandStreets
             const double Target=FMath::Min(SpeedLimit,FMath::Sqrt(2.*4.9*FMath::Max(0.,Free)));
             C.Speed=FMath::FInterpConstantTo(C.Speed,Target,Step,C.Speed<Target?2.51:6.32);
             C.Speed=FMath::Min(C.Speed,FMath::Max(0.,Free)*10.);
-            C.Metres=FMath::Fmod(S+C.Speed*Step,Lap);
+            C.Metres=FMath::Fmod(S+C.Speed*Step,CycleLength);
         }
     }
 };
@@ -271,6 +322,7 @@ void FLanwan::StreetScenery(ARidgePawn& P,float Dt,FCollisionQueryParams& RoadQu
     };
     Scene160.Run(Dt,Viewpoint160,World.CarPos,FRotator(0,World.Yaw,0));
     for(auto& C:Scene160.Moving)Show160(C,true);
+    for(auto& C:Scene160.Crossing)Show160(C,true);
     for(auto& C:Scene160.Parking)Show160(C,false);
 
     int32 New160=0;

@@ -121,6 +121,9 @@ void FLanwan::OpenHomes(ARidgePawn& P)
     // been assigned. Older saves still address the same original people.
     HomeParts=Parts;
     int32 FlatOrder=0;
+    // Homes.bin (13244) stores landings in building order, 380 cm per storey.
+    // Number from the whole floor plan, even if some leaves are streamed out.
+    TMap<FIntPoint,int> NextUnit;
     for(const auto& R:Records)
     {
         auto& Apartment=R.Tenant>=0?Rooms[R.Tenant]:Rooms.AddDefaulted_GetRef();
@@ -131,6 +134,9 @@ void FLanwan::OpenHomes(ARidgePawn& P)
         Apartment.HomeStyle=R.Type;
         Apartment.FlatOrder=FlatOrder++;
         Apartment.Landing=R.Landing;
+        const int FloorNumber=1+FMath::RoundToInt((R.Landing.Z-Doors[R.Door].Z)/380.);
+        const int Ordinal=++NextUnit.FindOrAdd(FIntPoint(R.Door,FloorNumber));
+        Apartment.UnitNumber=FloorNumber*100+Ordinal;
         Apartment.StationYaw=R.Yaw;
     }
     UE_LOG(LogTemp,Display,TEXT("APARTMENTS flats=%d original=%d added=%d"),Total,Seen.Num(),Total-Seen.Num());

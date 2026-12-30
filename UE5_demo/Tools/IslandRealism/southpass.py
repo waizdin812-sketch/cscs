@@ -211,7 +211,7 @@ def marker(t,title,second):
     t.put(g,11)
     named(t.sub(-.239,0.,2.837,-pi*.5),title,4.641,1.52,SIGN,second=second,material=68,kind=11,style='transit')
 
-def pave(p,key,road,primary=False,arm=False):
+def pave(p,key,road,primary=False,arm=False,mountain=False,accesses=()):
     path,tangent,v=road
     n=len(v)-1
     left=motorway.left(tangent)
@@ -259,7 +259,8 @@ def pave(p,key,road,primary=False,arm=False):
             for side in (-1,1):
                 across=left[j]*side
                 fixed=min(taper[j:j+2])
-                handle=primary and fixed>7.8
+                crossing=any(side==sg and v[j]<end and v[j+1]>begin for sg,begin,end in accesses)
+                handle=(primary or mountain) and fixed>7.8 and not crossing
                 curb=.075*smooth((fixed-3.)/4.)
                 track=np.array([at(j,side*lane),at(j+1,side*lane),
                       at(j+1,side*(w-.316)),at(j,side*(w-.316))])[:,:2]
@@ -303,10 +304,13 @@ def pave(p,key,road,primary=False,arm=False):
                         if rope[j] and j%3==1 and side*k[j]<0:
                             loc(j,x+.246*side,.068,side*pi*.176).put(chevron(-side),11)
                             p.stats['curve_chevrons']+=1
-                elif fixed>7.57 and j%14==2:
+                elif not crossing and fixed>7.57 and j%14==2:
                     lamp(loc(j,(w-.251)*side,.083,pi if side<0 else 0),1,1.167)
-                if primary and j%24==7 and fixed>8. and side==1:
-                    lamp(loc(j,w+.66,-.047),1,1.215)
+                if not crossing and (primary or mountain) and j%24==7 and fixed>8. and side==1:
+                    if mountain:
+                        lamp(loc(j,w-.133,.138),1,1.092)
+                    else:
+                        lamp(loc(j,w+.66,-.047),1,1.215)
             if j%5==3:
                 # Silt, an intermittent asphalt repair seam and small washers.
                 side=1 if j%2 else -1

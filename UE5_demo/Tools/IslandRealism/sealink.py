@@ -58,7 +58,7 @@ def carve(s,xy,z,span,margin=9.,join=False):
     h-=cut
     p.stats['approach_cut']+=int((cut>.036).sum())
 
-def bridge(s,name,points,span=12.,join=False,bridge=False,cut=9.,pedestrians=True):
+def bridge(s,name,points,span=12.,join=False,bridge=False,cut=9.,pedestrians=True,formed=False):
     p=s.scene
     controls=np.array([s.sub(*q).origin for q in points])
     path,tangent,along=motorway.road_samples(controls,2.561)
@@ -76,7 +76,7 @@ def bridge(s,name,points,span=12.,join=False,bridge=False,cut=9.,pedestrians=Tru
     grade=np.max(np.abs(np.diff(path[:,2])/np.diff(along)))
     print('causeway',name,'length',round(along[-1],1),'grade',round(float(grade),3))
     assert grade<.135,(name,grade)
-    if not bridge:
+    if not (bridge or formed):
         from causeways import embankment
         embankment(s,name,path,r,join)
     if cut:carve(s,path[:,:2],path[:,2],r,cut,join)

@@ -130,6 +130,21 @@ void FLanwan::FlatsTick(ARidgePawn& P)
         Flats.Add(J,Door);break;
     }
 }
+// Keep contact in leaf space. Aiming into an already open frame can also
+// select its door, even when the moved panel no longer intersects the ray.
+void FLanwan::ReachDoor(ARidgePawn& Visitor,ARidgeDoor& Door,IslandActions::EHands Gesture)
+{
+    const FVector Start=Visitor.Eye->GetComponentLocation();
+    const FVector End=Start+Visitor.GetControlRotation().Vector()*245.;
+    FHitResult Hit;
+    const FVector Target=Door.Leaf->LineTraceComponent(Hit,Start,End,FCollisionQueryParams(NAME_None,false,&Visitor))?
+        Hit.ImpactPoint:Door.Leaf->Bounds.Origin;
+    auto& Hands=Motion.Hands;
+    Hands.Play(Gesture,Gesture==IslandActions::EHands::Knock?.94:.81,-1,
+        Door.Leaf->GetComponentTransform().InverseTransformPosition(Target));
+    Hands.Leaf=Door.Leaf.Get();
+}
+
 void FLanwan::Visit(ARidgePawn& P,bool Knock,bool Yes,bool No)
 {
     if(!Knock&&!Yes&&!No)return;
@@ -138,21 +153,20 @@ void FLanwan::Visit(ARidgePawn& P,bool Knock,bool Yes,bool No)
     {
         Guest=-1;
         for(auto& Pair:Flats)if(Door&&Pair.Value.Get()==Door){Guest=Pair.Key;break;}
-        if(Guest<0){Say(TEXT("请走近住宅木门，对准门板按 U 敲门"));return;}
+        if(Guest<0){Say(TEXT("请走近住宅木门，对准门板按 F 敲门"));return;}
         CueAt(P,FString::Printf(TEXT("Tap%d"),Guest%4),Door->Leaf->GetComponentLocation(),.62f);
-        Motion.Hands.Play(IslandActions::EHands::Knock,.88,-1,Door->Leaf->GetComponentLocation());
+        ReachDoor(P,*Door,IslandActions::EHands::Knock);
         auto& R=Rooms[Guest];
-        const auto& Call=World.Community.PhoneVisit;
-        if(Call.AtHouse&&Call.Inside&&Call.Person==World.Community.Index(20000+Guest)&&World.Time>=60.*Call.Arrive&&
-            World.Time<60.*Call.Until&&World.Community.Alive(Call.Person))
+        const auto* Call=World.Community.CallFor(Id);
+        if(Call&&Call->AtHouse&&Call->Inside&&Call->Person==World.Community.Index(20000+Guest)&&World.Time>=60.*Call->Arrive)
         {
-            if(!Door->Opening)Door->Toggle();
+            if(!Door->Opening)Door->ToggleByHand(.69f);
             Hail.Add(20000+Guest,World.Time+360);
             Say(TEXT("快进来吧，等你很久了。"));Guest=-1;return;
         }
         if(AtHome(Guest)&&WakeResident(Guest)){Guest=-1;return;}
         if(!AtHome(Guest)||!R.Figure){Say(TEXT("敲了几下，屋里无人应答。"));Guest=-1;return;}
-        if(!Door->Opening)Door->Toggle();
+        if(!Door->Opening)Door->ToggleByHand(.69f);
         Hail.Add(20000+Guest,World.Time+360);AnswerBy=World.Time+360;
         Say(TEXT("住户  你好，有事吗？   Y  能住一晚吗？    N  没事了"));MessageTime=14;return;
     }

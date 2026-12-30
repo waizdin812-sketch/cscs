@@ -4,6 +4,7 @@
 
 // Real seconds. The island clock advances separately, including during rest.
 class UProceduralMeshComponent;
+class UStaticMeshComponent;
 namespace IslandActions
 {
     enum class EUse { None, Car, Resident, Street, Pickup, Remains, Rest, Delivery, TaskPoint, Witness, PublicPhone };
@@ -12,22 +13,127 @@ namespace IslandActions
     // remain the only owners of their effects, even when a gesture is interrupted.
     enum class EHands : uint8
     {
-        None, Present, Take, Give, Search, Push, Pull, Knock, Reach, Speak, Sign, Card,
-        Eat, Drink, Treat, Wrap, Adjust, Mend, Punch, Guard, Light, Booth, Car
+        None, Present, Stow, Take, Give, Search, Push, Pull, Knock, Reach, Speak, Sign, Card,
+        Eat, Drink, Treat, Wrap, Adjust, Mend, Punch, Guard, Light, Booth, Car,
+        Squat, Sit, SeatedRest, SeatedTalk, Sleep, Type, Computer, Hail, Button, Board, Alight, Brace, Down, Unfasten
     };
+    // The selection, camera and pose must agree. A clip with no arm track
+    // continues to use its full-body animation instead of a generic reach.
+    struct FLifeChoice
+    {
+        int Clip;
+        EHands Gesture;
+        const TCHAR* Label;
+    };
+    inline constexpr FLifeChoice LifeChoices[]={
+        {ResidentPose::Talk,EHands::Speak,TEXT("交谈")},
+        {ResidentPose::Reach,EHands::Reach,TEXT("向前探手")},
+        {ResidentPose::Pickup,EHands::Take,TEXT("拾取")},
+        {ResidentPose::Repair,EHands::Mend,TEXT("检修")},
+        {ResidentPose::SquatCycle,EHands::Squat,TEXT("蹲下起身")},
+        {ResidentPose::SeatConversation,EHands::SeatedTalk,TEXT("入座交谈")},
+        {ResidentPose::SeatRest,EHands::SeatedRest,TEXT("坐姿")},
+        {ResidentPose::Cover,EHands::Guard,TEXT("掩护")},
+        {ResidentPose::RestCycle,EHands::Sleep,TEXT("床边睡觉")},
+        {100,EHands::Type,TEXT("键盘办公")},
+        {101,EHands::Computer,TEXT("使用电脑")},
+        {112,EHands::SeatedTalk,TEXT("坐姿交谈")},
+        {ResidentPose::Strike,EHands::Punch,TEXT("挥拳")},
+        {ResidentPose::Seated,EHands::Sit,TEXT("坐下")},
+        {ResidentPose::SeatChat,EHands::SeatedTalk,TEXT("坐着聊天")}
+    };
+    inline EHands LifeGesture(int Clip)
+    {
+        if(Clip==ResidentPose::Bread)return EHands::Eat;
+        for(const auto& Entry:LifeChoices)if(Entry.Clip==Clip)return Entry.Gesture;
+        return EHands::None;
+    }
+    // Time along the three different-length mattress clips. The turn and
+    // brace include a short pause either side of the actual sleep window.
+    struct FBedTrack
+    {
+        double Phase=0;
+        int Side=0;
+        void Sample(double Time,double Down,double Wake,double End,int Mirror)
+        {
+            Side=Mirror==2?0:Mirror==0?1:-1;
+            Phase=Time<Down?Time/Down:Time<Wake?1.+(Time-Down)/(Wake-Down):
+                2.+FMath::Clamp((Time-Wake)/(End-Wake),0.,1.);
+        }
+        double Recline()const
+        {
+            return FMath::SmoothStep(.53,.88,Phase)*(1.-FMath::SmoothStep(2.12,2.47,Phase));
+        }
+        double Turn()const
+        {
+            return FMath::SmoothStep(.38,.79,Phase)*(1.-FMath::SmoothStep(2.19,2.62,Phase));
+        }
+    };
+
+    // Both rigs and the positional sound share the same contact times.
+    // Negative digits are right-handed, 1 is the index and 4 the pinky.
+    struct FStroke { double Time; int Digit; };
+    inline TConstArrayView<FStroke> Strokes(EHands Gesture)
+    {
+        static constexpr FStroke Typing[]={{.86,1},{1.03,-2},{1.22,3},{1.37,-1},{1.54,2},{1.82,-3},
+            {2.01,-2},{2.18,1},{2.40,4},{2.58,-1},{2.97,2},{3.14,-3},{3.33,1},{3.50,-4},{3.72,-1}};
+        static constexpr FStroke Pointing[]={{1.04,-1},{1.25,-1},{1.89,2},{2.25,-2},{2.69,1},
+            {3.32,-1},{3.97,4},{4.22,-1}};
+        if(Gesture==EHands::Type)return MakeArrayView(Typing);
+        if(Gesture==EHands::Computer)return MakeArrayView(Pointing);
+        return {};
+    }
+    inline double Pressure(double Time,double At)
+    {
+        return FMath::SmoothStep(At-.104,At-.018,Time)*(1.-FMath::SmoothStep(At+.026,At+.146,Time));
+    }
     struct FHands
     {
         EHands Cue=EHands::None;
+        bool SignAfterHandoff=false;
         int Item=INDEX_NONE;
         int64 Carried=0;
         double Elapsed=0,Duration=0;
         FVector Target=FVector::ZeroVector;
+        TWeakObjectPtr<UStaticMeshComponent> Leaf;
+        TOptional<FTransform> GroundPose;
+        TWeakObjectPtr<UProceduralMeshComponent> Placed;
         void Play(EHands Kind,double Seconds,int Object=INDEX_NONE,FVector Aim=FVector::ZeroVector)
         {
-            Cue=Kind;Item=Object;Elapsed=0;Duration=Seconds;Target=Aim;
+            Cue=Kind;Item=Object;Elapsed=0;Duration=Seconds;Target=Aim;Leaf.Reset();
+            GroundPose.Reset();Placed.Reset();SignAfterHandoff=false;
+        }
+        void PickUp(int Object,const FTransform& Origin)
+        {
+            Play(EHands::Take,1.26,Object);
+            GroundPose=Origin;
+        }
+        void HandOverDelivery()
+        {
+            Play(EHands::Give,1.24,0);
+            SignAfterHandoff=true;
         }
         void Clear(){Play(EHands::None,0);}
         bool Active()const{return Cue!=EHands::None&&Elapsed<Duration;}
+        void FinishGesture()
+        {
+            if(Cue==EHands::None||Active())return;
+            if(SignAfterHandoff)Play(EHands::Sign,1.27);
+            else Clear();
+        }
+    };
+    // A prompt can consume F even while the doors are locked. Only animate
+    // a ride after the passenger or lift state has actually changed.
+    struct FTransitView
+    {
+        bool Riding=false,Alight=false;
+        double Height=0.;
+        EHands Change(const FTransitView& Now,bool Used)const
+        {
+            if(Riding!=Now.Riding)return Now.Riding?EHands::Board:EHands::Alight;
+            if(Used&&(Alight!=Now.Alight||(!Riding&&FMath::Abs(Height-Now.Height)>180.)))return EHands::Button;
+            return EHands::None;
+        }
     };
     inline EBeam NextBeam(bool Lit,bool High)
     {
@@ -54,6 +160,9 @@ namespace IslandActions
     constexpr double Seconds=2.4;
     struct FTransfer
     {
+        static constexpr double TakeWheel=.90;
+        static FVector Hinge(int Side){return {82,Side*91.,0};}
+        static FRotator Rotation(int Side,double Fraction){return FRotator(0,-Side*56.*Fraction,0);}
         double Phase,Open,Slide,Turn;
         int Frame;
         FTransfer(double Progress,int Side)
@@ -68,6 +177,19 @@ namespace IslandActions
         {
             return FMath::Lerp(Outside,Seat,Slide);
         }
+        FVector Handle(int Side)const
+        {
+            // The saloon's handle spans [-10.4,4.8] along its door at Z=80.8.
+            const FVector Pivot=Hinge(Side);
+            return Pivot+Rotation(Side,Open).RotateVector(FVector(-2.8,Side*96.3,80.8)-Pivot);
+        }
+        // The first person cabin is centred on the driver's seat. Mirror the
+        // short return panel for an approach from the passenger side.
+        FTransform Trim(int Side)const
+        {
+            return FTransform(Rotation(Side,Open),FVector(80,-38.+Side*49.,0),FVector(1,-double(Side),1));
+        }
+        static FVector Rail(){return {-31,16,90};}
     };
     inline float Nutrition(int Food,int Boost)
     {
@@ -95,6 +217,8 @@ namespace IslandActions
     struct FPlayer
     {
         FHands Hands;
+        FBedTrack BedTrack;
+        bool AtDesk=false;
         double DoorPhase=0;
         FRotator EntryView=FRotator::ZeroRotator;
         bool Winded=false,Run=false,Follow=false,Visible=false,Committed=false;
@@ -105,18 +229,7 @@ namespace IslandActions
         double Facing=0,Look=0;
         FDoor Doors[2];
         bool Busy()const{return Action>=0||Transfer!=0;}
-        bool FirstPerson()const
-        {
-            if(Follow)return false;
-            if(Transfer)return true;
-            switch(Action)
-            {
-            case ResidentPose::Talk: case ResidentPose::Reach: case ResidentPose::Pickup:
-            case ResidentPose::Repair: case ResidentPose::Strike: case ResidentPose::Cover:
-            case ResidentPose::Bread:return true;
-            default:return false;
-            }
-        }
+        bool FirstPerson()const{return !Follow&&(Transfer||LifeGesture(Action)!=EHands::None);}
     };
 }
 

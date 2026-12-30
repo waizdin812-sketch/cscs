@@ -38,12 +38,41 @@ struct FShape
                 (I==0||I==95)&&R>15?FColor(180,52,9):Shade);
         }
     }
-    void Finish(UProceduralMeshComponent& Mesh,UMaterialInterface* Surface)
+    void Finish(UProceduralMeshComponent& Mesh,UMaterialInterface* Surface,int Section=0)
     {
-        Mesh.CreateMeshSection(0,Points,Indices,Normals,UV,Colors,{},false);
-        Mesh.SetMaterial(0,Surface);
+        Mesh.CreateMeshSection(Section,Points,Indices,Normals,UV,Colors,{},false);
+        Mesh.SetMaterial(Section,Surface);
     }
 };
+
+void BuildInnerDoor(UProceduralMeshComponent& Leaf,UMaterialInterface* Surface)
+{
+    const FColor Leather(13,17,21),Rubber(5,7,9),Trim(44,53,59),Alloy(123,139,148);
+    FShape Lining;
+    Lining.Block({-47,1,65},{47,3,39},Leather);
+    Lining.Block({-47,4,102},{47,1.3,2},Rubber);
+    Lining.Block({-46,4,96},{40,.7,.45},Alloy);
+    Lining.Block({-48,7,71},{29,3,4},Trim);
+    Lining.Block({-48,8,75},{29,3,1.2},Leather);
+    Lining.Block({-31,4.4,88},{12,.7,10},Rubber);
+    Lining.Block({-49,5,89},{5,1,1.7},Alloy);
+    Lining.Block({-48,6.1,88.6},{4.5,.5,.52},Trim);
+    const FVector Axis=IslandActions::FTransfer::Rail();
+    for(double Z:{-9.,9.})
+    {
+        Lining.Block(Axis+FVector(0,-5,Z),{2.3,6.6,1.9},Trim);
+        Lining.Block(Axis+FVector(0,.7,Z),{2.1,1.1,1.7},Alloy);
+    }
+    for(int I=0;I<24;++I)
+    {
+        const double A=I*PI/12.,B=(I+1)*PI/12.;
+        const FVector P=Axis+FVector(1.58*FMath::Cos(A),1.58*FMath::Sin(A),0);
+        const FVector Q=Axis+FVector(1.58*FMath::Cos(B),1.58*FMath::Sin(B),0);
+        const FVector Up(0,0,8.2);
+        Lining.Quad(P-Up,Q-Up,Q+Up,P+Up,Trim);
+    }
+    Lining.Finish(Leaf,Surface);
+}
 
 void Build(UProceduralMeshComponent& Cockpit,UProceduralMeshComponent& Wheel,UMaterialInterface* Surface)
 {
@@ -139,6 +168,16 @@ void Grip(TArray<FTransform>& Pose,bool MaleRig)
 }
 }
 
+namespace RidgeHands
+{
+// Canonical wrist, thumb and finger chains in the bare rig's order.
+inline int ArmBone(bool MaleRig,int Canonical)
+{
+    constexpr int MaleOrder[]={0,3,4,5,6,19,20,21,10,11,12,7,8,9,13,14,15,16,17,18,1,22,23,34,35,36,31,32,33,28,29,30,25,26,27,37,38,39,24};
+    return MaleRig?MaleOrder[Canonical]:Canonical;
+}
+}
+
 bool ARidgePawn::PrepareHands(EHandStyle Style)
 {
     if(!DriverHands)
@@ -155,16 +194,14 @@ bool ARidgePawn::PrepareHands(EHandStyle Style)
     {
         // Both CSCS rigs use the original hand material in slot 1. Slot 0 is the knife.
         const bool MaleRig=Style==Male;
-        auto* Source=URidgeActions::WeaponMesh(TEXT("knife"),!MaleRig,false);
+        const RidgeGloves::FSource Hands(Style);
         auto* Clip=URidgeActions::WeaponAction(TEXT("knife"),!MaleRig,false,TEXT("idle"));
-        auto* Skin=Style==Bare?LoadObject<USkeletalMesh>(nullptr,TEXT("/Game/CSCS/BareHands/SK_Bare_knife")):Source;
-        auto* Mask=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/CSCS/BareHands/M_GloveOff"));
-        if(!Source||!Clip||!Skin||!Mask||Skin->GetSkeleton()!=Source->GetSkeleton())return false;
+        if(!Clip||!Hands.Valid())return false;
         auto* Sample=NewObject<USkeletalMeshComponent>(this);
         Sample->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Sample->SetVisibility(false);
         Sample->VisibilityBasedAnimTickOption=EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
-        Sample->SetSkeletalMesh(Source);
+        Sample->SetSkeletalMesh(Hands.Original);
         Sample->RegisterComponent();
         Sample->PlayAnimation(Clip,false);
         Sample->SetPosition(0,false);
@@ -173,36 +210,31 @@ bool ARidgePawn::PrepareHands(EHandStyle Style)
         const auto Snapshot=Sample->GetComponentSpaceTransforms();
         Sample->DestroyComponent();
         if(Snapshot.Num()!=(MaleRig?40:39))return false;
-        // Canonical wrist, thumb and four finger chains in the female/bare rig's order.
-        constexpr int MaleOrder[]={0,3,4,5,6,19,20,21,10,11,12,7,8,9,13,14,15,16,17,18,1,22,23,34,35,36,31,32,33,28,29,30,25,26,27,37,38,39,24};
         DrivingPose.SetNum(39);
+        HandBind.SetNum(39);
+        const FReferenceSkeleton& Rig=Hands.Skin->GetRefSkeleton();
         for(int I=0;I<39;++I)
         {
-            DriveIndices[I]=MaleRig?MaleOrder[I]:I;
+            DriveIndices[I]=RidgeHands::ArmBone(MaleRig,I);
             DrivingPose[I]=Snapshot[DriveIndices[I]];
+            HandBind[I]=Rig.GetRefBonePose()[DriveIndices[I]];
+            for(int Parent=Rig.GetParentIndex(DriveIndices[I]);Parent>=0;Parent=Rig.GetParentIndex(Parent))
+                HandBind[I]*=Rig.GetRefBonePose()[Parent];
         }
         RidgeDrive::Grip(DrivingPose,MaleRig);
-        DriverHands->EmptyOverrideMaterials();
-        DriverHands->SetSkinnedAssetAndUpdate(Skin,true);
-        if(Style!=Bare)
-        {
-            DriverHands->SetMaterial(0,Mask);
-            if(Style==Ember)
-            {
-                const FString Path=TEXT("/Game/Cape/M_Ember_70c6f22ebaf4b92530");
-                if(FPackageName::DoesPackageExist(Path))
-                    DriverHands->SetMaterial(1,LoadObject<UMaterialInterface>(nullptr,*Path));
-            }
-        }
+        Hands.Apply(*DriverHands);
         DrivingStyle=int(Style);
-        UE_LOG(LogTemp,Display,TEXT("Driving hands %s, %d bones"),*Skin->GetName(),Snapshot.Num());
+        UE_LOG(LogTemp,Display,TEXT("Driving hands %s, %d bones"),*Hands.Skin->GetName(),Snapshot.Num());
     }
     return DrivingPose.Num()==39;
 }
 
 void ARidgePawn::DriveView()
 {
-    if(!Lan.Playing||Lan.World.Driver!=Lan.Id||Lan.Motion.Transfer||!Health||!Island.IsValid())
+    const auto& Transfer=Lan.Motion;
+    const bool Outside=Transfer.Transfer&&(!Transfer.FirstPerson()||
+        IslandActions::FTransfer(Transfer.DoorPhase,Transfer.Side).Slide<.40);
+    if(!Lan.Playing||Lan.World.Driver!=Lan.Id||Outside||!Health||!Island.IsValid())
     {
         if(DashMesh&&DashMesh->IsVisible())DashMesh->SetVisibility(false,true);
         return;
@@ -214,9 +246,11 @@ void ARidgePawn::DriveView()
         if(!Finish)return;
         DashMesh=NewObject<UProceduralMeshComponent>(this);
         RimMesh=NewObject<UProceduralMeshComponent>(this);
+        DoorTrim=NewObject<UProceduralMeshComponent>(this);
 
         RimMesh->SetupAttachment(DashMesh);
-        for(UMeshComponent* Part:TArray<UMeshComponent*>{DashMesh.Get(),RimMesh.Get()})
+        DoorTrim->SetupAttachment(DashMesh);
+        for(UMeshComponent* Part:TArray<UMeshComponent*>{DashMesh.Get(),RimMesh.Get(),DoorTrim.Get()})
         {
             Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
             Part->SetOnlyOwnerSee(true);
@@ -225,6 +259,7 @@ void ARidgePawn::DriveView()
             Part->RegisterComponent();
         }
         RidgeDrive::Build(*DashMesh,*RimMesh,Finish);
+        RidgeDrive::BuildInnerDoor(*DoorTrim,Finish);
         DashLight=NewObject<UPointLightComponent>(this);
         DashLight->SetupAttachment(DashMesh);
         DashLight->SetRelativeLocation(FVector(23,0,5));
@@ -234,18 +269,31 @@ void ARidgePawn::DriveView()
         DashLight->SetIntensity(26);
         DashLight->RegisterComponent();
     }
+    DashMesh->SetWorldLocationAndRotation(Lan.World.CarPos+FRotator(0,Lan.World.Yaw,0).RotateVector(FVector(12,-38,122)),FRotator(-6,Lan.World.Yaw,0));
+    if(!DashMesh->IsVisible())DashMesh->SetVisibility(true,true);
+    const bool Pulling=Transfer.Transfer&&Transfer.DoorPhase>.55;
+    DoorTrim->SetVisibility(Pulling);
+    if(Pulling)
+    {
+        const IslandActions::FTransfer Step(Transfer.DoorPhase,Transfer.Side);
+        DoorTrim->SetWorldTransform(Step.Trim(Transfer.Side)*FTransform(FRotator(0,Lan.World.Yaw,0),Lan.World.CarPos));
+    }
+    if(Transfer.Transfer&&Transfer.DoorPhase<IslandActions::FTransfer::TakeWheel)
+    {
+        RimMesh->SetRelativeLocationAndRotation(FVector(54,0,-24),FRotator(-12,0,0));
+        return;
+    }
     if(!PrepareHands(HandStyle))return;
     if(DriverHands->GetAttachParent()!=DashMesh.Get())
         DriverHands->AttachToComponent(DashMesh,FAttachmentTransformRules::SnapToTargetIncludingScale);
-    DashMesh->SetWorldLocationAndRotation(Lan.World.CarPos+FRotator(0,Lan.World.Yaw,0).RotateVector(FVector(12,-38,122)),FRotator(-6,Lan.World.Yaw,0));
-    if(!DashMesh->IsVisible())DashMesh->SetVisibility(true,true);
     if(!DriverHands->IsVisible())DriverHands->SetVisibility(true);
-    if(LastSteer==Lan.WheelAngle&&LastStyle==DrivingStyle)return;
-    LastSteer=Lan.WheelAngle;LastStyle=DrivingStyle;
+    if(!Transfer.Transfer&&LastSteer==Lan.WheelAngle&&LastStyle==DrivingStyle)return;
+    LastSteer=Lan.WheelAngle;LastStyle=Transfer.Transfer?INDEX_NONE:DrivingStyle;
     const FQuat Rotation=FRotator(-12,0,0).Quaternion()*FQuat(FVector::ForwardVector,-FMath::DegreesToRadians(Lan.WheelAngle));
     const FVector Center(54,0,-24);
     RimMesh->SetRelativeLocationAndRotation(Center,Rotation);
-    const FTransform WheelTransform(Rotation,Center);
+    const double SeatGrip=Transfer.Transfer?FMath::SmoothStep(IslandActions::FTransfer::TakeWheel,1.,Transfer.DoorPhase):1.;
+    const FTransform WheelTransform(Rotation,Center+FVector(-14,0,-31)*(1.-SeatGrip));
     for(int I=1;I<DrivingPose.Num();++I)
     {
         if(HandStyle==Male&&I==20)continue; // auxiliary root, not a hand

@@ -582,12 +582,14 @@ void FLanwan::Converse(ARidgePawn& P,FLanRunner& R,int I)
         {
             if(World.Fuel>=100||FVector::Dist(World.CarPos,C.Feet)>900||!World.Driver.IsEmpty()){Say(TEXT("请把车停在我旁边，油箱要有空位"));return;}
             World.Fuel=FMath::Min(100.f,World.Fuel+25);
+            Motion.Hands.Play(IslandActions::EHands::Sign,1.27);
             Say(TEXT("已补充燃油"));
         }
         else
         {
             int K=A.Job==EJob::Medic?5:1;
             if(!R.Put({World.Serial+1,K})){Say(TEXT("背包空间不足"));return;}
+            Motion.Hands.Play(IslandActions::EHands::Take,1.24,K);
             ++World.Serial;Say(TEXT("已收到   ")+Lan::Label(K));
         }
         R.Cash-=Price;C.Wallet+=Price;--C.Stock;
@@ -599,6 +601,7 @@ void FLanwan::Converse(ARidgePawn& P,FLanRunner& R,int I)
         if(R.Find(3)>=0&&C.Wallet>=35)
         {
             World.Community.Trade(I,-35);
+            Motion.Hands.Play(IslandActions::EHands::Give,1.17,3);
             R.Bag.RemoveAt(R.Find(3));C.Wallet-=35;R.Cash+=35;Say(TEXT("旧渡票已转让   +35"));
         }
         else {Say(TEXT("我在收旧渡票。"));return;}
@@ -1338,7 +1341,7 @@ void FLanwan::BeamMode(ARidgePawn& P)
         Fill->SetVolumetricScatteringIntensity(0.f);
         Fill->RegisterComponent();TorchFill=Fill;
     }
-    // C always starts at low beam after a shutdown. K remains a direct beam switch.
+    // C always starts at low beam after a shutdown.
     const auto Beam=IslandActions::NextBeam(Torch->IsVisible(),FarBeam);
     FarBeam=Beam==IslandActions::EBeam::Far;
     // Scale tan(half-angle) by 0.9 to narrow both near-beam diameters.
@@ -2003,10 +2006,12 @@ void FLanwan::CounterService(FLanRunner& R,int Key)
     if(Hail.FindRef(Key)<World.Time)
     {
         Hail.Add(Key,World.Time+175);
+        Motion.Hands.Play(IslandActions::EHands::Speak,1.16);
         Say(FString::Printf(TEXT("%s   %d 岛元    再次交谈购买"),*Lan::Label(Kind),Price));return;
     }
     if(R.Cash<Price){Say(TEXT("现金不足"));return;}
     if(!R.Put({World.Serial+1,Kind})){Say(TEXT("背包空间不足"));return;}
+    Motion.Hands.Play(IslandActions::EHands::Take,1.24,Kind);
     R.Cash-=Price;++World.Serial;
     World.Purses.FindOrAdd(Rooms[Key-20000].TillKey())+=Price;
     World.Community.Trade(Key,FMath::Max(1,Price/5));

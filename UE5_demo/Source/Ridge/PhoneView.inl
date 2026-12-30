@@ -1,10 +1,58 @@
+namespace PhoneModel
+{
+constexpr int Figures[]={63,6,91,79,102,109,125,7,127,111,64,73};
+
+FVector BoothKey(int Cell)
+{
+    return {0.,-6.+(Cell%3-1)*7.,145.-(Cell/3)*7.};
+}
+void SegmentDigit(RidgeDrive::FShape& Part,int Figure,FVector Center,FColor Color)
+{
+    for(int I=0;I<7;++I)if(Figures[Figure]&(1<<I))
+    {
+        const bool Across=I==0||I==3||I==6;
+        const double Dy=Across?0.:(I<3?.82:-.82);
+        const double Dz=Across?(I==0?1.52:I==3?-1.52:0.):(I==1||I==5?.75:-.75);
+        const FVector V(0,Across?.87:.155,0),H(0,0,Across?.16:.78);
+        const FVector At=Center+FVector(0,Dy,Dz);
+        Part.Quad(At-H-V,At+H-V,At+H+V,At-H+V,Color);
+    }
+}
+void BoothDisplay(UProceduralMeshComponent& Panel,int& Previous,int Number,double Time)
+{
+    const double Beat=IslandPhone::Beat(Time);
+    const double Phase=Beat-int(Beat);
+    const int Press=Phase>=.36&&Phase<=.72?(Beat>=7?11:Key(Number,int(Beat))):INDEX_NONE;
+    const int Count=Time<0?0:IslandPhone::Digits(Time);
+    const int Code=(Number*8+Count)*16+Press+1;
+    if(Code==Previous)return;
+    Previous=Code;
+    RidgeDrive::FShape Display;
+    const FColor Glow(79,249,220);
+    for(int I=6;I>=0;--I)
+    {
+        SegmentDigit(Display,I<Count?Number%10:10,{2.61,-6.+(I-3)*2.92,160.},I<Count?Glow:FColor(84,125,125));
+        Number/=10;
+    }
+    if(Press>=0)
+    {
+        const FVector Face=BoothKey(Press)-FVector(.93,0,0);
+        for(double Side:{-1.,1.})
+        {
+            Display.Block(Face+FVector(0,Side*2.63,0),{.018,.12,2.65},Glow);
+            Display.Block(Face+FVector(0,0,Side*2.53),{.018,2.58,.12},Glow);
+        }
+    }
+    Display.Finish(Panel,Panel.GetMaterial(0),1);
+}
+}
 void FLanwan::PlacePhones(ARidgePawn& P)
 {
     auto* Island=P.Island.Get();
     if(!Island||!World.Community.Bound)return;
     auto* Finish=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Cape/M_Graphite.M_Graphite"));
     if(!Finish)return;
-    RidgeDrive::FShape Booth;
+    RidgeDrive::FShape Booth,Receiver;
     const FColor Navy(12,30,46),Metal(139,156,164),Blue(8,141,163),Light(201,245,234);
     Booth.Block({0,0,2},{44,51,2},Navy);
     Booth.Block({33,0,110},{5,47,108},Blue);
@@ -17,11 +65,39 @@ void FLanwan::PlacePhones(ARidgePawn& P)
     Booth.Block({0,0,222},{46,54,9},Blue);
     Booth.Block({-46,0,222},{1,31,5},Light);
     Booth.Block({17,0,141},{12,28,37},Navy);
-    Booth.Block({4,5,160},{1,14,7},Light);
-    Booth.Block({2,-18,142},{4,3,22},Metal);
-    for(int Side:{-1,1})Booth.Block({0,-18,142+Side*19.},{7,6,6},Light);
-    for(int Row=0;Row<4;++Row)for(int Col=0;Col<3;++Col)
-        Booth.Block({3.,(Col-1)*7.+5,145.-Row*7},{2,2.5,2.5},Metal);
+    const FColor Graphite(19,24,32);
+    // Recessed keypad with individual raised caps and a narrow coin return.
+    Booth.Block({4,-6,160},{1,13,6},Metal);
+    Booth.Block({2.9,-6,160},{.2,12.1,5.25},Graphite);
+    Booth.Block({3,-6,134.5},{2,11.5,15},Metal);
+    Booth.Block({.9,-6,134.5},{.28,10.35,13.65},Graphite);
+    for(int Cell=0;Cell<12;++Cell)
+    {
+        const FVector Key=PhoneModel::BoothKey(Cell);
+        const FColor KeyColor=Cell==11?Blue:Light;
+        Booth.Block(Key,{.88,2.79,2.72},KeyColor);
+        PhoneModel::SegmentDigit(Booth,Cell<9?Cell+1:Cell==10?0:Cell==9?10:11,Key-FVector(.93,0,0),Graphite);
+    }
+    Booth.Block({3,-6,113},{2,10,3.75},Metal);
+    Booth.Block({.94,-6,113},{.11,7.6,2.1},Graphite);
+    Booth.Block({4,-22,132},{1,2.1,8},Metal);
+    Booth.Block({2.95,-22,132},{.1,.48,5.3},Graphite);
+    for(int S:{-1,1})
+    {
+        Booth.Block({2,16,141+S*13.},{4,6,1.25},Metal);
+        // A curved receiver with flared cups. The central grip is 4.3 cm wide.
+        const FVector End(2.,0.,S*10.9);
+        Receiver.Block(End,FVector(3.15,3.2,2.9),Graphite,FRotator(S*-22.,0,0).Quaternion());
+        Receiver.Block(End+FVector(3.,0,0),{.27,2.85,2.4},Metal);
+    }
+    for(int J=0;J<20;++J)
+    {
+        const double A=J*.1*PI,B=(J+1)*.1*PI;
+        const FVector V(2.15*FMath::Cos(A),2.15*FMath::Sin(A),0);
+        const FVector U(2.15*FMath::Cos(B),2.15*FMath::Sin(B),0);
+        const FVector Lift(0,0,10.5);
+        Receiver.Quad(V-Lift,U-Lift,U+Lift,V+Lift,Graphite);
+    }
     FCollisionQueryParams Probe(NAME_None,false,&P);
     for(int Door=1;Door<=Built;++Door)
     {
@@ -43,112 +119,15 @@ void FLanwan::PlacePhones(ARidgePawn& P)
             Back->SetupAttachment(Mesh);Back->SetBoxExtent(FVector(12,46,105));
             Back->SetRelativeLocation(FVector(29,0,110));
             Back->SetCollisionProfileName(TEXT("BlockAll"));Back->RegisterComponent();
-            Booths.Add(FPublicPhone{Ground.ImpactPoint,Mesh});
+            auto* Grip=NewObject<UProceduralMeshComponent>(Island);
+            Grip->SetupAttachment(Mesh);Grip->SetRelativeLocation(FVector(-3,16,141));
+            Grip->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            Receiver.Finish(*Grip,Finish);Grip->RegisterComponent();
+            Booths.Add(FPublicPhone{Ground.ImpactPoint,Mesh,Grip});
+            PhoneModel::BoothDisplay(*Mesh,Booths.Last().DisplayCode,0,-1.);
             break;
         }
     }
-}
-
-namespace PhoneModel
-{
-// Measured in handset space against each LOD0 skin. The palm pivot, longitudinal
-// and vertical axes, elbow, then proximal-to-distal directions of all five digits.
-// Joint lengths and the local twist of each phalanx come from the actual rig.
-void Hold(TArray<FTransform>& Pose,const FReferenceSkeleton& Rig,const int* Indices,bool Female)
-{
-    static const FVector BareGrip[]={
-        {2.3696,-3.87093,-2.52},{0.34529,0.68392,0.6887},{0.01528,-0.57701,0.81198},{-17,-17,-31},
-        {-0.70222,0.41019,0.38843},{0.19862,0.65278,0.66481},{0.31504,0.38483,0.7832},
-        {-0.15938,0.91778,0.32877},{-0.0432,0.97939,0.24382},{-0.02062,0.912,0.23068},
-        {0.07125,0.98454,0.10219},{-0.24378,0.93074,0.0857},{-0.41231,0.81463,0.06463},
-        {0.00228,0.9952,-0.05614},{-0.1678,0.9505,-0.10275},{-0.23373,0.7736,-0.07646},
-        {0.0184,0.78429,-0.60394},{-0.37191,0.60007,-0.91712},{-0.81544,0.3198,-0.32112}
-    };
-    static const FVector GloveGrip[]={
-        {2.17145,-3.55,-2.52},{0.42489,0.66175,0.67151},{0.00085,-0.65015,0.75989},{-17,-17,-31},
-        {-0.16203,0.58417,0.6519},{0.15799,0.49668,0.83481},{0.34795,0.38413,0.65255},
-        {-0.0737,0.92325,0.33988},{0.03412,0.96949,0.26436},{0.03726,0.90387,0.25105},
-        {-0.06931,0.97706,0.19856},{-0.01083,0.96232,0.17073},{-0.01865,0.98098,0.14855},
-        {-0.1181,0.96521,0.03516},{-0.14556,0.9742,0.00246},{-0.08698,0.91368,-0.02454},
-        {0.06955,0.60549,-0.86045},{-0.47342,0.65914,-0.68007},{-0.53885,0.69735,-0.67399}
-    };
-    const FVector* Targets=Female?BareGrip:GloveGrip;
-    Pose.Init(FTransform::Identity,39);
-    for(int I=21;I<39;++I)
-    {
-        Pose[I]=Rig.GetRefBonePose()[Indices[I]];
-        for(int Parent=Rig.GetParentIndex(Indices[I]);Parent>=0;Parent=Rig.GetParentIndex(Parent))
-            Pose[I]*=Rig.GetRefBonePose()[Parent];
-    }
-    auto At=[&](int I){return Pose[I].GetLocation();};
-    const FVector Pivot=(At(26)+At(29)+At(32)+At(35))*.25;
-    const FQuat Basis=FRotationMatrix::MakeFromZY(At(26)-At(35),Pivot-At(22)).ToQuat();
-    const FQuat Mount=FRotationMatrix::MakeFromZY(Targets[2],Targets[1]).ToQuat()*Basis.Inverse();
-    for(int I=21;I<39;++I)
-    {
-        Pose[I].SetLocation(Targets[0]+Mount.RotateVector(At(I)-Pivot));
-        Pose[I].SetRotation(Mount*Pose[I].GetRotation());
-    }
-    const FVector Arm=At(21)-At(22);
-    const FQuat Bend=FQuat::FindBetweenNormals(Arm.GetSafeNormal(),(Targets[3]-At(22)).GetSafeNormal());
-    Pose[21].SetLocation(At(22)+Bend.RotateVector(Arm));
-    Pose[21].SetRotation(Bend*Pose[21].GetRotation());
-    for(int Digit=0;Digit<5;++Digit)
-    {
-        const int Root=23+Digit*3;
-        const FVector Link[]={At(Root+1)-At(Root),At(Root+2)-At(Root+1)};
-        for(int Part=0;Part<3;++Part)
-        {
-            const int I=Root+Part;
-            const FVector& Original=Link[FMath::Min(Part,1)];
-            const FVector Aim=Targets[4+Digit*3+Part].GetSafeNormal();
-            Pose[I].SetRotation(FQuat::FindBetweenNormals(Original.GetSafeNormal(),Aim)*Pose[I].GetRotation());
-            if(Part<2)Pose[I+1].SetLocation(At(I)+Aim*Original.Size());
-        }
-    }
-}
-}
-
-// Sample only the right arm of the existing first-person pressbutton clip.
-// Its prop, left hand, animation events and placement motion stay off screen.
-void ARidgePawn::CachePhonePress()
-{
-    PhonePressStyle=DrivingStyle;
-    PhonePress.Reset();
-    const bool Female=DrivingStyle!=int(Male);
-    PhoneModel::Hold(PhoneGrip,DriverHands->GetSkinnedAsset()->GetRefSkeleton(),DriveIndices,Female);
-    auto* Source=URidgeActions::WeaponMesh(TEXT("c4"),Female,false);
-    auto* Clip=URidgeActions::WeaponAction(TEXT("c4"),Female,false,TEXT("plant"));
-    if(!Source||!Clip||Clip->GetSkeleton()!=Source->GetSkeleton()||Clip->GetPlayLength()<1.3f)return;
-    int Map[20]={};
-    for(int J=1;J<20;++J)
-    {
-        Map[J]=Source->GetRefSkeleton().FindBoneIndex(DriverHands->GetBoneName(DriveIndices[J]));
-        // The knife's two accessory joints do not drive finger skin.
-        if(Map[J]<0&&J!=3&&J!=4)return;
-    }
-    auto* Sample=NewObject<USkeletalMeshComponent>(this);
-    Sample->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-    Sample->SetVisibility(false);
-    Sample->VisibilityBasedAnimTickOption=EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
-    Sample->SetSkeletalMesh(Source);
-    Sample->RegisterComponent();
-    Sample->PlayAnimation(Clip,false);
-    for(int FrameIndex=33;FrameIndex<=39;++FrameIndex)
-    {
-        Sample->SetPosition(FrameIndex/30.f,false);
-        Sample->TickAnimation(0,false);
-        Sample->RefreshBoneTransforms();
-        const auto& Transforms=Sample->GetComponentSpaceTransforms();
-        for(int J=0;J<20;++J)
-        {
-            if(J==3||J==4)Map[J]=Map[2];
-            if(!Transforms.IsValidIndex(Map[J])){PhonePress.Reset();Sample->DestroyComponent();return;}
-            PhonePress.Add(Transforms[Map[J]]);
-        }
-    }
-    Sample->DestroyComponent();
-    UE_LOG(LogTemp,Display,TEXT("Phone press %s, %d poses"),*Clip->GetName(),PhonePress.Num()/20);
 }
 
 void ARidgePawn::PhoneView(float Dt)
@@ -159,14 +138,13 @@ void ARidgePawn::PhoneView(float Dt)
     if(PhoneLift<=0)
     {
         if(Handset)Handset->SetVisibility(false);
-        if(DriverHands)DriverHands->SetVisibility(false);
         PhoneTime=-1;
         return;
     }
     if(DashMesh&&DashMesh->IsVisible())DashMesh->SetVisibility(false,true);
-    if(!PrepareHands(HandStyle==Male?Male:Bare))return;
+    if(!PrepareHands(HandStyle))return;
     LastStyle=-1;
-    if(PhonePressStyle!=DrivingStyle)CachePhonePress();
+    Eye->SetFieldOfView(HipFov);
     if(!Handset)
     {
         Handset=NewObject<UProceduralMeshComponent>(this);
@@ -189,10 +167,10 @@ void ARidgePawn::PhoneView(float Dt)
     const double Beat=IslandPhone::Beat(Time);
     const int Press=FMath::Min(7,int(Beat));
     const double Fraction=Beat-Press;
-    const double Tap=FMath::Square(FMath::Sin(PI*Fraction));
+    const double Tap=RidgeHands::Window(Fraction,.0,.405,.665,1.);
     const double Listen=FMath::SmoothStep(2.23,2.94,Time)*(1.-FMath::SmoothStep(3.55,4.27,Time));
     const double Swing=FMath::Sin(Listen*PI);
-    const FVector Hold(32.5+.07*Tap,-8.0+.08*Breath,-3.25+.14*Breath-.044*Tap);
+    const FVector Hold(30.5+.07*Tap,-6.4+.08*Breath,-4.5+.14*Breath-.044*Tap);
     const FVector Call=FMath::Lerp(Hold,FVector(-1,-13.7,-.8),Listen)+FVector(2.5,-7.2,1.7)*Swing;
     const FVector Body=FMath::Lerp(FVector(21,-15,-39),Call,Rise)+FVector(3.7,-1.6,2.5)*Arc;
     const FRotator Angle(-9.+.32*Breath-12.*Arc,-12.-75.*Listen-14.*Arc,-6.+14.*(1.-Rise)+9.*Swing);
@@ -203,40 +181,16 @@ void ARidgePawn::PhoneView(float Dt)
     PhoneModel::Refresh(*Handset,DisplayState,Lan.World.Community.Minute%1440,Number,Time);
 
     TArray<FTransform,TInlineAllocator<40>> Bones;
-    Bones.Append(DrivingPose);
-    for(int I=21;I<39;++I)Bones[I]=PhoneGrip[I]*Device;
-    // Slide between key centres only while lifted. Each reversal uses the
-    // same source pose and stops for an instant, even on repeated zeroes.
+    Bones.Append(HandBind);
+    RidgeGloves::FPair Pair(Bones,HandBind,HandStyle==Male?0:HandStyle==Bare?2:1);
+    Pair.Place(true,RidgeGloves::Phone[Pair.Style],Body,Tilt,{3,-30,-26});
+    // Leave each key vertically. Start sliding only after the pad releases.
     const int Prev=FMath::Clamp(int(Beat-.5),0,7);
     const FVector KeyPoint=FMath::Lerp(PhoneModel::TouchPoint(Number,Prev),PhoneModel::TouchPoint(Number,Prev+1),
-        FMath::SmoothStep(.62,1.38,Beat-Prev));
+        FMath::SmoothStep(.71,1.31,Beat-Prev));
     const double Reach=FMath::SmoothStep(.015,.39,Time)*(1.-FMath::SmoothStep(2.08,2.46,Time))*Rise;
-    if(PhonePress.Num()==140)
-    {
-        const double Phase=6.*((Press&1)?1.-Fraction:Fraction);
-        const int A=FMath::Min(5,int(Phase));
-        for(int I=1;I<20;++I)
-            Bones[I].Blend(PhonePress[A*20+I],PhonePress[(A+1)*20+I],float(Phase-A));
-    }
-    const FVector Pad=Bones[10].GetLocation()+(Bones[10].GetLocation()-Bones[9].GetLocation())*1.08;
-    const FQuat Orient=Tilt*FRotator(21.425,9.11,-10.3).Quaternion()*FQuat(FVector::UpVector,PI);
-    // Measured fingertip offsets, including the glove, relative to the glass.
-    const FVector Surface=HandStyle==Male?FVector(-.83,-.105,.71):FVector(-.79,-.07,.775);
-    const FVector Contact=Device.TransformPosition(KeyPoint+Surface-FVector(1.53*(1.-Tap),0,0));
+    const FVector Contact=Device.TransformPosition(KeyPoint-FVector(.47+1.53*(1.-Tap),0,0));
     const FVector Touch=FMath::Lerp(FVector(25,19,-32),Contact,Reach)+FVector(-2.6,1.8,4.2)*FMath::Sin(PI*Reach);
-    for(int I=1;I<20;++I)
-    {
-        Bones[I].SetLocation(Touch+Orient.RotateVector(Bones[I].GetLocation()-Pad));
-        Bones[I].SetRotation(Orient*Bones[I].GetRotation());
-    }
-    // The bare knife skin also weights a wrist seam joint. The source clip
-    // has no such joint. Keep its bind offset relative to the moving wrist.
-    if(DrivingStyle!=int(Male))
-        Bones[20]=DriverHands->GetSkinnedAsset()->GetRefSkeleton().GetRefBonePose()[DriveIndices[20]]*Bones[2];
-    for(int I=1;I<39;++I)
-    {
-        if(HandStyle==Male&&I==20)continue;
-        DriverHands->SetBoneTransformByName(DriverHands->GetBoneName(DriveIndices[I]),Bones[I],EBoneSpaces::ComponentSpace);
-    }
-    DriverHands->RefreshBoneTransforms();
+    Pair.Dial(Touch,Tilt,Tap);
+    Pair.Submit(*DriverHands,DriveIndices);
 }

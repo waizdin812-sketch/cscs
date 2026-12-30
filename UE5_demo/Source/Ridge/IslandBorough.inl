@@ -1,6 +1,10 @@
 // Apply a street kit to the matching police survey only. A new live survey
 // keeps its native buildings until the new street kit has been generated.
-if(Tide&&FabricVersion==IslandRooms::Version)
+// The upgraded public venues sit in the same precincts on the older
+// island. Use the corresponding doors and shell there as well. Private
+// apartments and work orders still come from ClassicFurniture.
+if(Tide&&(FabricVersion==IslandRooms::Version||
+   (FabricVersion==8132&&FPaths::FileExists(FPaths::ProjectContentDir()/TEXT("RidgeData/Weathered/Island.rdg")))))
 {
     const FString DistrictRoot=FPaths::ProjectContentDir()/TEXT("RidgeData");
     TArray<uint8> Bundle;

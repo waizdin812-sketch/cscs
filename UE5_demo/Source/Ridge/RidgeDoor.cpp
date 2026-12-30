@@ -72,11 +72,30 @@ void ARidgeDoor::Toggle()
     const UBodySetup* Body=Leaf->GetBodySetup();
     if(!Body || !Body->AggGeom.GetElementCount())return;
     Opening=!Opening;
+    ReachDelay=0;
+    if(ActorHasTag(TEXT("IronWard")))
+    {
+        auto* Controller=GetWorld()->GetFirstPlayerController();
+        if(auto* Visitor=Controller?Cast<ARidgePawn>(Controller->GetPawn()):nullptr)
+            Visitor->Lan.CueAt(*Visitor,TEXT("Estuary/IronDoor"),Leaf->GetComponentLocation(),.81f,Opening?.92f:.79f,3300.f);
+    }
     SetActorTickEnabled(true);
+}
+void ARidgeDoor::ToggleByHand(float ReachSeconds)
+{
+    const bool Before=Opening;
+    Toggle();
+    if(Opening!=Before)ReachDelay=ReachSeconds;
 }
 void ARidgeDoor::Tick(float Dt)
 {
     Super::Tick(Dt);
+    if(ReachDelay>0)
+    {
+        const float Pause=FMath::Min(ReachDelay,Dt);
+        ReachDelay-=Pause;Dt-=Pause;
+        if(Dt<=0)return;
+    }
     const float Goal=Opening ? OpenDegrees : 0.f;
     const float Before=Angle;
     float Remaining=FMath::Min(FMath::Max(Dt,0.f)*DegreesPerSecond,FMath::Abs(Goal-Angle));

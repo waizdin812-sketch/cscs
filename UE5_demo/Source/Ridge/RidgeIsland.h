@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "CoastRail.h"
+#include "CoastAir.h"
 #include "RidgeIsland.generated.h"
 
 class UProceduralMeshComponent;
@@ -30,6 +31,12 @@ public:
     bool BelowStreet() const { return Passenger.Underground(); }
     bool OnTrain() const { return Passenger.Riding(); }
     bool OnBus() const { return Passenger.Riding()&&Passenger.Bus; }
+    bool OnFlight() const { return Departure!=INDEX_NONE; }
+    bool OnWheel() const { return WheelSeat!=INDEX_NONE; }
+    bool OnScenicRide() const { return OnWheel()||OnFlight(); }
+    bool WheelView(struct FMinimalViewInfo& Out) const;
+    bool ExteriorFlight() const { return OnFlight()&&AirCamera==0; }
+    bool AirView(struct FMinimalViewInfo& Out) const;
     static FVector PassOrigin() { return FVector(32000,16000,5100); }
 private:
 
@@ -68,19 +75,21 @@ private:
     void CloseTuner();
     bool ShowProgramme(const struct FHomeTelevision& Set);
     void ScanChannels();
-    // All visible outdoor screens carry the same silent city channel.
+    // The cinema projectors and outdoor screens share the silent city channel.
     // The separate player keeps an occupied flat's TV and speakers independent.
     struct FStreetDisplay
     {
         FVector Centre;
         FVector Frontage;
         float Heading=0.f,Width=0.f;
+        bool Auditorium=false;
     };
     TArray<FStreetDisplay> Displays;
     TArray<int32> VisibleDisplays;
     UPROPERTY(Transient) TObjectPtr<class UMediaPlayer> CityPlayer;
     UPROPERTY(Transient) TObjectPtr<class UMediaTexture> CityTexture;
     UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> CitySignal;
+    UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> ProjectorSignal;
     UPROPERTY(Transient) TArray<TObjectPtr<UProceduralMeshComponent>> DisplayPanels;
     int32 CityClip=-1,CitySkips=0;
     float NextDisplayCheck=0.f,CityOpened=0.f,CityRetry=0.f;
@@ -101,7 +110,8 @@ private:
         int32 Kind,X,Y,Count,Offset;
         TArray<TWeakObjectPtr<UPrimitiveComponent>> Parts;
         TArray<FIntPoint> Slices;
-        bool Loaded=false,Solid=false,Deep=false,ParkedHull=false;
+        bool Loaded=false,Solid=false,Deep=false,ParkedHull=false,WardGate=false;
+        bool FarBuilding=false,FarForest=false;
     };
     struct FModel { int32 Count,Indices,Offset; };
     TArray<uint8> Bytes;
@@ -109,6 +119,24 @@ private:
     CoastRail::FLine Metro,BusLine;
     CoastRail::FPassenger Passenger;
     TMap<int32,FTile> RollingStock;
+    struct FIslandRotor
+    {
+        TWeakObjectPtr<UPrimitiveComponent> Part;
+        FVector Pivot=FVector::ZeroVector;
+        FQuat Mount=FQuat::Identity;
+        double ReachSquared=0.,Angle=0.;
+        float Scale=1.f,Rpm=0.f,Drive=0.f;
+        int32 Model=0,Mode=0;
+    };
+    TArray<FIslandRotor> Machinery;
+    FTransform WheelBase=FTransform::Identity;
+    bool HasWheel=false;
+    int32 WheelSeat=INDEX_NONE;
+    double WheelFinish=0.;
+    bool WheelInput(bool Use,bool Skip);
+    FVector WheelEntrance() const;
+    void LeaveWheel();
+    void UpdateMachinery(float Delta);
     // One visible consist in each tunnel. Schedule all services independent of streaming.
     struct FConsist
     {
@@ -121,6 +149,17 @@ private:
         TSharedPtr<FPineClerk> Crew[4];
     };
     TArray<FCoach> Shuttles;
+    CoastAir::FSchedule Flight;
+    CoastAir::FTrip Airframe;
+    FConsist Commuter;
+    TSharedPtr<FPineClerk> AirCrew[7];
+    int32 Departure=INDEX_NONE,AirCamera=0;
+    double AirHeading=0.,FlightEnd=0.;
+    bool AdvanceFlight(bool Use,bool Skip);
+    void ShowFlight(const CoastAir::FTrip& Trip);
+    void AirLanding(int32 Gate);
+    FVector AirEntrance(int32 Gate) const;
+    void SeatView(int32 View);
     void ShowBus(FCoach& Group,int32 Number,const CoastRail::FService* Trip);
     bool BusInput(bool Use,bool Skip);
     void BusLanding(int32 Stop,bool Upstairs,bool RideExit);
@@ -177,6 +216,12 @@ private:
     UPROPERTY() TArray<TObjectPtr<class UStaticMesh>> Trees;
     UPROPERTY() TArray<TObjectPtr<class UAudioComponent>> Loops;
     UPROPERTY() TArray<TObjectPtr<class UPointLightComponent>> LocalLights;
+    UPROPERTY() TArray<TObjectPtr<class USpotLightComponent>> AccentLights;
+    void LandmarkLighting(const FVector& View,float Night);
+    UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> LocalAtmosphere;
+    TWeakObjectPtr<class UCameraComponent> Lens;
+    bool VeilEnabled=false;
+    void EnableVeil(bool Enable);
     UPROPERTY() TObjectPtr<class USpotLightComponent> TaskPendant;
     UPROPERTY() TObjectPtr<class UDirectionalLightComponent> Sun;
     UPROPERTY() TObjectPtr<class USkyLightComponent> Sky;
@@ -203,6 +248,9 @@ private:
     static bool ReadDistrictSurfaces(const FString& Root,TArray<uint8>& Data);
     bool LoadRegion(const FString& Root);
     uint32 RegionCheck=0;
+    // Position of a broken partition and the recess on its far side.
+    struct FBreach { FVector Lip,Recess; };
+    TArray<FBreach> Breaches;
     int32 RegionSurvey=0;
     TWeakObjectPtr<UProceduralMeshComponent> Estuary;
     TArray<uint8> DistrictData;
