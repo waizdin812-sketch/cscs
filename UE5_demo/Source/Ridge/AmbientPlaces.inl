@@ -123,15 +123,15 @@ void FLanwan::MixPlaces(ARidgePawn& P,FVector Here,double Now,float Hour,FPlaceM
     if(District->BelowStreet()&&District->Metro.Operational())
     {
         const auto& Rider=District->Passenger;
-        float Roll=0.f,Doors=1.f;
+        float Roll=0.f,DoorVolume=1.f;
         if(Rider.Riding())
         {
             const auto Ride=District->Metro.Sample(Rider.Side,Rider.Train,ClockSeconds);
             Roll=FMath::Clamp(float(Ride.Speed/25.),0.f,1.f);
-            Doors=float(Ride.Doors);
+            DoorVolume=float(Ride.Doors);
         }
         Mix(BaseKey-101,FBank::Sample(FBank::Metro),Here-FVector(0,0,84),.31f*Roll,.79f+Roll*.27f,1700.f,.19f);
-        Mix(BaseKey-102,FBank::Sample(FBank::Platform),Here+FVector(0,0,114),.197f*Doors,.91f,1500.f,0.f);
+        Mix(BaseKey-102,FBank::Sample(FBank::Platform),Here+FVector(0,0,114),.197f*DoorVolume,.91f,1500.f,0.f);
         return;
     }
     if(District->BusLine.Operational())

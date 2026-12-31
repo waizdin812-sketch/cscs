@@ -202,8 +202,8 @@ bool ARidgeIsland::BusInput(bool Use,bool Skip)
     for(int32 J=0;J<Shuttles.Num();++J)
     {
         const auto Bus=BusLine.Sample(0,J,Now);
-        const auto Cabin=BusLine.Track(Bus.Metres,0.);
-        const bool Visible=FVector::DistSquared(NowHere,Cabin.At*100.)<FMath::Square(17900.);
+        const auto BusPose=BusLine.Track(Bus.Metres,0.);
+        const bool Visible=FVector::DistSquared(NowHere,BusPose.At*100.)<FMath::Square(17900.);
         ShowBus(Shuttles[J],J,Visible?&Bus:nullptr);
     }
     return Handled;

@@ -82,8 +82,8 @@ bool FLanwan::Dial(ARidgePawn& P,bool VisitHome)
     const auto& Person=Life.People[I];
     const auto* Home=Life.Site(Person.Home);
     if(!Home||Person.Hurt>=55||Fear.FindRef(Life.Key(I))>World.Time)return Fail(TEXT("对方暂时无法接听"));
-    const int From=Person.AtWork(Life.Minute)?Person.Work:Person.Home;
-    const auto* OriginSite=Life.Site(From);
+    const int OriginId=Person.AtWork(Life.Minute)?Person.Work:Person.Home;
+    const auto* OriginSite=Life.Site(OriginId);
     if(!OriginSite)return Fail(TEXT("对方暂时无法接听"));
     FVector Destination=P.GetActorLocation()-FVector(0,0,P.GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
     const int Room=PhoneRoom(I);
@@ -103,9 +103,9 @@ bool FLanwan::Dial(ARidgePawn& P,bool VisitHome)
             {Destination=Hit.ImpactPoint;break;}
         }
     }
-    const int Minutes=VisitHome&&From==Person.Home?0:FMath::Clamp(FMath::CeilToInt(FVector::Dist2D(OriginSite->Point,Destination)/4200.),1,45);
+    const int Minutes=VisitHome&&OriginId==Person.Home?0:FMath::Clamp(FMath::CeilToInt(FVector::Dist2D(OriginSite->Point,Destination)/4200.),1,45);
     auto& Trip=Life.PhoneVisits.FindOrAdd(Id);
-    Trip.Person=I;Trip.From=From;Trip.Depart=Life.Minute;Trip.Arrive=Life.Minute+Minutes;
+    Trip.Person=I;Trip.From=OriginId;Trip.Depart=Life.Minute;Trip.Arrive=Life.Minute+Minutes;
     Trip.Until=Trip.Arrive+(VisitHome?240:90);Trip.Feet=Destination;Trip.AtHouse=VisitHome;Trip.Inside=Flat;
     LastPlanMinute=-1;
     if(PublicPhone>=0)--R.Cash;

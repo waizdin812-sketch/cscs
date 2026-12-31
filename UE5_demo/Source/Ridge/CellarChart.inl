@@ -4,12 +4,12 @@ if(Panel==2&&LocalChart&&CurrentCellar!=INDEX_NONE&&P.Island.IsValid())
 {
     const auto& Register=P.Island->Shores.Directory;
     const auto* Vault=Register.Cellars.FindByPredicate([&](const Isles::FCellar& Entry){return Entry.Key==CurrentCellar;});
-    const auto* Notes=World.Chronicle.Books.Find(Id);
-    if(Vault&&Notes)
+    const auto* SurveyBook=World.Chronicle.Books.Find(Id);
+    if(Vault&&SurveyBook)
     {
         const FVector Position=(P.GetActorLocation()-FVector(0.,0.,P.GetSimpleCollisionHalfHeight()))*.01;
         const auto* Present=Vault->Chamber(Position);
-        const uint32 Surveyed=Notes->Visited.FindRef(Vault->Key);
+        const uint32 Surveyed=SurveyBook->Visited.FindRef(Vault->Key);
         const V PlotOrigin(720,575);
         constexpr double Metre=52.;
         auto InkAt=[&](V Local){return PlotOrigin+Local*Metre;};

@@ -346,7 +346,7 @@ bool ARidgePawn::AdventureView(float Dt)
     const double Gait=StrideAmount*FMath::Sin(HandCycle);
     const FVector Bob(.13*Wave,.08*Wave+Gait,.16*Wave+Gait*.68-StrideAmount+AirLift*1.5-Landing);
     auto* Item=Desired==INDEX_NONE?nullptr:HeldMesh.Get();
-    auto* Accessory=HeldDetail&&HeldDetail->GetNumSections()?HeldDetail.Get():nullptr;
+    auto* DetailMesh=HeldDetail&&HeldDetail->GetNumSections()?HeldDetail.Get():nullptr;
     FLoad Load(Item,Desired,Cue);
     const bool Carrying=Desired>=0&&(Cue==ECue::Present||Cue==ECue::Take||Cue==ECue::Stow||
         Cue==ECue::Give||Cue==ECue::Eat||Cue==ECue::Drink||Cue==ECue::Search);
@@ -365,7 +365,7 @@ bool ARidgePawn::AdventureView(float Dt)
     if(Interaction)
     {
         FInteraction ActionPose{Pair,
-            Cue,U,Bob,Item,Accessory,Load};
+            Cue,U,Bob,Item,DetailMesh,Load};
         if(Cue==ECue::Card)ActionPose.Card();
         else if(Cue==ECue::Sign)ActionPose.Sign();
         else if(Carrying)ActionPose.Carry(Desired,Hands.GroundPose);
@@ -376,7 +376,7 @@ bool ARidgePawn::AdventureView(float Dt)
     }
     else
     {
-        FGesture Pose(Pair,Cue,U,Bob,Item,Accessory,Load);
+        FGesture Pose(Pair,Cue,U,Bob,Item,DetailMesh,Load);
         switch(Cue)
         {
         case ECue::Hail: case ECue::Button:CallOrPress(Pose.Right,Cue,U);break;
@@ -438,8 +438,8 @@ bool ARidgePawn::AdventureView(float Dt)
 
             const double Lift=Window(U,.34,.95,3.37,4.)*(1.-Ease(0.,.31,Lan.HangUpTime));
             const double Grip=Window(U,.06,.35,4.,4.31)*(1.-Ease(.30,.48,Lan.HangUpTime));
-            const FVector Hook=Local({-3,16,141});
-            const FVector Carry=FMath::Lerp(Hook,FVector(-2,-16,-5),Lift)+FVector(-3,-5,5)*FMath::Sin(Lift*PI);
+            const FVector HookPosition=Local({-3,16,141});
+            const FVector Carry=FMath::Lerp(HookPosition,FVector(-2,-16,-5),Lift)+FVector(-3,-5,5)*FMath::Sin(Lift*PI);
             const FQuat Tilt=FRotator(17-42.*Lift,78.*Lift,8.*Lift).Quaternion();
             Pair.Place(true,RidgeGloves::Receiver[Pair.Style],FMath::Lerp(FVector(22,-21,-36),Carry,Grip),
                 Tilt*FRotator(0,-67,0).Quaternion(),{5,-28,-19});

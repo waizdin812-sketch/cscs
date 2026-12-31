@@ -188,12 +188,12 @@ FString FCommunity::DayPlan(int I)const
     Steps.StableSort([](const auto& A,const auto& B){return A.Key<B.Key;});
     FString Text;
     int Shown=0;
-    for(const auto& Step:Steps)
+    for(const auto& ScheduleEntry:Steps)
     {
-        if(Step.Key<Minute||Shown>=4)continue;
+        if(ScheduleEntry.Key<Minute||Shown>=4)continue;
         ++Shown;
         if(!Text.IsEmpty())Text+=TEXT("，");
-        Text+=FString::Printf(TEXT("%02d:%02d "),Step.Key%Day/60,Step.Key%60)+Step.Value;
+        Text+=FString::Printf(TEXT("%02d:%02d "),ScheduleEntry.Key%Day/60,ScheduleEntry.Key%60)+ScheduleEntry.Value;
     }
     return Text;
 }

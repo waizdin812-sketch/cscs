@@ -17,21 +17,21 @@
     }
     if(Ride&&Ride->Seated())
     {
-        FString Line,Keys;
+        FString RideStatus,Keys;
         if(Ride->Phase==FRide::Driving)
         {
             const double Left=FMath::Max(0.,Ride->Track.Length()-Ride->Along)*.01;
-            Line=Ride->Stopping?FString(TEXT("正在停车")):Ride->Place+(Left>=950.?FString::Printf(TEXT("   还有 %.1f 公里   %d 元"),Left*.001,Ride->Quote):
+            RideStatus=Ride->Stopping?FString(TEXT("正在停车")):Ride->Place+(Left>=950.?FString::Printf(TEXT("   还有 %.1f 公里   %d 元"),Left*.001,Ride->Quote):
                 FString::Printf(TEXT("   还有 %d 米   %d 元"),FMath::RoundToInt(Left/10.)*10,Ride->Quote));
             Keys=TEXT("M  换目的地     F  停车");
         }
         else
         {
-            Line=Ride->Pending.IsValid()?TEXT("司机在看路线"):Ride->Phase==FRide::Arrived?TEXT("车已停稳"):TEXT("还没选目的地");
+            RideStatus=Ride->Pending.IsValid()?TEXT("司机在看路线"):Ride->Phase==FRide::Arrived?TEXT("车已停稳"):TEXT("还没选目的地");
             Keys=TEXT("M  选目的地     F  下车");
         }
         Box(560,957,800,66,Dark);Box(560,957,4,66,Sky);
-        Text(Line,582,975,24,White,470);
+        Text(RideStatus,582,975,24,White,470);
         Text(Keys,1078,976,21,Lime,270);
     }
 }

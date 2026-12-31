@@ -135,7 +135,7 @@ void FLanwan::RideCar(ARidgePawn& P,FIslandTraveller& A,float Dt,FCollisionQuery
     }
     const bool Rolling=(Ride.Phase==FRide::Driving||(Ride.Phase==FRide::Leaving&&Ride.Time>1.2))&&Ride.Track.Points.Num()>1;
     const double Length=Ride.Track.Length();
-    int Lamps=0;
+    int LampFlags=0;
     double Want=0.;
     auto Tangent=[&](double Along)
     {
@@ -184,7 +184,7 @@ void FLanwan::RideCar(ARidgePawn& P,FIslandTraveller& A,float Dt,FCollisionQuery
         if(Ride.Driven<160000.&&FVector::Dist(Ride.At,FVector(To.X,To.Y,Ride.At.Z))>120.)UE_LOG(LogTemp,Warning,TEXT("RIDE192 jump %.0f"),FVector::Dist(Ride.At,FVector(To.X,To.Y,Ride.At.Z)));
         Ride.Pitch=FMath::FInterpTo(Ride.Pitch,FMath::Clamp(Tilt,-16.,16.),double(Dt),8.);
         const double Later=FMath::FindDeltaAngleDegrees(Yaw,Tangent(FMath::Min(Length,Ride.Along+1100.)).Rotation().Yaw);
-        if(FMath::Abs(Later)>28.)Lamps|=Later>0.?4:8;
+        if(FMath::Abs(Later)>28.)LampFlags|=Later>0.?4:8;
         if(Length-Ride.Along<34.)
         {
             Ride.Speed=0.;
@@ -193,13 +193,13 @@ void FLanwan::RideCar(ARidgePawn& P,FIslandTraveller& A,float Dt,FCollisionQuery
         }
     }
     else {Ride.Speed=0.;Ride.Steer=FMath::FInterpTo(Ride.Steer,0.,double(Dt),3.);S.Stuck=0.;RoadWaits.Remove(A.Index);}
-    if(Ride.Speed<25.||Want<Ride.Speed-20.)Lamps|=2;
+    if(Ride.Speed<25.||Want<Ride.Speed-20.)LampFlags|=2;
     const double Blink=Scene->GetTimeSeconds();
-    if(int(Blink*2.47)%2)Lamps&=~12;
+    if(int(Blink*2.47)%2)LampFlags&=~12;
     S.Now.At=Ride.At;S.Now.Yaw=FRotator(Ride.Pitch,Ride.Yaw,0);
     S.Now.Step=FRotator(0,Ride.Yaw,0).Vector();S.Now.Side=S.Shift;
     S.Now.Speed=float(FMath::Max(200.,Ride.Speed));S.Progress=FMath::Clamp(Ride.Speed/S.Now.Speed,0.,1.);
-    S.Now.Lamps=Lamps;A.CarFeet=Ride.At;
+    S.Now.Lamps=LampFlags;A.CarFeet=Ride.At;
     const double Range=FVector::Dist(P.GetActorLocation(),Ride.At);
     if(!Inside&&Range>11500.){HideCar(P,A);return;}
     const bool Detailed=Inside||Range<(A.Gear&&A.Gear->Detailed?3540.:2840.);
@@ -218,7 +218,7 @@ void FLanwan::RideCar(ARidgePawn& P,FIslandTraveller& A,float Dt,FCollisionQuery
     const bool Shell=!Inside||!Ride.Cabin;
     if(A.Vehicle->IsVisible()!=Shell)A.Vehicle->SetVisibility(Shell,true);
     const int Hour=int(World.Time/3600)%24;
-    A.Gear->SetMovement(*A.Vehicle.Get(),Dt,Lamps,0.f,Hour<6||Hour>=18);
+    A.Gear->SetMovement(*A.Vehicle.Get(),Dt,LampFlags,0.f,Hour<6||Hour>=18);
     Rider(P,A,A.Driver,StreetDress(*this,S,A),Ride.At,Ride.Yaw,1.,-1,Ride.At);
 }
 
@@ -397,22 +397,22 @@ void FLanwan::RideTick(ARidgePawn& P,APlayerController& PC,FLanRunner& R,float D
         else
         {
             const double Total=Ride->Driven+Route.Length;
-            const int Cost=RideRoads::Fare(Total);
+            const int TripFare=RideRoads::Fare(Total);
             const FString Place=Ride->Door?MarkerName(Ride->Door):FString(TEXT("地图标记处"));
             if(Route.Points.Num()<4||Route.Short>32000.)Say(TEXT("那边没有车路，请换个地方"));
             else if(Route.Length<2500.)Say(TEXT("就在附近，走过去更快"));
-            else if(R.Cash<Cost)Say(FString::Printf(TEXT("到那里要 %d 元，现金不足"),Cost));
+            else if(R.Cash<TripFare)Say(FString::Printf(TEXT("到那里要 %d 元，现金不足"),TripFare));
             else
             {
                 Ride->Track.Build(Route.Points);
                 Ride->Along=FMath::Clamp(Ride->Driven-Ride->Marked,0.,FMath::Max(0.,Ride->Track.Length()-300.));
                 Ride->Pull=Ride->PullTo=0.;
-                Ride->Quote=Cost;Ride->Place=Place;Ride->Phase=FRide::Driving;Ride->Time=0.;Ride->Stopping=false;
-                FString Text=FString::Printf(TEXT("前往 %s   约 %.1f 公里   车费 %d 元"),*Place,Route.Length/100000.,Cost);
+                Ride->Quote=TripFare;Ride->Place=Place;Ride->Phase=FRide::Driving;Ride->Time=0.;Ride->Stopping=false;
+                FString Text=FString::Printf(TEXT("前往 %s   约 %.1f 公里   车费 %d 元"),*Place,Route.Length/100000.,TripFare);
                 if(Route.Short>4500.)Text+=FString::Printf(TEXT("   下车后步行 %d 米"),FMath::RoundToInt(Route.Short*.01));
                 Say(Text);
                 if(Panel==2)Menu(P,PC,0);
-                UE_LOG(LogTemp,Display,TEXT("RIDE192 start driver=%d door=%d metres=%.0f short=%.0f cost=%d"),S.Key,Ride->Door,Route.Length*.01,Route.Short*.01,Cost);
+                UE_LOG(LogTemp,Display,TEXT("RIDE192 start driver=%d door=%d metres=%.0f short=%.0f cost=%d"),S.Key,Ride->Door,Route.Length*.01,Route.Short*.01,TripFare);
             }
         }
     }

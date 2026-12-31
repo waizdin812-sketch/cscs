@@ -12,13 +12,13 @@ namespace Isles
     }
     static FTransform Hull(int32 Line,int32 Start,double T,double WorldSeconds)
     {
-        const auto& Route=Boats[Line];
+        const auto& FerryRoute=Boats[Line];
         using FPair=FVector2D;
         TArray<FPair,TInlineAllocator<10>> Bend;
-        Bend.Add(Berth(Line,Route.From));
-        for(const auto& Control:Route.Channel)Bend.Add(Control);
-        Bend.Add(Berth(Line,Route.To));
-        if(Start==Route.To)Algo::Reverse(Bend);
+        Bend.Add(Berth(Line,FerryRoute.From));
+        for(const auto& Control:FerryRoute.Channel)Bend.Add(Control);
+        Bend.Add(Berth(Line,FerryRoute.To));
+        if(Start==FerryRoute.To)Algo::Reverse(Bend);
         double Length=0.;
         for(int32 J=1;J<Bend.Num();++J)Length+=(Bend[J]-Bend[J-1]).Size();
         // Dwell at the berth and ease through the first and last 9%.

@@ -119,11 +119,11 @@ void FLanwan::PlacePhones(ARidgePawn& P)
             Back->SetupAttachment(Mesh);Back->SetBoxExtent(FVector(12,46,105));
             Back->SetRelativeLocation(FVector(29,0,110));
             Back->SetCollisionProfileName(TEXT("BlockAll"));Back->RegisterComponent();
-            auto* Grip=NewObject<UProceduralMeshComponent>(Island);
-            Grip->SetupAttachment(Mesh);Grip->SetRelativeLocation(FVector(-3,16,141));
-            Grip->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-            Receiver.Finish(*Grip,Finish);Grip->RegisterComponent();
-            Booths.Add(FPublicPhone{Ground.ImpactPoint,Mesh,Grip});
+            auto* ReceiverMesh=NewObject<UProceduralMeshComponent>(Island);
+            ReceiverMesh->SetupAttachment(Mesh);ReceiverMesh->SetRelativeLocation(FVector(-3,16,141));
+            ReceiverMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            Receiver.Finish(*ReceiverMesh,Finish);ReceiverMesh->RegisterComponent();
+            Booths.Add(FPublicPhone{Ground.ImpactPoint,Mesh,ReceiverMesh});
             PhoneModel::BoothDisplay(*Mesh,Booths.Last().DisplayCode,0,-1.);
             break;
         }

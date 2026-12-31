@@ -6,10 +6,10 @@ bool FLanwan::CanUseBed(const ARidgePawn& P,int Index)const
     const auto& Site=Bedrooms.Beds[Index];
     if(Site.Figure||Site.Phase>=0||Site.Path.IsEmpty())return false;
     const FVector Feet=P.GetActorLocation()-FVector(0,0,P.GetSimpleCollisionHalfHeight());
-    const FVector Anchor=Site.Path.Last();
-    if(FVector::DistSquared(Feet,Anchor)>=160.*160.||FMath::Abs(Anchor.Z-Feet.Z)>70.)return false;
+    const FVector PathEnd=Site.Path.Last();
+    if(FVector::DistSquared(Feet,PathEnd)>=160.*160.||FMath::Abs(PathEnd.Z-Feet.Z)>70.)return false;
     const FVector Lift(0,0,100);
-    return !P.GetWorld()->LineTraceTestByChannel(Feet+Lift,Anchor+Lift,ECC_Visibility,
+    return !P.GetWorld()->LineTraceTestByChannel(Feet+Lift,PathEnd+Lift,ECC_Visibility,
         FCollisionQueryParams(NAME_None,false,&P));
 }
 

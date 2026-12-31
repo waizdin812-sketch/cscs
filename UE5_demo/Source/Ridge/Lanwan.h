@@ -866,8 +866,8 @@ struct FLanwan
     {
         if(const int32* Key=SecretPin.Find(Index))
         {
-            const auto* Notes=World.Chronicle.Books.Find(Id);
-            return Notes&&Notes->Visited.FindRef(*Key)!=0;
+            const auto* SurveyBook=World.Chronicle.Books.Find(Id);
+            return SurveyBook&&SurveyBook->Visited.FindRef(*Key)!=0;
         }
         return Planned||Index<=Built||CoastPost(Index)||(Stations.Num()>1&&Index>=Stations[1].Door);
     }

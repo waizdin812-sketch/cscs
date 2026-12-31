@@ -783,9 +783,9 @@ void ARidgeIsland::Load(FTile& Page,bool Collision)
             if(R.Finish>=Isles::FirstFinish)
             {
                 const bool Enclosed=Page.Kind==13||Page.Kind>=15||(R.Finish>=112&&R.Finish<=118);
-                const double Weather=Enclosed?0.:((R.Finish==106||R.Finish==120)?1.86:1.);
+                const double WeatherScale=Enclosed?0.:((R.Finish==106||R.Finish==120)?1.86:1.);
                 W.UV2=FVector2D(P.U,P.V);
-                W.UV3=FVector2D(Weather*FMath::Clamp(double(V[15]),0.,1.),P.Y);
+                W.UV3=FVector2D(WeatherScale*FMath::Clamp(double(V[15]),0.,1.),P.Y);
             }
             W.Color=Tint.ToFColor(false);
             Section.SectionLocalBox+=W.Position;
@@ -1328,9 +1328,9 @@ void ARidgeIsland::EnableVeil(bool Enable)
         if(!Parent)return;
         LocalAtmosphere=UMaterialInstanceDynamic::Create(Parent,this);
     }
-    auto& Layers=Lens->PostProcessSettings.WeightedBlendables.Array;
-    if(Enable)Layers.Add(FWeightedBlendable(1.f,LocalAtmosphere.Get()));
-    else Layers.RemoveAll([this](const FWeightedBlendable& Layer){return Layer.Object.Get()==LocalAtmosphere.Get();});
+    auto& Blendables=Lens->PostProcessSettings.WeightedBlendables.Array;
+    if(Enable)Blendables.Add(FWeightedBlendable(1.f,LocalAtmosphere.Get()));
+    else Blendables.RemoveAll([this](const FWeightedBlendable& Layer){return Layer.Object.Get()==LocalAtmosphere.Get();});
     VeilEnabled=Enable;
 }
 void ARidgeIsland::Surroundings()

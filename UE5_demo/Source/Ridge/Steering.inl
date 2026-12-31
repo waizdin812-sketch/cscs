@@ -275,8 +275,8 @@ void ARidgePawn::DriveView()
     DoorTrim->SetVisibility(Pulling);
     if(Pulling)
     {
-        const IslandActions::FTransfer Step(Transfer.DoorPhase,Transfer.Side);
-        DoorTrim->SetWorldTransform(Step.Trim(Transfer.Side)*FTransform(FRotator(0,Lan.World.Yaw,0),Lan.World.CarPos));
+        const IslandActions::FTransfer TransferPose(Transfer.DoorPhase,Transfer.Side);
+        DoorTrim->SetWorldTransform(TransferPose.Trim(Transfer.Side)*FTransform(FRotator(0,Lan.World.Yaw,0),Lan.World.CarPos));
     }
     if(Transfer.Transfer&&Transfer.DoorPhase<IslandActions::FTransfer::TakeWheel)
     {

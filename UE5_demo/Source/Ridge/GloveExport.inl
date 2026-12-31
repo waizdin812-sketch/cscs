@@ -58,9 +58,9 @@ static bool ExportSource(USkeletalMesh& Mesh,int Profile)
             Text+=FString::Printf(TEXT("f %d %d %d\n"),int(Geometry.IndexBuffer[J]),
                 int(Geometry.IndexBuffer[J+1]),int(Geometry.IndexBuffer[J+2]));
     }
-    const FString Folder=FPaths::ProjectSavedDir()/TEXT("GloveRig");
-    if(!IFileManager::Get().MakeDirectory(*Folder,true))return false;
-    const FString Path=Folder/FString::Printf(TEXT("knife_%d.txt"),Profile);
+    const FString ExportDir=FPaths::ProjectSavedDir()/TEXT("GloveRig");
+    if(!IFileManager::Get().MakeDirectory(*ExportDir,true))return false;
+    const FString Path=ExportDir/FString::Printf(TEXT("knife_%d.txt"),Profile);
     return FFileHelper::SaveStringToFile(Text,*Path,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
 }
 }

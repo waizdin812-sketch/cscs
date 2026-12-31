@@ -92,7 +92,7 @@ bool FLanwan::Borrow(ARidgePawn& Pawn,const Isles::FSite& Centre)
     Session.Place=Centre.Code;Session.Loan=Centre.Code;
     Session.Shots=0;Session.Score=0;Session.Last=0;Session.NewRecord=false;
     Session.Time=0.;Session.Remaining=Session.Mode==2?18.:90.;Session.Marks.Reset();
-    for(auto& Mark:Session.Holes)if(Mark.IsValid())Mark->DestroyComponent();
+    for(auto& HoleMarker:Session.Holes)if(HoleMarker.IsValid())HoleMarker->DestroyComponent();
     Session.Holes.Reset();
     ActiveGun=0;
     Armed=true;
@@ -127,8 +127,8 @@ void FLanwan::ReturnLoan(ARidgePawn& Pawn,bool Scored)
     SyncGun(Pawn);
     if(Scored)
     {
-        auto& Results=World.Chronicle.Books.FindOrAdd(Id).Best;
-        int32& Record=Results.FindOrAdd(Session.Card());
+        auto& BestScores=World.Chronicle.Books.FindOrAdd(Id).Best;
+        int32& Record=BestScores.FindOrAdd(Session.Card());
         Session.NewRecord=Record<Session.Score;
         Record=FMath::Max(Record,Session.Score);
         Session.Reel=0.;
@@ -218,7 +218,7 @@ void FLanwan::Sports(ARidgePawn& Pawn,APlayerController& PC,float Delta)
     if(!Hall||Hall->Code!=Session.Place)
     {
         if(Session.Paper.IsValid())Session.Paper->DestroyComponent();
-        for(auto& Mark:Session.Holes)if(Mark.IsValid())Mark->DestroyComponent();
+        for(auto& HoleMarker:Session.Holes)if(HoleMarker.IsValid())HoleMarker->DestroyComponent();
         Session.Paper.Reset();Session.Holes.Reset();Session.Marks.Reset();
         Session.Reel=-1.;Session.Place=Hall?Hall->Code:0;
     }

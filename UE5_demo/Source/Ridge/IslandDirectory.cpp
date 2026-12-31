@@ -62,9 +62,9 @@ bool Isles::FDirectory::Import(const FString& Source)
         else if(Type==TEXT("wall"))
         {
             if(Fields.Num()!=8)return false;
-            FDivider& Edge=Room->Walls.AddDefaulted_GetRef();
-            Edge.Visible=uint32(I(2));Edge.Passage=I(3);
-            Edge.A=FVector2D(D(4),D(5));Edge.B=FVector2D(D(6),D(7));
+            FDivider& RoomDivider=Room->Walls.AddDefaulted_GetRef();
+            RoomDivider.Visible=uint32(I(2));RoomDivider.Passage=I(3);
+            RoomDivider.A=FVector2D(D(4),D(5));RoomDivider.B=FVector2D(D(6),D(7));
         }
         else if(Type==TEXT("step"))
         {

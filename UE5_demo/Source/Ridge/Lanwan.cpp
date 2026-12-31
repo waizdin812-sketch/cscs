@@ -3283,10 +3283,10 @@ bool FLanwan::ExchangeArm(FLanRunner& R,int Kind,bool CashPurchase)
     auto Next=R;
     if(CashPurchase)
     {
-        const int Cost=Lan::Price(Kind);
-        if(!Cost){Say(TEXT("仅可用材料兑换"));return false;}
-        if(Next.Cash<Cost){Say(TEXT("现金不足"));return false;}
-        Next.Cash-=Cost;
+        const int ItemPrice=Lan::Price(Kind);
+        if(!ItemPrice){Say(TEXT("仅可用材料兑换"));return false;}
+        if(Next.Cash<ItemPrice){Say(TEXT("现金不足"));return false;}
+        Next.Cash-=ItemPrice;
     }
     else if(!Lan::PayParts(Next.Vault,Kind))
     {Say(TEXT("仓库材料不足   ")+Lan::PartsList(Kind));return false;}
@@ -4708,15 +4708,15 @@ void FLanwan::Paint(ARidgePawn& P,UCanvas* C)
                 {
                     const auto& N=Parts[I];
                     const int Y=Layout.Row(I);
-                    const int Line=Y+(Layout.Height-Layout.Font)/2-1;
+                    const int TextY=Y+(Layout.Height-Layout.Font)/2-1;
                     int Have=Lan::Have(Account.Vault,N.K);
                     Icon(N.K,1274+(46-Layout.Height)/2,Y,Layout.Height);
                     const bool Hover=Shop::OverLink(Mouse,Y,N.K,Layout);
                     const Color Link=Hover?Lime:Sky;
-                    Text(Lan::Label(N.K),1332,Line,Layout.Font,N.K==27?White:Link,208);
-                    if(N.K!=27)Box(1332,Line+Layout.Font+2,Shop::LinkWidth(N.K,Layout.Font),Hover?2:1,Link);
+                    Text(Lan::Label(N.K),1332,TextY,Layout.Font,N.K==27?White:Link,208);
+                    if(N.K!=27)Box(1332,TextY+Layout.Font+2,Shop::LinkWidth(N.K,Layout.Font),Hover?2:1,Link);
                     Text(N.K==27?TEXT("任务 ")+Num(Lan::Price(N.K)):Num(Lan::Price(N.K))+TEXT(" 岛元"),1550,Y+(Layout.Height-19)/2,19,Grey,105);
-                    Text(Num(Have)+TEXT(" / ")+Num(N.Units),1665,Line,Layout.Font,Have<N.Units?Red:Lime,120);
+                    Text(Num(Have)+TEXT(" / ")+Num(N.Units),1665,TextY,Layout.Font,Have<N.Units?Red:Lime,120);
                 }
                 if(WeaponOnly)Text(TEXT("按 M 搜索材料名称，向居民接任务"),1274,818,21,Lime,518);
                 else Button(1274,799,518,66,FString(CanSwap?TEXT("现金购买   +30%      "):TEXT("现金购买      "))+Num(Lan::Price(K))+TEXT(" 岛元"),true);
@@ -6004,13 +6004,13 @@ void FLanwan::Encounter(ARidgePawn& P)
             const FVector Heading=EscapeHeading.RotateAngleAxis(Angle,FVector::UpVector);
             Next=W.Suspect+Heading*Distance;
             if(!ClearStep(Next))continue;
-            auto Blocks=[&](const FVector& At)
+            auto IsBlocking=[&](const FVector& At)
             {
                 const double Gap=FVector::DistSquared2D(Next,At);
                 return FMath::Abs(At.Z-Next.Z)<160.&&Gap<56.*56.&&Gap<FVector::DistSquared2D(W.Suspect,At);
             };
-            if(Blocks(P.GetActorLocation())||Locals.ContainsByPredicate([&](const FIslandLocal& Other)
-                {return Other.Key!=10020&&Blocks(Other.Feet);}))continue;
+            if(IsBlocking(P.GetActorLocation())||Locals.ContainsByPredicate([&](const FIslandLocal& Other)
+                {return Other.Key!=10020&&IsBlocking(Other.Feet);}))continue;
             EscapeHeading=Heading;
             Facing=Heading.Rotation().Yaw;
             // Turn before taking a backward step.

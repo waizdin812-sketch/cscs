@@ -21,11 +21,11 @@ if(Playing&&!Panel&&!InCar()&&P.Health>0&&P.Island.IsValid()&&(Training.Shop||Tr
         Text(Isles::RangeLabel(Training.Choice),1416,308,26,LineAccent,421);
         if(Training.Shop)
         {
-            const auto* Personal=World.People.Find(Id);
+            const auto* PlayerRecord=World.People.Find(Id);
             const int32 Pack=Lan::PackFor(Ticket);
             const int32 Left=Isles::CountOnHand(Journal,Training.Shop,Ticket,World.Time);
             Text(FString::Printf(TEXT("%d 发    间隔  %.2f 秒    存货 %d"),Unit.Rounds,Unit.Interval,Left),1416,352,21,White,425);
-            Text(FString::Printf(TEXT("随身现金   %d     售价   %d"),Personal?Personal->Cash:0,Lan::Price(Ticket)),1416,391,23,White,424);
+            Text(FString::Printf(TEXT("随身现金   %d     售价   %d"),PlayerRecord?PlayerRecord->Cash:0,Lan::Price(Ticket)),1416,391,23,White,424);
             Text(TEXT("兑换材料"),1416,435,19,Grey);
             Text(Lan::PartsList(Ticket),1416,462,21,White,439);
             Text(Lan::Label(Pack)+FString::Printf(TEXT("    %d 岛元"),Lan::Price(Pack)),1416,508,20,Sky,429);
