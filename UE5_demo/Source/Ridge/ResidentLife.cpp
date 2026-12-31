@@ -523,7 +523,10 @@ void FCommunity::Bind(int WorldSeed,TArray<FOrigin> Origins,TArray<FVenue> Sites
         C.Origin=MoveTemp(O);
         if(Old)
         {
-            if(!Places.Contains(C.Home)||(C.Origin.FormerDoor>0&&C.Home==C.Origin.FormerDoor&&C.Origin.HomePost))
+            if(!Places.Contains(C.Home)||(C.Origin.FormerDoor>0&&C.Home==C.Origin.FormerDoor&&C.Origin.HomePost)||
+               (C.MovedDay<0&&!C.Origin.HomePost&&!C.Origin.Transit&&C.Origin.FixedPost&&C.Origin.Home!=C.Work&&
+                ((C.Home==C.Work&&Places.FindChecked(C.Home).Type!=ESpot::Housing)||
+                 (C.Home==C.Origin.FormerDoor&&C.Origin.FormerDoor>0))))
                 C.Home=C.Origin.Home;
             if(!Places.Contains(C.Work))C.Work=C.Origin.Work;
             if(!Places.Contains(C.NextHome))C.NextHome=0;
@@ -1124,6 +1127,11 @@ int EventAt(const FPlan& P,int StepNumber)
 // change already booked times when the level streams or a save is loaded.
 int FCommunity::WalkingTime(const FVenue& A,const FVenue& B,int BeginCm,int EndCm,int Usual)
 {
+    // A surveyed commute around a block can be several times the straight
+    // distance. Budget the actual pavement and both lobbies at 1.6 m/s.
+    if(A.StreetGrid&&B.StreetGrid&&A.Id!=B.Id)
+        if(const int* Measured=A.Roads.Find(B.Id))
+            return FMath::Min(210,FMath::Max(Usual,1+(*Measured+BeginCm+EndCm+399)/400));
     if(BeginCm<=0&&EndCm<=0)return Usual;
     int Road=A.Id==B.Id?0:A.Roads.FindRef(B.Id);
     if(!Road&&A.Id!=B.Id)
@@ -1157,7 +1165,7 @@ static void StaggerShifts(FCommunity& L)
         const double Direct=FVector::Dist2D(A->Point,B->Point);
         const int Nominal=FMath::Clamp(FMath::CeilToInt(Direct/385.)+4,7,76);
         const int Trip=FCommunity::WalkingTime(*A,*B,O.HomeCm,O.WorkCm,Nominal);
-        const int Link=O.HomeCm>0&&O.WorkCm>0?A->Roads.FindRef(B->Id):0;
+        const int Link=(A->StreetGrid&&B->StreetGrid)||(O.HomeCm>0&&O.WorkCm>0)?A->Roads.FindRef(B->Id):0;
         const int Interior=O.HomeCm+O.WorkCm;
         const double Street=Link?double(Link):FMath::Clamp(Direct*1.16,0.,FMath::Max(0.,Trip*425.-.7*Interior));
         const double Scale=Trip/FMath::Max(1.,Street+Interior);
@@ -1272,7 +1280,7 @@ void FCommunity::CacheTravel(int I)
     const auto* A=Site(C.Home);const auto* B=Site(C.Work);
     O.Journey=A&&B&&A!=B?FMath::Clamp(FMath::CeilToInt(FVector::Dist2D(A->Point,B->Point)/385.)+4,7,76):0;
     if(!O.Journey||!O.FixedPost||O.Transit)return;
-    O.Journey=WalkingTime(*A,*B,C.Home==O.Home?O.HomeCm:0,C.Work==O.Work?O.WorkCm:0,O.Journey);
+    O.Journey=WalkingTime(*A,*B,C.Home==O.Home?O.HomeCm:A->EntranceCm,C.Work==O.Work?O.WorkCm:B->EntranceCm,O.Journey);
     const int Ready=C.Preparing();
     for(int J=(Day+O.Begin-O.Journey-Ready)/30;J<=(Day+O.Begin)/30;++J)Trips[J%Trips.Num()].Add(I);
     const int T=Day+O.Begin+O.Duration;

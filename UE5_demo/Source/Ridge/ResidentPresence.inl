@@ -56,7 +56,10 @@ void FLanwan::Leave(ARidgePawn& P,int Key,TSharedPtr<FPineClerk>& Figure,const F
                     const FString& Skin,int Art)
 {
     if(!Figure)return;
-    if(Feet.IsZero()||Traces.Contains(Key)||!Observed(P,Feet))
+    const auto* Walker=Guests.Find(Key);
+    const bool Crossing=Walker&& &Walker->Figure==&Figure&&Walker->Stage==1;
+    const bool NearCrossing=Crossing&&FVector::DistSquared(P.GetActorLocation(),Feet)<4300.*4300.;
+    if(Feet.IsZero()||Traces.Contains(Key)||(!NearCrossing&&!Observed(P,Feet)&&!P.Island->RecentlyVisible(Figure)))
     {
         P.Island->StreetPose(Figure,FString(),Feet,0,nullptr,0,false);
         return;
@@ -65,14 +68,25 @@ void FLanwan::Leave(ARidgePawn& P,int Key,TSharedPtr<FPineClerk>& Figure,const F
     T.Figure=MoveTemp(Figure);Figure.Reset();
     T.Feet=Feet;T.Facing=Facing;T.Skin=Skin;T.Art=Art;
     T.Since=World.Time;
+    // A late arrival still belongs to the booked building. A neighbouring
+    // address may have a closer entrance on the other side of the street.
+    if(Walker&& &Walker->Figure==&Figure&&Walker->Destination>0)
+    {
+        if(const auto* Destination=World.Community.Site(Walker->Destination))
+        {
+            if(Destination->Door>0&&Doors.IsValidIndex(Destination->Door))T.Door=Destination->Door;
+            else {T.NoDoor=true;T.PastEntrance=Destination->Point;}
+        }
+    }
     // A measured crossing ends inside the building. Continue into the
     // lobby while visible instead of turning back to the closest street door.
     const int PersonIndex=World.Community.Index(Key);
-    const auto* Walker=Guests.Find(Key);
-    if(Walker&& &Walker->Figure==&Figure&&Walker->Stage==1&&PersonIndex>=0)
+    if(Crossing&&PersonIndex>=0)
     {
-        const auto& Origin=World.Community.People[PersonIndex].Origin;
-        for(int PathIndex:{Origin.WorkWay,Origin.HomeWay})
+        const auto& Citizen=World.Community.People[PersonIndex];
+        const auto* HomeSite=World.Community.Site(Citizen.Home);
+        const auto* JobSite=World.Community.Site(Citizen.Work);
+        for(int PathIndex:{JobSite?JobSite->EntranceWay:INDEX_NONE,HomeSite?HomeSite->EntranceWay:INDEX_NONE})
         {
             if(!EntryWays.Legs.IsValidIndex(PathIndex))continue;
             const auto& FoyerLeg=EntryWays.Legs[PathIndex];
@@ -80,7 +94,7 @@ void FLanwan::Leave(ARidgePawn& P,int Key,TSharedPtr<FPineClerk>& Figure,const F
             const FVector Threshold=EntryWays.Point(FoyerLeg,FoyerLeg.Count-2);
             const FVector Forward=(FoyerLeg.Anchor-Threshold).GetSafeNormal2D();
             if(FVector::DistSquared(Feet,Threshold)>330.*330.||((Feet-Threshold)|Forward)<=0.)continue;
-            T.NoDoor=true;
+            T.Door=0;T.NoDoor=true;
             T.PastEntrance=FoyerLeg.Anchor+Forward*275.+FVector(-Forward.Y,Forward.X,0.)*((Key%7-3)*65.);
             break;
         }
@@ -186,7 +200,7 @@ void FLanwan::FollowThrough(ARidgePawn& P,float Dt)
         if(Real>=T.Check)
         {
             T.Check=Real+.17+.01*(Key%7);
-            if(Observed(P,T.Feet))T.Hidden=0.;
+            if(Observed(P,T.Feet)||Map->RecentlyVisible(T.Figure))T.Hidden=0.;
             else T.Hidden+=.2;
         }
         // Out of sight for a moment: the schedule owns this person again.
@@ -250,9 +264,8 @@ void FLanwan::FollowThrough(ARidgePawn& P,float Dt)
         if(!Held&&Gap>14.&&Length>.01)
         {
             const FVector Dir=(Escape(Key,T.Feet,Aim)-T.Feet).GetSafeNormal2D();
-            const bool Squeeze=T.Attempts>=2&&T.Attempts%2==0;
             const bool Boxed=Scene->OverlapBlockingTestByChannel(T.Feet+Lift,FQuat::Identity,ECC_Pawn,Body,Query);
-            for(double Angle:{0.,38.,-38.,76.,-76.,112.,-112.})
+            for(double Angle:{0.,38.,-38.,76.,-76.})
             {
                 FVector Next=T.Feet+Dir.RotateAngleAxis(Key%2?Angle:-Angle,FVector::UpVector)*Length;
                 FHitResult Floor;
@@ -272,7 +285,7 @@ void FLanwan::FollowThrough(ARidgePawn& P,float Dt)
                 if(FVector::DistSquared2D(Next,Here)<72.*72.&&FMath::Abs(Next.Z+88.-Here.Z)<150.&&
                    FVector::DistSquared2D(Next,Here)<FVector::DistSquared2D(T.Feet,Here))continue;
                 // A leaf still swinging must not trap somebody in the frame.
-                if(!T.Through&&!Boxed&&(!Squeeze||!T.PastEntrance.IsZero())&&
+                if(!T.Through&&!Boxed&&
                    Scene->SweepTestByChannel(T.Feet+Lift,Next+Lift,FQuat::Identity,ECC_Pawn,Body,Query))continue;
                 T.Feet=Next;break;
             }
@@ -283,9 +296,14 @@ void FLanwan::FollowThrough(ARidgePawn& P,float Dt)
         {T.Best=Gap;T.BestAt=Real;T.Heading=Where;}
         if(Real-T.BestAt>4.5)
         {
-            // Plan again, then step past the obstacle, then settle for this spot.
+            // Replan without relaxing collision. A blocked lobby is a
+            // reason to wait, not a reason to oscillate against the wall.
             T.Stuck=0.;T.Planned=FVector(1.e8);T.Best=1.e9;T.BestAt=Real;
-            if(++T.Attempts>=7){T.Door=0;T.NoDoor=true;T.Through=false;}
+            if(++T.Attempts>=3)
+            {
+                T.Door=0;T.NoDoor=true;T.Through=false;
+                T.PastEntrance=FVector::ZeroVector;
+            }
         }
         const double Look=Moving?(T.Feet-Previous).Rotation().Yaw:Held?(Here-T.Feet).Rotation().Yaw:T.Facing;
         T.Facing=FMath::FixedTurn(T.Facing,Look,Dt*300.);

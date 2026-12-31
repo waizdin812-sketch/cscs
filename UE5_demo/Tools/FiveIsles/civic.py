@@ -50,9 +50,10 @@ def station(p,drive,title,x,y,angle=90.,service='info',local=0,alt=None):
     p.site(code,'activity',title,x,y,.0,angle,extra=service+' '+str(drive))
     p.test('call'+str(code),x,y)
     if alt is not None:
-        xx,yy=alt
-        p.site(code+200000,'shifts',title,xx,yy,.0,angle+180,extra=str(code))
-        p.test('staff'+str(code),xx,yy)
+        xx,yy=alt[:2]
+        z=alt[2] if len(alt)>2 else .0
+        p.site(code+200000,'shifts',title,xx,yy,z,angle+180,extra=str(code))
+        p.test('staff'+str(code),xx,yy,z)
 
 def signal(p,drive,title,x,y,service='info',theta=0.,variant=0):
     f=p.shift(x,y,theta=theta)

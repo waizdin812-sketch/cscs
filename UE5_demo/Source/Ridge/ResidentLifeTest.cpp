@@ -1055,6 +1055,54 @@ bool FRidgeLanding::RunTest(const FString&)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRidgeStreetCommute,"Ridge.Neighbours.StreetCommute",
+    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FRidgeStreetCommute::RunTest(const FString&)
+{
+    FVenue Home,Office,Other;
+    Home.Id=10002;Home.Type=ESpot::Housing;Home.Point=FVector(100.,100.,0.);
+    Office.Id=12;Office.Type=ESpot::Work;Office.Point=FVector(8100.,100.,0.);
+    Other.Id=34;Other.Type=ESpot::Housing;Other.Point=FVector(9900.,100.,0.);
+    Home.StreetGrid=Office.StreetGrid=Other.StreetGrid=true;
+    Home.Roads.Add(Office.Id,15728);
+    Office.Roads.Add(Home.Id,15728);
+    Office.Roads.Add(Other.Id,5200);
+    Other.Roads.Add(Office.Id,5200);
+    Other.EntranceWay=3;Other.EntranceCm=800;
+    Office.EntranceWay=4;Office.EntranceCm=1200;
+    FOrigin Worker;
+    Worker.Persistent=Worker.Key=20056;Worker.Home=Home.Id;Worker.Work=Office.Id;
+    Worker.Begin=480;Worker.Duration=540;Worker.Trade=ETrade::Office;
+    Worker.FixedPost=true;Worker.OfficeEntrance=true;Worker.WorkWay=4;Worker.WorkCm=1200;
+    Worker.FormerDoor=Office.Id;
+    FCommunity Life;
+    Life.Bind(517,{Worker},{Home,Office,Other},{},{});
+    Life.RebuildTravel();
+    const auto& Employee=Life.People[0];
+    TestEqual(TEXT("Time includes the street detour and office lobby"),Employee.Origin.Journey,44);
+    FVisit Trip;
+    TestTrue(TEXT("Depart from the actual village address"),
+        Life.VisitAt(0,436.*60.,Trip)&&Trip.What==EActivity::Duty&&Trip.From==Home.Id&&Trip.Place==Office.Id&&
+        Trip.State==EPlaceState::Outward&&Trip.Depart==436&&Trip.Arrive==480);
+    TestTrue(TEXT("Return over the same road after work"),
+        Life.VisitAt(0,1020.*60.,Trip)&&Trip.State==EPlaceState::Returning&&Trip.Depart==1020&&Trip.Arrive==1064);
+    for(int Moved:{-1,2})
+    {
+        Life.People[0].Home=Moved<0?Office.Id:Other.Id;
+        Life.People[0].MovedDay=Moved;
+        auto Data=Tests::Data(Life);
+        FMemoryReader In(Data);
+        FCommunity Reloaded;
+        Reloaded.Archive(In);
+        if(!TestTrue(TEXT("Read previous home"),In.AtEnd()&&!In.IsError()))return false;
+        Reloaded.Bind(517,{Worker},{Other,Office,Home},{},{});
+        Reloaded.RebuildTravel();
+        TestEqual(TEXT("Replace placeholder address, keep a real move"),Reloaded.People[0].Home,Moved<0?Home.Id:Other.Id);
+        TestEqual(TEXT("Use the entrance at the current home"),Reloaded.People[0].Origin.Journey,Moved<0?44:19);
+    }
+    return true;
+}
+
 // Office doors without measured stair paths still have morning and evening traffic.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRidgeOfficeDoor,"Ridge.Neighbours.OfficeDoor",
     EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)

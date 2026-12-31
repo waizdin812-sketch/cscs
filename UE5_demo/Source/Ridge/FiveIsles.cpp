@@ -71,7 +71,12 @@ namespace Isles
             }
             if(Bores.IsEmpty())return false;
         }
-        if(!Directory.Import(Root()/TEXT("Directory.tsv")))return false;
+        const FString DirectoryFile=Root()/TEXT("Directory.tsv");
+        if(!Directory.Import(DirectoryFile))
+        {
+            UE_LOG(LogTemp,Error,TEXT("ISLES invalid map directory %s"),*DirectoryFile);
+            return false;
+        }
         Cells.SetNumUninitialized(Count);
         FMemory::Memcpy(Cells.GetData(),Raw.GetData(),Raw.Num());
         for(const auto& Cell:Cells)

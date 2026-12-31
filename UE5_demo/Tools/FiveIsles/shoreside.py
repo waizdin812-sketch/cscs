@@ -191,9 +191,13 @@ def headland(f):
     q.shot('windwalk',44.,17.645,-26.292,-147,21,hour=15.284)
 
 def moorings(f):
-    q=footbridge(f,45,[(-13.721,13.1),(-103.,13.),(-167.,22.),(-298.,47.),(-464.,82.),(-537.,94.)],
+    from boatyard import Hull
+    q=footbridge(f,45,[(-13.721,13.1),(-103.,13.),(-167.,22.),(-298.,62.),(-450.,147.),(-528.,187.),(-592.,216.)],
                  width=5.332,deck=1.688,grade=.152,zone='marina',finish=88,colour=ASH)
+    f.cove.approaches(q,'White Sail basin',46.,10.,39.,3.2,44.)
+    f.cove.approaches(q,'White Sail access',53.,39.,108.,3.2,34.)
     p=stagepad(q,80.814,9.878,88,ASH,rails=False)
+    lineup=iter((5,1,2,-1,3,7,4,6,0,-1))
     p.site(4511,'marina','白帆游艇泊位',.0,.0,.0,90.,extra='码头 泊位 船主 游艇 接驳 船艇')
     for s in (-1,1):
         for j in range(3):
@@ -203,11 +207,11 @@ def moorings(f):
             side=s if j==0 else -s
             # A slip either side of a finger pier, secured with spring lines.
             for sign in (-1.,1.):
-                k=((j+1)*(1 if s<0 else 2)+(sign>0))%5
-                x0=sign*4.621
-                size=.844+.052*k
                 if j==0 and sign==-s:continue
-                if k==4 or j==2 and s<0:
+                k=next(lineup)
+                x0=sign*4.621
+                size=(.987,1.036,.938,1.013,.964,1.046,.964,1.051)[k]
+                if k<0:
                     for idx in range(2):
                         d=idx*8.511-4.383
                         t.model(('boat',idx),lambda:cutter(idx+1),sign*3.391,d,-t.p[2]-.193,-pi*.5,10)
@@ -216,8 +220,13 @@ def moorings(f):
                     t.model(('hull',k),lambda:yacht(k),x0,.0,-t.p[2]+.11,pi*.5,10,size=(size,size,size))
                     t.model(('hull_lo',k),lambda:yacht(k,True),x0,.0,-t.p[2]+.11,pi*.5,11,
                             size=(size,size,size),flag=1,hard=False)
+                    hull=Hull(k,False)
                     for flank in (-1,1):
-                        mooring(t,sign*1.06,flank*6.11,(sign*3.05,flank*size*4.713,1.732))
+                        ratio=.168 if flank<0 else .739
+                        eye=hull.at(ratio,sign,.086,.973)*size
+                        if k==4:eye[1]+=1.712*sign*size
+                        mooring(t,sign*1.06,flank*6.11,(x0-eye[1],eye[0],eye[2]+.11))
+                    t.shot('hull'+str(k),-sign*1.038,-8.926,.318,90.-sign*35.,-4,hour=14.582)
                     if sign==side:rope(t,sign*.932,2.791,1,.76)
                 below(t,'yacht',[(x0+u,v) for u in (-1.7,1.7) for v in (-6.81,6.81)])
                 kx=sign*1.052
@@ -320,6 +329,7 @@ def coaster(f,quay,beam=7.259):
 def freight_basin(f):
     e=footbridge(f,52,[(-13.,102.),(-96.,112.),(-152.,139.),(-196.,215.),(-246.,293.),(-303.,342.)],
             deck=3.491,width=7.976,grade=.237,zone='terminal',finish=106,colour=GREY,rail=AMBER,light_spacing=5)
+    f.cove.approaches(e,'Cape wharf',39.,43.,59.,2.6,24.)
     q=stagepad(e,92.779,37.386,81,GREY,rails=False)
     q.site(5211,'pier','岬门一号深水泊位',-.0,-10.981,.0,90.,extra='吊机 集装箱 口岸 码头')
     centre=q.shift(y=18.665)
@@ -373,6 +383,7 @@ def ferry_stall(i):
 def floating_market(f):
     end=footbridge(f,55,[(0.,8.),(.0,82.),(16.,112.),(84.,126.),(169.,139.),(259.,158.)],
                  width=5.524,colour=NUT,finish=88,deck=1.114,grade=.171,zone='evening',rail=BASE,light_spacing=3)
+    f.cove.approaches(end,'Lantern market',11.,.0,65.,2.22,24.)
     q=stagepad(end,14.522,65.719,87,CEDAR,rails=False)
     q.site(5511,'market','流灯船市 · 南栈',.0,-26.,.0,90.,extra='夜市 海鲜 鲜果 灯船 海上 栈桥',opens=14,closes=24)
     g=Shape()
@@ -386,7 +397,7 @@ def floating_market(f):
                 mooring(q,s*6.944,y+sign*3.81,(s*8.223,y+sign*3.226,1.166))
             title=['船头鲜果','炭烤小鱼','巧手灯船'][k%3]
             station(q,5511,title,s*6.139,y,.0 if s>0 else 180.,'trade' if k%3==2 else 'food',k,
-                    (s*9.82,y))
+                    (s*9.82,y,1.062-q.p[2]))
             # Five small seating clusters are staggered to clear both lanes.
             if j%2==(s>0):
                 dining(q,s*2.863,y,seat='bent',var=j)

@@ -5,6 +5,9 @@
 #include "ProceduralMeshComponent.h"
 #include "RidgeLobby.generated.h"
 
+class UAudioComponent;
+class USoundWaveProcedural;
+
 struct FRidgeWeapon
 {
     FName Key;
@@ -41,8 +44,12 @@ public:
     bool Open(class ARidgePawn* OwnerPawn);
     void Paint(class UCanvas* Screen);
     void Advance(APlayerController* PC,float Delta);
-    void Press();
-    FTransform StudioTransform;
+`void Press();
+    // Music loops for as long as the lobby exists. See LobbyMusic.inl.
+    void StartMusic();
+    void EndPlay(const EEndPlayReason::Type Reason) override;
+    void MusicTick();
+`    FTransform StudioTransform;
     float StudioTurn=0;
     int ObserveGun=-1;
     bool Observing=false,EmptyPose=false;
@@ -79,8 +86,12 @@ private:
     float Age=0,Turn=-10,LastX=0,UiScale=1,SincePose=0;
     FVector2D Origin=FVector2D::ZeroVector;
     int Panel=0,WeaponPage=0,Filter=0,First=0,Selected=0,Group=3,Tour=-1;
-    bool Drag=false,Ready=false,Started=false;
-    int32 Boarding=0;
+`bool Drag=false,Ready=false,Started=false;
+    UPROPERTY() TObjectPtr<UAudioComponent> Music;
+    UPROPERTY() TObjectPtr<USoundWaveProcedural> MusicWave;
+    TArray<uint8> MusicData;
+    int32 MusicRate=0,MusicAt=0;
+`    int32 Boarding=0;
     void Board();
     FVector2D Pointer() const;
     void Choose(int Id);

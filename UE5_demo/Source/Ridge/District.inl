@@ -1303,23 +1303,23 @@ void FLanwan::Commute(ARidgePawn& P,float Dt)
                 D=FVector::Dist2D(Candidate,Here);
             }
             if(A.Figure&&(!PedestrianSpace(*this,Key,Candidate,&A.Feet)||
-                (A.Blocked<6.&&P.GetWorld()->SweepTestByChannel(A.Feet+Lift,Candidate+Lift,FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(24,76),Query))))
+                P.GetWorld()->SweepTestByChannel(A.Feet+Lift,Candidate+Lift,FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(24,76),Query)))
             {
                 if(!Split)A.Pause+=Dt;
                 At=A.Feet;
                 A.Blocked+=Dt;
-                // Look for a way round. The route itself is surveyed, so after
-                // six seconds step past whatever has been left on it.
-                if(A.Blocked>1.4)for(double Angle:{58.,-58.,96.,-96.,140.,-140.})
+                // A detour must make forward progress. A blocked route
+                // cannot be opened by walking through the obstacle.
+                if(A.Blocked>.45)for(double Angle:{52.,-52.,79.,-79.})
                 {
                     const FVector Way=(Candidate-A.Feet).GetSafeNormal2D().RotateAngleAxis(Key%2?Angle:-Angle,FVector::UpVector);
-                    const FVector Try=A.Feet+Way*Speed*FMath::Min(.05f,Dt);
+                    const FVector Try=A.Feet+Way*FMath::Min(FVector::Dist2D(Candidate,A.Feet),Speed*FMath::Min(.05f,Dt));
                     if(!PedestrianSpace(*this,Key,Try,&A.Feet)||
                        P.GetWorld()->SweepTestByChannel(A.Feet+Lift,Try+Lift,FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(24,76),Query))continue;
                     At=Try;break;
                 }
             }
-            else {At=Candidate;A.Drift=Drift;A.Blocked=A.Blocked>8.?0.:A.Blocked>=6.?A.Blocked+Dt:FMath::Max(0.,A.Blocked-Dt*.5);}
+            else {At=Candidate;A.Drift=Drift;A.Blocked=FMath::Max(0.,A.Blocked-Dt*.5);}
         }
         bool InView=D<2000||((At-Here).GetSafeNormal2D()|View)>.15;
         if(!R.Motor&&(!A.Figure&&(Load<=0||Visible>=64)))continue;
@@ -1486,7 +1486,8 @@ void FLanwan::Commute(ARidgePawn& P,float Dt)
         if(!A.Figure)
         {
             if(!PedestrianSpace(*this,Key,At))continue;
-            if(!Enter(P,Key,A.Figure,At,A.Facing,At,World.Community.Outfit(Key,A.Art),A.Art))continue;
+            // Never borrow a nearby office as a pedestrian's point of origin.
+            if(!Enter(P,Key,A.Figure,At,A.Facing,At,World.Community.Outfit(Key,A.Art),A.Art,7400.,Back?R.End:R.Start))continue;
             A.Feet=At;
             --Load;CloseWalkers.Add(A.Index);
         }
@@ -1784,7 +1785,8 @@ void FLanwan::Businesses(ARidgePawn& P,float Dt)
         {
             if(Dead||!Loading)continue;
             bool Found=false;
-            if(!Enter(P,Key,R.Figure,R.Feet,R.Heading,R.A,World.Community.Outfit(Key,12+J%3),12+J%3,3000.))continue;
+            if(!Enter(P,Key,R.Figure,R.Feet,R.Heading,R.A,World.Community.Outfit(Key,12+J%3),12+J%3,3500.,
+                Who>=0&&World.Community.People[Who].Origin.HasStation()?0:INDEX_NONE))continue;
             Found=R.Figure.IsValid();
             const FVector Right=(R.B-R.A).GetSafeNormal2D().RotateAngleAxis(90,FVector::UpVector);
             for(int Try=0;Try<25&&!Found;++Try)

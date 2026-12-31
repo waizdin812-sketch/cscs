@@ -663,6 +663,15 @@ bool ARidgeIsland::PineCounter(bool bUse)
     return false;
 }
 
+// Door glass and opening leaves can block visibility traces while the
+// person behind them is still on screen. Shadow-only draws do not count.
+bool ARidgeIsland::RecentlyVisible(const TSharedPtr<FPineClerk>& Actor)const
+{
+    if(!Actor||!Actor->Body.IsValid()||!FApp::CanEverRender())return false;
+    const float Shown=Actor->Body->GetLastRenderTimeOnScreen();
+    return Shown>0.f&&GetWorld()->GetTimeSeconds()-Shown<.35;
+}
+
 // Citizens have their own skinned geometry, material maps and animation bank.
 // City clips are addressed by absolute frame in a shared matrix buffer.
 void ARidgeIsland::StreetPose(TSharedPtr<FPineClerk>& Actor,const FString& Skin,const FVector& Ground,

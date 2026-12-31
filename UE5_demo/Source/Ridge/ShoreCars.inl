@@ -131,9 +131,9 @@ void FLanwan::ShoreTraffic(ARidgePawn& Pawn,float Delta)
         }
         if(!Away&&Distance<104.*104.&&!Cabin.IsEmpty()&&!Moves.IsEmpty())
         {
-            constexpr int Cast[]={4,6,11,15,22,23,1,8,14,21};
-            const int Costume=Cast[(Number%100+Resident.Crew*3)%UE_ARRAY_COUNT(Cast)];
-            const FString Nameplate=FString::Printf(TEXT("Q%02d"),Costume);
+            constexpr int StreetOutfits[]={4,6,13,15,20,3,1,16,14,2,5,19,17,18};
+            const int Costume=StreetOutfits[(Number%100+Resident.Crew*3)%UE_ARRAY_COUNT(StreetOutfits)];
+            const FString Nameplate=ResidentPose::WithMesh(TEXT("Q12"),Costume);
             const int Resting=ResidentPose::Idle;
             const int IdleFrame=ClipStart[Resting]+int32(World.Time*.88+Number)%FMath::Max(1,ClipCount[Resting]);
             const bool Mount=Now.Driving&&Now.Transfer>.001;

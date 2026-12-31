@@ -9,6 +9,7 @@
 #include "IslandItinerary.h"
 #include "IslandChronicle.h"
 #include "ShoreCars.h"
+#include "ShoreWork.h"
 #include "IslandVenue.h"
 #include "RideRoads.h"
 #include "Async/Async.h"
@@ -646,6 +647,7 @@ struct FPassageSample
 struct FNeighbourBody
 {
     int Stage=0;
+    int Destination=0;
     FNeighbourHands Hands;
     int Kind=0;
     TSharedPtr<struct FPineClerk> Figure;
@@ -664,6 +666,9 @@ struct FNeighbourBody
     double LapUntil=0;
     int Laps=0;
     bool LapRest=false;
+    // Keep a passing side long enough to get clear of the other walker.
+    double PassUntil=0.;
+    int PassingSide=1;
     bool Sitting=false;
     // A guard's off-duty appearance belongs to the local guest, never the armed post.
     FString CasualSkin;
@@ -711,6 +716,8 @@ struct FRide
 
 struct FLanwan
 {
+    enum class ELoadIssue : uint8 { Other, ReadSave, WriteSave, Map };
+    ELoadIssue LoadIssue=ELoadIssue::Other;
     TSharedPtr<RideRoads::FNetwork,ESPMode::ThreadSafe> RideNet;
     TMap<int32,FRide> Rides;
     int32 RideNow=INDEX_NONE;
@@ -1016,6 +1023,13 @@ struct FLanwan
     }
     TMap<int32,Isles::FCarView> LocalCars;
     void ShoreTraffic(ARidgePawn& Pawn,float Delta);
+    TMap<int32,Isles::FWorkerView> Employees;
+    Isles::FWindowView AtWindow;
+    void ShoreEmployees(ARidgePawn& Visitor,float StepSeconds,int32 GreetAtCounter);
+    void ShoreFront(ARidgePawn& Visitor,APlayerController& Input,float StepSeconds);
+    void OfferServices(const Isles::FDirectory& Borough,int32 WindowNumber);
+    bool OrderHere(ARidgePawn& Visitor,int32 WindowNumber,int32 Option);
+    int32 ParcelPin(const Isles::FDirectory& Borough)const;
     Isles::FPractice Training;
     Isles::FReception Reception;
     void LodgeTick(ARidgePawn& Visitor,APlayerController& PC);

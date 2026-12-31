@@ -29,24 +29,38 @@ namespace ResidentPose
     // Bed clips have a separate bank and a mattress-relative vertical origin.
     constexpr int Bed=84,Bread=85,Cabin=86,Stairs=87,Chair=88,Prepare=89;
     constexpr int Styles=8;
-    // Collision corrections can alternate directions each tick. Require
-    // progress away from a fixed point before starting another stride.
+    // Measure net progress over a short window. Two opposite corrections
+    // may each be longer than a normal step without advancing the walker.
     struct FStrideProgress
     {
-        FVector Anchor=FVector::ZeroVector;
-        double LastAdvance=-1.,LastSample=-1.;
+        FVector Anchor=FVector::ZeroVector,Previous=FVector::ZeroVector;
+        double Started=-1.,LastSample=-1.,Travel=0.;
         bool Waiting=false;
         bool Stationary(const FVector& Position,double Seconds)
         {
             const bool Restart=LastSample<0.||Seconds<LastSample||Seconds-LastSample>.6;
             LastSample=Seconds;
-            if(Restart||FVector::DistSquared2D(Position,Anchor)>=FMath::Square(Waiting?12.:8.))
+            const double Step=FVector::Dist2D(Position,Previous);
+            Previous=Position;
+            const double Net=FVector::Dist2D(Position,Anchor);
+            if(Restart||Step>135.||(Waiting&&Net>=20.))
             {
                 Anchor=Position;
-                LastAdvance=Seconds;
+                Started=Seconds;
+                Travel=0.;
                 Waiting=false;
             }
-            else if(Seconds-LastAdvance>=.24)Waiting=true;
+            else if(!Waiting)
+            {
+                Travel+=Step;
+                if(Seconds-Started>=.24)
+                {
+                    Waiting=Net<8.||Net<Travel*.38;
+                    Anchor=Waiting?(Anchor+Position)*.5:Position;
+                    Started=Seconds;
+                    Travel=0.;
+                }
+            }
             return Waiting;
         }
     };

@@ -166,7 +166,11 @@ bool Isles::FDirectory::Import(const FString& Source)
         GuestRooms.FindOrAdd(House).Add(Site.Code);
     }
     for(auto& Inventory:GuestRooms)Inventory.Value.Sort();
-    if(!LinkCounters())return false;
+    if(!LinkCounters())
+    {
+        UE_LOG(LogTemp,Warning,TEXT("ISLES failed to link shifts and counters in %s"),*Source);
+        return false;
+    }
     for(const auto& Space:Cellars)
         if(Space.Rooms.IsEmpty()||Space.Trail.Num()<4||Space.Walls.IsEmpty())return false;
     UE_LOG(LogTemp,Display,TEXT("ISLES address book %d parcels %d cellars"),Addresses.Num(),Cellars.Num());
@@ -175,6 +179,9 @@ bool Isles::FDirectory::Import(const FString& Source)
 
 bool Isles::FDirectory::LinkCounters()
 {
+    // The original market roster names the public stall. Later surveys
+    // name the customer counter. Resolve either through the actual desk.
+    TMap<int32,int32> MarketCounters;
     for(const auto& Window:Addresses)
     {
         FServicePoint Port;
@@ -183,11 +190,14 @@ bool Isles::FDirectory::LinkCounters()
             FString Unit;
             if(!Window.Tags.Split(TEXT(" "),&Port.Trade,&Unit)||Port.Trade.IsEmpty()||!Unit.IsNumeric())return false;
             Port.Office=FCString::Atoi(*Unit);
-            if((Window.Code-2000000)/10!=Port.Office)return false;
+            if(Window.Code>=2400000||(Window.Code-2000000)/10!=Port.Office)return false;
         }
-        else if(Window.Use==TEXT("desk")&&Window.Code>=704270&&Window.Code<=704281)
+        else if(Window.Use==TEXT("desk")&&Window.Code>700000)
         {
             Port.Office=Window.Code-700000;
+            const auto* Stall=Find(Port.Office);
+            if(!Stall||Stall->Use!=TEXT("market"))continue;
+            MarketCounters.Add(Port.Office,Window.Code);
             Port.Trade=TEXT("bazaar");
         }
         else continue;
@@ -200,9 +210,16 @@ bool Isles::FDirectory::LinkCounters()
     {
         if(Post.Use!=TEXT("shifts"))continue;
         if(!Post.Tags.IsNumeric())return false;
-        const int32 WindowCode=FCString::Atoi(*Post.Tags);
+        const int32 ServiceNumber=FCString::Atoi(*Post.Tags);
+        const int32* MarketCounter=MarketCounters.Find(ServiceNumber);
+        const int32 WindowCode=MarketCounter?*MarketCounter:ServiceNumber;
         const auto* Window=Find(WindowCode);
-        if(!Window||Window->Ward!=Post.Ward)return false;
+        if(!Window||Window->Ward!=Post.Ward||Window->Use==TEXT("market"))
+        {
+            UE_LOG(LogTemp,Warning,TEXT("ISLES unresolved shift %d ward=%d service=%d counter=%d"),
+                Post.Code,Post.Ward,ServiceNumber,WindowCode);
+            return false;
+        }
         auto& Duty=Duties.FindOrAdd(Post.Code);
         Duty.Customer=WindowCode;
         if(auto* Desk=Services.Find(WindowCode))

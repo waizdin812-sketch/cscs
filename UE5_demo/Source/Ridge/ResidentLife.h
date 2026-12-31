@@ -77,6 +77,9 @@ struct FVenue
     TArray<FStop> MealsOnFoot,GamesOnFoot;
     // Shared access times in centimetres. A trip never depends on an actor.
     TMap<int,int> Roads;
+    // The shared door belongs to the address, even after a move or loading an older save.
+    int EntranceWay=INDEX_NONE,EntranceCm=0;
+    bool StreetGrid=false;
     int LunchCm=0,ArcadeCm=0,FoyerCm=0;
     bool LobbyBakery=false;
     bool Workshop=false;

@@ -1,6 +1,7 @@
 #include "Lanwan.h"
 #include "IslandClimate.h"
 #include "RidgeBallistics.h"
+#include "IslandDirectory.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
@@ -8,6 +9,45 @@
 #include "Misc/Paths.h"
 #include "Serialization/MemoryReader.h"
 #include "Serialization/MemoryWriter.h"
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRidgeMarketShifts,"Ridge.Survival.MarketShifts",
+    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FRidgeMarketShifts::RunTest(const FString&)
+{
+    auto Roster=[](bool FullCode,bool WrongWard,bool Duplicate)
+    {
+        Isles::FDirectory DistrictBook;
+        auto Site=[&](int32 Code,int32 Ward,const TCHAR* Use,FString Tags)
+        {
+            DistrictBook.Index.Add(Code,DistrictBook.Addresses.Num());
+            auto& Record=DistrictBook.Addresses.AddDefaulted_GetRef();
+            Record.Code=Code;Record.Ward=Ward;Record.Use=Use;Record.Tags=MoveTemp(Tags);
+        };
+        for(int32 Stall=4270;Stall<=4281;++Stall)
+        {
+            Site(900000+Stall,WrongWard?41:42,TEXT("shifts"),FString::FromInt((FullCode?700000:0)+Stall));
+            Site(Stall,42,TEXT("market"),FString());
+            Site(700000+Stall,42,TEXT("desk"),FString());
+        }
+        if(Duplicate)Site(920001,42,TEXT("shifts"),TEXT("704270"));
+        return DistrictBook;
+    };
+    for(bool FullCode:{false,true})
+    {
+        auto Book=Roster(FullCode,false,false);
+        if(!TestTrue(TEXT("Read stall or counter number"),Book.LinkCounters()))return false;
+        for(int32 Stall=4270;Stall<=4281;++Stall)
+        {
+            const auto* Shift=Book.Duties.Find(900000+Stall);
+            const auto* Counter=Book.Services.Find(700000+Stall);
+            TestTrue(TEXT("Both directions point to the same seller and workplace"),Shift&&Counter&&
+                Shift->Workplace==Stall&&Shift->Customer==700000+Stall&&Counter->Office==Stall&&Counter->Staff==900000+Stall);
+        }
+    }
+    TestFalse(TEXT("A counter cannot be in another district"),Roster(false,true,false).LinkCounters());
+    TestFalse(TEXT("A counter cannot have two owners"),Roster(false,false,true).LinkCounters());
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FIslandEveningTest,"Ridge.Survival.EveningAndStride",
     EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
 bool FIslandEveningTest::RunTest(const FString&)
@@ -21,6 +61,18 @@ bool FIslandEveningTest::RunTest(const FString&)
     TestFalse(TEXT("Resume after clearing obstacle"),MotionProbe.Stationary(FVector(28.,0.,0.),1.));
     for(int32 Tick203=1;Tick203<80;++Tick203)
         TestFalse(TEXT("Continuous walking"),MotionProbe.Stationary(FVector(28.+Tick203*2.,0.,0.),1.+Tick203/60.));
+    for(int Hz:{20,30,60,120})
+    {
+        ResidentPose::FStrideProgress AtWall;
+        for(int Step=0;Step<Hz;++Step)
+        {
+            const double Elapsed=double(Step)/Hz;
+            const bool Waiting=AtWall.Stationary(FVector(Step%2?7.:-7.,0.,Step%3),Elapsed);
+            if(Elapsed>.32)TestTrue(TEXT("Repeated 14 cm reversals are not running"),Waiting);
+        }
+        TestFalse(TEXT("A committed step resumes the gait"),AtWall.Stationary(FVector(30.,0.,0.),1.));
+        TestFalse(TEXT("A streamed figure starts a fresh sample"),AtWall.Stationary(FVector(30.,0.,0.),2.));
+    }
     int32 AtNine203=0,Midnight203=0;
     for(int32 Circuit203=0;Circuit203<16;++Circuit203)
     {

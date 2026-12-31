@@ -314,46 +314,7 @@ def sailing(f):
         q.checkpath('training',[(x+3.91,-16.,.044),(x+3.91,16.,.044)])
     station(q,4410,'训练船索具检查',-11.348,-9.342,168.,'boat',1)
 
-def yacht(v,small=False):
-    a=Shape()
-    def width(t):return min(2.17,.08+2.142*(sin(pi*(.719*t+.281))**.752))
-    # Short flat stern, spoon bow, continuous rubbing strake and deck.
-    def step(t,s,z,shrink=1.):
-        return ((t-.5)*14.63,s*width(t)*shrink,z+.512*t**4)
-    d=17 if not small else 8
-    for i in range(d):
-        t=i/d;r=(i+1)/d
-        for s in (-1.,1.):
-            for lo,hi,a0,a1,col in ((-.51,.31,.583,.893,BAY),(.31,.57,.893,.946,RED if v else SEAL),
-                                  (.57,1.387,.946,1.,MARBLE)):
-                pt=[step(t,s,lo,a0),step(r,s,lo,a0),step(r,s,hi,a1),step(t,s,hi,a1)]
-                a.face(121,col,pt);a.face(121,col,pt[::-1])
-            a.strut(91,BRASS,step(t,s,1.387),step(r,s,1.387),.094)
-            a.strut(91,GALV,step(t,s,2.246),step(r,s,2.246),.054)
-            a.strut(91,GALV,step(t,s,1.378),step(t,s,2.246),.042)
-        pts=[step(t,-1.,1.387),step(r,-1.,1.387),step(r,1.,1.387),step(t,1.,1.387)]
-        a.face(87,ASH,pts);a.face(87,ASH,pts[::-1])
-    a.block(91,CHALK,-7.252,.0,.812,.166,3.353,1.061)
-    a.block(87,FIBRE,-7.699,.0,.788,1.034,3.62,.19)
-    a.block(91,MARBLE,-1.111,0.,2.172,6.619,2.898,1.61)
-    a.block(91,INK,-1.191,0.,3.042,6.291,2.965,.783)
-    a.block(91,CHALK,-1.145,.0,3.514,6.798,3.271,.203)
-    a.block(87,CHALK,-2.162,.0,3.979,3.613,2.715,.758)
-    a.block(91,SEAL,-2.148,.0,4.638,3.47,2.47,.741)
-    a.block(91,MARBLE,-2.125,.0,5.134,3.983,2.826,.246)
-    a.drum(91,CHALK,-2.226,0.,5.146,.192,1.736,10)
-    a.block(91,GALV,-2.226,.0,6.819,.199,1.889,.293)
-    a.globe(91,WHITE,(-3.073,.0,5.863),.657,n=12,rows=8)
-    if not small:
-        for s in (-1.,1.):
-            for i in range(5):
-                x=i*1.244-3.829
-                a.block(91,CHALK,x,1.478*s,3.049,.094,.164,.862)
-                a.pole(-111,TEAL,(x,1.433*s,2.083),(x,1.473*s,2.083),.213,n=16)
-            a.block(91,CHALK,-5.498,s*1.428,1.663,1.354,.679,.56)
-            loft(a,97,MARBLE,3.281,s*.683,1.572,1.965,1.023,.21,.082)
-            for h in (.0,.4,.8):a.block(91,WHITE,-6.429,s*1.731,1.368+h,.773,.178,.19)
-    return a
+from boatyard import yacht,cradle,dry_cart
 
 def white(f):
     b=hall(f,45,'villa',31.841,23.814,3,'club','白帆 · 会员厅',u=43.281,inner=85,roof=True,
@@ -364,9 +325,10 @@ def white(f):
     path(q,0.,.0,38.773,42.783,c=BEACH,m=85)
     for j in (0,1):
         x=-8.97+j*18.265
-        q.pair(yacht(j),yacht(j,True),x,.0,2.219,pi*.58)
-        for i in range(4):
-            q.put(plank(81,BASE,3.664,1.131,2.151),x+(1.5-i)*.832,(i-1.5)*3.312,1.048,.251)
+        cradle_type=(0,2)[j]
+        q.pair(yacht(cradle_type),yacht(cradle_type,True),x,.0,2.218,pi*.58)
+        q.put(cradle(cradle_type),x,.0,.042,pi*.58)
+        q.put(dry_cart((RED,TEAL)[j]),x-4.996,1.04,.042,.2+j*.347)
         rope(q,x,9.134,j,1.57,.048)
         q.checkpath('slip',[(x+4.87,-14.,.044),(x+4.87,9.,.044)])
     q.shot('cradle',14.19,-14.461,.0,127,8,hour=14.83)

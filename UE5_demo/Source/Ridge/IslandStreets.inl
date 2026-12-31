@@ -14,7 +14,7 @@ struct FIslandStreets
         double Heading;
         int32 Clip,Mesh,Begin,End;
         TSharedPtr<FPineClerk> Body;
-        double RefreshAt=0;
+        double RefreshAt=0,CheckAt=0;
     };
     struct FCar
     {
@@ -331,8 +331,11 @@ void FLanwan::StreetScenery(ARidgePawn& P,float Dt,FCollisionQueryParams& RoadQu
     for(int32 J=0;J<Scene160.Pedestrians.Num();++J)
     {
         auto& Post=Scene160.Pedestrians[J];
-        const double Reach160=Post.Body?3870.:3210.;
-        if(!Surface160||Hour160<Post.Begin||Hour160>=Post.End||
+        const bool OnDuty160=Surface160&&Hour160>=Post.Begin&&Hour160<Post.End;
+        // The schedule can change while the player is facing a queue or
+        // a cafe. Keep that group in view until the sight line breaks.
+        const double Reach160=Post.Body?8400.:5900.;
+        if((!Post.Body&&!OnDuty160)||
            !FBox(Post.A.ComponentMin(Post.B),Post.A.ComponentMax(Post.B)).ExpandBy(Reach160).IsInside(Viewpoint160))
         {
             Drop160(Post.Body);continue;
@@ -365,7 +368,25 @@ void FLanwan::StreetScenery(ARidgePawn& P,float Dt,FCollisionQueryParams& RoadQu
         {
             Drop160(Post.Body);continue;
         }
-        if(!Post.Body&&New160++>=2)continue;
+        if(!Post.Body)
+        {
+            if(New160>=2||Post.CheckAt>District->Age)continue;
+            if(Observed(P,At160))
+            {
+                Post.CheckAt=District->Age+.20+.013*(J%9);
+                continue;
+            }
+            ++New160;
+            Post.CheckAt=0.;
+        }
+        else if((!OnDuty160||Dist160>FMath::Square(6680.))&&District->Age>=Post.CheckAt)
+        {
+            if(!District->RecentlyVisible(Post.Body)&&!Observed(P,At160))
+            {
+                Drop160(Post.Body);continue;
+            }
+            Post.CheckAt=District->Age+.16+.011*(J%9);
+        }
         const bool Draw160=!Post.Body||District->Age>=Post.RefreshAt;
         if(!Draw160&&!Walking160)continue;
         if(Draw160)Post.RefreshAt=District->Age+(Dist160<1090.*1090.?.029:Dist160<2240.*2240.?.065:.129);

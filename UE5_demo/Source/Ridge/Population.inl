@@ -1,5 +1,6 @@
 // Convert the island's actual addresses, shifts and appearance keys to one
 // roster. There is deliberately no dependency on loaded actors or camera range.
+namespace OnTheWay { static void ConnectShifts(FLanwan& L,const ARidgeIsland& Map); }
 namespace IslandRoster
 {
 static Neighbours::ESpot Use(const FString& Label)
@@ -544,11 +545,18 @@ void FLanwan::OpenCommunity(ARidgePawn& P)
         if(FVector::DistSquared(Mid,Doors[D])>300.*300.||Outside.Size2D()<25.||Inside.Size2D()<25.||
            (Outside|Inside)>=0.||FMath::Abs(Inside.Z)>45.||FMath::Abs(Outside.Z)>65.)continue;
         const FVector EndPoint=Mid+Inside.GetClampedToMaxSize(280.);
-        // Join the street grid on the approach, clear of the roof mask at
-        // the entrance. Keep every bend of the surveyed pedestrian path.
+        // Join the first clear part of the approach. Following the
+        // parking path out to the kerb first makes arrivals double back.
         int FirstPoint=N-1;
-        while(FirstPoint>1&&Stop.Walk[N]-Stop.Walk[FirstPoint]<1750.f&&
-              Stop.Walk[N]-Stop.Walk[FirstPoint-1]<3200.f)--FirstPoint;
+        while(FirstPoint>1&&Stop.Walk[N]-Stop.Walk[FirstPoint-1]<3200.f)
+        {
+            const auto& Node=Stop.Line[FirstPoint];
+            const int Col=FMath::FloorToInt(Node.X*.01)+1024,Row=FMath::FloorToInt(Node.Y*.01)+1024;
+            const int Cell=Col+Row*Lan::N;
+            if(Stop.Walk[N]-Stop.Walk[FirstPoint]>=370.f&&Col>=0&&Col<Lan::N&&
+               Cost&&Cost->IsValidIndex(Cell)&&Roof.IsValidIndex(Cell)&&(*Cost)[Cell]&&!Roof[Cell])break;
+            --FirstPoint;
+        }
         const int FoyerIndex=EntryWays.Legs.AddDefaulted();
         auto& FoyerLeg=EntryWays.Legs[FoyerIndex];
         FoyerLeg.Door=D;FoyerLeg.Use=FEntryWays::Foyer;FoyerLeg.First=EntryWays.Nodes.Num();FoyerLeg.Count=N-FirstPoint+2;
@@ -559,6 +567,11 @@ void FLanwan::OpenCommunity(ARidgePawn& P)
             EntryWays.Nodes.Add({Stop.Line[K],Stop.Walk[K]-Stop.Walk[FirstPoint]});
         EntryWays.Nodes.Add({FVector3f(EndPoint),FoyerLeg.Length});
         Foyers.Add(D,FoyerIndex);
+        if(const int* PlaceIndex=Lookup.Find(D))
+        {
+            Sites[*PlaceIndex].EntranceWay=FoyerIndex;
+            Sites[*PlaceIndex].EntranceCm=EntryWays.Effort(FoyerIndex);
+        }
     }
     TMap<int,int> LotResidents,OfficeHouseholds;
     for(int J=0;J<Rooms.Num();++J)
@@ -619,20 +632,28 @@ void FLanwan::OpenCommunity(ARidgePawn& P)
             if(const int School=NearSchool(Home)){Work=School;Start=8;Length=8;Job=TEXT("学生");}
         const bool OfficeDay=Trade==ETrade::Office&&R.Role==1&&!R.Village&&!R.OnGuard&&
             R.Service<0&&(R.Rota==0||(R.Rota==2&&R.WorkOrder>=0));
-        if(OfficeDay&&!Map->ClassicFittings&&Lookup.Contains(Work))
+        const bool Staff=!House&&!R.Village&&R.Service<0&&!Map->ClassicFittings;
+        int PreviousHome=0;
+        if(Staff&&Lookup.Contains(Work))
         {
-            // A district can have hundreds of desks and just one residential
-            // address. Include nearby flats across the district boundary.
+            // Some outlying districts have no city flats. Their village
+            // houses have real porches and may be much closer than the
+            // district's one apartment building across the island.
             const FVector BasePoint=Sites[Lookup.FindChecked(Work)].Point;
+            const auto* Existing=Lookup.Find(Home);
+            const bool Local=Home!=Work&&Existing&&Sites[*Existing].Type==ESpot::Housing&&
+                FVector::DistSquared2D(BasePoint,Sites[*Existing].Point)<=24500.*24500.;
+            if(!Local)PreviousHome=Home;
             double BestScore=MAX_dbl;
-            for(const auto& Flat:Sites)
+            if(OfficeDay||!Local)for(const auto& Flat:Sites)
             {
-                if(Flat.Type!=ESpot::Housing||Flat.Id==Work||Flat.Door<=0)continue;
+                if(Flat.Type!=ESpot::Housing||Flat.Id==Work)continue;
                 const double Distance=FVector::Dist2D(BasePoint,Flat.Point);
-                if(Distance>24500.)continue;
+                if(Local&&(Distance>24500.||!Flat.Door))continue;
                 uint32 Draw=uint32(Persistent)*2654435761u+uint32(Flat.Id)*2246822519u;
                 Draw=(Draw^(Draw>>16))*3266489917u;
-                const double Score=Distance+OfficeHouseholds.FindRef(Flat.Id)*140.+double(Draw%11000u);
+                const double Score=Distance+FMath::Abs(BasePoint.Z-Flat.Point.Z)*2.+
+                    OfficeHouseholds.FindRef(Flat.Id)*140.+double(Draw%11000u)+(Foyers.Contains(Flat.Id)?0.:6000.);
                 if(Score<BestScore){Home=Flat.Id;BestScore=Score;}
             }
             ++OfficeHouseholds.FindOrAdd(Home);
@@ -653,10 +674,11 @@ void FLanwan::OpenCommunity(ARidgePawn& P)
         if(R.Village)O.Name=Resident(Persistent);
         O.Flat=Map->ClassicFittings&&R.Role==0?J:R.FlatOrder;
         O.FixedPost=true;O.Station=R.A;O.HomePost=House;
-        if(OfficeDay)
+        if(OfficeDay||Staff)
         {
+            O.FormerDoor=PreviousHome;
             O.WorkWay=EntryWays.Target(R.A,Work,FEntryWays::Office);
-            O.OfficeEntrance=O.WorkWay<0&&!Map->ClassicFittings;
+            O.OfficeEntrance=OfficeDay&&O.WorkWay<0&&!Map->ClassicFittings;
             if(const int* Approach=Foyers.Find(Work))O.WorkWay=*Approach;
             O.WorkCm=EntryWays.Effort(O.WorkWay);
             if(const int* Approach=Foyers.Find(Home))
@@ -716,6 +738,7 @@ void FLanwan::OpenCommunity(ARidgePawn& P)
         if(I>=0)A.Art=Life.People[I].Origin.Art;
     }
     FurnishOffices(Map->ClassicFittings?Map->ClassicKit:0);
+    if(!Foyers.IsEmpty())OnTheWay::ConnectShifts(*this,*Map);
     Life.RebuildTravel();
     Life.Advance(World.Time);
     RoomIndex.Cells.Reset();

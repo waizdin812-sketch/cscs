@@ -56,6 +56,7 @@ private:
     int PineWalkStart=0,PineWalkLength=0;
     FString ServiceHint;
     float Available[3]={};
+    bool RecentlyVisible(const TSharedPtr<FPineClerk>& Actor)const;
     void StreetPose(TSharedPtr<FPineClerk>& Actor,const FString& Skin,const FVector& Ground,
                     float Heading,const float* Data,int Frame,bool Refresh,float AimPitch=0,float Mattress=142.7f,int Linen=0);
     TMap<int,TWeakObjectPtr<class UProceduralMeshComponent>> TurnedBack;

@@ -11,6 +11,18 @@ class Survey:
         with np.load(Path(source).parent/'fields.npz') as data:
             self.h=data['top']
             self.shipping=data['road']
+        from scipy.spatial import cKDTree
+        self.roadbed=cKDTree([list(map(float,row.split('\t')[1:3]))
+                            for row in (Path(source)/'Roads.tsv').read_text().splitlines()])
+    def approaches(self,p,zone,x_extent,start,end,draft,clearance):
+        # Include docking manoeuvres in the survey. A landing could
+        # otherwise pass four bathymetry probes while straddling a pier.
+        u,v=np.meshgrid(np.arange(-x_extent,x_extent+1.,1.),np.arange(start,end+1.,1.))
+        xy=np.stack([u.ravel(),v.ravel()],axis=1)@np.array([[cos(p.a),sin(p.a)],[-sin(p.a),cos(p.a)]])+p.p[:2]
+        margin=self.roadbed.query(xy)[0].min()
+        depth=-self.at(xy).max()
+        print(zone,'under hull',round(depth,2),'nearest road axis',round(margin,2),len(xy),'probes')
+        assert margin>=clearance and depth>=draft,(zone,depth,margin)
     def at(self,xy):
         return sample_world(self.h,xy[...,0],xy[...,1])
     def lot(self,plot,reach,lengths,depth=0.):

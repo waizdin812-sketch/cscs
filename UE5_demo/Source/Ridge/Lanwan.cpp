@@ -2876,6 +2876,9 @@ void FLanwan::ChartInput(ARidgePawn& P,APlayerController& PC)
 void FLanwan::Open(ARidgePawn& P)
 {
     Blocked=!World.Load();
+    LoadIssue=Blocked?ELoadIssue::ReadSave:ELoadIssue::Other;
+    UE_LOG(LogTemp,Display,TEXT("LANWAN saves=%s revision=%lld loaded=%d"),
+        *FPaths::ConvertRelativePathToFull(FPaths::GetPath(Lan::File(0))),World.Revision,int(!Blocked));
     FString Root=FPaths::ProjectContentDir()/TEXT("RidgeData/Lanwan");
     GConfig->GetFloat(TEXT("Lanwan"),TEXT("Look"),Sensitivity,GGameUserSettingsIni);
     Sensitivity=FMath::Clamp(Sensitivity,.25f,3.f);
@@ -2945,7 +2948,7 @@ void FLanwan::Open(ARidgePawn& P)
     if(!World.RegisterOperators()){Blocked=true;return;}
     // Also recover old lobby saves made during the three-day return timer.
     const bool Ended=World.FinishLoss();
-    if((Ended||!World.Revision)&&!World.Save())Blocked=true;
+    if((Ended||!World.Revision)&&!World.Save()){Blocked=true;LoadIssue=ELoadIssue::WriteSave;}
     if(!Ended&&World.Revision&&!World.Snapshot())UE_LOG(LogTemp,Warning,TEXT("Unable to update warehouse caches"));
 }
 void FLanwan::Enter(ARidgePawn& P)
@@ -2991,6 +2994,7 @@ void FLanwan::Enter(ARidgePawn& P)
         }
     };
     FString BaseDir=FPaths::ProjectContentDir()/TEXT("RidgeData/Lanwan");
+    LoadIssue=ELoadIssue::Map;
     // The saved positions refer to one layout for the whole sortie.
     if(!World.HasIsland())World.RaidLayout=IslandLayout::Requested();
     IslandLayout::Active()=World.RaidLayout;
@@ -3059,7 +3063,7 @@ void FLanwan::Enter(ARidgePawn& P)
     }
     Playing=true;
     if(!P.LanChart||!FFileHelper::LoadFileToArray(*Cost,*(GridDir/TEXT("Route.bin")))||Cost->Num()!=Lan::N*Lan::N){Blocked=true;return;}
-    if(!World.CanDeploy(Id)){Blocked=true;return;}
+    if(!World.CanDeploy(Id)){Blocked=true;LoadIssue=ELoadIssue::Other;return;}
     Percent->Store(30);
     auto& R=World.Account(Id);
     const bool Fresh=!World.HasIsland();
@@ -3089,6 +3093,7 @@ void FLanwan::Enter(ARidgePawn& P)
     P.Atmosphere.Elapsed=World.Elapsed;P.Atmosphere.Wet=World.Wet;P.Atmosphere.Frost=World.Frost;
     P.ChangeMap(true);
     if(!P.Island.IsValid()){Blocked=true;return;}
+    LoadIssue=ELoadIssue::Other;
     ChooseExits(P);if(Blocked)return;
     Percent->Store(72);
     if(R.Spawn<0)
@@ -3780,6 +3785,8 @@ bool FLanwan::Recover(FLanRunner& R,int Index)
 #include "IslandLodging.inl"
 #include "IslandAlarm.inl"
 #include "ShoreCars.inl"
+#include "ShoreMarkets.inl"
+#include "ShoreService.inl"
 
 void FLanwan::ExploreCellars(ARidgePawn& Pawn)
 {
@@ -4046,6 +4053,7 @@ void FLanwan::Update(ARidgePawn& P,APlayerController& PC,float Dt)
         LodgeTick(P,PC);
         YardTick(P,PC);
         ShoreTraffic(P,Dt);
+        ShoreFront(P,PC,Dt);
     }
     const bool RailInput=!Panel&&!R.Return&&!R.Down&&!Motion.Busy()&&P.Health>0&&!Training.Active();
     const bool UsePressed=RailInput&&Key(EKeys::F);
@@ -4600,6 +4608,7 @@ void FLanwan::Paint(ARidgePawn& P,UCanvas* C)
     #include "CellarChart.inl"
     #include "VenueHud.inl"
     #include "LodgingHud.inl"
+    #include "ShoreWindow.inl"
     if(Playing&&!Panel&&!InCar()&&!Inspect&&P.Health>0&&!YardHint.IsEmpty())
     {
         Box(624,808,672,51,Color(.019f,.028f,.031f,.87f));
@@ -4711,7 +4720,14 @@ void FLanwan::Paint(ARidgePawn& P,UCanvas* C)
     {
         Box(X,Y,W,7,Rule);Box(X,Y,W*FMath::Clamp(Value*.01f,0.f,1.f),7,Value<20?Red:Col);
     };
-    if(Blocked){Box(390,455,1140,110,Base);Text(TEXT("读写失败   请检查存档和素材"),460,490,34,Red);return;}
+    if(Blocked)
+    {
+        const TCHAR* LoadFailureText=LoadIssue==ELoadIssue::Map?TEXT("地图加载失败   请检查地图素材"):
+            LoadIssue==ELoadIssue::ReadSave?TEXT("存档读取失败   请检查存档"):
+            LoadIssue==ELoadIssue::WriteSave?TEXT("存档写入失败   请检查存档目录"):
+            TEXT("读写失败   请检查存档和素材");
+        Box(390,455,1140,110,Base);Text(LoadFailureText,460,490,34,Red);return;
+    }
     auto Preview=[&](int K,int X,int Y,int W,int H)
     {
         if(K>=0){int Side=FMath::Min(W,H);Icon(K,X+(W-Side)/2,Y+(H-Side)/2,Side);return;}

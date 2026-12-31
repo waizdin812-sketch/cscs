@@ -149,11 +149,11 @@ void ARidgeIsland::ReliefTile(FTile& Page,bool Collision)
     }
     if(Page.Relief==1)
     {
-        auto Insert=[EdgeSteps](auto& Axis,double Location)
+        auto Insert=[EdgeSteps](auto& Axis,double RimCoordinate)
         {
-            if(Location>Axis[0]&&Location<Axis[EdgeSteps]&&
-                !Axis.ContainsByPredicate([&](double Current){return FMath::Abs(Location-Current)<.003;}))
-                Axis.Add(Location);
+            if(RimCoordinate>Axis[0]&&RimCoordinate<Axis[EdgeSteps]&&
+                !Axis.ContainsByPredicate([&](double Current){return FMath::Abs(RimCoordinate-Current)<.003;}))
+                Axis.Add(RimCoordinate);
         };
         auto Pit=[&](const FBox2D& Limit)
         {

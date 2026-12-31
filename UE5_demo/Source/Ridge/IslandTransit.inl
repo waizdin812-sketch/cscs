@@ -658,7 +658,10 @@ void FLanwan::StreetService(ARidgePawn& P,FIslandTraveller& A,float Dt,int& Load
         if(!Footing(Ground)||!PedestrianSpace(*this,Key,Ground)||FVector::DistSquared(Ground,Here)<FMath::Square(97.))
         {Release();return;}
         A.Facing=Heading;
-        if(!Enter(P,Key,A.Figure,Ground,A.Facing,Ground,Dress(),A.Art))return;
+        // On arrival the surveyed car is the origin. Never substitute
+        // a nearby doorway for it or for the driver's actual home.
+        const int DepartureDoor=S.Stage==EStage::Approach&&Bay.Door>0&&Doors.IsValidIndex(Bay.Door)?Bay.Door:0;
+        if(!Enter(P,Key,A.Figure,Ground,A.Facing,Ground,Dress(),A.Art,7400.,DepartureDoor))return;
         --Load;
         CloseWalkers.AddUnique(A.Index);
     }

@@ -137,7 +137,7 @@ def roster(paths,out,proof):
             house=int(order[9].split(' ')[-1])
         elif order[3]=='desk':
             house=int(order[1])-700000
-        elif order[3] in ('range','outfitter'):
+        elif order[3] in ('range','outfitter','market'):
             house=int(order[1])
         else:
             print('other',code,order[:5])
@@ -148,13 +148,23 @@ def roster(paths,out,proof):
         site=by[house]
         assert int(site[2])==int(person[2]),(person,site)
         dest=position(site)
-        if site[3] in ('range','outfitter'):dest[1]=-0.+dest[1]+3.463
+        if site[3] in ('range','outfitter'):dest[1]+=3.463
         if site[3]=='retail' and dest[2]>11.:
             # The mall directory marker is on the far side of the atrium.
             dest=position(order)+vector(math.radians(float(order[8])))*5.946
         p=position(person)
         near=abs(dest[2]-p[2])<.27 and np.linalg.norm(p-dest)<19.1
+        if house==5511:near=False
         field=Patch(p,19.6 if near else 7.2)
+        if house==5511:
+            # A tender is secured to, but separated from, the quay. A
+            # merchant moves between the two ends of this boat only.
+            across=vector(math.radians(float(person[8])))[:2]
+            fore=np.array([-across[1],across[0]])
+            outline=[p[:2]+a*across+b*fore for a,b in
+                     ((-.846,-2.636),(.821,-2.636),(.821,2.636),(-.846,2.636))]
+            field.mask.fill(255)
+            cv2.fillConvexPoly(field.mask,field.px(outline),0)
         posts.append((code,person,order,site,field,dest if near else None))
     fill(paths,[t[4] for t in posts])
     f=Plans(out,proof,'Duty')
@@ -173,7 +183,7 @@ def roster(paths,out,proof):
                 aims.append(end)
         routes=[]
         tag='foyer' if dest is not None else 'local'
-        for clearance in (.459,.399,.354):
+        for clearance in (.546,.459,.418):
             field.graph(clearance)
             if not field.walk[field.n,field.n]:continue
             candidate=[]
@@ -194,8 +204,8 @@ def roster(paths,out,proof):
                 candidate.sort(key=lambda q:q[0])
                 routes.append((1,candidate[0][1]))
             if len(routes)==2 or dest is None and routes:break
-            if routes and clearance<.41:break
-            if clearance>.37:routes=[]
+            if routes and clearance<.45:break
+            if clearance>.45:routes=[]
         ok={slot for slot,_ in routes}
         if not routes or dest is not None and 0 not in ok:
             issue+=1

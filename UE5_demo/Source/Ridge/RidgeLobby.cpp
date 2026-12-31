@@ -21,6 +21,8 @@
 #include "Misc/Compression.h"
 #include "Serialization/MemoryReader.h"
 #include "UnrealClient.h"
+#include "Components/AudioComponent.h"
+#include "Sound/SoundWaveProcedural.h"
 
 const TArray<FRidgeWeapon>& RidgeArmory()
 {
@@ -603,15 +605,17 @@ void ARidgeLobby::Advance(APlayerController* PC,float Delta)
         if(++Boarding>=4){Boarding=0;Enter();}
         return;
     }
-    if(!Started)
+`    if(!Started)
     {
-        PC->bShowMouseCursor=true;
+        StartMusic();
+        PC->bShowMouseCursor=true;`
         PC->SetInputMode(FInputModeGameAndUI().SetHideCursorDuringCapture(false).SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock));
         Started=true;
     }
-    Age+=Delta;
+`    Age+=Delta;
+    MusicTick();
     if(Tour>=0){TourFrame();if(!Player->Lobby)return;}
-    auto Key=[&](const FKey& K){return PC->WasInputKeyJustPressed(K);};
+`    auto Key=[&](const FKey& K){return PC->WasInputKeyJustPressed(K);};
     bool Overlay=Player->Lan.Panel!=0;
     Player->Lan.Update(*Player,*PC,Delta);
     if(Overlay)return;
@@ -684,6 +688,7 @@ void ARidgeLobby::Enter()
     Player->Deploy();
     if(!Player->Lan.Playing)Destroy();
 }
+#include "LobbyMusic.inl"
 void ARidgeLobby::TourFrame()
 {
     int F=Tour++;
