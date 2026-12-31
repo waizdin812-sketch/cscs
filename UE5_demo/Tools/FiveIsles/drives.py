@@ -77,10 +77,10 @@ def reach(start,finish,crew,link):
     # Along and across the road through the mill yard.
     return [start,(-605.831,y,z),(-605.831,-3229.17,h),(-643.58,-3229.17,h),(-643.58,v,h),finish]
 
-def paths(output,dest,source):
+def paths(output,dest,source,chapters=None):
     f=Plans(output,dest,'Lanes')
     bays={}
-    for s in (output/'Blocks_Chapters.tsv').read_text().splitlines():
+    for s in ((chapters or output)/'Blocks_Chapters.tsv').read_text().splitlines():
         r=s.split('\t')
         if r[0]=='site' and r[3] in ('vehicle','park'):bays[int(r[1])]=r
     assert len(bays)==32
@@ -115,4 +115,4 @@ def paths(output,dest,source):
     np.savetxt(dest/'route.tsv',proof,fmt='%d\t%.4f\t%.4f\t%.4f\t%.4f\t%.4f')
     f.end()
 
-if __name__=='__main__':paths(*map(Path,sys.argv[1:4]))
+if __name__=='__main__':paths(*map(Path,sys.argv[1:5]))

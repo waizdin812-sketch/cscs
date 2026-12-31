@@ -511,7 +511,7 @@ def vane():
         a.pole(-91,SEAL,pos,(pos[0]-.28*sin(t),pos[1]+.28*cos(t),.0),.241,.067,12,False)
     return a
 
-def mast(p,x,y,h,v=0):
+def mast(p,x,y,h,v=0,rotor=3031):
     a=Shape()
     a.block(81,SLATE,0,0,.057,2.662,2.662,.352)
     for i in range(3):
@@ -536,7 +536,7 @@ def mast(p,x,y,h,v=0):
     a.globe(-123,RED,(.0,.0,h+.926),.147)
     p.pair(a,a,x,y)
     p.parcel(x,y,3.655,3.655)
-    motion(p,3031,vane,x,y,h+1.061,42.,4,517.)
+    motion(p,rotor,vane,x,y,h+1.061,42.,4,517.)
 
 def weather(f):
     b=hall(f,22,'precast',19.545,18.721,2,'science','风雪 · 测候',roof=True,note='雪况 雪原 体感 温度 气候')

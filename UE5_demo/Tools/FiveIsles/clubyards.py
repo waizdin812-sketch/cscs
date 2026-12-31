@@ -105,6 +105,11 @@ def apron(q,crew):
         # Right-angle hammerhead behind the stacking yard. Keep the
         # footpath to the mill and the loading strip clear of barriers.
         panel(13.96,-2.727,34.957,18.43,.051)
+        # The approach road arrives from the forest just below the old
+        # slab. Feather its exposed edge across both marked wheel tracks.
+        from flights import ramp
+        ramp(g,mat,c,6.74,-14.481,-.007,-11.942,.051)
+        q.parcel(0.,-13.2115,6.74,2.539,1)
         panel(2.531,20.87,12.871,30.333,.05)
         panel(-15.211,36.164,48.92,21.54,.048)
         for i in range(-5,5):

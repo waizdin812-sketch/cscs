@@ -334,12 +334,23 @@ def hall(plans,idx,data):
     p.sign(467+idx,shop,'柜台  补给',store,-1.101,2.736,3.146,.418,0,bg='354252',indoor=True)
     for n in range(3):make(p,'locker',14.316,-10.552+1.76*n,-pi*.5)
     make(p,'desk',11.98,-5.489,-pi*.5)
-    make(p,'stool',13.217,-5.372)
+    # The instructor never crosses the impact end of a shooting lane.
+    # Keep the work station clear of a stool while the employee is on duty.
+    p.site(730010+idx,'shifts','值班教练',13.177,-5.522,0.,180.,extra=str(9010+idx))
+    p.test('coach'+str(idx),13.177,-5.522)
+    p.site(730020+idx,'shifts','场务',3.191,-9.817,0.,4.,extra=str(9010+idx))
+    p.test('attendant'+str(idx),3.191,-9.817)
     if k!=3:
         make(p,'settee',1.056,-9.,pi*.5)
         make(p,'club',1.228,-6.575,pi*.5)
         make(p,'planter',1.047,-10.79)
     retail(p,k,accent,store)
+    # Cabinets, maintenance benches and service counters occupy different
+    # sides of the five rooms. The shopkeeper faces the actual queue.
+    cx,cy,facing=((-10.75,-2.346,-66.),(-6.812,-3.162,-60.),(-11.814,-5.638,-23.),
+                   (-7.434,-3.953,-113.),(-7.913,-2.231,-94.))[k]
+    p.site(730000+idx,'shifts','器材店员',cx,cy,0.,facing,extra=str(9000+idx))
+    p.test('outfit'+str(idx),cx,cy)
     p.put(f,k=13,dry=True)
     p.pair(s,d)
 

@@ -549,16 +549,16 @@ void FLanwan::OpenCommunity(ARidgePawn& P)
         int FirstPoint=N-1;
         while(FirstPoint>1&&Stop.Walk[N]-Stop.Walk[FirstPoint]<1750.f&&
               Stop.Walk[N]-Stop.Walk[FirstPoint-1]<3200.f)--FirstPoint;
-        const int Id=EntryWays.Legs.AddDefaulted();
-        auto& Path=EntryWays.Legs[Id];
-        Path.Door=D;Path.Use=FEntryWays::Foyer;Path.First=EntryWays.Nodes.Num();Path.Count=N-FirstPoint+2;
-        Path.Anchor=EndPoint;
+        const int FoyerIndex=EntryWays.Legs.AddDefaulted();
+        auto& FoyerLeg=EntryWays.Legs[FoyerIndex];
+        FoyerLeg.Door=D;FoyerLeg.Use=FEntryWays::Foyer;FoyerLeg.First=EntryWays.Nodes.Num();FoyerLeg.Count=N-FirstPoint+2;
+        FoyerLeg.Anchor=EndPoint;
         const float Approach=Stop.Walk[N]-Stop.Walk[FirstPoint];
-        Path.Length=Approach+float(FVector::Dist(Mid,EndPoint));
+        FoyerLeg.Length=Approach+float(FVector::Dist(Mid,EndPoint));
         for(int K=FirstPoint;K<=N;++K)
             EntryWays.Nodes.Add({Stop.Line[K],Stop.Walk[K]-Stop.Walk[FirstPoint]});
-        EntryWays.Nodes.Add({FVector3f(EndPoint),Path.Length});
-        Foyers.Add(D,Id);
+        EntryWays.Nodes.Add({FVector3f(EndPoint),FoyerLeg.Length});
+        Foyers.Add(D,FoyerIndex);
     }
     TMap<int,int> LotResidents,OfficeHouseholds;
     for(int J=0;J<Rooms.Num();++J)

@@ -225,7 +225,16 @@ def bedding(p,w,d,style,seed,private=True,side_entry=0.):
     v=seed%5
     cloth=FABRIC[(seed+1)%8]
     left,right=-w*.5+.58,w*.5-.58
-    if style in ('bunks','twin','cot','studio'):
+    if style=='twin' and side_entry and d<7.05:
+        # Short bedrooms have no clear aisle past a bed across the sill.
+        # Put both headboards on the exterior flank, with one shared lamp.
+        flank=-side_entry*(w*.5-1.333)
+        for i,t in enumerate((.234,.766)):
+            pieces(p,[('single',flank,d*t,side_entry,v+i)])
+        pieces(p,[('.nightstand',-side_entry*(w*.5-.648),d*.5,side_entry,v)])
+        pieces(p,[('coat',side_entry*.416,.547,2,v)])
+        p.checkpath('twin'+str(seed),[(side_entry*(w*.5-1.21),d*.5,0.),(flank,d*.5,0.)])
+    elif style in ('bunks','twin','cot','studio'):
         alternative='single' if style=='twin' else 'cot' if style=='studio' else style
         gap=min(w*.28,w*.5-.873)
         pieces(p,[(alternative,-gap,d-1.357,0,v),(alternative,gap,d-1.357,0,v+1),('.nightstand',0,d-.627)])

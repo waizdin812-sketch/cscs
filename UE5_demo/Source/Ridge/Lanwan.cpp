@@ -1772,7 +1772,11 @@ bool FLanwan::Depart(FLanRunner& R,FVector Location)
         if(const auto* Key=World.Contacts.Find(I.Id))World.Unlocked.AddUnique(*Key);
     R.Bag.RemoveAll([](const auto& I){return I.Kind==Lan::Pass;});
     World.PlayerAway=true;
-    World.Contacts.Reset();R.Spawn=-1;
+    World.Contacts.Reset();
+    // A successful departure keeps this operator's actual standing position.
+    // A negative spawn would route the next deployment through random landing.
+    R.Position=Location;
+    R.Spawn=FMath::Max(0,R.Spawn);
     return true;
 }
 bool FLanwan::Extract(ARidgePawn& P)
@@ -2765,7 +2769,12 @@ void FLanwan::ChartInput(ARidgePawn& P,APlayerController& PC)
     const bool DownNow=PC.IsInputKeyDown(EKeys::LeftMouseButton);
     const bool Click=Key(EKeys::LeftMouseButton)||(DownNow&&!AddressMouseDown);
     AddressMouseDown=DownNow;
-    if(!AddressEdit&&Key(EKeys::N))PeerFinder=!PeerFinder;
+    if(!AddressEdit&&Key(EKeys::N))
+    {
+        const double Seconds=FPlatformTime::Seconds();
+        if(ScanPeers(Id,P.GetActorLocation(),nullptr,Seconds))PeerFinder=true;
+        else PeerFinder=!PeerFinder;
+    }
     if(CurrentCellar!=INDEX_NONE&&!AddressEdit)
     {
         if(Key(EKeys::U)||(LocalChart&&Click&&Lan::In(Mouse,1440,910,390,74)))
@@ -3055,6 +3064,10 @@ void FLanwan::Enter(ARidgePawn& P)
     auto& R=World.Account(Id);
     const bool Fresh=!World.HasIsland();
     World.Agents=FLanWorld::MaxAgents;
+    // Older extractions saved the position but cleared Spawn. Check against
+    // the saved exits before ChooseExits can replace them for the new day.
+    if(World.PlayerAway&&R.Spawn<0&&!R.Position.IsZero()&&ExitAtPosition(R.Position))
+        R.Spawn=0;
     World.PlayerAway=false;
     // Only negative IDs are a cache of procedural finds. Rebuild it on resume
     // with the current density, keeping player items and this raid's Taken set.
@@ -3127,6 +3140,7 @@ void FLanwan::Enter(ARidgePawn& P)
     OpenLife();if(Blocked)return;
     Percent->Store(86);
     PeerWalks.Reset();RoomSearches=World.Searches;
+    for(auto& Pair:PeerSignals)Pair.Value.VisitUntil=0;
     Fear=World.AlarmUntil;Threat=World.Danger;Cover=World.CoverUntil;
     OpenStreet();if(Blocked)return;
     if(!Fresh&&World.PeerHomes.Num()<World.Agents)World.PeerHomes.SetNumZeroed(World.Agents);
@@ -3847,6 +3861,18 @@ void FLanwan::Update(ARidgePawn& P,APlayerController& PC,float Dt)
         return;
     }
     if(!InventoryOpen())Workshop=false;
+    if(Panel==StashPanel)
+    {
+        if(Closing||Key(EKeys::Escape)){Panel=0;return;}
+        const int Rows=12,Lists=FMath::Max(1,(World.Peers.Num()+Rows-1)/Rows);
+        for(int I=0;I<Rows&&World.Peers.IsValidIndex(StashList*Rows+I);++I)
+            if(Hit(90,160+I*62,470,56)){StashSkin=World.Peers[StashList*Rows+I].Id;StashPage=0;}
+        if(Hit(90,918,112,62)||Key(EKeys::Up))StashList=(StashList+Lists-1)%Lists;
+        if(Hit(448,918,112,62)||Key(EKeys::Down))StashList=(StashList+1)%Lists;
+        if(Hit(590,918,112,62)||Key(EKeys::Left)||Key(EKeys::MouseScrollUp))StashPage=FMath::Max(0,StashPage-1);
+        if(Hit(1000,918,112,62)||Key(EKeys::Right)||Key(EKeys::MouseScrollDown))++StashPage;
+        return;
+    }
     if(Panel==7)
     {
         if(FromLoadout&&(Key(EKeys::Escape)||Key(EKeys::F4))){SetLoadoutPage(false);return;}
@@ -3861,7 +3887,9 @@ void FLanwan::Update(ARidgePawn& P,APlayerController& PC,float Dt)
     if(Playing&&!Panel&&!Motion.Busy()&&!InCar()&&Key(EKeys::N)&&ChatEnd<=World.Time&&OfferEnd<=World.Time&&
        (!P.Island.IsValid()||(!P.Island->BelowStreet()&&!P.Island->OnBus()&&!P.Island->OnScenicRide())))
     {
-        Menu(P,PC,2);PeerFinder=true;return;
+        Menu(P,PC,2);
+        ScanPeers(Id,P.GetActorLocation(),nullptr,FPlatformTime::Seconds());
+        PeerFinder=true;return;
     }
     if(!Motion.Busy()&&(Key(EKeys::Escape)||Closing))
     {
@@ -4715,6 +4743,73 @@ void FLanwan::Paint(ARidgePawn& P,UCanvas* C)
 #include "PhoneHud.inl"
         return;
     }
+    if(Panel==StashPanel)
+    {
+        Box(0,0,1920,1080,Base);
+        Box(60,40,1800,995,Base);
+        Box(90,74,7,36,Lime);
+        Text(TEXT("冒险者仓库"),120,65,40,White);
+        Text(TEXT("只读查看    /    共 ")+Num(World.Peers.Num())+TEXT(" 名冒险者"),420,78,26,Sky,560);
+        Button(1758,58,76,64,TEXT(" X"));
+        Box(90,136,1730,2,Rule);
+        // The AI keeps its own stock; the player's account of the same character is separate.
+        const FLanPeer* Ai=nullptr;
+        for(const auto& B:World.Peers)if(B.Id==StashSkin){Ai=&B;break;}
+        auto Called=[&](const FString& Skin){const FString N=Names.FindRef(Skin);return N.IsEmpty()?Skin:N;};
+        const int Rows=12;
+        for(int I=0;I<Rows&&World.Peers.IsValidIndex(StashList*Rows+I);++I)
+        {
+            const auto& B=World.Peers[StashList*Rows+I];
+            const int Y=160+I*62;
+            const bool On=B.Id==StashSkin;
+            Box(90,Y,470,56,On?Lime:Lan::In(Mouse,90,Y,470,56)?High:Card);
+            const auto* Sortie=World.ActiveRun(B.Id);
+            const int Count=B.Collection.Num()+(Sortie&&!Sortie->Dead&&!Sortie->Exited?Sortie->Kit.Bag.Num()+(Sortie->Kit.Size?1:0):0);
+            Text(World.OperatorCode(B.Id)+TEXT("  ")+Called(B.Id),104,Y+13,24,On?Base:White,300);
+            Text(Num(Count)+TEXT(" 件"),462,Y+15,21,On?Base:Grey,90);
+        }
+        Button(90,918,112,62,TEXT("   <"));
+        Button(448,918,112,62,TEXT("   >"));
+        Text(FString::Printf(TEXT("%d  /  %d"),StashList+1,FMath::Max(1,(World.Peers.Num()+Rows-1)/Rows)),250,936,24,Grey);
+        Box(590,160,1230,100,Card);
+        if(!Ai)Text(TEXT("请在左侧选择冒险者"),620,196,30,Grey);
+        else
+        {
+            const auto* Sortie=World.ActiveRun(StashSkin);
+            Text(Called(StashSkin),620,172,36,White,520);
+            Text(World.OperatorCode(StashSkin)+TEXT("    ")+StashSkin,620,222,21,Grey,520);
+            Text(TEXT("现金    ")+Num(Ai->Cash),1160,176,26,Sky,640);
+            if(Sortie&&!Sortie->Dead&&!Sortie->Exited)Text(TEXT("正在岛上行动"),1160,220,24,Lime,300);
+            else if(World.RestingOperator(StashSkin))Text(TEXT("阵亡休整中"),1160,220,24,Red,300);
+            else if(World.Fallen.Contains(StashSkin))Text(TEXT("倒在岛上"),1160,220,24,Red,300);
+            TArray<TPair<const FLanItem*,bool>> Held;
+            FLanItem Pack;
+            for(const auto& It:Ai->Collection)Held.Emplace(&It,true);
+            if(Sortie&&!Sortie->Dead&&!Sortie->Exited)
+            {
+                if(Sortie->Kit.Size){Pack.Id=Sortie->Kit.PackId;Pack.Kind=Sortie->Kit.Size+18;Held.Emplace(&Pack,false);}
+                for(const auto& It:Sortie->Kit.Bag)if(It.Kind!=0)Held.Emplace(&It,false);
+            }
+            const int Pages=FMath::Max(1,(Held.Num()+23)/24);
+            StashPage=FMath::Clamp(StashPage,0,Pages-1);
+            for(int I=0;I<24&&Held.IsValidIndex(StashPage*24+I);++I)
+            {
+                const auto& Slot=Held[StashPage*24+I];
+                const int K=Lan::Code(World,*Slot.Key);
+                const int X=590+I%6*206,Y=278+I/6*160;
+                Box(X,Y,196,152,Rule);
+                Box(X+2,Y+2,192,148,Lan::In(Mouse,X,Y,196,152)?High:Card);
+                Preview(K,X+14,Y+4,168,84);
+                Text(Lan::Label(K),X+10,Y+92,20,White,176);
+                Text((Slot.Value?TEXT("仓库"):TEXT("随身"))+FString::Printf(TEXT("    x %d"),Slot.Key->Count),X+10,Y+121,18,Slot.Value?Grey:Lime,176);
+            }
+            if(Held.IsEmpty())Text(TEXT("这名冒险者的仓库是空的"),880,520,31,Grey);
+            Button(590,918,112,62,TEXT("   <"));
+            Button(1000,918,112,62,TEXT("   >"));
+            Text(FString::Printf(TEXT("%d  /  %d          共 %d 件"),StashPage+1,Pages,Held.Num()),730,936,24,Grey,260);
+        }
+        return;
+    }
     if(Panel==7)
     {
         auto& Account=World.People.FindChecked(World.Owner);
@@ -4887,6 +4982,7 @@ void FLanwan::Paint(ARidgePawn& P,UCanvas* C)
     if(!Playing&&!Panel)
     {
         Text(TEXT("商城"),800,36,27,Lime);Text(TEXT("游戏设置"),1030,36,27,White);
+        Text(TEXT("冒险者仓库"),1230,36,27,Lan::In(Mouse,1190,22,229,79)?Lime:White,170);
         if(!World.InRaid())
         {
             Box(1565,686,292,112,Base);
@@ -6498,6 +6594,79 @@ bool FLanwan::Shot(ARidgePawn& P,const FHitResult& Hit,FVector Direction,float D
 #include "DeliveryTests.inl"
 #include "MarketSectionsTests.inl"
 #include "LoadoutTests.inl"
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FIslandPeerSignalTest,"Ridge.Survival.PeerSignal",
+    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FIslandPeerSignalTest::RunTest(const FString&)
+{
+    auto Game=MakeUnique<FLanwan>();
+    auto& W=Game->World;
+    Game->Id=TEXT("Player");
+    W.Exits.SetNumZeroed(10);
+    W.PlayerAway=false;
+    const int I=Quay::Count;
+    W.Town.SetNum(I+3);
+    Game->Street.SetNum(I+3);
+    const FVector PlayerAt(1000,2000,100);
+    W.Town[0].Feet=PlayerAt;
+    for(int J=0;J<3;++J)
+    {
+        auto& C=W.Town[I+J];
+        C.Skin=FString::Printf(TEXT("Peer%d"),J);
+        C.Feet=PlayerAt+FVector(1200-J*400,0,0);
+        W.OperatorCodes.Add(C.Skin,C.Skin);
+        W.Runs.Add(C.Skin);
+    }
+    auto& A=W.Town[I];
+    auto& B=W.Town[I+1];
+    auto& D=W.Town[I+2];
+    W.Sortie(D.Skin).Exited=true;
+    Game->ScanPeers(Game->Id,PlayerAt,nullptr,10.);
+    TestTrue(TEXT("Closest living peer"),Game->PeerSignals[Game->Id].Skin==B.Skin);
+    const FVector Old=B.Feet;
+    B.Feet.X+=5000.;
+    W.Time+=86400.;
+    TestFalse(TEXT("Island time cannot refresh"),Game->ScanPeers(Game->Id,PlayerAt,nullptr,69.99));
+    TestTrue(TEXT("No live tracking"),Game->PeerSignals[Game->Id].Point==Old);
+    TestTrue(TEXT("Independent AI scan"),Game->ScanPeers(A.Skin,A.Feet,&PlayerAt,11.));
+    TestTrue(TEXT("AI can detect player"),Game->PeerSignals[A.Skin].Skin==Game->Id);
+    TestTrue(TEXT("Ready after 60 seconds"),Game->ScanPeers(Game->Id,PlayerAt,nullptr,70.));
+    TestTrue(TEXT("Updates nearest"),Game->PeerSignals[Game->Id].Skin==A.Skin);
+    W.Sortie(A.Skin).Dead=true;
+    W.Injuries.Add(I+1,100);
+    Game->ScanPeers(Game->Id,PlayerAt,nullptr,130.);
+    TestTrue(TEXT("No fallen fallback"),Game->PeerSignals[Game->Id].Skin.IsEmpty());
+    W.Sortie(A.Skin).Dead=false;
+    W.Injuries.Reset();
+    Game->ScanPeers(A.Skin,A.Feet,nullptr,72.);
+    TestTrue(TEXT("AI can detect another AI"),Game->PeerSignals[A.Skin].Skin==B.Skin);
+    auto& Run=W.Sortie(A.Skin);
+    Run.Goal=7;
+    Run.Kit.Equipped=1;
+    B.Feet=A.Feet+FVector(700,0,0);
+    Run.Bonds.Add(B.Skin,2);
+    bool Visited=false,Ignored=false,Skipped=false;
+    for(int K=1;K<=128;++K)
+    {
+        const double Seconds=200.+K*70.;
+        const bool Visit=Game->ConsiderSignal(I,nullptr,false,Seconds);
+        const auto& Fix=Game->PeerSignals[A.Skin];
+        Visited|=Visit;
+        Ignored|=!Visit&&Fix.Ready>Seconds;
+        Skipped|=!Visit&&Fix.Ready<=Seconds;
+        if(Visit)
+        {
+            W.Contracts.Add(I);
+            TestFalse(TEXT("Job interrupts visit"),Game->ConsiderSignal(I,nullptr,false,Seconds+1.));
+            W.Contracts.Remove(I);
+        }
+    }
+    TestTrue(TEXT("Optional use and optional visit"),Visited&&Ignored&&Skipped&&Run.Goal==7);
+    W.Contracts.Add(I);
+    const double Prior=Game->PeerSignals[A.Skin].Ready;
+    Game->ConsiderSignal(I,nullptr,false,20000.);
+    TestTrue(TEXT("No scan on assignment"),Game->PeerSignals[A.Skin].Ready==Prior);
+    return true;
+}
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FResidentFallAudioTest,"Ridge.Survival.ResidentFallAudio",
     EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
 bool FResidentFallAudioTest::RunTest(const FString&)

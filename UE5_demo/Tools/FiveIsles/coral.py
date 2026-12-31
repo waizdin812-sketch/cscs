@@ -545,7 +545,7 @@ def lighthouse(f):
             station(r,4710,'值班日志',-3.42,2.677,90.,'survey',1)
         loop(b,i)
     roof=b.floor(8)
-    landfall(roof.shift(0.,4.42))
+    landfall(roof.shift(0.,3.269))
     for s in (-1,1):
         telephoto(roof,s*5.24,4.67,s*1.53)
         roof.checkpath('lamp',[(0.,7.014,0.),(s*3.953,7.014,0.),(s*3.953,2.781,0.)])

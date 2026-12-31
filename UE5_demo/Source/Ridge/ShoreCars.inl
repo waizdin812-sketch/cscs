@@ -135,10 +135,10 @@ void FLanwan::ShoreTraffic(ARidgePawn& Pawn,float Delta)
             const int Costume=Cast[(Number%100+Resident.Crew*3)%UE_ARRAY_COUNT(Cast)];
             const FString Nameplate=FString::Printf(TEXT("Q%02d"),Costume);
             const int Resting=ResidentPose::Idle;
-            const int Stand=ClipStart[Resting]+int32(World.Time*.88+Number)%FMath::Max(1,ClipCount[Resting]);
+            const int IdleFrame=ClipStart[Resting]+int32(World.Time*.88+Number)%FMath::Max(1,ClipCount[Resting]);
             const bool Mount=Now.Driving&&Now.Transfer>.001;
             Land->StreetPose(Seen.Owner,Nameplate,Occupant,float(Now.Yaw+89.*(1.-Slide.Turn)),
-                Mount?Cabin.GetData():Moves.GetData(),Mount?Slide.Frame:Stand,Delta>0.);
+                Mount?Cabin.GetData():Moves.GetData(),Mount?Slide.Frame:IdleFrame,Delta>0.);
         }
         else if(Seen.Owner)Land->StreetPose(Seen.Owner,FString(),FVector::ZeroVector,0.f,nullptr,0,false);
     }

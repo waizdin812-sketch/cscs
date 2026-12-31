@@ -56,7 +56,8 @@ def station(p,drive,title,x,y,angle=90.,service='info',local=0,alt=None):
 
 def signal(p,drive,title,x,y,service='info',theta=0.,variant=0):
     f=p.shift(x,y,theta=theta)
-    checkout(f,0.,0.,v=variant,staff=False)
+    from tradecraft import service_counter
+    service_counter(f,service,variant,drive)
     station(f,drive,title,0.,-1.24,90.,service,alt=(.0,1.075))
     f.shot('counter'+str(drive),2.727,-3.371,.0,128,-12,hour=13.16)
 

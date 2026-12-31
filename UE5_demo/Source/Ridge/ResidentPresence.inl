@@ -75,13 +75,13 @@ void FLanwan::Leave(ARidgePawn& P,int Key,TSharedPtr<FPineClerk>& Figure,const F
         for(int PathIndex:{Origin.WorkWay,Origin.HomeWay})
         {
             if(!EntryWays.Legs.IsValidIndex(PathIndex))continue;
-            const auto& Path=EntryWays.Legs[PathIndex];
-            if(Path.Use!=FEntryWays::Foyer)continue;
-            const FVector Threshold=EntryWays.Point(Path,Path.Count-2);
-            const FVector Forward=(Path.Anchor-Threshold).GetSafeNormal2D();
+            const auto& FoyerLeg=EntryWays.Legs[PathIndex];
+            if(FoyerLeg.Use!=FEntryWays::Foyer)continue;
+            const FVector Threshold=EntryWays.Point(FoyerLeg,FoyerLeg.Count-2);
+            const FVector Forward=(FoyerLeg.Anchor-Threshold).GetSafeNormal2D();
             if(FVector::DistSquared(Feet,Threshold)>330.*330.||((Feet-Threshold)|Forward)<=0.)continue;
             T.NoDoor=true;
-            T.PastEntrance=Path.Anchor+Forward*275.+FVector(-Forward.Y,Forward.X,0.)*((Key%7-3)*65.);
+            T.PastEntrance=FoyerLeg.Anchor+Forward*275.+FVector(-Forward.Y,Forward.X,0.)*((Key%7-3)*65.);
             break;
         }
     }

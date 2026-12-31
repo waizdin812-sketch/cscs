@@ -150,6 +150,44 @@ bool FIslandPauseTest::RunTest(const FString&)
         Copy.AlarmUntil.FindRef(24)==420&&Copy.Searches.FindChecked(24).Aim==FVector(1,2,3));
     return true;
 }
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRidgeReturnToExit,"Ridge.Survival.ReturnToExit",
+    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FRidgeReturnToExit::RunTest(const FString&)
+{
+    auto Game=MakeUnique<FLanwan>();
+    auto& W=Game->World;
+    W.Owner=Game->Id=TEXT("AnRen");
+    auto& Runner=W.People.Add(W.Owner);
+    Runner.Spawn=91;
+    Runner.Position=FVector(400.,500.,600.);
+    Runner.Face=FRotator(-4.,65.,0.);
+    for(int J=1;J<=10;++J)
+    {
+        W.Exits.Add(-J);
+        W.ExitSites.Emplace(J*3000.,2000.,730.);
+    }
+    const FVector ExitFeet=W.ExitSites[3]+FVector(318.,-201.,88.);
+    TestFalse(TEXT("Outside exit"),Game->Depart(Runner,W.ExitSites[3]+FVector(601.,0.,88.)));
+    TestTrue(TEXT("Failed attempt keeps current position"),Runner.Position==FVector(400.,500.,600.)&&W.InRaid());
+    if(!TestTrue(TEXT("Successful extraction"),Game->Depart(Runner,ExitFeet)))return false;
+    TArray<uint8> Data;
+    FMemoryWriter Writer(Data);
+    W.Archive(Writer);W.Extra(Writer);W.Checkpoint(Writer);
+    FLanWorld Loaded;
+    FMemoryReader Reader(Data);
+    Loaded.Archive(Reader);Loaded.Extra(Reader);Loaded.Checkpoint(Reader);
+    if(!TestTrue(TEXT("Lobby reload"),Reader.AtEnd()&&!Reader.IsError()&&Loaded.PlayerAway))return false;
+    Loaded.ExitSites.Init(FVector(100.,100.,500.),10);
+    TestEqual(TEXT("New operator has no previous landing"),Loaded.Account(TEXT("Gign")).Spawn,-1);
+    auto& Returning=Loaded.Account(TEXT("AnRen"));
+    TestTrue(TEXT("Old exit number may move without moving the player"),
+        Returning.Spawn>=0&&Returning.Position==ExitFeet&&Returning.Face==Runner.Face);
+    Loaded.PlayerAway=false;
+    Returning.Hp=0;
+    TestTrue(TEXT("Death does not record an extraction"),Loaded.FinishLoss()&&Returning.Spawn<0&&Returning.Position.IsZero());
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRidgeTravellerKeys,"Ridge.Survival.TravellerKeys",
     EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
 bool FRidgeTravellerKeys::RunTest(const FString&)

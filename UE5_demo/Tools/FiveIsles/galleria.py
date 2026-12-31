@@ -246,14 +246,21 @@ def decorate(b,idc,k,row,slot):
         make(p,'palm',side*14.308,2.173,0.,var=cue)
         make(p,'planter',side*12.921,17.381,0.,var=cue)
     if back:theater(p)
+    def cashier(x,y,v,n=0):
+        from civic import station
+        anchor=31100+idc*10+k if k else 3160+idc
+        checkout(p,x,y,v=v,staff=False)
+        station(p,anchor,title+' · '+('礼品柜台' if idc==0 and k==0 and n else '收银'),
+                x,y-1.246,90.,('toys','furniture','grocer','fashion')[idc],n,alt=(x,y+1.071))
     if idc==0 and k==0:
         toy_clock(b)
-        checkout(p,-3.586,3.092,v=1)
-        checkout(p,3.599,3.518,v=2)
+        cashier(-3.586,3.092,1)
+        cashier(3.599,3.518,2,1)
     elif idc==2 and k==0:
-        for x in (-4.039,4.039):checkout(p,x,3.326,v=4)
-    elif idc==1 and k==0:checkout(p,3.553,3.323,v=0)
-    elif k<=3:checkout(p,-3.446,3.446,v=3)
+        for no,x in enumerate((-4.039,4.039)):cashier(x,3.326,4,no)
+    elif idc==1 and k==0:cashier(3.553,3.323,0)
+    elif k<=3:cashier(-3.446,3.446,3+k)
+    elif idc==0 and k==5:cashier(-3.446,3.446,6)
     if k==0:dispenser(p,13.942,4.08,pi*.5,v=idc)
     for x in (-2.276,2.276):
         light(p,x,6.346,3.06,'lamp')
@@ -354,6 +361,8 @@ def basement(p):
                 rack(r,cat,(j%3)*4.122-.275,(j//3)*4.073-1.941,pi*(j//3),j)
             for j,cat in enumerate(('bread','fruit','fish','milk')):rack(r,cat,-1.119+3.243*j,6.61,0.,j)
             checkout(r,-2.437,.394,-pi*.5,2,False)
+            from civic import station
+            station(r,3164,'湾底烘焙柜台',-3.691,.394,0.,'bakery',alt=(-1.397,.394))
             for y in (1.36,5.29):make(r,'planter',-9.879,y)
             r.sign(355,'鲜果与烘焙','湾底超市',3.713,7.391,2.187,4.916,.59,0.,indoor=True)
             r.shot('market_below',-3.3,-5.566,0.,35,-4,hour=12.32)

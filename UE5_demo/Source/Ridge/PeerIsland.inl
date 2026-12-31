@@ -45,6 +45,72 @@ void FLanwan::PlacePeers(ARidgePawn& P)
     }
 }
 
+bool FLanwan::ScanPeers(const FString& Observer,const FVector& ScanOrigin,const FVector* PlayerFeet,double Seconds)
+{
+    auto& Signal=PeerSignals.FindOrAdd(Observer);
+    if(Seconds<Signal.Ready)return false;
+    Signal.Ready=Seconds+60.;
+    Signal.Skin.Reset();
+    Signal.Point=FVector::ZeroVector;
+    Signal.VisitUntil=0;
+    double Best=MAX_dbl;
+    auto OfferSignal=[&](const FString& Skin,const FVector& Feet)
+    {
+        if(Skin==Observer||Skin.IsEmpty()||Feet.IsNearlyZero())return;
+        const double Gap=FVector::DistSquared2D(ScanOrigin,Feet);
+        if(Gap<Best){Best=Gap;Signal.Skin=Skin;Signal.Point=Feet;}
+    };
+    if(PlayerFeet&&World.InRaid())OfferSignal(Id,*PlayerFeet);
+    for(int J=Quay::Count;J<World.Town.Num();++J)
+    {
+        const auto& Other=World.Town[J];
+        if(Other.Skin==Id||Other.Skin==Observer||World.Injuries.FindRef(J)>=100||
+           World.Fallen.Contains(Other.Skin))continue;
+        const auto* Active=World.ActiveRun(Other.Skin);
+        if(Active&&!Active->Dead&&!Active->Exited)
+            OfferSignal(Other.Skin,World.Driver==Other.Skin?World.CarPos:Other.Feet);
+    }
+    return true;
+}
+
+// Decide whether to scan before learning anything about nearby operators.
+// A detour only remembers the fix, never a live target or a combat order.
+bool FLanwan::ConsiderSignal(int I,const FVector* PlayerFeet,bool Panic,double Seconds)
+{
+    const auto& C=World.Town[I];
+    const auto& Run=World.Sortie(C.Skin);
+    const auto& Kit=Run.Kit;
+    auto& Signal=PeerSignals.FindOrAdd(C.Skin);
+    if(Panic||Run.Leaving||Run.Dead||Run.Exited||Run.Seen||Run.Pause>World.Time||
+       Street[I].ChatUntil>World.Time||World.Contracts.Contains(I)||RoomSearches.Contains(I)||
+       Kit.Hp<55||Kit.Food<30||Kit.Rest<35||Kit.Energy<15)
+    {
+        Signal.VisitUntil=0;
+        return false;
+    }
+    if(Seconds<Signal.VisitUntil)return true;
+    if(Seconds<Signal.Ready||Seconds<Signal.Consider)return false;
+    const uint32 Traits=GetTypeHash(C.Skin);
+    const int Nerve=int(Traits%100),Curiosity=int((Traits/100)%100);
+    if(!Signal.Consider)
+    {
+        Signal.Consider=Seconds+1.+(Traits%170)*.1;
+        return false;
+    }
+    FRandomStream Choice(int32(HashCombineFast(Traits,GetTypeHash(Seconds))));
+    Signal.Consider=Seconds+Choice.RandRange(18,40);
+    if(Choice.RandRange(0,99)>=20+Curiosity/2+Nerve/4)return false;
+    ScanPeers(C.Skin,C.Feet,PlayerFeet,Seconds);
+    if(Signal.Skin.IsEmpty())return false;
+    const double Metres=FVector::Dist2D(C.Feet,Signal.Point)*.01;
+    const int Familiar=Run.Bonds.FindRef(World.OperatorCodes.FindRef(Signal.Skin));
+    const int Interest=Nerve/2+Curiosity/3+(Familiar>0?25:0)+(Kit.Equipped?8:0)
+        -(Run.Goal?12:0)-(Kit.Hp<80?18:0);
+    if(Metres<4.||Metres>80.||Choice.RandRange(0,99)+Metres*.4>=Interest)return false;
+    Signal.VisitUntil=Seconds+FMath::Min(55.,8.+Metres*.65);
+    return true;
+}
+
 // Newly distributed peers are outside the 800 x 600 city flow field.
 // Share the island pedestrian solver and bound aggregate search work per frame.
 void FLanwan::StepPeer(ARidgePawn& P,int I,float Dt,bool Near,bool Panic,int& Budget,const FCollisionQueryParams& Query)
@@ -61,16 +127,19 @@ void FLanwan::StepPeer(ARidgePawn& P,int I,float Dt,bool Near,bool Panic,int& Bu
         if(Near)CueAt(P,TEXT("ZipBag"),C.Feet,.4f);
         return;
     }
+    const FVector PlayerFeet=P.GetActorLocation();
+    const bool Detour=ConsiderSignal(I,P.Health>0?&PlayerFeet:nullptr,Panic,FPlatformTime::Seconds());
     int TargetAddress=Run.Goal;
     if(!Run.Leaving)if(auto* Job=World.Contracts.Find(I))TargetAddress=Job->Stage==1?Job->Last:Job->First;
-    if(!TargetAddress||(!Doors.IsValidIndex(TargetAddress)&&!(Run.Leaving&&World.Exits.Contains(TargetAddress)))){Run.Goal=0;return;}
+    if(!Detour&&(!TargetAddress||(!Doors.IsValidIndex(TargetAddress)&&!(Run.Leaving&&World.Exits.Contains(TargetAddress))))){Run.Goal=0;return;}
     const bool EscapeNow=Panic&&Threat.Contains(I);
-    if(Walk.To!=TargetAddress||Walk.Fleeing!=EscapeNow)
+    const int RouteKey=Detour?MIN_int32:TargetAddress;
+    if(Walk.To!=RouteKey||Walk.Fleeing!=EscapeNow)
     {
-        Walk=FNeighbourBody{};Walk.To=TargetAddress;Walk.Fleeing=EscapeNow;S.PlanAt=0;
+        Walk=FNeighbourBody{};Walk.To=RouteKey;Walk.Fleeing=EscapeNow;S.PlanAt=0;
     }
     if(Now<S.PlanAt)return;
-    FVector2D Here(C.Feet),Destination(Marker(TargetAddress));
+    FVector2D Here(C.Feet),Destination(Detour?PeerSignals.FindChecked(C.Skin).Point:Marker(TargetAddress));
     if(auto* Sweep=RoomSearches.Find(I))
     {
         if(!Near||Panic||Run.Leaving||World.Contracts.Contains(I)||Now>=Sweep->Until)
@@ -110,7 +179,7 @@ void FLanwan::StepPeer(ARidgePawn& P,int I,float Dt,bool Near,bool Panic,int& Bu
             return;
         }
     }
-    if(Near&&!Panic&&!Run.Seen&&World.Driver.IsEmpty()&&World.Fuel>0&&Peer.Cash>=20&&
+    if(!Detour&&Near&&!Panic&&!Run.Seen&&World.Driver.IsEmpty()&&World.Fuel>0&&Peer.Cash>=20&&
        CarModel.IsValid()&&FVector::Dist(World.CarPos,C.Feet)<365&&
        FVector::Dist2D(P.GetActorLocation(),World.CarPos)>600&&(Destination-Here).Size()>6000&&
        (FRotator(0,World.Yaw,0).Vector()|(Marker(TargetAddress)-World.CarPos).GetSafeNormal2D())>.8)
@@ -125,8 +194,16 @@ void FLanwan::StepPeer(ARidgePawn& P,int I,float Dt,bool Near,bool Panic,int& Bu
     }
     if(EscapeNow)Destination=Here+(Here-FVector2D(Threat.FindRef(I))).GetSafeNormal()*2800.;
     else if(Run.Seen&&!Run.Leaving)Destination=FVector2D(Run.Last);
-    if(!EscapeNow&&(Destination-Here).Size()<(Run.Seen&&!Run.Leaving?95:Run.Leaving?120:450))
-
+    if(Detour)
+    {
+        if((Destination-Here).Size()<250||Walk.Date>=3)
+        {
+            PeerSignals.FindChecked(C.Skin).VisitUntil=0;
+            Walk=FNeighbourBody{};
+            return;
+        }
+    }
+    else if(!EscapeNow&&(Destination-Here).Size()<(Run.Seen&&!Run.Leaving?95:Run.Leaving?120:450))
     {
         if(Run.Seen&&!Run.Leaving)return;
         C.Stop=C.Target=TargetAddress;Peer.From=TargetAddress;Peer.To=0;
@@ -144,7 +221,7 @@ void FLanwan::StepPeer(ARidgePawn& P,int I,float Dt,bool Near,bool Panic,int& Bu
         }
         return;
     }
-    C.Target=TargetAddress;Peer.To=TargetAddress;
+    if(!Detour){C.Target=TargetAddress;Peer.To=TargetAddress;}
     if(Walk.Leg<0||Walk.Leg>=Walk.Walk.Num()||
         (Here-Walk.Walk[Walk.Leg]).SizeSquared()>240.*240.)
     {

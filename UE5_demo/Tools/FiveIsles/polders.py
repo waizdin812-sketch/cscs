@@ -51,7 +51,7 @@ def windpump(p,x,y,theta):
     for h in (14.642,15.14):a.block(91,ORANGE,3.711,.0,h,1.838,.122,.17)
     a.drum(91,BASE,.0,.0,.0,.124,13.5,10)
     q.put(a);q.parcel(.0,.0,4.471,4.471)
-    motion(q,3040,windrose,-1.446,0.,14.079,v=34.,mode=1,reach=479.)
+    motion(q,3076,windrose,-1.446,0.,14.079,v=34.,mode=1,reach=479.)
     q.shot('windrose',-17.,2.992,1.844,-10,24,hour=9.375)
 
 def dairy(f):
@@ -88,7 +88,7 @@ def dairy(f):
     for s in (-1,1):supplies(r,s*10.211,12.18,3,1,s*pi*.5,('archive','locker','bookcase'))
     loop(b,1)
     q=b.node
-    windpump(q,23.17,11.441,pi*.669)
+    windpump(q,26.678,11.441,pi*.669)
     path(q,17.831,5.161,2.981,30.,c=ASH,m=84)
     q.checkpath('pasture',[(17.831,-9.4,0.),(17.831,12.343,0.),(19.84,12.343,0.)])
     station(q,2310,'风泵气象表',19.76,12.133,0.,'weather',1)
@@ -399,10 +399,10 @@ def yard(f):
                 divide(p,s*2.252,.131,s*2.252,25.747,[(7.336,1.744),(15.14,1.758)],CHALK,FOREST,leaf=-s)
                 for j in range(4):
                     x=s*(4.824+j*3.951)
-                    for k in range(3):
-                        if s<0:dining(p,x,4.017+k*5.323,var=5+j,seat='school',people=2)
-                        else:writing(p,x,3.424+5.417*k,j)
-                    for n in range(2):make(p,'bookcase',x,19.229+n*4.453,var=j)
+                    for y in (3.824,11.043,17.978):
+                        if s<0:dining(p,x,y,var=5+j,seat='school',people=2)
+                        else:writing(p,x,y-.247,j)
+                    for y in (20.773,24.384):make(p,'bookcase',x,y,var=j)
                 for t in (7.467,15.271):
                     p.checkpath('library'+str(s),[(0.,t,0.),(4.316*s,t,0.)])
         loop(b,i)

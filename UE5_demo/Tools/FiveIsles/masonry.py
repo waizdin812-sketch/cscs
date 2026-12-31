@@ -325,6 +325,7 @@ class Shell:
     balcony_y:float=0.
     base:bool=True
     mezzanine:tuple=()
+    deck_entry:bool=False
     @property
     def s(self):return COATS[self.jacket]
     @property
@@ -343,7 +344,14 @@ class Shell:
         p.parcel(dx,-1.46,3.16,2.89+self.elevation*2,1)
         k=('base',s,w,d,self.elevation>.49,self.inner)
         if self.base:p.model(k,lambda:base_parts(s,w,d,self.elevation>.49,self.inner),k=10,dry=True)
-        stairs_at_door(p.shift(dx),s,self.elevation,label)
+        if self.deck_entry:
+            # The wheelhouse sill meets an existing level steel deck.
+            # A full-height shore porch would obstruct the port passage.
+            lip=Shape()
+            ramp(lip,91,s.trim,1.906,-.745,-self.elevation,-.029,-.002,.062)
+            p.put(lip,dx)
+            p.test(label+'porch',dx,-.413,-self.elevation*.53)
+        else:stairs_at_door(p.shift(dx),s,self.elevation,label)
         if self.yard:stairs_at_door(p.shift(0,d,0,pi),s,self.elevation,label+'exit')
         if serial is not None:paint_sign(p,s,serial,name,caption,dx,self.shop)
         lift=self.levels-1+int(self.roof)

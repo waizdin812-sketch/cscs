@@ -697,32 +697,26 @@ if(Inside(Self,14))
 Flush();
 if(PeerFinder)
 {
-    int Nearest=-1;
-    double Gap=MAX_dbl;
-    for(int I=Quay::Count;I<Street.Num()&&World.Town.IsValidIndex(I);++I)
-    {
-        const auto& Skin=World.Town[I].Skin;
-        const auto* Sortie=World.ActiveRun(Skin);
-        if(Skin==Id||!Sortie||Sortie->Dead||Sortie->Exited||World.Fallen.Contains(Skin))continue;
-        const double D=FVector2D::DistSquared(FVector2D(World.Town[I].Feet.X,World.Town[I].Feet.Y),FVector2D(Here.X,Here.Y));
-        if(D<Gap){Gap=D;Nearest=I;}
-    }
+    const auto& Signal=PeerSignals.FindChecked(Id);
+    const int Remaining=FMath::Max(0,FMath::CeilToInt(Signal.Ready-FPlatformTime::Seconds()));
     const Color Hot(1,.36,.08);
-    if(Nearest<0)Text(TEXT("附近没有冒险者"),A.X+16,A.Y+84,24,Hot,300);
+    Box(A.X+12,A.Y+120,350,34,Ink);
+    Text(Remaining?FString::Printf(TEXT("上次探测  ·  冷却 %d 秒"),Remaining):FString(TEXT("按 N 重新探测")),A.X+26,A.Y+125,20,Hot,330);
+    if(Signal.Skin.IsEmpty())Text(TEXT("未发现冒险者"),A.X+16,A.Y+84,24,Hot,300);
     else
     {
-        const auto& C=World.Town[Nearest];
-        const V Pt=Project(V(C.Feet.X,C.Feet.Y));
+        const V Snapshot(Signal.Point.X,Signal.Point.Y);
+        const V Pt=Project(Snapshot);
         const V Edge(FMath::Clamp(Pt.X,A.X+30,B.X-30),FMath::Clamp(Pt.Y,A.Y+90,B.Y-70));
         const bool Seen=Inside(Pt,14);
         if(Inside(Self,14)||Seen)Stroke(Self,Edge,2,Color(1,.36,.08,.55));
         Disc(Edge,15,Ink);Disc(Edge,11,Hot);Disc(Edge,4.5,White);
         Flush();
-        FString Label=Names.FindRef(C.Skin);
-        if(Label.IsEmpty())Label=C.Skin;
-        const FString Line=FString::Printf(TEXT("最近的冒险者  %s  %s  %.0f 米%s"),*World.OperatorCode(C.Skin),*Label,FMath::Sqrt(Gap)*.01,Seen?TEXT(""):TEXT("  (超出当前视野)"));
+        FString Label=Names.FindRef(Signal.Skin);
+        if(Label.IsEmpty())Label=Signal.Skin;
+        const FString SignalCaption=FString::Printf(TEXT("探测位置  %s  %s  %.0f 米%s"),*World.OperatorCodes.FindRef(Signal.Skin),*Label,(Snapshot-Here).Size()*.01,Seen?TEXT(""):TEXT("  (超出当前视野)"));
         Box(A.X+12,A.Y+80,560,40,Ink);Box(A.X+12,A.Y+80,4,40,Hot);
-        Text(Line,A.X+26,A.Y+88,22,White,540);
+        Text(SignalCaption,A.X+26,A.Y+88,22,White,540);
         if(Seen)Text(Label,Edge.X+20,Edge.Y-11,20,Hot,200);
     }
 }

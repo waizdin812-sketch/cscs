@@ -48,6 +48,27 @@ bool Isles::FDirectory::Import(const FString& Source)
             Addresses.Add(MoveTemp(Place));
             continue;
         }
+        if(Type==TEXT("duty"))
+        {
+            if(Fields.Num()!=6||I(1)<=0||I(2)<0||I(2)>1||Duties.Num()>4096)return false;
+            FDuty& Work=Duties.FindOrAdd(I(1));
+            FDrive& Course=I(2)==0?Work.Lobby:Work.Floor;
+            const FVector NextStep=P(3);
+            if(NextStep.ContainsNaN()||!FWorld::Inside(NextStep.X,NextStep.Y)||Course.Nodes.Num()>=320)return false;
+            double Chainage=0.,Azimuth=0.;
+            if(!Course.Nodes.IsEmpty())
+            {
+                auto& Tail=Course.Nodes.Last();
+                const FVector Segment=NextStep-Tail.Feet;
+                const double Gap=Segment.Size();
+                if(Gap<=.01||Gap>13.||FMath::Abs(Segment.Z)>.32)return false;
+                Chainage=Tail.Along+Gap;
+                Azimuth=Segment.Rotation().Yaw;
+                Tail.Facing=Azimuth;
+            }
+            Course.Nodes.Add(FLaneNode{NextStep,Chainage,Azimuth});
+            continue;
+        }
         if(Type==TEXT("rotor"))
         {
             if(Fields.Num()!=9||I(1)<3000||I(1)>4095||I(2)<0||I(2)>8||
@@ -145,8 +166,66 @@ bool Isles::FDirectory::Import(const FString& Source)
         GuestRooms.FindOrAdd(House).Add(Site.Code);
     }
     for(auto& Inventory:GuestRooms)Inventory.Value.Sort();
+    if(!LinkCounters())return false;
     for(const auto& Space:Cellars)
         if(Space.Rooms.IsEmpty()||Space.Trail.Num()<4||Space.Walls.IsEmpty())return false;
     UE_LOG(LogTemp,Display,TEXT("ISLES address book %d parcels %d cellars"),Addresses.Num(),Cellars.Num());
+    return true;
+}
+
+bool Isles::FDirectory::LinkCounters()
+{
+    for(const auto& Window:Addresses)
+    {
+        FServicePoint Port;
+        if(Window.Use==TEXT("activity")&&Window.Code>=2000000)
+        {
+            FString Unit;
+            if(!Window.Tags.Split(TEXT(" "),&Port.Trade,&Unit)||Port.Trade.IsEmpty()||!Unit.IsNumeric())return false;
+            Port.Office=FCString::Atoi(*Unit);
+            if((Window.Code-2000000)/10!=Port.Office)return false;
+        }
+        else if(Window.Use==TEXT("desk")&&Window.Code>=704270&&Window.Code<=704281)
+        {
+            Port.Office=Window.Code-700000;
+            Port.Trade=TEXT("bazaar");
+        }
+        else continue;
+        const auto* Building=Find(Port.Office);
+        if(!Building||Building->Ward!=Window.Ward||!Listed(Building->Use))return false;
+        Port.Window=Window.Code;
+        Services.Add(Window.Code,MoveTemp(Port));
+    }
+    for(const auto& Post:Addresses)
+    {
+        if(Post.Use!=TEXT("shifts"))continue;
+        if(!Post.Tags.IsNumeric())return false;
+        const int32 WindowCode=FCString::Atoi(*Post.Tags);
+        const auto* Window=Find(WindowCode);
+        if(!Window||Window->Ward!=Post.Ward)return false;
+        auto& Duty=Duties.FindOrAdd(Post.Code);
+        Duty.Customer=WindowCode;
+        if(auto* Desk=Services.Find(WindowCode))
+        {
+            if(Desk->Staff)return false;
+            Desk->Staff=Post.Code;
+            Duty.Workplace=Desk->Office;
+        }
+        else if(Window->Use==TEXT("desk"))Duty.Workplace=WindowCode-700000;
+        else if(Window->Use==TEXT("range")||Window->Use==TEXT("outfitter"))Duty.Workplace=WindowCode;
+        else return false;
+    }
+    for(const auto& Pair:Duties)
+    {
+        const auto* Staff=Find(Pair.Key);
+        const auto* Building=Find(Pair.Value.Workplace);
+        if(!Staff||!Building||Building->Ward!=Staff->Ward)return false;
+        for(const FDrive* Walk:{&Pair.Value.Lobby,&Pair.Value.Floor})
+        {
+            if(Walk->Nodes.IsEmpty())continue;
+            if(Walk->Nodes.Num()<2||!Walk->Nodes[0].Feet.Equals(Staff->Door,.02))return false;
+        }
+    }
+    UE_LOG(LogTemp,Display,TEXT("ISLES counters=%d workstations=%d"),Services.Num(),Duties.Num());
     return true;
 }

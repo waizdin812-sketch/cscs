@@ -523,6 +523,13 @@ void ARidgeLobby::Click(FVector2D P)
     auto In=[&](int X,int Y,int W,int H){return P.X>=X && P.X<X+W && P.Y>=Y && P.Y<Y+H;};
     if(In(1490,959,350,83)){if(auto* PC=Cast<APlayerController>(Player->GetController()))PC->ConsoleCommand(TEXT("quit"));return;}
     if(In(1260,959,206,84)||In(960,22,229,79)){Player->Lan.Panel=6;return;}
+    if(In(1190,22,229,79))
+    {
+        auto& L=Player->Lan;
+        if(L.StashSkin.IsEmpty())L.StashSkin=L.World.Owner;
+        L.StashPage=0;L.StashList=FMath::Max(0,L.World.Peers.IndexOfByPredicate([&](const FLanPeer& B){return B.Id==L.StashSkin;}))/12;
+        L.Panel=L.StashPanel;return;
+    }
     if(Player->Lan.World.InRaid())
     {
         if(In(890,959,342,84))Board();

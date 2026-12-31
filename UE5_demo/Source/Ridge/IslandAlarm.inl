@@ -135,10 +135,10 @@ void FLanwan::YardTick(ARidgePawn& Pawn,APlayerController& Controller)
             Point->RegisterComponent();
             Lamp=Point;
         }
-        const FVector Anchor=Mine?
+        const FVector LampPosition=Mine?
             Works->At((J%3)*4.16+2.,J>=3?-.1:5.2,J>=3?-.81:2.481):
             Works->At((J/2)*7.612+3.17,J%2?9.23:-9.23,2.71);
-        Lamp->SetWorldLocation(Anchor*100.);
+        Lamp->SetWorldLocation(LampPosition*100.);
         Lamp->SetLightColor(Done?FLinearColor(.81f,.921f,1.f):FLinearColor(1.f,.312f,.071f));
         Lamp->SetIntensity(Done?382.f:107.f+26.f*FMath::Sin(float(FMath::Fmod(World.Time,48.)*.1309)));
         Lamp->SetVisibility(true);

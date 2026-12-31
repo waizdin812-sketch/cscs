@@ -81,6 +81,18 @@ namespace Isles
         double Length() const {return Nodes.IsEmpty()?0.:Nodes.Last().Along;}
         void Pose(double Along,FVector& Feet,double& Facing) const;
     };
+    // Public approach points and staff places are separate. The public
+    // address determines opening hours and the search result on the map.
+    struct FServicePoint
+    {
+        int32 Office=0,Window=0,Staff=0;
+        FString Trade;
+    };
+    struct FDuty
+    {
+        int32 Workplace=0,Customer=0;
+        FDrive Lobby,Floor;
+    };
     struct FMill
     {
         int32 Model=0,Mode=0;
@@ -95,6 +107,9 @@ namespace Isles
         TMap<int32,FCoach> Coaches;
         TMap<int32,FDrive> Drives;
         TArray<int32> Lodges;
+        TMap<int32,FServicePoint> Services;
+        TMap<int32,FDuty> Duties;
+        bool LinkCounters();
         TMap<int32,TArray<int32>> GuestRooms;
         // Private anchors and moving pieces have stable service keys, but
         // never become public destinations in the map or its index.

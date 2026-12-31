@@ -24,7 +24,8 @@ def textimage(rows,dest):
         if length>w and key>6:return word(title,x,y,w,max(6,h-2),fg)
         assert length<=w,(title,length,w)
         box=ink.textbbox((x,y),title,font=pen,anchor='mm')
-        ink.text((2*x-(box[0]+box[2])/2,2*y-(box[1]+box[3])/2),title,font=pen,fill=fg,anchor='mm')
+        ink.text((2*x-(box[0]+box[2])/2,2*y-(box[1]+box[3])/2),title,font=pen,
+                 stroke_width=1 if h>=28 else 0,stroke_fill=fg,fill=fg,anchor='mm')
     registered={}
     for line in rows:
         i,title,sub,fg,bg,motif=line
@@ -46,9 +47,14 @@ def textimage(rows,dest):
             for n in range(5):ink.line((x+12+n*9,y+44,x+19+n*9,y+18),fg,4)
         if sub.strip():
             ink.line((x+332,y+13,x+332,y+51),fg,width=1)
-            word(title,x+177,y+31,280,37,fg)
-            word(sub.strip(),x+414,y+31,147,19,fg)
-        else:word(title,x+256,y+31,431,43,fg)
+            word(title,x+187 if variant==4 else x+176,y+31,258 if variant==4 else 286,44,fg)
+            word(sub.strip(),x+414,y+31,147,25,fg)
+        else:word(title,x+256,y+31,431,46,fg)
+        # The public side of a Shape.sign is local -Y. Viewed from the
+        # street, screen-right points toward local -X in Unreal. Turn the
+        # painted face within its own cell, leaving all archived UVs intact.
+        tile=sheet.crop((x,y,x+512,y+64))
+        sheet.paste(tile.transpose(Image.Transpose.FLIP_LEFT_RIGHT),(x,y))
     sheet.save(dest/'Signs.png')
     print('addresses painted',len(registered))
 
@@ -86,6 +92,23 @@ def consolidate(dest):
                 cv2.fillPoly(clearing,[inner],1)
                 if int(row[0])!=255:cv2.fillPoly(legacy,[inner],int(row[0]))
             total+=1
+        forest=dest/'Forest.bin'
+        if forest.is_file():
+            # Forest cells are four metres wide. Their trunks and grass
+            # samples jitter inside the cell. Clear the full footprint
+            # from authored bridge edges, yards and walks, plus one
+            # neighbour for projecting tree crowns. Never edit the bake.
+            data=forest.read_bytes()
+            tag,n,crc=struct.unpack_from('<iiI',data)
+            raw=zlib.decompress(data[12:])
+            assert tag==18305 and len(raw)==n==3072*3072*2 and zlib.crc32(raw)==crc
+            stand=np.frombuffer(raw,'<u2').copy().reshape(3072,3072)
+            covered=cv2.dilate((overrides!=255).astype('u1'),np.ones((2,2),'u1'),anchor=(0,0))[:-1,:-1]
+            verge=cv2.dilate(covered,cv2.getStructuringElement(cv2.MORPH_CROSS,(3,3)))>0
+            print('landscape clearings',np.sum(((stand&31)!=0)&verge),np.sum(((stand>>8)!=0)&(covered>0)))
+            stand[verge]&=0xff00
+            stand[covered>0]=0
+            store(forest,stand.tobytes())
         store(dest/'Lots.bin',overrides.tobytes())
         store(dest/'LotsFine.bin',legacy.tobytes())
         store(dest/'Clearance.bin',np.packbits(clearing,bitorder='little').tobytes())

@@ -135,7 +135,9 @@ def room(p,width,depth,style,grade,store,number,public=True):
             pieces(p,[('desk',-hw+.598,3.948,-1),('chair',-hw+1.361,4.065,1),('basket',hw-.679,4.123)])
     if grade>=3:
         for j in (-1,1):
-            make(p,'curtain',j*(hw-.644),depth-.346,0.,var=seed%5)
+            # Leave the rail inside the partition and the cloth clear of
+            # the bedside lamp, including the narrow rooms over the lobby.
+            make(p,'curtain',j*(hw-.644),depth-.224,0.,var=seed%5,size=(.478,1.,1.))
     p.checkpath(label+'entry',[(dx,-.834,0),(dx,1.526,0),(dx,3.18,0)])
     if style=='pod':
         n=max(2,int((width-.438)//1.474))
@@ -282,7 +284,7 @@ def leisure(p,span,d,theme,v):
         make(p,'supply',span*.5-.724,1.635,pi*.5)
     elif theme=='atrium':
         for j in range(2):
-            for s in (-1.,1.):showtable(p,'lounge',s*3.37,3.354+j*4.131,pi*s*.5,j)
+            for s in (-1.,1.):showtable(p,'lounge',s*3.37,2.413+j*3.971,pi*s*.5,j)
     elif theme in ('conference','executive'):meeting(p,span,d,4 if theme=='executive' else 3,v)
     elif theme in ('capsule','hostel','family'):galley(p,span,d,v)
     else:
@@ -299,7 +301,8 @@ def lobby(b,grade,theme,serial):
     c=b.s.trim;luxury=grade>3
     # Registration, baggage office and a bench for arriving guests.
     dx=4.413 if not luxury else 6.317
-    checkout(p,dx,4.954,v=grade)
+    from tradecraft import service_counter
+    service_counter(p.shift(dx,4.954),'hotel',serial,b.code)
     reception(b,dx,4.954,grade)
     for i in range(1+(grade>=4)):
         p.model(('luggage',i),lambda:cart(i),dx+2.352+i*1.386,4.63,0.,.094,dry=True)
@@ -402,6 +405,8 @@ def reception(b,x,y,grade):
     p=b.front
     p.site(700000+b.code,'desk','住宿登记',x,y-1.441,0.,heading=90,extra=str(grade))
     p.test('desk'+str(b.code),x,y-1.441)
+    p.site(740000+b.code,'shifts','前台接待',x,y+1.093,0.,heading=-90.,extra=str(700000+b.code))
+    p.test('host'+str(b.code),x,y+1.093)
     p.checkpath('p'+str(b.code)+'lobby',[(0.,1.568,0.),(.0,y-1.441,0.),(x,y-1.441,0.)])
 
 def court_hotel(f,j,row):
@@ -444,7 +449,8 @@ def motorcourt(f):
     office=p.shift(-36.,0.,0.,pi*.5)
     b=Shell(office,2540,'row',15.,12.4,shop=True,inner=85).build('hotel','灰脊公路汽车旅馆',318,'车辆 · 住宿',
         extra='公路旅馆 机车 住宿 旅店 一车一门')
-    checkout(b.front,3.663,4.351,v=2)
+    from tradecraft import service_counter
+    service_counter(b.front.shift(3.663,4.351),'hotel',2,b.code)
     reception(b,3.663,4.351,2)
     pieces(b.front,[('desk',3.194,8.65),('chair',3.412,7.63,2),('locker',6.695,7.886,1),('supply',-6.51,8.12,-1)])
     dispenser(b.front,-6.536,2.14,-pi*.5,v=3)
@@ -478,7 +484,8 @@ def camping(f):
     node=frontage(f,k,0,78.,15.127)
     b=Shell(node,1840,'timber',14.,11.).build('hotel','云杉谷林地营地',319,'木棚 · 营位',extra='火塘 露营 房车 住宿')
     walk(node,8.723)
-    checkout(b.front,3.218,3.523,v=2)
+    from tradecraft import service_counter
+    service_counter(b.front.shift(3.218,3.523),'hotel',0,b.code)
     reception(b,3.218,3.523,0)
     make(b.front,'supply',5.783,7.818,pi*.5)
     divide(b.front,-.967,0.,-.967,11.,[(3.51,1.639)],leaf=1)

@@ -9,10 +9,32 @@ import struct
 import hashlib
 
 from atlas import catalog
+
+def validate_pages(data,path,moving):
+    # Mirror ReadCoastObjects' structural checks while the filename and
+    # producer are still known. A duplicate moving model used to prevent
+    # every island from loading, even for an unrelated shop on another coast.
+    parts,pages=struct.unpack_from('<ii',data)
+    assert 1<=parts<=600000 and 1<=pages<=195000,(path,parts,pages)
+    pos=8
+    for _ in range(parts):
+        nv,ni=struct.unpack_from('<ii',data,pos)
+        assert 3<=nv<=2500000 and ni>=3 and ni%3==0,(path,nv,ni)
+        pos+=8+44*nv+4*ni
+    for _ in range(pages):
+        kind,_,_,key,count=struct.unpack_from('<5i',data,pos)
+        assert 0<=kind<=20 and kind not in (9,19) and 0<count<=250000,(path,kind,count)
+        if kind==20:
+            assert 0<key<=65535 and key not in moving,('moving model',key,path,moving.get(key))
+            moving[key]=path.name
+        elif kind==12:assert count>1,(path,key)
+        pos+=20+88*count
+    assert pos==len(data),(path,pos,len(data))
 def assemble(dest,sources):
     dest.mkdir(exist_ok=False,parents=True)
     files=[]
     counts={}
+    moving={}
     for source in sources:
         for p in sorted(source.glob('*')):
             if not p.is_file():continue
@@ -24,6 +46,7 @@ def assemble(dest,sources):
                 raw=zlib.decompress(b[12:])
                 assert tag==18305 and len(raw)==n and zlib.crc32(raw)==crc,p
                 if p.stem!='Terrain':
+                    validate_pages(raw,p,moving)
                     kind='default' if p.stem.endswith('Union') else 'classic' if p.stem.endswith('Classic') else 'all'
                     files.append((kind,p.name))
                     counts[kind]=counts.get(kind,0)+n
@@ -36,6 +59,13 @@ def assemble(dest,sources):
     catalog(dest,files)
     from register import consolidate
     consolidate(dest)
+    directory=dest/'Directory.tsv'
+    if directory.is_file():
+        for record in directory.read_text(encoding='utf-8').splitlines():
+            if record.startswith('rotor\t'):
+                key=int(record.split('\t',2)[1])
+                assert key in moving,('unresolved rotor',key,record)
+    print('moving models',len(moving))
     print('data budget',counts)
     for f in sorted(dest.glob('*')):
         print(f.name,f.stat().st_size,hashlib.sha256(f.read_bytes()).hexdigest())

@@ -1049,7 +1049,16 @@ struct FLanwan
     double AtlasRadius=204800.;
     int32 DistrictStart=INDEX_NONE;
     bool ChartWeather=false;
-    // N on the chart: mark the closest adventurer. Reset whenever the chart opens.
+    // One snapshot per operator. Monotonic deadlines are local to this session.
+    struct FPeerSignal
+    {
+        FString Skin;
+        FVector Point=FVector::ZeroVector;
+        double Ready=0,Consider=0,VisitUntil=0;
+    };
+    TMap<FString,FPeerSignal> PeerSignals;
+    bool ScanPeers(const FString& Observer,const FVector& ScanOrigin,const FVector* PlayerFeet,double Seconds);
+    bool ConsiderSignal(int I,const FVector* PlayerFeet,bool Panic,double Seconds);
     bool PeerFinder=false;
     float Sensitivity=1;
     bool Dragging=false,ShowMeters=true,Planned=false;
@@ -1185,6 +1194,10 @@ struct FLanwan
 
     int Panel=0,Cursor=0,Mark=0;
     static constexpr int ProfilePanel=9;
+    // Lobby: read-only view of every adventurer's warehouse.
+    static constexpr int StashPanel=10;
+    FString StashSkin;
+    int StashList=0,StashPage=0;
     bool InventoryOpen()const{return Panel==1||Panel==ProfilePanel;}
     struct FPublicPhone
     {
