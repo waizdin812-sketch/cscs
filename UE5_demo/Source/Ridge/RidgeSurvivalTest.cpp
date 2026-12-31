@@ -512,7 +512,7 @@ bool FRidgeLifeActionTest::RunTest(const FString&)
     Counter->Action(Shopper,2);
     TestTrue(TEXT("Rejected sale leaves hands and stock alone"),
         !Counter->Motion.Hands.Active()&&Counter->World.Stock==2&&Shopper.Find(1)<0);
-    Shopper.Cash=112;
+    Shopper.Cash=116;
     Counter->Action(Shopper,2);
     TestTrue(TEXT("The purchased item determines the grip"),Counter->Motion.Hands.Cue==EHands::Take&&
         Counter->Motion.Hands.Item==1&&Counter->World.Stock==1&&Shopper.Find(1)>=0&&Shopper.Cash==100);
@@ -554,14 +554,34 @@ bool FRidgeLifeActionTest::RunTest(const FString&)
         for(int J=0;J<Rate*10;++J)Exert(Stamina,Empty,false,true,1.f/Rate);
         TestEqual(TEXT("Walking costs nothing"),Stamina,100.f);
         int Steps=0;
-        while(Exert(Stamina,Empty,true,true,1.f/Rate)&&Steps<Rate*30)++Steps;
+        while(Exert(Stamina,Empty,true,true,1.f/Rate)&&Steps<Rate*60)++Steps;
         TestEqual(TEXT("Run to zero"),Stamina,0.f);
-        TestTrue(TEXT("Consistent drain"),FMath::Abs(float(Steps)/Rate-25.f)<.04f);
+        TestTrue(TEXT("Consistent drain"),FMath::Abs(float(Steps)/Rate-50.f)<.04f);
+        double RestElapsed=0.,ClockElapsed=0.;
+        for(int FrameIndex=0;FrameIndex<90*Rate;++FrameIndex)
+        {
+            const double BaseStep=24./Rate;
+            const double RestStep=SleepStep(BaseStep,21600.-RestElapsed,false);
+            RestElapsed+=RestStep;
+            ClockElapsed+=ClockStep(BaseStep,RestStep);
+        }
+        TestTrue(TEXT("Sleep lasts six island hours"),FMath::Abs(RestElapsed-21600.)<.001);
+        TestTrue(TEXT("Clock advances once"),FMath::Abs(ClockElapsed-RestElapsed)<.001);
         TestFalse(TEXT("Cannot sprint through exhaustion"),Exert(Stamina,Empty,true,true,1.f/Rate));
         Stamina+=Nutrition(42,0);
         TestTrue(TEXT("Meal releases walk lock"),Exert(Stamina,Empty,true,true,1.f/Rate));
         TestEqual(TEXT("Rest capped"),Restored(Stamina,2),100.f);
     }
+    IslandActions::FPlayer Sleeper;
+    Sleeper.RestSeconds=21600.;
+    Sleeper.BedTrack.Sample(.5,1.,3.,4.,0);
+    TestFalse(TEXT("Entry stays at normal speed"),Sleeper.Asleep());
+    Sleeper.BedTrack.Sample(1.,1.,3.,4.,0);
+    TestTrue(TEXT("Reclined starts sleep"),Sleeper.Asleep());
+    Sleeper.Committed=true;
+    TestFalse(TEXT("Rise stays at normal speed"),Sleeper.Asleep());
+    TestEqual(TEXT("F wakes immediately"),ClockStep(1.,SleepStep(1.,900.,true)),1.);
+    TestEqual(TEXT("Cap splits final frame"),ClockStep(1.,SleepStep(1.,5.,false)),5.5);
     for(int Side:{-1,1})
     {
         FTransfer Start(0,Side),End(1,Side);
@@ -598,10 +618,24 @@ bool FIslandVitalsTest::RunTest(const FString&)
     float Debt=0;
     R.Food=0;
     TestEqual(TEXT("Starving"),IslandVitals::Tick(R,5,false,20,0,0,1,Debt),1);
+    TestFalse(TEXT("Starvation is silent"),AudibleLoss(1,R.Food));
     R.Rest=0;
     TestEqual(TEXT("Combined"),IslandVitals::Tick(R,5,false,20,0,0,1,Debt),2);
+    TestFalse(TEXT("No repeated voice while starving"),AudibleLoss(2,R.Food));
     R.Food=90;
     TestEqual(TEXT("Exhaustion"),IslandVitals::Tick(R,5,false,20,0,0,1,Debt),1);
+    TestTrue(TEXT("Exhaustion alone still audible"),AudibleLoss(1,R.Food));
+    FLanRunner Sleeper;
+    Sleeper.Food=88;
+    for(int Step=0;Step<24;++Step)
+    {
+        Sleep(Sleeper,.25f);
+        IslandVitals::Tick(Sleeper,.1f,false,20,0,0,1,Debt,true);
+        if(Step==11)TestEqual(TEXT("Wake halfway"),Sleeper.Food,73.f);
+    }
+    TestEqual(TEXT("One full sleep costs 30"),Sleeper.Food,58.f);
+    Sleeper.Food=18;Sleep(Sleeper,SleepHours);
+    TestEqual(TEXT("Never negative"),Sleeper.Food,0.f);
     Sleep(R,1);TestEqual(TEXT("Recover"),R.Rest,17.f);
     FLanRunner Normal,Hot,Cold,Storm;
     for(int I=0;I<120;++I)

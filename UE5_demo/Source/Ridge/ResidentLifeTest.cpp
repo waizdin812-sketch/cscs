@@ -1,6 +1,7 @@
 #include "ResidentLife.h"
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Lanwan.h"
+#include "StreetYield.h"
 #include "Algo/Reverse.h"
 #include "Misc/AutomationTest.h"
 #include "Serialization/MemoryReader.h"
@@ -1148,4 +1149,115 @@ bool FRidgeVisits::RunTest(const FString&)
 }
 
 }
+// Everybody has a plan for the day which fits around work and sleep, and gives
+// the same answer after a reload.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRidgeDailyPlan,"Ridge.Neighbours.DailyPlan",
+    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FRidgeDailyPlan::RunTest(const FString&)
+{
+    using namespace Neighbours;
+    FCommunity Life;
+    Tests::Streets(Life);
+    Life.Advance(0.);
+    int Conflicts=0,Jumps=0,Trips=0,Moved=0;
+    TSet<EActivity> Kinds;
+    TSet<EHomeLife> Homes;
+    TSet<int> Ids;
+    for(int I:Life.Active){Conflicts+=Ids.Contains(Life.People[I].Persistent);Ids.Add(Life.People[I].Persistent);}
+    const int Population=Life.Active.Num();
+    TArray<FVisit> Before;Before.SetNum(Life.People.Num());
+    for(int At=1;At<Day*7;++At)
+    {
+        Life.Advance(At*60.);
+        for(int I:Life.Active)
+        {
+            const auto& C=Life.People[I];
+            FVisit Now;
+            const bool Out=Life.VisitAt(I,At*60.,Now);
+            const bool Free=Out&&int(Now.What)>=int(EActivity::Exercise);
+            if(Free)
+            {
+                FRestPeriod Rest;
+                Kinds.Add(Now.What);++Trips;
+                Conflicts+=C.AtWork(At)||Life.RestAt(I,At*60.,Rest)||!Life.Site(Now.Place);
+                // A stay follows the walk there, and is followed by the walk home.
+                const auto& Old=Before[I];
+                const bool Same=Old.What==Now.What&&Old.Place==Now.Place;
+                if(Now.State==EPlaceState::Waiting)Jumps+=!Same;
+                if(Now.State==EPlaceState::Returning)Jumps+=!Same;
+            }
+            else if(!Out&&At%13==0&&!C.AtWork(At))Homes.Add(Life.HomeLife(I,At*60.));
+            Before[I]=Out?Now:FVisit{};
+        }
+        if(At==Day+611||At==4*Day+1105)
+        {
+            TArray<FFreeTime> Plans;
+            for(int I:Life.Active)for(const auto& F:Life.People[I].Free)Plans.Add(F);
+            if(!Tests::Reload(Life)){AddError(TEXT("Reload failed"));return false;}
+            int K=0;
+            for(int I:Life.Active)for(const auto& F:Life.People[I].Free)
+            {Moved+=Plans[K].Place!=F.Place||Plans[K].Out!=F.Out||Plans[K].End!=F.End;++K;}
+        }
+    }
+    AddInfo(FString::Printf(TEXT("DAILY people=%d minutes=%d kinds=%d home=%d jumps=%d moved=%d"),
+        Population,Trips,Kinds.Num(),Homes.Num(),Jumps,Moved));
+    TestEqual(TEXT("Fixed population"),Life.Active.Num(),Population);
+    TestEqual(TEXT("No overlap with work or sleep, unique IDs"),Conflicts,0);
+    TestEqual(TEXT("Nobody arrives or leaves without the walk"),Jumps,0);
+    TestTrue(TEXT("Free time is used"),Trips>Population*20&&Kinds.Num()>=3);
+    TestTrue(TEXT("Home life varies"),Homes.Num()>=7);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRidgeStreetYield,"Ridge.Neighbours.StreetYield",
+    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FRidgeStreetYield::RunTest(const FString&)
+{
+    using namespace StreetYield;
+    TMap<int,int> Waits;
+    // Four cars round a junction, two more queueing behind one of them.
+    Waits.Add(12,7);Waits.Add(7,30);Waits.Add(30,19);Waits.Add(19,12);
+    Waits.Add(41,19);Waits.Add(42,41);
+    for(int Round=0;Round<8;++Round)
+    {
+        int Leaders=0;
+        for(int Car:{12,7,30,19,41,42})Leaders+=Leader(Car,Waits,Round)==Car;
+        TestEqual(TEXT("Exactly one car of a closed loop goes"),Leaders,1);
+        for(int Car:{41,42})TestNotEqual(TEXT("The queue behind does not jump in"),Leader(Car,Waits,Round),Car);
+    }
+    TSet<int> Turns;
+    for(int Round=0;Round<4;++Round)Turns.Add(Leader(12,Waits,Round));
+    TestEqual(TEXT("Everybody gets a turn"),Turns.Num(),4);
+    Waits.Remove(7);
+    TestEqual(TEXT("An open queue has no deadlock"),Leader(42,Waits),int(INDEX_NONE));
+    // Head-on in a lane, both stopped.
+    TMap<int,int> Pair;Pair.Add(3,9);Pair.Add(9,3);
+    TestTrue(TEXT("Head-on pair resolved"),Leader(3,Pair)==Leader(9,Pair)&&Leader(3,Pair)>=0);
+    double Side[2];
+    Sides(40.,99.,Side);
+    TestTrue(TEXT("Shorter side first and both clear"),FMath::Abs(Side[0])<FMath::Abs(Side[1])&&
+        FMath::Abs(Side[0]-40.)>=99.+117.&&FMath::Abs(Side[1]-40.)>=99.+117.);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRidgeRemains,"Ridge.Neighbours.Remains",
+    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FRidgeRemains::RunTest(const FString&)
+{
+    TMap<int,FResidentRemains> Saved,Loaded;
+    auto& Body=Saved.Add(20017);
+    Body.Slot=20017;Body.Art=13;Body.Feet=FVector(1200,-430,88);Body.Facing=71.f;Body.Skin=TEXT("W11c");Body.At=5120.;
+    TArray<uint8> Bytes;
+    FMemoryWriter Out(Bytes);Out<<Saved;
+    FMemoryReader In(Bytes);In<<Loaded;
+    const auto* Found=Loaded.Find(20017);
+    TestTrue(TEXT("A body keeps its place across a save"),Found&&In.AtEnd()&&Found->Feet==Body.Feet&&
+        Found->Skin==Body.Skin&&Found->At==Body.At&&Found->Facing==Body.Facing);
+    FLanwan Life;
+    TestTrue(TEXT("The dead stay for a full island day"),Life.BodyDuration(20017)>=86400.);
+    Life.World.Converted.Add(20017);
+    TestTrue(TEXT("Somebody infected lies still before rising"),Life.BodyDuration(20017)>=480.);
+    return true;
+}
+
 #endif

@@ -462,9 +462,10 @@ void FLanwan::Gatherings(ARidgePawn& P,float Dt)
             if(!Visit(I,V))continue;
             if(V.Indoor&&FMath::Abs(Here.Z-V.Seat.Z-88.)>365.)continue;
             // Fixed workers stay at their own counter or desk on overtime.
-            if(V.State==EPlaceState::Working&&C.Origin.HasStation())continue;
+            if(V.State==EPlaceState::Working&&(C.Origin.HasStation()||!V.Indoor))continue;
+            if(V.Enclosed&&(V.State==EPlaceState::Waiting||V.State==EPlaceState::Together))continue;
             FVector Target=V.Seat;
-            bool Close=FVector::DistSquared2D(Target,Here)<5750.*5750.;
+            bool Close=FVector::DistSquared2D(Target,Here)<8600.*8600.;
             if(V.State==EPlaceState::Outward||V.State==EPlaceState::Returning)
             {
                 OnTheWay::FWalk GuestWalk;
@@ -474,7 +475,7 @@ void FLanwan::Gatherings(ARidgePawn& P,float Dt)
                 {
                     // A street can detour around a whole block. Admit by the
                     // actual path, including its floor, never the door chord.
-                    Close=FVector::DistSquared2D(Target,Here)<5750.*5750.&&
+                    Close=FVector::DistSquared2D(Target,Here)<8600.*8600.&&
                         (!Sample.Stage||FMath::Abs(Target.Z+88.-Here.Z)<704.);
                 }
                 else
@@ -484,7 +485,7 @@ void FLanwan::Gatherings(ARidgePawn& P,float Dt)
                     {
                         if(FVector::DistSquared2D(A,B)>25000.*25000.)
                             Close=FVector::DistSquared2D(A,Here)<9600.*9600.||FVector::DistSquared2D(B,Here)<9600.*9600.;
-                        else Close=FMath::PointDistToSegment(FVector(Here.X,Here.Y,A.Z),A,B)<8300.;
+                        else Close=FMath::PointDistToSegment(FVector(Here.X,Here.Y,A.Z),A,B)<9600.;
                     }
                     const double Part=FMath::Clamp((Now/60.-GuestWalk.Began)/FMath::Max(1.,GuestWalk.End-GuestWalk.Began),0.,1.);
                     Target=FMath::Lerp(A,B,Part);
@@ -507,7 +508,13 @@ void FLanwan::Gatherings(ARidgePawn& P,float Dt)
             if(Around.Contains(I)||Fear.FindRef(K)>Now||
                (World.Injuries.FindRef(K)>=100&&Now-World.FatalAt.FindRef(K)<BodyDuration(K)))
             {Around.AddUnique(I);continue;}
-            if(It.Value().Figure)Island->StreetPose(It.Value().Figure,FString(),It.Value().Feet,0,nullptr,0,false);
+            if(It.Value().Figure)
+            {
+                auto& Old=It.Value();
+                const int Look=Life.People.IsValidIndex(I)?Life.People[I].Origin.Art:12;
+                if(World.Injuries.FindRef(K)>=100)Lay(P,K,Old.Figure,Old.Feet,Old.Facing,World.Community.Outfit(K,Look),Look);
+                else Leave(P,K,Old.Figure,Old.Feet,Old.Facing,World.Community.Outfit(K,Look),Look);
+            }
             It.RemoveCurrent();
         }
         Around.Sort([&](int A,int B)
@@ -538,7 +545,7 @@ void FLanwan::Gatherings(ARidgePawn& P,float Dt)
         else Talking=-1;
     }
     else Talking=-1;
-    int NewBodies=2,Visible=0,RouteBudget=420;
+    int NewBodies=3,Visible=0,RouteBudget=560;
     for(int I:Around)
     {
         if(!Life.People.IsValidIndex(I))continue;
@@ -548,13 +555,17 @@ void FLanwan::Gatherings(ARidgePawn& P,float Dt)
         const bool Panic=!Dead&&Fear.FindRef(Key)>Now;
         Neighbours::FVisit V;
         const bool Scheduled=Visit(I,V)&&
-            (V.State!=EPlaceState::Working||!C.Origin.HasStation());
+            (V.State!=EPlaceState::Working||(!C.Origin.HasStation()&&V.Indoor))&&
+            !(V.Enclosed&&(V.State==EPlaceState::Waiting||V.State==EPlaceState::Together));
         if(!Scheduled&&!Guests.Contains(Key))continue;
         auto& B=Guests.FindOrAdd(Key);
         auto Hide=[&]()
         {
             B.Hands.Reset();B.Kind=0;
-            if(B.Figure)Island->StreetPose(B.Figure,FString(),B.Feet,0,nullptr,0,false);
+            if(!B.Figure)return;
+            Island->CafeScreen(B.Figure,-1);
+            const bool Plain=B.OffDuty&&!B.CasualSkin.IsEmpty();
+            Leave(P,Key,B.Figure,B.Feet,B.Facing,Plain?B.CasualSkin:C.Origin.Skin,Plain?B.CasualArt:C.Origin.Art);
         };
         // Patrol equipment is for the duty actor. At a private gathering the
         // same resident uses a stable unarmed outfit, even after a reload.
@@ -590,10 +601,7 @@ void FLanwan::Gatherings(ARidgePawn& P,float Dt)
                 if(B.Kind)Island->WorkCase(B.Figure,0,B.Feet,0.f);
             }
             B.Hands.Reset();B.Kind=0;
-            if(B.Figure&&Now-World.FatalAt.FindRef(Key)<BodyDuration(Key)&&FVector::Dist2D(B.Feet,Here)<4350)
-                Island->StreetPose(B.Figure,Wear,B.Feet,B.Facing,Moves.GetData(),
-                    FallFrame(P,Key,Art,B.Feet),true);
-            else Hide();
+            Lay(P,Key,B.Figure,B.Feet,B.Facing,Wear,Art);
             continue;
         }
         if(!Scheduled&&!Panic){Hide();continue;}
@@ -611,17 +619,60 @@ void FLanwan::Gatherings(ARidgePawn& P,float Dt)
         }
         else if(Walking)
         {
-            if(!B.Figure&&(NewBodies<=0||Visible>=20))continue;
+            if(!B.Figure&&(NewBodies<=0||Visible>=56))continue;
             const auto* Meeting=Life.Booking(I);
             if(!OnTheWay::Walk(*this,V,B,At,RouteBudget,Meeting&&Meeting->ToldPlayer,Step)){Hide();continue;}
         }
         else {B.Leg=0;B.Search.Reset();}
+        const bool Sport=!Panic&&V.State==EPlaceState::Waiting&&V.What==EActivity::Exercise;
+        const bool Amble=!Panic&&V.State==EPlaceState::Waiting&&!Indoor&&(V.What==EActivity::Stroll||
+            (V.Partner<0&&V.What!=EActivity::Lunch&&V.Plan>=0));
+        // Two people out for the afternoon walk side by side, stop, and walk on.
+        const auto* Outing=Life.Plans.IsValidIndex(V.Plan)?&Life.Plans[V.Plan]:nullptr;
+        const bool Together=!Panic&&Outing&&V.State==EPlaceState::Together&&!Outing->ToldPlayer&&
+            (V.What==EActivity::Outing||V.What==EActivity::MakePeace);
+        if(Together&&B.Figure)
+        {
+            const double Since=Now-60.*(Outing->Begin+Outing->Delay);
+            const uint32 Mix=HashCombineFast(uint32(FMath::Max(0.,Since)/360.),uint32(V.Plan)*2654435761u);
+            const FVector Way=FRotator(0,double(Mix%360u),0).Vector();
+            At=Life.Spot(*Outing)+Way*(260.+double((Mix>>9)%420u));
+            At+=FVector(-Way.Y,Way.X,0.)*(Outing->Host==I?-72.:72.);
+            At.Z=B.Feet.Z;
+        }
+        if((Sport||Amble)&&B.Figure)
+        {
+            // Run laps, wander, or pace up and down while waiting for a friend.
+            const auto* Ground=Life.Site(V.Place);
+            if(B.Lap.IsZero()||FVector::DistSquared2D(B.Lap,B.Feet)<120.*120.||Now>=B.LapUntil)
+            {
+                const uint32 Mix=HashCombineFast(uint32(++B.Laps),uint32(C.Persistent)*2654435761u);
+                const bool Rest=!Sport&&Mix%3u==0;
+                B.LapUntil=Now+(Rest?130.+Mix%150u:420.);
+                if(Rest)B.Lap=B.Feet+FVector(130.,0,0);
+                else if(!Ground||V.Plan>=0||Ground->Bays.Num()<2)
+                    B.Lap=V.Seat+FRotator(0,double(Mix%360u),0).Vector()*(V.Plan>=0?190.:520.);
+                else B.Lap=Ground->Bays[(C.Persistent+B.Laps)%Ground->Bays.Num()]+
+                    FRotator(0,double((Mix>>9)%360u),0).Vector()*170.;
+                B.LapRest=Rest;
+            }
+            At=B.LapRest?B.Feet:FVector(B.Lap.X,B.Lap.Y,B.Feet.Z);
+        }
+        else B.Lap=FVector::ZeroVector;
         const bool Inside=Step.Stage>0;
         if((Inside&&FMath::Abs(Here.Z-At.Z-88.)>430.)||
            (Indoor&&FMath::Abs(Here.Z-At.Z-88.)>224.)||
-           FVector::DistSquared2D(At,Here)>4300.*4300.||FMath::Abs(Here.Z-At.Z)>1300.)
+           FVector::DistSquared2D(B.Figure?B.Feet:At,Here)>FMath::Square(Inside||Indoor?4300.:7600.)||FMath::Abs(Here.Z-At.Z)>1300.)
         {Hide();continue;}
-        if(!B.Figure&&(NewBodies<=0||Visible>=20))continue;
+        if(!B.Figure&&(NewBodies<=0||Visible>=56))continue;
+        // One continuous walk: no jumps to where the timetable expects them.
+        if(B.Figure&&!Panic&&!Sport&&!Amble&&!Together&&FVector::Dist2D(At,B.Feet)>(Walking?1200.:230.)&&Observed(P,B.Feet))
+        {Hide();continue;}
+        if(!B.Figure&&!Panic)
+        {
+            if(!Enter(P,Key,B.Figure,B.Feet,B.Facing,At,C.Origin.Skin,C.Origin.Art,Inside||Indoor?3000.:7400.))continue;
+            if(B.Figure){B.Stamp=Now;B.Sitting=false;--NewBodies;}
+        }
         const FVector Last=B.Feet;
         const bool Entered=B.Sitting!=Indoor;
         const bool Fresh=!B.Figure||Now-B.Stamp>=75.||B.Stamp>Now;
@@ -632,7 +683,7 @@ void FLanwan::Gatherings(ARidgePawn& P,float Dt)
         if(Fresh||Entered||B.Stage!=Step.Stage||(Walking&&Step.Stage!=4)){B.LastBite=-1;B.EffectTime=Now;}
         // Recover a little time after giving way, using the actual stride.
         // Do not lock a late walker to the next anchor at a doorway.
-        double Speed=Panic?334.:185.+(I%5)*8.;
+        double Speed=Panic?334.:Sport?292.+(I%5)*7.:Amble||Together?121.+(I%5)*6.:185.+(I%5)*8.;
         if(MovingFromHere&&Walking&&!Panic&&Step.Leg>=0)
         {
             const double Behind=FVector::Dist2D(At,Last)-Speed*Dt;
@@ -695,7 +746,7 @@ void FLanwan::Gatherings(ARidgePawn& P,float Dt)
         };
         // The stool and counter are permanent colliders. Their floor heights
         // were measured when the room was fitted, not on the top of a stool.
-        if(Indoor&&FVector::DistSquared(Here,At+Lift)<52.*52.){Hide();continue;}
+        if(Indoor&&!B.Figure&&FVector::DistSquared(Here,At+Lift)<52.*52.)continue;
         if(!Indoor&&!Inside&&!Safe(At))
         {
             if(MovingFromHere)
@@ -716,7 +767,11 @@ void FLanwan::Gatherings(ARidgePawn& P,float Dt)
                     FVector Try=At+FRotator(0,N*137+Key%90,0).Vector()*(48.+N*11.);
                     if(Safe(Try)){At=Try;Found=true;break;}
                 }
-                if(!Found){Hide();continue;}
+                if(!Found)
+                {
+                    if(!B.Figure)continue;
+                    At=Last;
+                }
             }
         }
         const bool Moving=CanContinue&&FVector::DistSquared2D(Last,At)>.25;
@@ -745,11 +800,14 @@ void FLanwan::Gatherings(ARidgePawn& P,float Dt)
         if(WorkingFrame>=0)Face=V.Facing;
         int Clip=ResidentPose::Idle;
         if(WorkingFrame>=0)Clip=ResidentPose::Repair;
-        else if(Moving)Clip=Panic?ResidentPose::Run:ResidentPose::Walk;
+        else if(Moving)Clip=Panic||Sport?ResidentPose::Run:ResidentPose::Walk;
+        else if(Sport)Clip=ResidentPose::SquatCycle;
         else if(Interacting||(Pair&&Turn))Clip=ResidentPose::Talk;
         else if(V.State==EPlaceState::Working)Clip=ResidentPose::Reach;
         else if(Pair&&V.What==EActivity::Repair)Clip=ResidentPose::Repair;
         else if(Pair&&V.What==EActivity::Move)Clip=ResidentPose::Pickup;
+        // The spare spot next to a blocked one may be in plain view.
+        if(!B.Figure&&!Panic&&Observed(P,At,Inside||Indoor?3000.:7400.))continue;
         if(!B.Figure)
         {
             --NewBodies;B.Facing=Face.Rotation().Yaw;

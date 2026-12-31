@@ -22,8 +22,11 @@ enum class EKin : uint8 { Family, Friend, Colleague, Neighbour, OldFriend, Count
 enum class EActivity : uint8
 {
     Home, Duty, Recover, ExtraShift, Trial, Lesson, Repair, Move, Visit,
-    Outing, MakePeace, Supper, Viewing, Lunch, Internet, Count
+    Outing, MakePeace, Supper, Viewing, Lunch, Internet,
+    Exercise, Stroll, Shopping, Study, Count
 };
+// Everyday life behind a front door. Never saved, see DailyLife.inl.
+enum class EHomeLife : uint8 { Sleep, Wash, Eat, Drink, Chores, Read, Stretch, Relax, Count };
 enum class EReason : uint8
 {
     Routine, Savings, Project, KeepWord, Loyalty, Owes, Rest, ShortCash,
@@ -133,6 +136,13 @@ struct FBreak
     friend FArchive& operator<<(FArchive&,FBreak&);
 };
 
+// Free time belongs to one date and is derived again after a reload.
+struct FFreeTime
+{
+    EActivity What=EActivity::Home;
+    int Place=0,Out=0,Arrive=0,Leave=0,End=0;
+};
+
 struct FCitizen
 {
     int Persistent=-1;
@@ -160,6 +170,7 @@ struct FCitizen
 
     FOrigin Origin;
     FBreak Lunch,Games;
+    FFreeTime Free[2];
     int LastArcade=-5;
     int HomeAfter=-1,KnockMinute=-1;
     double Roused=-1;
@@ -238,6 +249,8 @@ struct FVisit
     EActivity What=EActivity::Home;
     int Arrive=0, Depart=0;
     bool Indoor=false;
+    // Inside a building without a fitted seat. There is no body to show.
+    bool Enclosed=false;
     FVector Seat=FVector::ZeroVector;
     FVector Facing=FVector::ForwardVector;
     bool Away()const {return State!=EPlaceState::Routine;}
@@ -302,6 +315,7 @@ struct FCommunity
     TArray<int> Active;
     TMap<int,TArray<int>> LocalPlaces;
     TMap<int,TArray<int>> Cafes,Food;
+    TMap<int,TArray<int>> FreePlaces;
     TArray<int> TodayOut;
     TArray<FReceipt> Bills,Payments;
     TArray<int> Upcoming;
@@ -361,6 +375,8 @@ struct FCommunity
     bool Validate()const;
     bool VisitAt(int I,double At,FVisit& Out)const;
     bool RestAt(int I,double Seconds,FRestPeriod& Period)const;
+    EHomeLife HomeLife(int I,double Seconds)const;
+    FString DayPlan(int I)const;
     bool Away(int Key,double At)const;
     bool CanServe(int Key)const;
     void Damage(int Key,int Total,bool PlayerHit=false);
@@ -391,6 +407,10 @@ private:
     void PlanDay();
     void PlanBreaks();
     bool PersonalVisit(int I,int At,FVisit& Out)const;
+    void IndexFreeTime();
+    int FreePlace(int I,EActivity What,uint32 Roll)const;
+    void PlanFreeTime(int I);
+    bool FreeVisit(int I,int T,FVisit& Out)const;
     void SettleBreak(int Code);
     void SettleBill(int Index);
     void PlanBills(int I);

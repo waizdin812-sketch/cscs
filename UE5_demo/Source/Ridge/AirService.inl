@@ -311,7 +311,7 @@ bool ARidgeIsland::AdvanceFlight(bool Use,bool Skip)
         Trip=Flight.Sample(Now);
     };
     bool Entered=false;
-    if(!OnFlight()&&PC&&!BelowStreet()&&!OnBus()&&Game.World.Driver!=Game.Id&&!Game.Motion.Busy()&&!Game.Inspect)
+    if(!OnFlight()&&PC&&!BelowStreet()&&!OnBus()&&!Game.InCar()&&!Game.Motion.Busy()&&!Game.Inspect)
     {
         const FVector Where=Rider.GetActorLocation();
         for(int32 J=0;J<2;++J)

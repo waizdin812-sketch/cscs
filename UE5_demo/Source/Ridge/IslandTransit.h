@@ -67,6 +67,8 @@ struct FFrame
     FVector Step=FVector::ZeroVector;
     float Speed=0;
     int32 Lamps=0;
+    // Sideways offset already applied to At while passing an obstacle.
+    double Side=0;
 };
 struct FSchedule
 {
@@ -78,6 +80,9 @@ struct FSchedule
     int32 Date=-1,Leg=-1,Where=-1,Goal=-1,Activity=0;
     double Stamp=0,Delay=0,Begin=0,Travel=0,Offset=0,Hold=0;
     double Progress=1.;
+    // Queueing and passing, in real seconds and centimetres. Never saved.
+    double Stuck=0,Shift=0,ShiftTo=0,ShiftLeft=0,GoUntil=0;
+    int32 Blocker=-1;
     FFrame Now;
     bool Outside()const{return Stage==EStage::Approach||Stage==EStage::Doorstep;}
     bool Boarding()const{return Stage==EStage::Alight||Stage==EStage::BoardCar;}
@@ -87,13 +92,6 @@ struct FSchedule
 
 struct FServices
 {
-    struct FLiftQuote48
-    {
-        int32 Index=-1,Date=-1,Leg=-1,Driver=-1,Cost=0;
-        double Created=0,Until=0;
-    };
-    FLiftQuote48 Lift48;
-
     TArray<int32> Deck;
     TArray<FStop> Stops;
     TArray<FLink> Links;

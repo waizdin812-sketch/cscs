@@ -12,6 +12,6 @@ namespace IslandSurfaces
         Apron=60, Lane=61, Furrow=62, Sign=63, RedSport=64, Lawn=65,
         StreetLamp=66, RoomLamp=67, Brushed=68, Enamel=69, SafetyGlass=70, Silk=71,
         Oxbow=72, Thermal=73, Vapor=74, Mooring=75, Canopy=76,
-        Bristle=77, Twill=78, Last=Twill
+        Bristle=77, Twill=78, Last=125
     };
 }

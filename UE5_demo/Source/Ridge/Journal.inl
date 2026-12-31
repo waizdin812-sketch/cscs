@@ -4,7 +4,7 @@ namespace Lessons121
 struct FCard {int Door;const TCHAR* Name;const TCHAR* Action;};
 static constexpr FCard Cards[]={
     {3,TEXT("初到中庭"),TEXT("跟随白色导航带走到创新园中庭门口")},
-    {1,TEXT("清点背包"),TEXT("在云顶大厦门口打开个人档案查看背包")},
+    {1,TEXT("清点背包"),TEXT("在云顶大厦门口按 B 查看背包")},
     {7,TEXT("艺术馆夜巡"),TEXT("在缪斯艺术馆门口按 C 打开手电")},
     {9,TEXT("市民问路"),TEXT("在市民大厦附近面向居民按 F 交谈")},
     {8,TEXT("港口低姿"),TEXT("在海港中心门口蹲下")},
@@ -61,7 +61,7 @@ void FLanwan::TrackLesson(ARidgePawn& P,int I)
 void FLanwan::Practice(ARidgePawn& P,bool Sprint)
 {
     int I=World.Tracking;
-    if(I<0||I>=10||World.Lessons&(1<<I)||World.Driver==Id||!P.Health)return;
+    if(I<0||I>=10||World.Lessons&(1<<I)||InCar()||!P.Health)return;
     const auto& Card=Lessons121::Cards[I];
     FVector Gap=P.GetActorLocation()-Doors[Card.Door];
     if(Gap.Size2D()>(I==3||I==6?3200.:950.)||FMath::Abs(Gap.Z)>255)return;
@@ -433,7 +433,7 @@ bool FLanwan::BulletinInput(ARidgePawn& P,bool Click,bool Released)
     {
         ChartTab=FMath::Clamp(int(Mouse.X-74)/164,0,2);ConfirmDrop=false;Dragging=false;
         if(ChartTab==2)RefreshJournal();
-        if(ChartTab==0){Filter.Reset();Search();MapRadius=204800;Center={102400,102400};}
+        if(ChartTab==0){Filter.Reset();Search();MapRadius=AtlasRadius;Center={102400,102400};}
         return true;
     }
     if(!ChartTab)return false;

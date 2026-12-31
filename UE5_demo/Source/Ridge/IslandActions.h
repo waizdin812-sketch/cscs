@@ -7,7 +7,7 @@ class UProceduralMeshComponent;
 class UStaticMeshComponent;
 namespace IslandActions
 {
-    enum class EUse { None, Car, Resident, Street, Pickup, Remains, Rest, Delivery, TaskPoint, Witness, PublicPhone };
+    enum class EUse { None, Car, Resident, Street, Pickup, Remains, Rest, Delivery, TaskPoint, Witness, PublicPhone, Ride };
     enum class EBeam { Off, Near, Far };
     // Short interactions are visual only. The inventory, door and quest code
     // remain the only owners of their effects, even when a gesture is interrupted.
@@ -200,13 +200,24 @@ namespace IslandActions
         if(Energy<=0)Winded=true;
         if(Energy>=20.f)Winded=false;
         const bool Run=Moving&&WantsRun&&!Winded;
-        Energy=FMath::Clamp(Energy+Dt*(Run?-4.f:Moving?3.f:6.f),0.f,100.f);
+        Energy=FMath::Clamp(Energy+Dt*(Run?-2.f:Moving?3.f:6.f),0.f,100.f);
         if(Energy<=0)Winded=true;
         return Run&&!Winded;
     }
     inline float Restored(float Energy,double Hours)
     {
         return FMath::Clamp(Energy+float(Hours*50.),0.f,100.f);
+    }
+    // Return game seconds in bed. The caller advances the shared clock once,
+    // at its normal rate for any remainder of the frame after waking.
+    constexpr double SleepRate=10.;
+    inline double SleepStep(double NormalSeconds,double Remaining,bool Wake)
+    {
+        return Wake?0.:FMath::Clamp(NormalSeconds*SleepRate,0.,FMath::Max(0.,Remaining));
+    }
+    inline double ClockStep(double NormalSeconds,double SleepingSeconds)
+    {
+        return SleepingSeconds+(NormalSeconds-SleepingSeconds/SleepRate);
     }
     struct FDoor
     {
@@ -229,6 +240,7 @@ namespace IslandActions
         double Facing=0,Look=0;
         FDoor Doors[2];
         bool Busy()const{return Action>=0||Transfer!=0;}
+        bool Asleep()const{return RestSeconds>0&&!Committed&&BedTrack.Phase>=1.;}
         bool FirstPerson()const{return !Follow&&(Transfer||LifeGesture(Action)!=EHands::None);}
     };
 }

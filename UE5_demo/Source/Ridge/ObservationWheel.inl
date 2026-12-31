@@ -51,7 +51,7 @@ bool ARidgeIsland::WheelInput(bool Use,bool Skip)
     auto& Game=Guest.Lan;
     const FVector Feet=WheelBase.InverseTransformPosition(Guest.GetActorLocation())-
         FVector(0.,0.,Guest.GetSimpleCollisionHalfHeight());
-    if(!OnWheel()&&(Game.World.Driver==Game.Id||Game.Motion.Busy()||Game.Inspect||
+    if(!OnWheel()&&(Game.InCar()||Game.Motion.Busy()||Game.Inspect||
         FMath::Abs(Feet.X)>144.||Feet.Y< -492.||Feet.Y> -103.||
         FMath::Abs(Feet.Z-CoastWheel::BoardHeight)>48.))return false;
     double Now=Game.World.Time/24.;

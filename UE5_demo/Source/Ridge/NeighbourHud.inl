@@ -1,4 +1,4 @@
-if(OfferEnd<=World.Time&&!Panel&&Playing&&World.Community.Bound&&World.Driver!=Id)
+if(OfferEnd<=World.Time&&!Panel&&Playing&&World.Community.Bound&&!InCar())
 {
     const auto& Life=World.Community;
     // Street routing ends at the building entrance. Finish with a short

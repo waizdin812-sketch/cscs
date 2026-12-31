@@ -109,10 +109,10 @@ void FLanwan::LivingRooms(ARidgePawn& P,ARidgeIsland& Map)
         const int32 Key=B.Index>=0?Life.Key(B.Index):-1;
         auto Release=[&]()
         {
-            if(Set.Viewer)Map.StreetPose(Set.Viewer,FString(),Set.Seat,0,nullptr,0,false);
+            if(Set.Viewer&&Key>=0)Leave(P,Key,Set.Viewer,Set.Seat,Set.Heading,Life.People[B.Index].Origin.Skin,Life.People[B.Index].Origin.Art);
             Set.RefreshAt=-1.;
         };
-        if(Key<0||B.Phase>=0||Motion.Bed==Slot||Active>=4||ClipCount[ResidentPose::Seated]<=0||
+        if(Key<0||B.Phase>=0||Motion.Bed==Slot||(Active>=8&&!Set.Viewer)||ClipCount[ResidentPose::Seated]<=0||
            FMath::Abs(Here.Z-Set.Screen.Z)>165.||FVector::DistSquared(Here,Set.Seat)>FMath::Square(1720.)||
            World.Injuries.FindRef(Key)>=55||Guests.Contains(Key)||Fear.FindRef(Key)>Now||
            Cover.FindRef(Key)>Now||Hail.FindRef(Key)>Now||(Key==20000+Guest&&AnswerBy>Now)||
@@ -121,14 +121,20 @@ void FLanwan::LivingRooms(ARidgePawn& P,ARidgeIsland& Map)
             Release();
             continue;
         }
-        const FVector Head=Set.Seat+FVector(0,0,122);
         const FVector Face=FRotator(0,Set.Heading,0).Vector();
         const FVector Centre=Set.Screen-Face*3.;
         const bool Clear=!P.GetWorld()->LineTraceTestByChannel(Eye,Centre,ECC_Visibility,Query);
-        if(!Clear&&P.GetWorld()->LineTraceTestByChannel(Eye,Head,ECC_Visibility,Query))
+        if(!Set.Viewer)
         {
-            Release();
-            continue;
+            const auto& O=Life.People[B.Index].Origin;
+            if(Rooms.IsValidIndex(Key-20000))
+            {
+                auto& R=Rooms[Key-20000];
+                Leave(P,Key,R.Figure,R.Feet,R.Heading,O.Skin,O.Art);
+            }
+            FVector Spot=Set.Seat;
+            float Turn=Set.Heading;
+            if(!Enter(P,Key,Set.Viewer,Spot,Turn,Set.Seat,O.Skin,O.Art))continue;
         }
         if(!Set.Viewer||Now>=Set.RefreshAt||Set.RefreshAt>Now+2.)
         {
@@ -145,7 +151,6 @@ void FLanwan::LivingRooms(ARidgePawn& P,ARidgeIsland& Map)
         if(Rooms.IsValidIndex(Key-20000))
         {
             auto& R=Rooms[Key-20000];
-            if(R.Figure)Map.StreetPose(R.Figure,FString(),R.Feet,0,nullptr,0,false);
             R.AtDesk=false;
             R.Way.Reset();
         }

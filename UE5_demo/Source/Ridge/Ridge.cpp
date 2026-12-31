@@ -552,6 +552,12 @@ void ARidgePawn::Fire()
         }
         return;
     }
+    if(Lan.Playing&&Lan.Training.Active()&&!Lan.PracticeAim(*this))
+    {
+        Firing=false;
+        Lan.Say(TEXT("试用仅限二号靶道，朝向靶纸后再试"));
+        return;
+    }
     --Ammo[Slot];
     ShotAge=0;
     Cooldown+=FMath::Max(.025f,Interval[Slot]);
@@ -582,7 +588,7 @@ void ARidgePawn::Fire()
     if(!Names[Slot].ToString().Contains(TEXT("crossbow")) && Names[Slot]!=TEXT("watergun") && Names[Slot]!=TEXT("waterpistol"))
     {
         Eject();
-        if(Lan.Playing)Lan.GunReflection(*this,Names[Slot]==TEXT("vssv")?.25f:Slot==1?.62f:1.f);
+        if(Lan.Playing&&!Lan.Training.Active())Lan.GunReflection(*this,Names[Slot]==TEXT("vssv")?.25f:Slot==1?.62f:1.f);
     }
 }
 
@@ -616,6 +622,11 @@ void ARidgePawn::Trace(bool Melee)
     for(int Pellet=0;Pellet<Count;++Pellet)
     {
         const FVector Direction=FMath::VRandCone(View.Vector(),FMath::Atan(Spread));
+        if(Lan.Playing&&Lan.Training.Active())
+        {
+            if(!Melee&&!Pellet)Lan.MarkTarget(*this,Origin,Direction);
+            return;
+        }
         FVector Start=Origin;
         float Power=1;
         for(int Layer=0;Layer<2;++Layer)
@@ -920,7 +931,7 @@ void ARidgePawn::Tick(float Dt)
         PC->SetControlRotation(View);
     }
     Recoil=Next;PendingKick=0;
-    const bool Duck=!Lan.Motion.Busy()&&!Lan.Inspect&&PC->IsInputKeyDown(EKeys::LeftControl)&&(!Lan.Playing||(!Lan.Panel&&Lan.World.Driver!=Lan.Id&&Health>0));
+    const bool Duck=!Lan.Motion.Busy()&&!Lan.Inspect&&PC->IsInputKeyDown(EKeys::LeftControl)&&(!Lan.Playing||(!Lan.Panel&&!Lan.InCar()&&Health>0));
     if(Duck)Crouch();else UnCrouch();
     // The previous frame may have followed a seat, mattress or passenger
     // view. Gameplay queries must always see the unmodified control pose.
@@ -929,7 +940,7 @@ void ARidgePawn::Tick(float Dt)
         Eye->bUsePawnControlRotation=true;
         Eye->SetWorldRotation(PC->GetControlRotation());
     }
-    if(!Lan.Playing||Lan.World.Driver!=Lan.Id)
+    if(!Lan.Playing||!Lan.InCar())
         Eye->SetRelativeLocation(FVector(0,0,bIsCrouched?42:73));
     if(Lan.Playing)
     {
@@ -943,7 +954,7 @@ void ARidgePawn::Tick(float Dt)
         if(ScenicRide&&!Island->ExteriorFlight())
         {
             FMinimalViewInfo CabinView;
-            if(Island->AirView(CabinView)||Island->WheelView(CabinView))
+            if(Island->AirView(CabinView)||Island->WheelView(CabinView)||Island->BoatView(CabinView))
             {
                 Eye->bUsePawnControlRotation=false;
                 Eye->SetWorldLocationAndRotation(CabinView.Location,CabinView.Rotation);
@@ -952,6 +963,7 @@ void ARidgePawn::Tick(float Dt)
         if(Lan.PublicPhone>=0||BoothLean>0)BoothView(Dt);
         if(Lan.Panel==8||PhoneLift>0.f)PhoneView(Dt);
         else DriveView();
+        RideView();
         Lan.ShowLife(*this,*PC,Dt);
         if(AdventureView(Dt)||ScenicRide)
         {
@@ -976,7 +988,7 @@ void ARidgePawn::Tick(float Dt)
             Gun->SetVisibility(false,true);ViewArms->SetVisibility(false,true);UniMesh->SetVisibility(false,true);
             return;
         }
-        if(Lan.Playing&&!Lan.Inspect&&!Lan.Armed&&Health>0&&Lan.World.Driver!=Lan.Id&&!Lan.Panel)EmptyView(Dt);
+        if(Lan.Playing&&!Lan.Inspect&&!Lan.Armed&&Health>0&&!Lan.InCar()&&!Lan.Panel)EmptyView(Dt);
         else if(Palms)Palms->SetVisibility(false);
         if(Lan.Inspect)return;
         if(!Lan.Playing||!Lan.Armed||!Health)return;
@@ -1715,6 +1727,7 @@ void ARidgePawn::UpdateView(float Dt)
 // Only the skinned hand layer renders. The original skeleton supplies the finger motion.
 #include "GloveSkin.inl"
 #include "Steering.inl"
+#include "RideView.inl"
 #include "PhoneModel.inl"
 #include "HandPlacement.inl"
 #include "GloveHands.inl"
@@ -1807,7 +1820,12 @@ void ARidgePawn::EmptyView(float Dt,bool Lowering)
 void ARidgePawn::CalcCamera(float Dt,FMinimalViewInfo& Out)
 {
     Super::CalcCamera(Dt,Out);
-    if(Island.IsValid()&&(Island->AirView(Out)||Island->WheelView(Out)))return;
+    if(Island.IsValid()&&(Island->AirView(Out)||Island->WheelView(Out)||Island->BoatView(Out)))return;
+    if(const auto* Ride=Lan.Riding();Lan.Playing&&Ride)
+    {
+        Out.Location=Ride->Eye;Out.Rotation=GetControlRotation();Out.FOV=88;
+        return;
+    }
     if(Lan.Playing&&Lan.World.Driver==Lan.Id&&!Lan.Motion.Transfer)
     {
         Out.Location=Lan.World.CarPos+FRotator(0,Lan.World.Yaw,0).RotateVector(FVector(12,-38,122));
@@ -1849,7 +1867,7 @@ void ARidgePawn::InspectView(bool Enable)
         Lan.Inspect=false;
         return;
     }
-    if(!Lan.Playing||Lan.Panel||!Health||Lan.World.Driver==Lan.Id||!GetCharacterMovement()->IsMovingOnGround()
+    if(!Lan.Playing||Lan.Panel||!Health||Lan.InCar()||!GetCharacterMovement()->IsMovingOnGround()
         ||SwitchTime>0||Action>0||Reload>0||bIsCrouched)return;
     StopJumping();ConsumeMovementInputVector();GetCharacterMovement()->StopMovementImmediately();
     Firing=false;Zoom=false;Aim=0;Eye->SetFieldOfView(HipFov);

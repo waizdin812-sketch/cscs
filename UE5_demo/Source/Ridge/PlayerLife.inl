@@ -16,7 +16,7 @@ bool FLanwan::CanUseBed(const ARidgePawn& P,int Index)const
 void FLanwan::StartPose(ARidgePawn& P,int Action,double Seconds,int Bed)
 {
     auto& S=Motion;
-    if(S.Busy()||!P.Health||World.Driver==Id||Moves.IsEmpty())return;
+    if(S.Busy()||!P.Health||InCar()||Moves.IsEmpty())return;
     if((Seconds>0||Action==ResidentPose::RestCycle)&&!CanUseBed(P,Bed))return;
     S.Action=Action;S.Time=0;S.Committed=false;S.Slept=0;S.RestSeconds=Seconds;
     S.AtDesk=false;S.BedTrack={};
@@ -116,17 +116,19 @@ void FLanwan::ShowLife(ARidgePawn& P,APlayerController& PC,float Dt)
         Clear();S.Action=-1;S.Transfer=0;S.Follow=false;S.RestSeconds=0;return;
     }
     if(Inspect)return;
-    if(World.Driver==Id||S.Transfer)return;
+    if(InCar()||S.Transfer)return;
     const bool Move=P.GetVelocity().Size2D()>10;
     if(S.Action>=0)
     {
-        const bool HurtNow=P.Health<S.DamageMark;
-        const bool Cancel=(S.RestSeconds>0&&!CanUseBed(P,S.Bed))||
-            (S.Time>0&&((S.RestSeconds>0&&PC.WasInputKeyJustPressed(EKeys::F))||PC.WasInputKeyJustPressed(EKeys::X)
-            ||PC.WasInputKeyJustPressed(EKeys::Escape)));
+        const bool HurtNow=S.RestSeconds<=0&&P.Health<S.DamageMark;
+        // Update consumes F during sleep. A second press while lying down
+        // can also cancel before the accelerated clock has started.
+        const bool Cancel=S.RestSeconds>0?
+            (!CanUseBed(P,S.Bed)||(S.Time>0&&!S.Committed&&PC.WasInputKeyJustPressed(EKeys::F))):
+            (S.Time>0&&(PC.WasInputKeyJustPressed(EKeys::X)||PC.WasInputKeyJustPressed(EKeys::Escape)));
         S.Time+=Dt;
         int Clip=S.Action,Frame=0;
-        double Duration=0,CommitAt=0;
+        double Duration=0;
         FVector At=S.Origin;
         double Direction=S.Facing;
         const float* Data=Moves.GetData();
@@ -146,11 +148,23 @@ void FLanwan::ShowLife(ARidgePawn& P,APlayerController& PC,float Dt)
             const int Base=B.Mirror*3;
             At=B.Path.Last();Direction=B.Yaw;Anchored=true;
             const double Down=Bedrooms.Frames[Base]/30.;
-            CommitAt=Down+2.;
-            Duration=CommitAt+Bedrooms.Frames[Base+2]/30.;
-            const int Part=S.Time<Down?0:S.Time<CommitAt?1:2;
-            S.BedTrack.Sample(S.Time,Down,CommitAt,Duration,B.Mirror);
-            Sample((S.Time-(Part==0?0.:Part==1?Down:CommitAt))*30.,Bedrooms.Start[Base+Part],Bedrooms.Frames[Base+Part]);
+            const double RiseAt=Down+2.;
+            Duration=RiseAt+Bedrooms.Frames[Base+2]/30.;
+            if(S.Committed&&S.Time<RiseAt)
+            {
+                S.Time=RiseAt;
+                if(S.Slept>=S.RestSeconds)CueAt(P,TEXT("RiseBeep"),At,.19f);
+                Store(P);
+            }
+            // Keep camera and hand clocks inside the reclined segment.
+            // Play the breathing clip back and forth without replaying entry.
+            if(!S.Committed)S.Time=FMath::Min(S.Time,Down+1.);
+            const int Part=S.Time<Down?0:S.Committed?2:1;
+            S.BedTrack.Sample(S.Time,Down,RiseAt,Duration,B.Mirror);
+            const int Count=Bedrooms.Frames[Base+Part];
+            const double Tick=Part==1?(Count-1)*(.5-.5*FMath::Cos(S.Slept*PI/480.)):
+                (S.Time-(Part==0?0.:RiseAt))*30.;
+            Sample(Tick,Bedrooms.Start[Base+Part],Count);
             Data=Bedrooms.Poses.GetData();
         }
         else if(Clip==ResidentPose::Bread&&!MealPoses.IsEmpty())
@@ -180,30 +194,7 @@ void FLanwan::ShowLife(ARidgePawn& P,APlayerController& PC,float Dt)
             if(Clip>=ResidentPose::Count)Clip=ResidentPose::Reach;
             const int N=ClipCount[Clip];
             Duration=N/30.;
-            CommitAt=Duration*.55;
             Sample(S.Time*30.,ClipStart[Clip],N);
-        }
-        if(!Cancel&&!HurtNow&&!Move&&!S.Committed&&S.RestSeconds>0&&CommitAt>0)
-        {
-            // Only advance time actually slept. Apply in quarter-hour steps while lying still.
-            const double Window=FMath::Min(2.,CommitAt*.45);
-            const double Progress=FMath::Clamp((S.Time-CommitAt+Window)/Window,0.,1.);
-            const double Total=S.Time>=CommitAt?S.RestSeconds:900.*FMath::FloorToDouble(Progress*S.RestSeconds/900.);
-            if(Total>S.Slept)
-            {
-                const double Span=Total-S.Slept;
-                World.Advance(Span);
-                auto& R=World.People.FindChecked(Id);
-                R.Energy=IslandActions::Restored(R.Energy,Span/3600.);
-                IslandVitals::Sleep(R,float(Span/3600.));
-                S.Slept=Total;S.Committed=Total>=S.RestSeconds;
-                P.Atmosphere.Simulate(float(Span/24.),R.Position.Z*.01f,true);
-                if(S.Committed)
-                {
-                    CueAt(P,TEXT("RiseBeep"),At,.19f);Store(P);
-                    Say(TEXT("睡醒了，体力和精神已恢复"));
-                }
-            }
         }
         if((Cancel||HurtNow||Move)&&!S.Committed&&S.Slept>0&&S.RestSeconds>0)Store(P);
         if(Cancel||HurtNow||Move||S.Time>=Duration)
@@ -238,7 +229,7 @@ void FLanwan::ShowLife(ARidgePawn& P,APlayerController& PC,float Dt)
 void FLanwan::LifeInput(ARidgePawn& P,APlayerController& PC,const IslandActions::FUseTarget& Target)
 {
     auto& S=Motion;
-    if(S.Busy()||Panel||!P.Health||Inspect||World.Driver==Id)return;
+    if(S.Busy()||Panel||!P.Health||Inspect||InCar())return;
     auto Press=[&](FKey Key){return PC.WasInputKeyJustPressed(Key);};
     if(Press(EKeys::O))
     {
@@ -298,7 +289,7 @@ void FLanwan::LifeInput(ARidgePawn& P,APlayerController& PC,const IslandActions:
         return;
     }
     const int Bed=Target.Index;
-    StartPose(P,ResidentPose::RestCycle,6.*3600.,Bed);
-    if(S.RestSeconds>0)Say(TEXT("睡 6 小时   F 起床"));
+    StartPose(P,ResidentPose::RestCycle,IslandVitals::SleepHours*3600.,Bed);
+    if(S.RestSeconds>0)Say(TEXT("睡觉   10x   F 起床"));
 }
 

@@ -1,4 +1,5 @@
 #include "RidgeWeather.h"
+#include "IslandClimate.h"
 #include "Ridge.h"
 #include "RidgeIsland.h"
 #include "EngineUtils.h"
@@ -109,6 +110,34 @@ void FRidgeWeather::Start(ARidgePawn& Pawn,bool Coast)
     if(FParse::Value(FCommandLine::Get(),TEXT("WindLevel="),Level))WindOverride=FMath::Clamp(Level,0,int32(WindCount)-1);
     Simulate(0,Pawn.GetActorLocation().Z*.01f,true);
 }
+void FRidgeWeather::Regional(const FVector& Metres,double Seconds,int32 Seed,float Delta)
+{
+    const auto Local=IslandClimate::At(Metres,Seconds,Seed);
+    Front=Local.Front();
+    Clock+=Delta;
+    Temperature=Local.Celsius+Offset;
+    Cloud=Local.Cloud;
+    Fog=Local.Fog;
+    Rain=Local.Rain;
+    Snow=Local.Snow;
+    Precip=Rain+Snow;
+    if(SurfaceSeed!=Seed||Seconds<SurfaceAt||Seconds-SurfaceAt>=6.||
+       FVector::DistSquared(SurfacePoint,Metres)>36.)
+    {
+        const auto Layer=IslandClimate::Ground(Metres,Seconds,Seed);
+        SurfaceAt=Seconds;
+        SurfacePoint=Metres;
+        SurfaceSeed=Seed;
+        Frost=Layer.Mask();
+        SnowDepthCm=Layer.DepthCm;
+        Wet=Layer.Water;
+    }
+    MeanWind=WindOverride<0?Local.Wind:RidgeSky::Winds[WindOverride];
+    Heading=Local.Azimuth;
+    Speed=MeanWind*(1.f+.1f*FMath::Sin(Clock*1.57f));
+    Drift=FRotator(0,Heading+8.f*FMath::Sin(Clock*.51f),0).Vector()*(100.f*Speed);
+    Travel+=Drift*Delta;
+}
 void FRidgeWeather::Advance(ARidgePawn& Pawn,APlayerController& PC,float Dt,bool Coast,float LocalHour)
 {
     Hour=Coast?LocalHour:FMath::Fmod(8.f+Clock/100.f,24.f);
@@ -126,7 +155,14 @@ void FRidgeWeather::Advance(ARidgePawn& Pawn,APlayerController& PC,float Dt,bool
     if(PC.WasInputKeyJustPressed(EKeys::L))Offset=FMath::Min(30.f,Offset+2.f);
     }
     FVector Eye;FRotator View;Pawn.GetActorEyesViewPoint(Eye,View);
-    Simulate(Dt,Eye.Z*.01f);
+    if(Coast&&Pawn.Lan.Playing&&Auto)
+        Regional(Eye*.01,Pawn.Lan.World.Time,Pawn.Lan.World.Seed,Dt);
+    else
+    {
+        Simulate(Dt,Eye.Z*.01f);
+        SurfaceSeed=-1;
+        SnowDepthCm=Frost*12.f;
+    }
     if(!Coast)
     {
         if(Sun.IsValid())Sun->SetIntensity(SunBase*(1-.91f*Cloud));

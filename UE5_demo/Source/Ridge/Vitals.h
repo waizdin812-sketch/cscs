@@ -15,15 +15,18 @@ namespace IslandVitals
     {
         return FMath::FInterpConstantTo(Body,37.f,1.f,Amount);
     }
-    // Game seconds spent asleep are independent of the real-time animation clock.
-    template<class T> void Sleep(T& R,float Hours)
+    constexpr float SleepHours=6.f;
+    constexpr float SleepFoodCost=30.f;
+    // Charge only the span actually spent asleep.
+    template<class T> void Sleep(T& R,float Hours,float FoodPerHour=SleepFoodCost/SleepHours)
     {
         R.Rest=FMath::Clamp(R.Rest+Hours*17.f,0.f,100.f);
-        R.Food=FMath::Clamp(R.Food-Hours*4.f,0.f,100.f);
+        R.Food=FMath::Clamp(R.Food-Hours*FoodPerHour,0.f,100.f);
         R.Illness=FMath::Max(0.f,R.Illness-Hours*90.f);
         R.BodyC=Balance(R.BodyC,Hours*.8f);
     }
-    template<class T> int Tick(T& R,float Dt,bool Run,float Air,float Rain,float Wind,float Exposure,float& Debt)
+    inline bool AudibleLoss(int Loss,float Food){return Loss>0&&Food>0.f;}
+    template<class T> int Tick(T& R,float Dt,bool Run,float Air,float Rain,float Wind,float Exposure,float& Debt,bool InBed=false)
     {
         const float Chill=Exposure*FMath::Clamp((10.f-Air)/20.f+Rain*.24f,0.f,1.f);
         const float Heat=FMath::Clamp((Air-30.f)/10.f,0.f,1.f);
@@ -33,7 +36,7 @@ namespace IslandVitals
         const float Target=37.f+(R.Illness>0?1.8f:0.f)+Heat*3.5f-Chill*(3.4f+Gale)+(Run?.22f:0.f);
         R.BodyC=FMath::Clamp(FMath::FInterpTo(R.BodyC,Target,Dt,.018f),32.f,42.f);
         const float Strain=FMath::Max(0.f,FMath::Abs(R.BodyC-37.f)-.5f);
-        R.Food=FMath::Clamp(R.Food-Dt*(Run?.077f:.032f),0.f,100.f);
+        if(!InBed)R.Food=FMath::Clamp(R.Food-Dt*(Run?.077f:.032f),0.f,100.f);
         R.Rest=FMath::Clamp(R.Rest-Dt*(.027f+.05f*Rain+.06f*(Chill+Heat)+.09f*Gale+.07f*Strain),0.f,100.f);
         Debt=(R.Food<=0||R.Rest<=0)?Debt+Dt:0.f;
         const int Steps=FMath::FloorToInt(Debt/5.f);

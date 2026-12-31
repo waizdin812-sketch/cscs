@@ -466,6 +466,7 @@ void FCommunity::Bind(int WorldSeed,TArray<FOrigin> Origins,TArray<FVenue> Sites
         Places.Add(V.Id,MoveTemp(V));
     }
     if(Places.IsEmpty()||Origins.IsEmpty())return;
+    IndexFreeTime();
     // A district boundary does not make the bakery across the street too far.
     // Check nearby blocks once at bind time and share the result across shifts.
     {
@@ -1274,6 +1275,7 @@ void FCommunity::FindTravellers(TArray<int>& Out)const
 }
 
 #include "PersonalTime.inl"
+#include "DailyLife.inl"
 
 int FCommunity::EventTime(int Code)const
 {
@@ -1311,6 +1313,7 @@ void FCommunity::Schedule()
         IndexBreak(C.Lunch,false);
         IndexBreak(C.Games,true);
         PlanBills(I);
+        PlanFreeTime(I);
     }
     // Stable counting sort. Equal-minute choices use the same tie break on
     // every platform and on every frame rate, including after a reload.
@@ -2128,6 +2131,13 @@ bool FCommunity::Appointment(int I,double At,FVisit& Out)const
         Out.State=EPlaceState::Returning;
     }
     else Out.State=Attends&&Now>=P->Begin+P->Delay?EPlaceState::Together:EPlaceState::Waiting;
+    // Say hello at the door, then go in. Anything the player has been asked
+    // to attend stays outside where it can be found.
+    const auto* Venue=Site(P->Place);
+    const bool Inside=P->What==EActivity::Visit||P->What==EActivity::Trial||P->What==EActivity::Lesson||P->What==EActivity::Viewing;
+    Out.Enclosed=Out.State==EPlaceState::Together&&Inside&&!P->ToldPlayer&&P->Need==ENeed::None&&
+        Venue&&Venue->Type!=ESpot::Park&&Venue->Type!=ESpot::Street&&
+        Now>=P->Begin+P->Delay+7&&Now<P->Finish()-1;
     return true;
 }
 void FCommunity::SettleMove(int I,int Destination)
@@ -2184,7 +2194,7 @@ bool FCommunity::VisitAt(int I,double At,FVisit& Out)const
     if(!Alive(I))return false;
     const auto& C=People[I];
     const int Time=FMath::FloorToInt(At/60.);
-    if(PersonalVisit(I,Time,Out))return true;
+    if(PersonalVisit(I,Time,Out)||FreeVisit(I,Time,Out))return true;
     if(!C.Origin.FixedPost||C.Origin.Transit||C.Home==C.Work||C.Hurt>=55)return false;
     const int Lead=C.Origin.Journey;
     if(!Lead)return false;

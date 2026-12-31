@@ -8,7 +8,7 @@ class USkyLightComponent;
 class UExponentialHeightFogComponent;
 class UWindDirectionalSourceComponent;
 
-// Per player, per level. All weather values are shared by lighting, movement and the HUD.
+// Local reading shared by lighting, movement and the HUD.
 struct FRidgeWeather
 {
     enum { Count=12, WindCount=6 };
@@ -23,7 +23,12 @@ struct FRidgeWeather
     FString WindText() const;
     void Select(int32 Index);
     void Simulate(float Dt,float Altitude,bool Snap=false);
+    float SnowDepthCm=0.f;
+    void Regional(const FVector& Metres,double Seconds,int32 Seed,float Delta);
 private:
+    double SurfaceAt=-1.;
+    FVector SurfacePoint=FVector(1.e7);
+    int32 SurfaceSeed=-1;
     struct FParticleSeed { double Phase,Scale,X,Y,Z; };
     TArray<FParticleSeed> Samples[2];
     TArray<FVector> Vertices,Normals;

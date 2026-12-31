@@ -8,7 +8,7 @@ struct FIslandRun
         if(Damage>=8)for(auto& Item:Kit.Bag)
             if(Item.Id==(Head?Kit.Helmet:Kit.Armor)&&Item.Durability>0)
             {
-                float Rate=Head?(Item.Kind==10?.62f:.34f):(Item.Kind==11?.23f:.44f);
+                float Rate=IslandGear::Rating(Item.Kind)*.01f;
                 Damage-=FMath::RoundToInt(FMath::Min(Damage,Item.Durability)*Rate);
                 Item.Durability=FMath::Max(0,Item.Durability-Damage);
                 break;
@@ -22,7 +22,7 @@ struct FIslandRun
     float Debt=0;
     double Since=0,Think=0,Fire=0,Social=0,Pause=0;
     int64 Seen=0;
-    int LootScore(const FLanItem& Item, float Distance) const;
+    int LootScore(const FLanItem& Item, float Distance,const FLanWorld* State=nullptr) const;
     bool HasProfit(int Nerve) const;
     bool Eat();
     static bool IsFood(int Kind);
@@ -41,7 +41,7 @@ struct FIslandRun
         return A<<X.Kit<<X.Kit.Illness<<X.Issued<<X.Bonds<<X.Goal<<X.Completed<<X.Search<<X.StartItems
           <<X.Leaving<<X.Exited<<X.Dead<<X.Debt<<X.Since<<X.Think<<X.Fire<<X.Social<<X.Pause<<X.Seen<<X.Last;
     }
-    void Start(FLanPeer& Peer,double Now)
+    void Start(FLanPeer& Peer,double Now,const FLanWorld* State=nullptr)
     {
         auto Old=MoveTemp(Bonds);
         *this=FIslandRun{};
@@ -59,10 +59,10 @@ struct FIslandRun
             if(!Pass)continue;
             bool Gun=K==4||K==6;
             if((Pass==1)!=Gun)continue;
-            if(Gun?Kit.Equipped!=0:!(IsFood(K)||K==2||K==7||K==8||(K>=9&&K<=12)||K==30))continue;
+            if(Gun?Kit.Equipped!=0:!(IsFood(K)||K==2||IslandGear::Aid(K)||IslandGear::Ammo(K)||(IslandGear::Gear(K))||K==30))continue;
             if(IsFood(K)&&Kit.Bag.ContainsByPredicate([](const FLanItem& I){return IsFood(I.Kind);}))continue;
-            if((K==7||K==8)&&Kit.Find(K==7?4:6)<0)continue;
-            if(K>=9&&K<=12&&(!Item.Durability||(K<11?Kit.Helmet:Kit.Armor)))continue;
+            if((IslandGear::Ammo(K))&&Lan::AmmoTarget(State,Kit,K)<0)continue;
+            if(IslandGear::Gear(K)&&(!Item.Durability||(IslandGear::Head(K)?Kit.Helmet:Kit.Armor)))continue;
             if(!Gun&&Kit.Find(K)>=0)continue;
             if(!Kit.Put(Item))continue;
             if(Gun)Kit.Equipped=Item.Id;

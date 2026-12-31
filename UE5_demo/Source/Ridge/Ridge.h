@@ -66,6 +66,7 @@ public:
     void InspectView(bool Enable);
     void EmptyView(float Dt,bool Lowering=false);
     void DriveView();
+    void RideView();
     void PhoneView(float Dt);
     bool AdventureView(float Dt);
     UPROPERTY() TObjectPtr<class UProceduralMeshComponent> HeldMesh;
@@ -84,6 +85,9 @@ public:
     void BoothView(float Dt);
     int64 DisplayState=INDEX_NONE;
     UPROPERTY() TObjectPtr<class UProceduralMeshComponent> DashMesh;
+    UPROPERTY() TObjectPtr<class UProceduralMeshComponent> RideRoom;
+    UPROPERTY() TObjectPtr<class UProceduralMeshComponent> RideDash;
+    UPROPERTY() TObjectPtr<class UProceduralMeshComponent> RideRim;
     UPROPERTY() TObjectPtr<class UProceduralMeshComponent> DoorTrim;
     UPROPERTY() TObjectPtr<class UProceduralMeshComponent> RimMesh;
     UPROPERTY() TObjectPtr<class UPoseableMeshComponent> DriverHands;
@@ -97,7 +101,7 @@ public:
     UPROPERTY() TObjectPtr<class UPoseableMeshComponent> Palms;
     float CrouchBlend=0.f;
     int EmptyStyle=INDEX_NONE;
-    void FieldJump(){if(!Lan.Motion.Busy()&&!Lan.Inspect&&!Lobby && (!Lan.Playing || (Lan.World.Driver!=Lan.Id && !Lan.Panel && Health>0 && Lan.World.People.FindChecked(Lan.Id).Energy>12)))Jump();}
+    void FieldJump(){if(!Lan.Motion.Busy()&&!Lan.Inspect&&!Lobby && (!Lan.Playing || (!Lan.InCar() && !Lan.Panel && Health>0 && Lan.World.People.FindChecked(Lan.Id).Energy>12)))Jump();}
     int TourEnd=0;
     void LobbyFrame();
     TWeakObjectPtr<class ARidgeIsland> Island;

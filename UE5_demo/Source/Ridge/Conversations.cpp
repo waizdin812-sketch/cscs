@@ -44,7 +44,8 @@ FString FCommunity::DayTime(int At)
 FString FCommunity::ActivityText(EActivity What)
 {
     const TCHAR* Words[]={TEXT("在家休息"),TEXT("上班"),TEXT("养伤"),TEXT("加班"),TEXT("试卖新菜"),TEXT("练习考证"),
-        TEXT("修工具"),TEXT("搬家"),TEXT("上门探望"),TEXT("结伴出游"),TEXT("当面和好"),TEXT("请客吃饭"),TEXT("看房"),TEXT("休息时买面包"),TEXT("去网吧玩一会儿")};
+        TEXT("修工具"),TEXT("搬家"),TEXT("上门探望"),TEXT("结伴出游"),TEXT("当面和好"),TEXT("请客吃饭"),TEXT("看房"),TEXT("休息时买面包"),TEXT("去网吧玩一会儿"),
+        TEXT("去运动"),TEXT("去公园散步"),TEXT("去买东西"),TEXT("去看书学习")};
     static_assert(UE_ARRAY_COUNT(Words)==int(EActivity::Count));
     return Words[int(What)];
 }
@@ -109,6 +110,9 @@ FString FCommunity::AimText(int I)const
     if(C.Games.Active(Minute))
         return Minute<C.Games.Leave?FString::Printf(TEXT("今天空得早，去%s玩几局。%s就走。"),*PlaceName(C.Games.Place),*ClockText(C.Games.Leave)):
             TEXT("玩够了，得回家睡觉了。");
+    for(const auto& F:C.Free)if(F.Place&&Minute>=F.Out&&Minute<F.End&&!C.OnCall(Minute))
+        return Minute<F.Leave?FString::Printf(TEXT("现在有空，%s，地方在%s。"),*ActivityText(F.What),*PlaceName(F.Place)):
+            TEXT("今天逛够了，正往家走。");
     const FPlan* P=Booking(I);
     if(C.OnCall(Minute))return FString::Printf(TEXT("临时多接了一班活，得忙到%s。"),*ClockText(C.ExtraTo));
     // A cancelled guest keeps their own plan reference even after someone

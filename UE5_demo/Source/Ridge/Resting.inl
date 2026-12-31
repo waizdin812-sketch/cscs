@@ -185,8 +185,12 @@ void FLanwan::RestTick(ARidgePawn& P)
         for(int J:D.Nearby)if(!Close(J))
         {
             auto& B=D.Beds[J];
-            if(B.Television.Viewer)Map->StreetPose(B.Television.Viewer,FString(),B.Television.Seat,0,nullptr,0,false);
-            if(B.Figure)Map->StreetPose(B.Figure,FString(),B.Feet,0,nullptr,0,false);
+            if(B.Index>=0)
+            {
+                const auto& O=Life.People[B.Index].Origin;
+                Leave(P,O.Key,B.Television.Viewer,B.Television.Seat,B.Television.Heading,O.Skin,O.Art);
+                Leave(P,O.Key,B.Figure,B.Feet,B.Angle,O.Skin,O.Art);
+            }
             B.Phase=-1;
         }
         D.Nearby.Reset();
@@ -194,8 +198,7 @@ void FLanwan::RestTick(ARidgePawn& P)
         D.Nearby.Sort([&](int X,int Y){return FVector::DistSquared(Here,D.Beds[X].Path.Last())<
                                                FVector::DistSquared(Here,D.Beds[Y].Path.Last());});
     }
-    int Loading=1,Visible=0;
-    FCollisionQueryParams Query(NAME_None,false,&P);
+    int Loading=2,Visible=0;
     for(int Idx:D.Nearby)
     {
         auto& B=D.Beds[Idx];
@@ -205,9 +208,14 @@ void FLanwan::RestTick(ARidgePawn& P)
         const FVector BedAnchor=B.Path.Last();
         auto Release=[&]()
         {
-            if(B.Figure)Map->StreetPose(B.Figure,FString(),B.Feet,0,nullptr,0,false);
+            Leave(P,Key,B.Figure,B.Feet,B.Angle,Person.Origin.Skin,Person.Origin.Art);
             B.Phase=-1;
         };
+        if(World.Injuries.FindRef(Key)>=100)
+        {
+            Lay(P,Key,B.Figure,B.Feet,B.Angle,Person.Origin.Skin,Person.Origin.Art);
+            B.Phase=-1;continue;
+        }
         Neighbours::FRestPeriod Sleep;
         if(World.Injuries.FindRef(Key)>=100||Guests.Contains(Key)||!Life.RestAt(B.Index,Now,Sleep)||
            FMath::Abs(BedAnchor.Z+90.-Here.Z)>171.||FVector::DistSquared2D(Here,BedAnchor)>1980.*1980.)
@@ -260,17 +268,22 @@ void FLanwan::RestTick(ARidgePawn& P)
         B.Stamp=Now;
         if(!B.Figure)
         {
-            if(Loading<=0||Visible>=5)continue;
-            const FVector Aim=B.Feet+FVector(0,0,B.Phase==2?87:116);
-            if(FVector::DistSquared(Here,Aim)>740.*740.&&
-               Scene->LineTraceTestByChannel(P.Eye->GetComponentLocation(),Aim,ECC_Visibility,Query))continue;
+            if(Loading<=0||Visible>=10){B.Phase=Old;continue;}
+            if(Rooms.IsValidIndex(Key-20000))
+            {
+                auto& Room=Rooms[Key-20000];
+                Leave(P,Key,Room.Figure,Room.Feet,Room.Heading,Person.Origin.Skin,Person.Origin.Art);
+            }
+            FVector Spot=B.Feet;
+            float Turn=B.Angle;
+            if(!Enter(P,Key,B.Figure,Spot,Turn,B.Feet,Person.Origin.Skin,Person.Origin.Art)){B.Phase=Old;continue;}
             --Loading;
         }
         ++Visible;
         if(Rooms.IsValidIndex(Key-20000))
         {
             auto& Room=Rooms[Key-20000];
-            if(Room.Figure)Map->StreetPose(Room.Figure,FString(),Room.Feet,0,nullptr,0,false);
+            Leave(P,Key,Room.Figure,Room.Feet,Room.Heading,Person.Origin.Skin,Person.Origin.Art);
             Room.AtDesk=false;Room.Way.Reset();
         }
         if(!B.Figure||Change||Fresh||Now>=B.Cadence)

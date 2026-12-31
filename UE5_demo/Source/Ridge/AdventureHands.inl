@@ -197,7 +197,7 @@ void ARidgePawn::BoothView(float Dt)
         if(auto* Handpiece=Station.Receiver.Get())
             Handpiece->SetRelativeLocationAndRotation(FVector(-3,16,141),FRotator::ZeroRotator);
     BoothLean=FMath::Clamp(BoothLean+Dt*(Use?2.55f:-3.1f),0.f,1.f);
-    if(!Health||Lan.World.Driver==Lan.Id||FVector::DistSquared(Station.Feet,GetActorLocation())>380.*380.)
+    if(!Health||Lan.InCar()||FVector::DistSquared(Station.Feet,GetActorLocation())>380.*380.)
     {
         BoothLean=0;BoothIndex=-1;return;
     }
@@ -250,7 +250,7 @@ bool ARidgePawn::AdventureView(float Dt)
     }
     const bool AtBooth=Lan.Panel==8&&Lan.DialTime>=0&&Lan.Booths.IsValidIndex(BoothIndex);
     const bool Enter=State.Transfer&&State.FirstPerson()&&State.DoorPhase<IslandActions::FTransfer::TakeWheel;
-    const bool Driving=Lan.World.Driver==Lan.Id&&!Enter;
+    const bool Driving=Lan.InCar()&&!Enter;
     const auto* Runner=Lan.World.People.Find(Lan.Id);
     const bool Downed=Runner&&Runner->Down>0;
     const bool SeatedRide=Island.IsValid()&&Island->OnScenicRide();

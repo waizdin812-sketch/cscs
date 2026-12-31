@@ -13,15 +13,88 @@ bool FIslandRewardTest::RunTest(const FString&)
             for(int I=0;I<Need.Units;++I)Player.Vault.Add(FLanItem{++W.Serial,Need.K});
     };
     TestTrue(TEXT("armory loaded"),RidgeArmory().Num()>0);
+    TSet<int> RecipeSizes;
+    TMap<FString,int> GunPrices;
+    TSet<int> BladeValues;
+    int LowestPistol=MAX_int32,HighestPistol=0,HighestBlade=0;
     for(int Code=-1;Code>=-RidgeArmory().Num();--Code)
     {
         Player.Vault.Reset();
-        TestFalse(TEXT("cash blocked"),Lan::Trade(W,Player.Vault,Player.Cash,Code,false));
+        const auto& Gun=RidgeArmory()[-1-Code];
+        const auto& Offer=Lan::Quote(Code);
+        if(Gun.Group<6)
+        {
+            const auto& Ammo=Lan::Quote(Lan::PackFor(Code));
+            int Sum=0;
+            TSet<int> Required;
+            for(const auto& Part:Offer.Parts)
+            {
+                Required.Add(Part.K);
+                TestTrue(TEXT("Positive quantity"),Part.Units>0);
+                Sum+=Lan::Price(Part.K)*Part.Units;
+            }
+            RecipeSizes.Add(Required.Num());
+            TestTrue(TEXT("Two to five distinct ingredients"),Required.Num()==Offer.Parts.Num()&&Required.Num()>=2&&Required.Num()<=5);
+            TestTrue(TEXT("Markup and resale"),Sum==Offer.Total&&Offer.Cash==(13*Sum+9)/10&&Lan::Refund(Code)<=Sum);
+            TestTrue(TEXT("Both prices at least twenty packs"),Ammo.Cash>0&&Offer.Total>=20*Ammo.Total&&Offer.Cash>=20*Ammo.Cash);
+            int Funds=Offer.Cash-1;
+            TestFalse(TEXT("Insufficient cash"),Lan::Trade(W,Player.Vault,Funds,Code,false));
+            TestTrue(TEXT("Rejected without debit"),Funds==Offer.Cash-1&&Player.Vault.IsEmpty());
+            ++Funds;
+            TestTrue(TEXT("Buy exact gun"),Lan::Trade(W,Player.Vault,Funds,Code,false)&&Funds==0&&Player.Vault.Num()==1&&
+                W.Models.FindRef(Player.Vault[0].Id)==Gun.Key.ToString()&&Player.Vault[0].Loaded==Gun.Rounds&&Player.Vault[0].Spare==2*Gun.Rounds);
+            const FString GunKey=Gun.Key.ToString().ToLower();
+            FString Model=GunKey;
+            Model.RemoveFromStart(TEXT("uni_"));
+            const int Group=Lan::Type(Code);
+            const auto Band=Lan::GunBand(Group,Lan::PackFor(Code),Model);
+            GunPrices.Add(GunKey,Offer.Cash);
+            if(Group==1&&Band.High==1200)
+            {
+                LowestPistol=FMath::Min(LowestPistol,Sum);
+                HighestPistol=FMath::Max(HighestPistol,Sum);
+            }
+            TestTrue(TEXT("Price within band"),Offer.Cash>=Band.Low&&Offer.Cash<=Band.High);
+            if(Group==2)TestTrue(TEXT("Shotgun cash"),Offer.Cash>=1500&&Offer.Cash<=3000);
+            if(Group==3)TestTrue(TEXT("SMG cash"),Offer.Cash>=1200&&Offer.Cash<=2500);
+            if(Group==4)TestTrue(TEXT("Rifle cash"),Offer.Cash>=2500&&Offer.Cash<=4000);
+            UE_LOG(LogTemp,Display,TEXT("PRICE198 %s type=%d band=%d-%d parts=%d exchange=%d cash=%d ammo=%d/%d | %s"),
+                *GunKey,Group,Band.Low,Band.High,Required.Num(),Sum,Offer.Cash,Ammo.Total,Ammo.Cash,*Lan::PartsList(Code));
+            Player.Vault.Reset();
+        }
+        else
+        {
+            TestFalse(TEXT("Melee and thrown items require barter"),Lan::Trade(W,Player.Vault,Player.Cash,Code,false));
+            if(Gun.Group==7)
+            {
+                int BladeSum=0;
+                for(const auto& Part:Offer.Parts)BladeSum+=Lan::Price(Part.K)*Part.Units;
+                TestTrue(TEXT("Melee barter value"),BladeSum==Offer.Total&&BladeSum>0&&Offer.Cash==0&&Lan::Refund(Code)<=BladeSum);
+                TestFalse(TEXT("Each melee model has its own price"),BladeValues.Contains(BladeSum));
+                BladeValues.Add(BladeSum);
+                HighestBlade=FMath::Max(HighestBlade,BladeSum);
+                if(Gun.Key==TEXT("knife"))TestEqual(TEXT("Station knife value"),Lan::Quote(25).Total,BladeSum);
+                UE_LOG(LogTemp,Display,TEXT("BLADE198 %s exchange=%d | %s"),*Gun.Key.ToString(),BladeSum,*Lan::PartsList(Code));
+            }
+        }
         TestFalse(TEXT("parts required"),Lan::Trade(W,Player.Vault,Player.Cash,Code,true));
         Supply(Code);
+        const auto Last=Player.Vault.Pop();
+        const int Before=Player.Vault.Num();
+        TestFalse(TEXT("Missing last ingredient"),Lan::Trade(W,Player.Vault,Player.Cash,Code,true));
+        TestEqual(TEXT("No partial payment"),Player.Vault.Num(),Before);
+        Player.Vault.Add(Last);
         TestTrue(TEXT("barter"),Lan::Trade(W,Player.Vault,Player.Cash,Code,true));
         TestTrue(TEXT("exact model and cost"),Player.Vault.Num()==1&&W.Models.FindRef(Player.Vault[0].Id)==RidgeArmory()[-1-Code].Key.ToString());
     }
+    TestEqual(TEXT("All four sizes represented"),RecipeSizes.Num(),4);
+    TestTrue(TEXT("Melee below and overlapping entry pistols"),BladeValues.Num()>=17&&
+        Lan::Quote(25).Total<LowestPistol&&HighestBlade>LowestPistol&&HighestBlade<HighestPistol);
+    TestTrue(TEXT("Counter and armory match"),Lan::Price(4)==GunPrices.FindRef(TEXT("usp"))&&Lan::Price(6)==GunPrices.FindRef(TEXT("m4a1")));
+    TestTrue(TEXT("Tiered models"),GunPrices.FindRef(TEXT("mp5navy"))<GunPrices.FindRef(TEXT("p90"))&&
+        GunPrices.FindRef(TEXT("m3"))<GunPrices.FindRef(TEXT("xm1014"))&&
+        GunPrices.FindRef(TEXT("ak47"))!=GunPrices.FindRef(TEXT("m4a1"))&&
+        GunPrices.FindRef(TEXT("scout"))<GunPrices.FindRef(TEXT("awp")));
     W.Stock=4;
     for(int Code:{4,6,25,26})
     {
@@ -36,6 +109,20 @@ bool FIslandRewardTest::RunTest(const FString&)
     }
     TestEqual(TEXT("cash unchanged"),Player.Cash,Initial);
     TestEqual(TEXT("stock consumed once"),W.Stock,0);
+    for(int Kind:{4,6,25,26})
+    {
+        FLanRunner Customer;
+        W.Stock=1;
+        const int Cost=Lan::Price(Kind);
+        Customer.Cash=Cost?Cost-1:100000;
+        TestFalse(TEXT("No station discount or cash for non-guns"),Game->ExchangeArm(Customer,Kind,true));
+        TestTrue(TEXT("Stock intact"),W.Stock==1&&Customer.Bag.IsEmpty());
+        if(Kind==4||Kind==6)
+        {
+            ++Customer.Cash;
+            TestTrue(TEXT("Station cash purchase"),Game->ExchangeArm(Customer,Kind,true)&&Customer.Cash==0&&Customer.Find(Kind)>=0&&W.Stock==0);
+        }
+    }
     W.Seed=5321;W.Time=43200;
     Game->Tales.SetNum(8192);
     auto& Life=W.Community;

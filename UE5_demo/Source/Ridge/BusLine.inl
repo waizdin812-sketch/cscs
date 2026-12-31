@@ -113,7 +113,7 @@ bool ARidgeIsland::BusInput(bool Use,bool Skip)
         Now=Game.World.Time/24.;
     };
     const int32 StopsCount=BusLine.Stops.Num();
-    if(!Handled&&Game.World.Driver!=Game.Id&&!Game.Inspect&&!Game.Motion.Busy())
+    if(!Handled&&!Game.InCar()&&!Game.Inspect&&!Game.Motion.Busy())
     for(int32 J=0;J<StopsCount;++J)
     {
         const auto& Stop=BusLine.Stops[J];

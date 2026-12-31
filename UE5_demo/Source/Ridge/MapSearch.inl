@@ -113,7 +113,8 @@ void FLanwan::Search()
         if(const auto* Account=World.People.Find(Id);Account&&Account->Due&&Doors.IsValidIndex(Account->Destination))
             Results.Add(FMapRow{Account->Destination,0,TEXT("配送订单"),false});
         for(int Code:RecentDoors)
-            if(!Results.ContainsByPredicate([&](const FMapRow& Row){return Row.Door==Code;}))
+            if((Code<=0||(Doors.IsValidIndex(Code)&&VisibleDoor(Code)))&&
+               !Results.ContainsByPredicate([&](const FMapRow& Row){return Row.Door==Code;}))
                 Results.Add(FMapRow{Code,0,TEXT("最近地址"),true});
         return;
     }
@@ -126,7 +127,9 @@ void FLanwan::Search()
     TArray<FHit> Matches;
     auto Match=[&](int Code)
     {
-        const int Rank=MapLookup::Score(Words,MarkerName(Code),Code);
+        FString Candidate=MarkerName(Code);
+        if(const auto* WordsAtSite=SiteKeywords.Find(Code))Candidate+=TEXT(" ")+*WordsAtSite;
+        const int Rank=MapLookup::Score(Words,Candidate,Code);
         if(Rank>=0)Matches.Add(FHit{Code,Rank});
     };
     for(int J=1;J<Doors.Num();++J)if(VisibleDoor(J))Match(J);

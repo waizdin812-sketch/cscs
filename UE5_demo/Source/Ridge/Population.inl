@@ -416,6 +416,23 @@ void FLanwan::OpenCommunity(ARidgePawn& P)
         }
         return Selected;
     };
+    TArray<int> Schools;
+    for(int K=0;K<Sites.Num();++K)
+        for(const auto* Word:{TEXT("学校"),TEXT("中学"),TEXT("小学"),TEXT("大学"),TEXT("学院"),TEXT("夜校")})
+            if(Sites[K].Name.Contains(Word)&&Sites[K].Type!=ESpot::Housing&&!Sites[K].Name.Contains(TEXT("地铁")))
+            {Schools.AddUnique(K);break;}
+    auto NearSchool=[&](int From)
+    {
+        int Best=0;
+        double Range=26000.*26000.;
+        if(const int* Source=Lookup.Find(From))for(int K:Schools)
+        {
+            const double D=FVector::DistSquared2D(Sites[*Source].Point,Sites[K].Point);
+            if(D<Range){Range=D;Best=Sites[K].Id;}
+        }
+        return Best;
+    };
+    UE_LOG(LogTemp,Display,TEXT("RESIDENTS schools=%d"),Schools.Num());
     TArray<FOrigin> Origins;
     auto Person=[&](int Key,int Persistent,int Home,int Work,ETrade Trade,const TCHAR* Title,
                     int Start,int Length,int Art)->FOrigin&
@@ -568,6 +585,9 @@ void FLanwan::OpenCommunity(ARidgePawn& P)
             if(J%5==2){Trade=ETrade::Student;Job=TEXT("学徒");}
             if(J%5==3){Trade=ETrade::Artist;Job=TEXT("画师");}
         }
+        // Pupils go to an actual school when there is one within reach.
+        if(R.Role==0&&!R.Village&&Trade==ETrade::Student)
+            if(const int School=NearSchool(Home)){Work=School;Start=8;Length=8;Job=TEXT("学生");}
         auto& O=Person(Key,Persistent,Home,Work,Trade,Job,Start*60,Length*60,Art);
         // Stable flex-time for civilian flats and offices. Stagger people
         // sharing a landing, keep the same number of paid minutes, and

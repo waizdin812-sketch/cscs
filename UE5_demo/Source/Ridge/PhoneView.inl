@@ -134,7 +134,7 @@ void ARidgePawn::PhoneView(float Dt)
 {
     const bool Show=Health>0&&Lan.Panel==8&&Lan.PublicPhone<0&&Lan.HasPhone();
     PhoneLift=FMath::Clamp(PhoneLift+Dt*(Show?2.05f:-2.55f),0.f,1.f);
-    if(!Health||Lan.World.Driver==Lan.Id)PhoneLift=0;
+    if(!Health||Lan.InCar())PhoneLift=0;
     if(PhoneLift<=0)
     {
         if(Handset)Handset->SetVisibility(false);

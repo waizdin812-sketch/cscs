@@ -601,25 +601,27 @@ void ARidgeIsland::PineLife()
         FVector Site(Walking?(T>=40?566.-1.4*(T-40):510.+1.4*T):S.X,S.Y,S.Z);
         double Dist=FVector::Dist(P,Site);
         auto& Life=Walker->Lan;
-        if(Clerks[J]&&Life.World.Injuries.FindRef(10000+J)>=100&&Life.Moves.Num()&&
-           Life.World.Time-Life.World.FatalAt.FindRef(10000+J)<Life.BodyDuration(10000+J))
+        if(Clerks[J]&&Life.World.Injuries.FindRef(10000+J)>=100&&Life.Moves.Num())
         {
-            const FVector At=Life.CabinFeet[J];
-            StreetPose(Clerks[J],S.Id,At,Walking&&T>=40?180:S.Yaw,Life.Moves.GetData(),
-                       Life.FallFrame(*Walker.Get(),10000+J,40+J,At),true);
+            Life.Lay(*Walker.Get(),10000+J,Clerks[J],Life.CabinFeet[J],Walking&&T>=40?180:S.Yaw,S.Id,40+J);
             continue;
         }
+        const FVector Before=Life.CabinFeet[J];
         Walker->Lan.CabinFeet[J]=FVector::ZeroVector;
-        bool Show=Walker->Lan.World.Injuries.FindRef(10000+J)<100&&InTown&&Dist<43&&Hour>=S.From&&Hour<S.Until&&
+        bool Show=Walker->Lan.World.Injuries.FindRef(10000+J)<100&&InTown&&Dist<76&&Hour>=S.From&&Hour<S.Until&&
             (!Walking||Walker->Atmosphere.Precip<.85f)&&Life.World.Community.CanServe(10000+J)&&!Life.Guests.Contains(10000+J);
         if(!Show)
         {
-            if(Clerks[J])StreetPose(Clerks[J],S.Id,Site,0,nullptr,0,false);
+            if(Clerks[J]&&Life.Moves.Num())Life.Leave(*Walker.Get(),10000+J,Clerks[J],Before,S.Yaw,S.Id,40+J);
+            else if(Clerks[J])StreetPose(Clerks[J],S.Id,Site,0,nullptr,0,false);
             continue;
         }
         if(!Clerks[J])
         {
             if(Loaded)continue;
+            FVector Stand=(Site+Shift)*100;
+            float Turn=S.Yaw;
+            if(Life.Moves.Num()&&!Life.Enter(*Walker.Get(),10000+J,Clerks[J],Stand,Turn,(Site+Shift)*100,S.Id,40+J))continue;
             Loaded=true;
         }
         int Frame=Walking?PineWalkStart+int(Age*36)%PineWalkLength:(int(Age*30)+J*13)%PineWalkStart;

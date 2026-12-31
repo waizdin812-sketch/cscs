@@ -68,7 +68,7 @@ void FLanwan::HelpTick(ARidgePawn& P)
     auto& Life=World.Community;
     int Passed=Life.Minute-LastWorkMinute;
     LastWorkMinute=Life.Minute;
-    const bool CanMove=!Panel&&World.Driver!=Id&&P.Health>0;
+    const bool CanMove=!Panel&&!InCar()&&P.Health>0;
     if(!CanMove)return;
     auto Close=[&](FVector Feet)
     {
@@ -258,13 +258,15 @@ FString FLanwan::Speech(int Line)const
     if(Line==0)
     {
         const TCHAR* Topics[]={TEXT("今天"),TEXT("缘由"),TEXT("近况"),TEXT("上回的事"),TEXT("熟人"),TEXT("平日生活")};
-        return Life.Name(I)+TEXT("    /    ")+C.Origin.Job+TEXT("     ")+(Ask&&!ChatPage?TEXT("想请你帮忙"):Topics[ChatPage]);
+        // The ID is for life. Beds, desks, schedules and saves all refer to it.
+        return Life.Name(I)+FString::Printf(TEXT("  编号%06d    /    "),C.Persistent)+C.Origin.Job+TEXT("     ")+(Ask&&!ChatPage?TEXT("想请你帮忙"):Topics[ChatPage]);
     }
     if(Line==1)return Ask&&!ChatPage?Life.Request(*P):Life.Speak(I,ChatPage);
     if(Line==2)
     {
         if(Ask)return Life.HelpText(*P);
         if(C.AvoidPlayerUntil>Life.Minute)return {};
+        if(ChatPage==5)return Life.DayPlan(I);
         if(!ChatPage&&P&&P->What==Neighbours::EActivity::Supper&&P->PlayerArrived)
             return Life.AimText(I);
         if(!ChatPage&&C.NextSupper>=0)return FString::Printf(TEXT("第%d天 19:30 在%s碰头，别忘了。"),

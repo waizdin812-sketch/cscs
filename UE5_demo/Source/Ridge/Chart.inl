@@ -1,13 +1,26 @@
 // Full screen cartography, in logical HUD pixels. Leave picking and routes in world space.
 const Color Cyan(.075,.79,1), Ice(.68,.91,1), Quiet(.30,.52,.68), Ink(.003,.011,.026), Gold(1,.63,.12);
 const bool Detail=MapRadius<80000;
+const bool Expanded=AtlasRadius>204800.&&P.Island.IsValid()&&P.Island->FiveRelief;
+const bool Overview=Expanded&&MapRadius>263000.;
+const bool MapFronts=ChartWeather&&Expanded;
 const int Hover=HoverDoor();
 const V Self=Project(Here);
 Box(A.X-2,A.Y-2,1284,1084,Color(.025,.12,.20));
 Box(A.X,A.Y,1280,1080,Color(.002,.008,.022));
-V TL=Project({-102400,-102400}),BR=Project({307200,307200});
+const double RadiusOfSurvey=Expanded?AtlasRadius:204800.;
+V TL=Project(V(102400.-RadiusOfSurvey)),BR=Project(V(102400.+RadiusOfSurvey));
 V L(FMath::Max(A.X,TL.X),FMath::Max(A.Y,TL.Y)),H(FMath::Min(B.X,BR.X),FMath::Min(B.Y,BR.Y));
-if(P.LanChart&&H.X>L.X&&H.Y>L.Y)
+if(Expanded&&H.X>L.X&&H.Y>L.Y)
+{
+    // The same relief, north and light direction cover all five regions.
+    auto* Paper=P.Island->FiveRelief.Get();
+    const Color PaperTint=FMath::Lerp(Color(.39,.48,.58),Color(.88,.94,1.),float(FMath::Clamp((MapRadius-30000.)/165000.,0.,1.)));
+    if(L!=A||H!=B)
+        C->K2_DrawTexture(Paper,O+A*S,(B-A)*S,V(.001,.001),V(.0001,.0001),PaperTint);
+    C->K2_DrawTexture(Paper,O+L*S,(H-L)*S,(L-TL)/(BR-TL),(H-L)/(BR-TL),PaperTint);
+}
+else if(P.LanChart&&H.X>L.X&&H.Y>L.Y)
 {
     const Color MapTint=FMath::Lerp(Color(.058,.158,.33),Color(.19,.53,.89),float(FMath::Clamp((MapRadius-45000.)/120000.,0.,1.)));
     // Continue the deep water tone outside the square survey and mark the limit.
@@ -74,7 +87,7 @@ if(L!=A||H!=B)
     for(double X:{TL.X,BR.X})if(X>A.X&&X<B.X)Stroke({X,L.Y},{X,H.Y},1.5,Limit);
     for(double Y:{TL.Y,BR.Y})if(Y>A.Y&&Y<B.Y)Stroke({L.X,Y},{H.X,Y},1.5,Limit);
 }
-const int Metres=MapRadius>100000?500:MapRadius>30000?100:MapRadius>9000?25:10;
+const int Metres=MapRadius>250000?1000:MapRadius>100000?500:MapRadius>30000?100:MapRadius>9000?25:10;
 double Grid=Metres*100*K;
 V Start=Project(V::ZeroVector);
 Start.X+=FMath::CeilToDouble((A.X-Start.X)/Grid)*Grid;
@@ -123,7 +136,7 @@ const float DetailFade=FMath::Clamp(float((125000.-MapRadius)/85000.),0.f,1.f);
 const Color LineTints[]={
     Color(.042,.62,.87,.52), Color(.046,.34,.62,.21),
     Color(.31,.69,1,.56), Color(.063,.46,.54,.21),Color(.08,.68,.63,.40)};
-for(const auto& Run:Contours)
+if(!Overview)for(const auto& Run:Contours)
 {
     if(!Run.Bounds.Intersect(Window))continue;
     if((Run.Kind==3||Run.Kind==1)&&MapRadius>95000)continue;
@@ -254,14 +267,14 @@ auto RouteOnChart=[&](const auto& Nodes,auto XY,Color Pigment,double Breadth)
         StartPos=EndPos;
     }
 };
-if(Streets.IsValid())
+if(!Overview&&Streets.IsValid())
 {
     RouteOnChart(Streets->Circuit,[](const V& Position){return Position;},IslandRoadInk,Detail?2.4:1.45);
     RouteOnChart(Streets->Line,[](const auto& Sample){return V(Sample.Center);},MotorInk,2.8);
     if(Detail)for(const auto& SlipRoad:Streets->Branches)
         RouteOnChart(SlipRoad,[](const V& Position){return Position;},MotorInk,1.4);
 }
-if(P.Island.IsValid()&&P.Island->Metro.Operational())
+if(!Overview&&P.Island.IsValid()&&P.Island->Metro.Operational())
 {
     auto AtRail=[](const FVector& Node){return V(Node);};
     RouteOnChart(P.Island->BusLine.Rail,AtRail,CoachInk,2.4);
@@ -270,7 +283,7 @@ if(P.Island.IsValid()&&P.Island->Metro.Operational())
 // A broken line separates the actual sky route from navigable streets
 // and the rails. Follow a single leg so the return does not double it.
 const Color WingInk(.921,.788,.384);
-if(P.Island.IsValid()&&P.Island->Flight.Operational())
+if(!Overview&&P.Island.IsValid()&&P.Island->Flight.Operational())
 {
     const auto& Journey=P.Island->Flight;
     V PreviousMark=Project(V(Journey.Samples[0].At));
@@ -297,18 +310,18 @@ if(P.Island.IsValid()&&P.Island->Flight.Operational())
         PreviousMark=EndMark;
     }
 }
+#include "ChartCrossings.inl"
 TArray<V> Ribbon;
-if(Navigating&&Path.IsValidIndex(StepIndex)&&(Indoors?HasExit:!Steering.IsNearlyZero()))
+if(Navigating&&Path.IsValidIndex(StepIndex)&&(Indoors?HasExit:EmbarkLine>=0||!Steering.IsNearlyZero()))
 {
     for(int Pass=0;Pass<3;++Pass)
     {
         double Width=Pass==0?16:Pass==1?8:4;
         Color Tint=Pass==0?Color(1,.47,.02,.22):Pass==1?Ink:Gold;
         V Last=Project(Indoors?ExitRoad:Here);
-        for(int I=StepIndex;I<Path.Num();++I)
+        auto DrawStep=[&](V Q,bool Final)
         {
-            V Q=Project(Path[I]);
-            if((Q-Last).Size()<2&&I+1<Path.Num())continue;
+            if((Q-Last).Size()<2&&!Final)return;
             if(FMath::Max(Q.X,Last.X)>=A.X-8&&FMath::Min(Q.X,Last.X)<=B.X+8&&
                 FMath::Max(Q.Y,Last.Y)>=A.Y-8&&FMath::Min(Q.Y,Last.Y)<=B.Y+8)
             {
@@ -321,13 +334,31 @@ if(Navigating&&Path.IsValidIndex(StepIndex)&&(Indoors?HasExit:!Steering.IsNearly
                 if(Pass)Disc(Q,Width*.5,Tint);
             }
             Last=Q;
+        };
+        V AtQuay=Indoors?ExitRoad:Here;
+        for(int I=StepIndex;I<Path.Num();++I)
+        {
+            if(Expanded&&(Path[I]-AtQuay).SizeSquared()>2500.*2500.)
+            {
+                const int32 Via=Isles::Sailing(AtQuay,Path[I]);
+                if(Via>=0)
+                {
+                    const auto& Ship=Isles::Boats[Via];
+                    const bool Reverse=(AtQuay-V(Isles::Ports[Ship.To].Deck)*100.).Size()<700.;
+                    for(int32 J=0;J<Ship.Channel.Num();++J)
+                        DrawStep(Project(Ship.Channel[Reverse?Ship.Channel.Num()-1-J:J]*100.),false);
+                }
+            }
+            DrawStep(Project(Path[I]),I+1==Path.Num());
+            AtQuay=Path[I];
         }
     }
 }
 Flush();
 // Give the route and map controls first choice of screen space.
 TArray<FBox2D> Occupied;
-Occupied.Emplace(A,V(576,72));
+Occupied.Emplace(A,V(576.,72));
+if(Expanded)Occupied.Emplace(V(1099.,14.),V(1260.,70.));
 Occupied.Emplace(V(10,1000),V(74+Grid,1080));
 Occupied.Emplace(V(790,1006),B);
 if(Inside(Self))Occupied.Emplace(Self-V(26,26),Self+V(26,26));
@@ -340,9 +371,11 @@ if(Navigating&&Inside(Project(Goal)))
     Occupied.Emplace(Project(Goal)-V(22,22),Project(Goal)+V(22,22));
 // Reserve markers before placing any labels, including doors processed later.
 TArray<int> LocalDoors;
-for(int J=1;J<Doors.Num();++J)
+if(!Overview)for(int J=1;J<Doors.Num();++J)
 {
     if(!VisibleDoor(J))continue;
+    if(Expanded&&J>=DistrictStart&&(J<DistrictStart+P.Island->Shores.Wards.Num()+int32(UE_ARRAY_COUNT(Isles::Ports))||MapRadius>68000.))continue;
+    if(Expanded&&MapRadius>112000.&&J!=R.Destination&&J!=TargetDoor&&J!=Hover)continue;
     V Pt=Project(V(Doors[J]));
     if(!Inside(Pt,8))continue;
     V Pad=World.Exits.Contains(J)?V(13,13):V(5,5);
@@ -368,6 +401,7 @@ TArray<FChartLabel> NamesOnMap;
 auto LabelAt=[&](V At,FString Name,Color Accent,bool District=false)
 {
     if(Name.IsEmpty())return;
+    if(NamesOnMap.ContainsByPredicate([&](const FChartLabel& Other){return Other.Name==Name&&(Other.At-At).SizeSquared()<4900.;}))return;
     double Width=FMath::Min(224.,Name.Len()*20.+28);
     for(int Place=0;Place<16;++Place)
     {
@@ -392,7 +426,8 @@ auto LabelAt=[&](V At,FString Name,Color Accent,bool District=false)
         return;
     }
 };
-if(P.Island.IsValid()&&P.Island->Flight.Operational())
+#include "ChartRegions.inl"
+if(!Overview&&P.Island.IsValid()&&P.Island->Flight.Operational())
 {
     const auto& Timetable=P.Island->Flight;
     const double CurrentSecond=World.Time/24.;
@@ -430,7 +465,7 @@ if(P.Island.IsValid()&&P.Island->Flight.Operational())
     }
 }
 // Reserve regional transfers before placing district and daily exit labels.
-if(P.Island.IsValid())for(const auto& Stop:P.Island->Metro.Stops)
+if(!Overview&&P.Island.IsValid())for(const auto& Stop:P.Island->Metro.Stops)
 {
     const V Pt=Project(V(Stop.Lift.At)*100.);
     if(Stop.Interchange()&&Detail)
@@ -468,7 +503,7 @@ if(Streets.IsValid()&&Detail)for(int32 J:{88,393,621})
         const V Pt=Project(V(Streets->Line[J].Center)*100.);
         if(Inside(Pt,11))LabelAt(Pt,TEXT("S1  环湾高速"),MotorInk);
     }
-for(int HubDoor:{2380,2382,2384})
+if(!Overview)for(int HubDoor:{2380,2382,2384})
 {
     if(!CoastPost(HubDoor)||(Navigating&&HubDoor==TargetDoor))continue;
     const V Pt=Project(V(Doors[HubDoor]));
@@ -482,6 +517,7 @@ for(const auto& Office:Stations)
     V Centre(Office.Center);
     if(!CurrentDistrict||(Here-Centre).SizeSquared()<(Here-V(CurrentDistrict->Center)).SizeSquared())
         CurrentDistrict=&Office;
+    if(Overview)continue;
     if(MapRadius>65000.)
     {
         Ring Cell={{-102400,-102400},{307200,-102400},{307200,307200},{-102400,307200}};
@@ -508,10 +544,12 @@ for(const auto& Office:Stations)
     Disc(At,10,Ink);Disc(At,7,Office.Door==Hover?Gold:PoliceBlue);
     Fill({At+V(-4,-3),At+V(4,-3),At+V(3,2),At+V(0,5),At+V(-3,2)},White);
     FString Address,Title;Addresses[Office.Door].Split(TEXT(" "),&Address,&Title);
-    LabelAt(At,MapRadius>65000.?Office.Name+TEXT("区"):Title,Ice,MapRadius>65000.);
+    FString PlaceName=MapRadius>65000.?Office.Name+TEXT("区"):Title;
+    if(MapFronts)PlaceName+=WeatherTitle(Office.Center*.01);
+    LabelAt(At,PlaceName,Ice,MapRadius>65000.);
 }
 // These are open-air destinations. Their centres remain walkable on the route grid.
-for(int Site=0;Site<2;++Site)
+if(!Overview)for(int Site=0;Site<2;++Site)
 {
     const auto& Ruin=MapSites::Ruins[Site];
     const V At=Project(V(Ruin.X,Ruin.Y)*100.);
@@ -558,7 +596,7 @@ for(int I:LocalDoors)
     }
     LabelAt(At,Name,Tint);
 }
-if(MapRadius>65000||LocalDoors.Num()<6)
+if(!Overview&&(MapRadius>65000||LocalDoors.Num()<6))
 {
     for(const auto& Place:MapSites::Landmarks)
     {
@@ -610,6 +648,11 @@ for(int J:World.Exits)
     const V Pt=Project(V(Marker(J)));
     if(!Inside(Pt,15)||Pt.X<29||Pt.X>B.X-29)continue;
     const Color Mint=(Hover==J||(Navigating&&TargetDoor==J))?Gold:Color(.12,1,.62);
+    if(Overview&&J!=Hover&&(!Navigating||J!=TargetDoor))
+    {
+        Disc(Pt,6.8,Ink);Disc(Pt,4.5,Mint);Disc(Pt,2.,Ink);
+        continue;
+    }
     Plate(Pt-V(29,15),58,30,8,Ink);
     Plate(Pt-V(27,13),54,26,6,Mint);
     Plate(Pt-V(25.5,11.5),51,23,5,Color(.002,.036,.042));
@@ -655,6 +698,7 @@ Flush();
 for(int J:World.Exits)
 {
     const V Pt=Project(V(Marker(J)));
+    if(Overview&&J!=Hover&&(!Navigating||J!=TargetDoor))continue;
     if(Inside(Pt,15)&&Pt.X>=29&&Pt.X<=B.X-29)
         Text(FString::Printf(TEXT("%02d"),J<0?-J:World.Exits.IndexOfByKey(J)+1),Pt.X-2,Pt.Y-10,18,White,25);
 }
@@ -667,10 +711,26 @@ for(int J=0;J<=4;++J)Box(33+Grid*J/4,1046,1.5,8,Ice);
 Text(Num(Metres)+TEXT(" m"),31,1022,19,Ice);
 Box(1055,1028,205,34,Ink);
 Text(FString::Printf(TEXT("X %04d   Y %04d"),int(Origin.X/100),int(Origin.Y/100)),1066,1035,19,Cyan,184);
-if(CurrentDistrict)
+FString WhereAmI=CurrentDistrict?CurrentDistrict->Name+TEXT("区"):FString();
+if(Expanded)
+{
+    const int32 WardIndex=P.Island->Shores.Near(Here.X*.01,Here.Y*.01).Ward-15;
+    if(P.Island->Shores.Wards.IsValidIndex(WardIndex))WhereAmI=P.Island->Shores.Wards[WardIndex].Name;
+    else if(!Isles::FWorld::InCentre(Here.X*.01,Here.Y*.01))WhereAmI=TEXT("近海");
+    Box(1108,22,145,40,MapFronts?Color(.018,.145,.245):Ink);
+    Box(1108,60,145,2,MapFronts?Cyan:Rule);
+    Text(TEXT("T   天气图层"),1120,30,21,MapFronts?White:Grey,122);
+    if(Itinerary)
+    {
+        Box(922,22,175,40,LandOnly?Color(.018,.145,.245):Ink);
+        Box(922,60,175,2,LandOnly?Gold:Cyan);
+        Text(LandOnly?TEXT("G   陆路优先"):TEXT("G   可乘渡轮"),939,30,21,White,152);
+    }
+}
+if(!WhereAmI.IsEmpty())
 {
     Box(814,1028,236,34,Ink);
-    Text(TEXT("所在区域   ")+CurrentDistrict->Name+TEXT("区"),828,1034,20,Ice,210);
+    Text(TEXT("所在区域   ")+WhereAmI,828,1034,20,Ice,210);
 }
 Box(18,19,40,48,Ink);Text(TEXT("N"),32,22,19,White);
 Line({28,59},{38,44},2,Cyan);Line({38,44},{48,59},2,Cyan);

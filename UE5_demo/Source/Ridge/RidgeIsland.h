@@ -3,6 +3,8 @@
 #include "GameFramework/Actor.h"
 #include "CoastRail.h"
 #include "CoastAir.h"
+#include "FiveIsles.h"
+#include "IslandFerries.h"
 #include "RidgeIsland.generated.h"
 
 class UProceduralMeshComponent;
@@ -27,13 +29,17 @@ public:
     bool StartOnPass=false;
     void JumpPass(bool ToPass);
     bool IsArchipelago() const { return Tide; }
+    Isles::FWorld Shores;
+    float LandHeight(double X,double Y) const {return Elevation(float(X),float(Y));}
     static bool VehicleRoof(const FHitResult& Contact);
     bool BelowStreet() const { return Passenger.Underground(); }
     bool OnTrain() const { return Passenger.Riding(); }
     bool OnBus() const { return Passenger.Riding()&&Passenger.Bus; }
     bool OnFlight() const { return Departure!=INDEX_NONE; }
     bool OnWheel() const { return WheelSeat!=INDEX_NONE; }
-    bool OnScenicRide() const { return OnWheel()||OnFlight(); }
+    bool OnBoat() const { return Passage!=INDEX_NONE; }
+    bool OnScenicRide() const { return OnWheel()||OnFlight()||OnBoat(); }
+    bool BoatView(struct FMinimalViewInfo& Out) const;
     bool WheelView(struct FMinimalViewInfo& Out) const;
     bool ExteriorFlight() const { return OnFlight()&&AirCamera==0; }
     bool AirView(struct FMinimalViewInfo& Out) const;
@@ -112,10 +118,37 @@ private:
         TArray<FIntPoint> Slices;
         bool Loaded=false,Solid=false,Deep=false,ParkedHull=false,WardGate=false;
         bool FarBuilding=false,FarForest=false;
+        uint8 Relief=0;
+        uint8 CoastDetail=0;
+        int32 Bank=INDEX_NONE,RecordOffset=0;
+        TWeakObjectPtr<class ARidgeDoor> CoastDoor;
+        bool WasOpen=false;
     };
-    struct FModel { int32 Count,Indices,Offset; };
+    struct FModel { int32 Count,Indices,Offset,Bank=INDEX_NONE; };
+    // The legacy stream is already larger than 1 GiB. Keep external
+    // segments addressable independently on all platforms.
+    TArray<TArray<uint8>> CoastBanks;
+    const uint8* TileRecords(const FTile& Page) const
+    {
+        return Page.Bank==INDEX_NONE?Bytes.GetData()+Page.Offset:CoastBanks[Page.Bank].GetData()+Page.RecordOffset;
+    }
+    const uint8* VerticesFor(const FModel& Shape) const
+    {
+        return (Shape.Bank==INDEX_NONE?Bytes.GetData():CoastBanks[Shape.Bank].GetData())+Shape.Offset;
+    }
     TArray<uint8> Bytes;
     TArray<FTile> Tiles;
+    TMap<int32,FTile> MovingTypes;
+    UPrimitiveComponent* MovingPart(int32 ModelType,bool Physical=false);
+    TWeakObjectPtr<UPrimitiveComponent> Vessels[UE_ARRAY_COUNT(Isles::Boats)];
+    int32 Passage=INDEX_NONE,Boarding=INDEX_NONE,ShipView=0,PreferredFerry=INDEX_NONE;
+    bool WithCar=false;
+    double LeavesAt=0.,MoorAt=0.;
+    FTransform Cabin=FTransform::Identity;
+    FVector TerminalPosition(int32 Port,bool Driving) const;
+    bool Sail(bool Use,bool Skip);
+    void Disembark(int32 Which);
+    void MerchantFleet(double When);
     CoastRail::FLine Metro,BusLine;
     CoastRail::FPassenger Passenger;
     TMap<int32,FTile> RollingStock;
@@ -265,7 +298,16 @@ private:
     void Understory(const FVector& Metres);
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> CampusLetters;
     UPROPERTY(Transient) TObjectPtr<class UTexture2D> CoastalRelief;
+    UPROPERTY(Transient) TObjectPtr<class UTexture2D> FiveRelief;
     bool HasTerrainScans=false;
+    UPROPERTY(Transient) TObjectPtr<class UTexture2D> SnowCover;
+    UPROPERTY(Transient) TObjectPtr<class UTexture2D> SnowPrints;
+    Isles::FSurfaceState WeatherMap;
+    bool OpenIslands();
+    bool ReadCoastObjects(const FString& Asset);
+    void ReliefTile(FTile& Page,bool Collision);
+    void PrepareCoastMaterials();
+    void Snowfield(float Delta);
     void LoadIslandSurfaces();
     void Load(FTile& Page,bool Collision);
     void Stream(bool Force);

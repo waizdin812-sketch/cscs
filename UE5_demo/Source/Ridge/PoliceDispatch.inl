@@ -199,8 +199,9 @@ void FLanwan::ClearUnits(ARidgePawn& P)
         for(int J=0;J<U.Crew;++J)
         {
             auto& Officer=U.Officers[J];
-            if(Officer.Figure)P.Island->StreetPose(Officer.Figure,FString(),Officer.Feet,0,nullptr,0,false);
             int Key=U.FirstKey+J;
+            if(World.Injuries.FindRef(Key)>=100)Lay(P,Key,Officer.Figure,Officer.Feet,Officer.Heading,TEXT("Q17"),17);
+            else Leave(P,Key,Officer.Figure,Officer.Feet,Officer.Heading,TEXT("Q17"),17);
             World.Injuries.Remove(Key);World.FatalAt.Remove(Key);World.Converted.Remove(Key);
             GuardFire.Remove(Key);Cover.Remove(Key);ReactionUntil.Remove(Key);
         }
@@ -330,11 +331,10 @@ void FLanwan::Reinforce(ARidgePawn& P,float Dt)
                 auto& O=U.Officers[J];if(!O.Figure)continue;
                 int Key=U.FirstKey+J;
                 bool Dead=World.Injuries.FindRef(Key)>=100;
-                if(Dead&&Now-World.FatalAt.FindRef(Key)>=BodyDuration(Key))
-                    Map->StreetPose(O.Figure,FString(),O.Feet,0,nullptr,0,false);
+                if(Dead)Lay(P,Key,O.Figure,O.Feet,O.Heading,TEXT("Q17"),17);
                 else
                     Map->StreetPose(O.Figure,TEXT("Q17"),O.Feet,O.Heading,Moves.GetData(),
-                        Dead?FallFrame(P,Key,17,O.Feet):ClipStart[0]+int(Now*1.25+J*7)%ClipCount[0],true,-36.f);
+                        ClipStart[0]+int(Now*1.25+J*7)%ClipCount[0],true,-36.f);
             }
             continue;
         }
@@ -447,9 +447,7 @@ void FLanwan::Reinforce(ARidgePawn& P,float Dt)
             const int Key=U.FirstKey+J;
             if(World.Injuries.FindRef(Key)>=100)
             {
-                if(O.Figure&&Now-World.FatalAt.FindRef(Key)<BodyDuration(Key))
-                    Map->StreetPose(O.Figure,TEXT("Q17"),O.Feet,O.Heading,Moves.GetData(),FallFrame(P,Key,17,O.Feet),true);
-                else if(O.Figure)Map->StreetPose(O.Figure,FString(),At,0,nullptr,0,false);
+                Lay(P,Key,O.Figure,O.Feet,O.Heading,TEXT("Q17"),17);
                 continue;
             }
             auto Walkable=[&](FVector& Point){

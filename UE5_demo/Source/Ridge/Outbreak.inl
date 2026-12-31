@@ -95,7 +95,7 @@ void FLanwan::WildTick(ARidgePawn& P,float Dt)
     // wave, including across a save/reload. A negative route below INDEX_NONE
     // identifies that recess without borrowing an above-ground patrol road.
     if(Map&&!Map->Breaches.IsEmpty()&&Here.Z<2550.&&Here.Z>1200.&&P.Health>0&&!Panel&&
-       World.Driver!=Id&&World.Wild.Num()<FLanWorld::WildLimit&&IslandMoods::Infirmary(Here)>.9f)
+       !InCar()&&World.Wild.Num()<FLanWorld::WildLimit&&IslandMoods::Infirmary(Here)>.9f)
     {
         const FVector Sole=Here-FVector(0,0,P.GetSimpleCollisionHalfHeight());
         for(int32 AlcoveIndex=0;AlcoveIndex<Map->Breaches.Num();++AlcoveIndex)
@@ -138,6 +138,13 @@ void FLanwan::WildTick(ARidgePawn& P,float Dt)
         if(Z.RiseAt>0)
         {
             Z.RiseAt=0;
+            // The infected gets up exactly where the victim was lying.
+            for(auto It=World.Remains.CreateIterator();It;++It)
+                if(It.Value().Rise>0.&&FVector::DistSquared(It.Value().Feet,Z.Position)<130.*130.)
+                {
+                    if(It.Value().Figure)Map->StreetPose(It.Value().Figure,FString(),It.Value().Feet,0,nullptr,0,false);
+                    It.RemoveCurrent();break;
+                }
             if(Z.HP)
             {
                 B.Hit->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
@@ -227,7 +234,7 @@ void FLanwan::WildTick(ARidgePawn& P,float Dt)
             if(Z.Resting||(Clear&&Victim==Priority&&Best<=2600)||(!Preferred&&Dist>=Best))return;
             Best=Dist;Victim=Key;Clear=true;Z.Goal=Aim;Z.Alert=Now+180;
         };
-        if(World.Driver!=Id&&P.Health>0)Consider(-1,Here+FVector(0,0,38),false);
+        if(!InCar()&&P.Health>0)Consider(-1,Here+FVector(0,0,38),false);
         for(const auto& L:Locals)if(World.Injuries.FindRef(L.Key)<100)Consider(L.Key,L.Feet+FVector(0,0,133),L.Guard);
         if(!Z.HP){Pose(4);continue;}
         const float PushLeft=B.StaggerUntil-Scene->GetTimeSeconds();

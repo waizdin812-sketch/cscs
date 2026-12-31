@@ -80,7 +80,7 @@ bool FLanwan::FindRewards(FVector Here,bool Frame)
     if(Frame&&!RewardPins.IsEmpty())
     {
         Center=(Low+High)*.5;
-        MapRadius=FMath::Clamp(FMath::Max((High.X-Low.X)*.51,(High.Y-Low.Y)*.61),6500.,204800.);
+        MapRadius=FMath::Clamp(FMath::Max((High.X-Low.X)*.51,(High.Y-Low.Y)*.61),6500.,AtlasRadius);
     }
     return true;
 }

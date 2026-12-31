@@ -253,12 +253,13 @@ bool ARidgeIsland::AdvanceMetro(bool Use,bool Skip)
     Passenger.Banner.Reset();
     Passenger.Hint.Reset();
     const FVector Where=Rider.GetActorLocation();
+    if(Shores.Active()&&Sail(Use,Skip))return true;
     if(Flight.Operational()&&AdvanceFlight(Use,Skip))return true;
     if(HasWheel&&WheelInput(Use,Skip))return true;
     if(BusLine.Operational()&&BusInput(Use,Skip))return true;
     if(!BelowStreet())
     {
-        if(Game.World.Driver==Game.Id||Game.Motion.Busy()||Game.Inspect)return false;
+        if(Game.InCar()||Game.Motion.Busy()||Game.Inspect)return false;
         for(int32 J=0;J<Metro.Stops.Num();++J)
         {
             const auto& Stop=Metro.Stops[J];

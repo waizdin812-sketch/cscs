@@ -8,7 +8,7 @@ bool FLanwan::ChooseAction(ARidgePawn& P,int I,float Dt,bool Near,bool Panic,con
     const int Nerve=GetTypeHash(C.Skin)%100;
     R.Position=C.Feet;R.Cash=Peer.Cash;
     const bool Rest=Run.Pause>Now&&!Panic;
-    if(Rest)IslandVitals::Sleep(R,Dt/150.f);
+    if(Rest)IslandVitals::Sleep(R,Dt/150.f,4.f); // Preserve AI adventurer rest costs.
     else
     {
         int Loss=IslandVitals::Tick(R,Dt,S.Running,Sky.Temperature,Sky.Precip,Sky.Speed,1.f,Run.Debt);
@@ -28,17 +28,20 @@ bool FLanwan::ChooseAction(ARidgePawn& P,int I,float Dt,bool Near,bool Panic,con
         {
             auto& Item=R.Bag[J];int K=Item.Kind;
             if((K==6||K==4)&&!R.Equipped)R.Equipped=Item.Id;
-            if((K==2||K==30)&&R.Hp<70)
+            if(IslandGear::Aid(K)&&R.Hp<70)
+            {
+                Lan::ApplyAid(R,R.Hp,K);
+                World.Injuries.Add(I,100-R.Hp);Sound(TEXT("ZipBag"));
+            }
+            else if((K==2||K==30)&&R.Hp<70)
             {
                 R.Hp=FMath::Min(100,R.Hp+(K==2?45:30));World.Injuries.Add(I,100-R.Hp);
                 R.Illness=0;Sound(TEXT("ZipBag"));
             }
-            else if(K==7||K==8)
+            else if(IslandGear::Ammo(K))
             {
-                const int Gun=R.Find(K==7?4:6);
-                const int Rounds=K==7?12:30;
-                if(Gun<0||R.Bag[Gun].Spare>=2*Rounds)continue;
-                R.Bag[Gun].Spare+=Rounds;
+                int Gun=INDEX_NONE;
+                if(!Lan::Supply(World,R,K,Gun,true))continue;
             }
             else if(K>=19&&K<=24&&K>18+R.Size){R.SwapPack(J);break;}
             else continue;
@@ -115,7 +118,7 @@ bool FLanwan::ChooseAction(ARidgePawn& P,int I,float Dt,bool Near,bool Panic,con
                 const auto& D=World.Drops[J];
                 const FVector To=D.Pos-C.Feet;
                 if(To.SizeSquared()>800.*800.||FMath::Abs(To.Z)>140||(To.GetSafeNormal2D()|Look)<.35)continue;
-                const int Score=Run.LootScore(D.Item,To.Size());
+                const int Score=Run.LootScore(D.Item,To.Size(),&World);
                 if(Score<=BestScore||P.GetWorld()->LineTraceTestByChannel(Eye,D.Pos+FVector(0,0,15),ECC_Visibility,Query))continue;
                 FLanRunner Trial=R;
                 if(!Trial.Put(D.Item))continue;
@@ -157,7 +160,7 @@ bool FLanwan::ChooseAction(ARidgePawn& P,int I,float Dt,bool Near,bool Panic,con
                 const int Code=Lan::Code(World,Gun);
                 if(!Gun.Loaded)
                 {
-                    Gun.Loaded=FMath::Min(Gun.Spare,Code<0?int(RidgeArmory()[-1-Code].Rounds):(Gun.Kind==4?12:30));
+                    Gun.Loaded=FMath::Min(Gun.Spare,Lan::MagazineRounds(Code));
                     Gun.Spare-=Gun.Loaded;Run.Fire=Now+48;
                     PeerGunSound(P,A,Code,Gun.Kind==4,true);return false;
                 }

@@ -3,7 +3,11 @@ void FLanwan::Resort48(ARidgePawn& P)
 {
     auto* Island48=P.Island.Get();
     if(!Island48||!Playing)return;
-    const auto& Weather48=P.Atmosphere;
+    // The beach can be sunny while a traveller on the ridge sees snow.
+    static const FVector ShoreMetres(2593.,993.,4.);
+    FRidgeWeather LocalBeach;
+    if(P.Atmosphere.Auto)LocalBeach.Regional(ShoreMetres,World.Time,World.Seed,0.f);
+    const auto& Weather48=P.Atmosphere.Auto?LocalBeach:P.Atmosphere;
     const double Hour48=FMath::Fmod(World.Time,86400.)/3600.;
     const int Day48=FMath::FloorToInt(World.Time/86400.);
     const bool Open48=Hour48>=8.5&&Hour48<18.75;
