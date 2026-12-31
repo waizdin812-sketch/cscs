@@ -405,7 +405,7 @@ FVector FCommunity::Spot(const FPlan& P)const
 // commute. This also prevents switching back and forth between two flats.
 static bool BetterFlat(const FCommunity& Community,const FCitizen& C,int Id,int Today)
 {
-    if(Id==C.Home)return false;
+    if(Id==C.Home||Id==C.Work)return false;
     const auto* V=Community.Site(Id);
     if(!V||V->Type!=ESpot::Housing||V->Bays.IsEmpty())return false;
     if(C.MovedDay<0)return true;
@@ -568,7 +568,7 @@ void FCommunity::Bind(int WorldSeed,TArray<FOrigin> Origins,TArray<FVenue> Sites
     }
     Trips.SetNum(Day/30);
     for(auto& Slice:Trips)Slice.Reset();
-    Households.Reset();HomeChanged.Reset();
+    Households.Reset();HomeChanged.Reset();NewCommutes.Reset();
     for(int I:Active)
     {
         Households.FindOrAdd(People[I].Home).Add(I);
@@ -1271,6 +1271,17 @@ void FCommunity::RebuildTravel()
         CacheTravel(I);
         if(People[I].Origin.Journey>Before)CacheLateTrip(I);
     }
+}
+
+void FCommunity::RefreshJourney(int I)
+{
+    if(!People.IsValidIndex(I))return;
+    const auto& O=People[I].Origin;
+    if(O.FixedPost&&!O.Transit)
+        for(auto& Slice:Trips)Slice.RemoveSwap(I,EAllowShrinking::No);
+    const int Before=O.Journey;
+    CacheTravel(I);
+    if(O.Journey>Before)CacheLateTrip(I);
 }
 
 void FCommunity::CacheTravel(int I)
@@ -2192,7 +2203,7 @@ void FCommunity::SettleMove(int I,int Destination)
 {
     auto& C=People[I];
     auto* Flat=Site(Destination);
-    if(!Flat||Flat->Type!=ESpot::Housing||Destination==C.Home||C.Deposit<C.Target)return;
+    if(!Flat||Flat->Type!=ESpot::Housing||Destination==C.Home||Destination==C.Work||C.Deposit<C.Target)return;
     // Only the old and new households need beds reassigned. Retire the
     // old commute before indexing the new one, even after repeated moves.
     const int Former=C.Home;
@@ -2202,9 +2213,9 @@ void FCommunity::SettleMove(int I,int Destination)
     MovedTo.Sort([&](int A,int B){return People[A].Persistent<People[B].Persistent;});
     C.Home=Destination;C.MovedDay=Minute/Day;
     MarkHousehold(Former);MarkHousehold(Destination);
-    if(C.Origin.FixedPost&&!C.Origin.Transit)
-        for(auto& Slice:Trips)Slice.RemoveSwap(I,EAllowShrinking::No);
-    CacheTravel(I);
+    RefreshJourney(I);
+    if(C.Origin.FixedPost&&!C.Origin.Transit&&!C.Origin.HomePost&&!Flat->Roads.Contains(C.Work))
+        NewCommutes.AddUnique(I);
     C.Living=FMath::Max(15,C.Living-3);
     // Keep old neighbours in the address book. A shared hallway can introduce
     // one new contact, with a separate first impression in each direction.

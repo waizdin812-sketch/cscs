@@ -1,6 +1,6 @@
 // Convert the island's actual addresses, shifts and appearance keys to one
 // roster. There is deliberately no dependency on loaded actors or camera range.
-namespace OnTheWay { static void ConnectShifts(FLanwan& L,const ARidgeIsland& Map); }
+namespace OnTheWay { static void ConnectShifts(FLanwan& L,const ARidgeIsland& Map,TConstArrayView<int> Commuters); }
 namespace IslandRoster
 {
 static Neighbours::ESpot Use(const FString& Label)
@@ -738,7 +738,7 @@ void FLanwan::OpenCommunity(ARidgePawn& P)
         if(I>=0)A.Art=Life.People[I].Origin.Art;
     }
     FurnishOffices(Map->ClassicFittings?Map->ClassicKit:0);
-    if(!Foyers.IsEmpty())OnTheWay::ConnectShifts(*this,*Map);
+    if(!Foyers.IsEmpty())OnTheWay::ConnectShifts(*this,*Map,Life.Active);
     Life.RebuildTravel();
     Life.Advance(World.Time);
     RoomIndex.Cells.Reset();

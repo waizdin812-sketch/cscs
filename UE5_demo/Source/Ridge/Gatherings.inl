@@ -93,13 +93,13 @@ static void Route(const FLanwan& L,FNeighbourBody& Body,FVector2D From,FVector2D
 
 // Build each used street once at map binding, independent of the player's
 // location. The two directions share the same geometry and the same clock.
-static void ConnectShifts(FLanwan& L,const ARidgeIsland& Map)
+static void ConnectShifts(FLanwan& L,const ARidgeIsland& Map,TConstArrayView<int> Commuters)
 {
     auto& Life=L.World.Community;
     auto& Library=L.EntryWays;
     if(!L.Cost||L.Cost->Num()!=Lan::N*Lan::N||L.Roof.Num()!=L.Cost->Num())return;
     TSet<FIntPoint> Tried;
-    for(int I:Life.Active)
+    for(int I:Commuters)
     {
         const auto& C=Life.People[I];
         const auto& O=C.Origin;
@@ -503,6 +503,18 @@ void FLanwan::Gatherings(ARidgePawn& P,float Dt)
     auto* Island=P.Island.Get();
     MeetingFeet.Reset();
     if(!Life.Bound||!Island||Moves.IsEmpty())return;
+    // Plan at most one new home/work pair per frame. A midnight move
+    // must not send a resident back to the old front door until a reload.
+    if(!Life.NewCommutes.IsEmpty())
+    {
+        const int MoverIndex=Life.NewCommutes.Pop(EAllowShrinking::No);
+        if(!Island->ClassicFittings&&Life.People.IsValidIndex(MoverIndex))
+        {
+            OnTheWay::ConnectShifts(*this,*Island,MakeArrayView(&MoverIndex,1));
+            Life.RefreshJourney(MoverIndex);
+            LastPlanMinute=-1;
+        }
+    }
     auto* Scene=P.GetWorld();
     const FVector Here=P.GetActorLocation(),Eye=P.Eye->GetComponentLocation(),Lift(0,0,88);
     FCollisionQueryParams Probe(NAME_None,false,&P);

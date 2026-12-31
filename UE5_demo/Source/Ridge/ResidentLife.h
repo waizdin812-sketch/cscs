@@ -326,6 +326,9 @@ struct FCommunity
     // Sparse half-hour buckets are only candidate filters. VisitAt is still
     // authoritative (appointments can change right up until a decision).
     TArray<TArray<int>> Trips,Meetings;
+    // Transient. A new lease may introduce a street not used at map load.
+    TArray<int> NewCommutes;
+    void RefreshJourney(int I);
     TMap<int,FRetreat> Retreats;
     void LeaveDanger(int KeyValue,const FVector& SafePoint,double ClearAt);
     bool RetreatAt(int I,int At,FVisit& V)const;

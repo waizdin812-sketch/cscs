@@ -1100,6 +1100,19 @@ bool FRidgeStreetCommute::RunTest(const FString&)
         TestEqual(TEXT("Replace placeholder address, keep a real move"),Reloaded.People[0].Home,Moved<0?Home.Id:Other.Id);
         TestEqual(TEXT("Use the entrance at the current home"),Reloaded.People[0].Origin.Journey,Moved<0?44:19);
     }
+    // The move can happen during a live session, before the new street
+    // and its measured length are available. Only this traveller is reindexed.
+    Life.RefreshJourney(0);
+    TestEqual(TEXT("Shorter route after a move"),Employee.Origin.Journey,19);
+    TestFalse(TEXT("Retire the old departure"),Life.Trips[436/30].Contains(0));
+    Life.Places.FindChecked(Other.Id).Roads.Add(Office.Id,17600);
+    Life.RefreshJourney(0);
+    Life.RefreshJourney(0);
+    TestEqual(TEXT("Rebudget after connecting the new street"),Employee.Origin.Journey,50);
+    TestTrue(TEXT("No duplicate commuter after indexing again"),
+        Life.Trips[430/30].Num()==1&&Life.Trips[430/30][0]==0);
+    TestTrue(TEXT("Start from the new address before reloading"),
+        Life.VisitAt(0,430.*60.,Trip)&&Trip.From==Other.Id&&Trip.Depart==430&&Trip.Arrive==480);
     return true;
 }
 

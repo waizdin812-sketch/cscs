@@ -50,7 +50,9 @@ static void Thresholds(FLanwan& L,ARidgePawn& P)
     for(const auto& Way:L.EntryWays.Legs)
     {
         const int D=Way.Door;
-        if(Used.Contains(D))continue;
+        // A street stores venue identifiers. A village address can be
+        // outside Doors entirely, even when the other end is a city flat.
+        if(Way.Use==FEntryWays::Street||D<=0||!L.Doors.IsValidIndex(D)||Used.Contains(D))continue;
         Used.Add(D);
         const auto Key=Cell(L.Doors[D]/36.);
         for(int X=-1;X<=1;++X)for(int Y=-1;Y<=1;++Y)for(int Z=-1;Z<=1;++Z)

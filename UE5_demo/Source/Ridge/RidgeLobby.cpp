@@ -605,17 +605,17 @@ void ARidgeLobby::Advance(APlayerController* PC,float Delta)
         if(++Boarding>=4){Boarding=0;Enter();}
         return;
     }
-`    if(!Started)
+    if(!Started)
     {
         StartMusic();
-        PC->bShowMouseCursor=true;`
+        PC->bShowMouseCursor=true;
         PC->SetInputMode(FInputModeGameAndUI().SetHideCursorDuringCapture(false).SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock));
         Started=true;
     }
-`    Age+=Delta;
+    Age+=Delta;
     MusicTick();
     if(Tour>=0){TourFrame();if(!Player->Lobby)return;}
-`    auto Key=[&](const FKey& K){return PC->WasInputKeyJustPressed(K);};
+    auto Key=[&](const FKey& K){return PC->WasInputKeyJustPressed(K);};
     bool Overlay=Player->Lan.Panel!=0;
     Player->Lan.Update(*Player,*PC,Delta);
     if(Overlay)return;
