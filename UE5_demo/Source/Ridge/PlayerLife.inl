@@ -5,6 +5,11 @@ bool FLanwan::CanUseBed(const ARidgePawn& P,int Index)const
     if(!Bedrooms.Beds.IsValidIndex(Index)||Bedrooms.Poses.IsEmpty())return false;
     const auto& Site=Bedrooms.Beds[Index];
     if(Site.Figure||Site.Phase>=0||Site.Path.IsEmpty())return false;
+    if(Site.GuestRoom)
+    {
+        const auto* Booking=World.Reservations.Find(Id);
+        if(!Booking||!Booking->Holds(Site.GuestRoom,World.Time))return false;
+    }
     const FVector Feet=P.GetActorLocation()-FVector(0,0,P.GetSimpleCollisionHalfHeight());
     const FVector PathEnd=Site.Path.Last();
     if(FVector::DistSquared(Feet,PathEnd)>=160.*160.||FMath::Abs(PathEnd.Z-Feet.Z)>70.)return false;
@@ -289,7 +294,14 @@ void FLanwan::LifeInput(ARidgePawn& P,APlayerController& PC,const IslandActions:
         return;
     }
     const int Bed=Target.Index;
-    StartPose(P,ResidentPose::RestCycle,IslandVitals::SleepHours*3600.,Bed);
+    double RestBudget=IslandVitals::SleepHours*3600.;
+    if(Bedrooms.Beds.IsValidIndex(Bed)&&Bedrooms.Beds[Bed].GuestRoom)
+    {
+        const auto* Booking=World.Reservations.Find(Id);
+        if(!Booking||Booking->Departure<=World.Time)return;
+        RestBudget=FMath::Min(RestBudget,Booking->Departure-World.Time);
+    }
+    StartPose(P,ResidentPose::RestCycle,RestBudget,Bed);
     if(S.RestSeconds>0)Say(TEXT("睡觉   10x   F 起床"));
 }
 

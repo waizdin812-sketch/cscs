@@ -84,6 +84,7 @@ struct FSchedule
     double Stuck=0,Shift=0,ShiftTo=0,ShiftLeft=0,GoUntil=0;
     int32 Blocker=-1;
     FFrame Now;
+    bool OwnerAbsent=false;
     bool Outside()const{return Stage==EStage::Approach||Stage==EStage::Doorstep;}
     bool Boarding()const{return Stage==EStage::Alight||Stage==EStage::BoardCar;}
     bool Active()const{return Stage==EStage::Road;}
@@ -103,6 +104,12 @@ struct FServices
     bool Load(const FString& Root,int Buildings,int Lots);
     void Seek(FSchedule& S,double When,int32 Seed)const;
     FFrame Sample(const FSchedule& S,double Clock)const;
+    bool Assigned(int32 Plan,int32 Car,int32 Owner)const
+    {
+        const int32* Binding=ByKey.Find(Owner);
+        return Car>=0&&Binding&&*Binding==Plan&&Plans.IsValidIndex(Plan)&&
+            Plans[Plan].Car==Car&&Plans[Plan].Key==Owner;
+    }
     FVector OnFoot(const FSchedule& S,double& Facing,float* Flight=nullptr)const;
     const FSchedule* For(int32 Key)const
     {

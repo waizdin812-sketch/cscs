@@ -58,10 +58,51 @@ namespace Isles
             });
         }
     };
+    struct FCoach
+    {
+        FString Title;
+        double Front=0.,Rear=0.,Nose=0.,Tail=0.,Side=0.,Tyre=0.,Roof=0.,Hinge=0.,Opening=0.;
+        FVector Seat=FVector::ZeroVector;
+        bool Bike() const {return Side<.6;}
+        FVector Axle(int32 Index) const
+        {
+            return FVector(Index>=2?Rear:Front,Bike()?0.:(Index%2?1.:-1.)*(Side-.105),Tyre);
+        }
+        FVector Pivot(int32 Leaf) const {return FVector(Hinge,(Leaf?.924:-.924)*Side,0.);}
+    };
+    struct FLaneNode
+    {
+        FVector Feet=FVector::ZeroVector;
+        double Along=0.,Facing=0.;
+    };
+    struct FDrive
+    {
+        TArray<FLaneNode> Nodes;
+        double Length() const {return Nodes.IsEmpty()?0.:Nodes.Last().Along;}
+        void Pose(double Along,FVector& Feet,double& Facing) const;
+    };
+    struct FMill
+    {
+        int32 Model=0,Mode=0;
+        FVector Point=FVector::ZeroVector;
+        double Heading=0.,Rpm=0.,Reach=0.;
+    };
     struct FDirectory
     {
         TArray<FSite> Addresses;
         TMap<int32,int32> Index;
+        TArray<FMill> Machines;
+        TMap<int32,FCoach> Coaches;
+        TMap<int32,FDrive> Drives;
+        TArray<int32> Lodges;
+        TMap<int32,TArray<int32>> GuestRooms;
+        // Private anchors and moving pieces have stable service keys, but
+        // never become public destinations in the map or its index.
+        static bool Listed(const FString& Use)
+        {
+            return Use!=TEXT("guest")&&Use!=TEXT("clockwork")&&Use!=TEXT("desk")&&Use!=TEXT("shifts")&&
+                Use!=TEXT("park")&&Use!=TEXT("activity")&&Use!=TEXT("vehicle")&&Use!=TEXT("animal");
+        }
         TArray<FCellar> Cellars;
         // Public basements use ordinary addresses and circulation. They
         // never participate in secret-room exploration or local crime.

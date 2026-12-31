@@ -281,7 +281,8 @@ void FLanwan::StreetScenery(ARidgePawn& P,float Dt,FCollisionQueryParams& RoadQu
         const double D2=FVector::DistSquared(C.Position,Viewpoint160);
         const bool Seen=Unit.Vehicle.IsValid();
         const double Range=Active?15400.:9910.;
-        if(!Scene160.Fleet||!Surface160||D2>FMath::Square(Range+(Seen?1770.:0.)))
+        if(!Scene160.Fleet||!Surface160||(D2>FMath::Square(Range+(Seen?1770.:0.))&&
+            !(Seen&&Unit.Vehicle->WasRecentlyRendered(.5f))))
         {
             if(Seen||Unit.Driver||Unit.Gear)HideCar(P,Unit);
             return;
@@ -294,6 +295,7 @@ void FLanwan::StreetScenery(ARidgePawn& P,float Dt,FCollisionQueryParams& RoadQu
             {
                 if(!Seen)
                 {
+                    if(Observed(P,C.Position,Range))return;
                     for(const FVector& Other160:{Viewpoint160,World.CarPos})
                     {
                         const FVector V=C.Facing.UnrotateVector(Other160-C.Position);
@@ -301,7 +303,7 @@ void FLanwan::StreetScenery(ARidgePawn& P,float Dt,FCollisionQueryParams& RoadQu
                     }
                 }
                 ++Made160;
-                if(Seen)HideCar(P,Unit);
+                if(Unit.Gear)Unit.Gear->Disassemble();
                 Unit.Gear=MakeShared<FRidgeVehicle>();
                 Scene160.Fleet->Assemble(District,District->Surfaces,Unit,*Unit.Gear,C.Type,Unit.Index,Detail160);
             }

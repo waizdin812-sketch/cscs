@@ -1,4 +1,5 @@
 #include "Lanwan.h"
+#include "IslandClimate.h"
 #include "RidgeBallistics.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -7,6 +8,30 @@
 #include "Misc/Paths.h"
 #include "Serialization/MemoryReader.h"
 #include "Serialization/MemoryWriter.h"
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FIslandEveningTest,"Ridge.Survival.EveningAndStride",
+    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FIslandEveningTest::RunTest(const FString&)
+{
+    ResidentPose::FStrideProgress MotionProbe;
+    for(int32 Tick203=0;Tick203<60;++Tick203)
+    {
+        const bool Waiting203=MotionProbe.Stationary(FVector(Tick203%2?3.:-3.,0.,Tick203%3),Tick203/60.);
+        if(Tick203>16)TestTrue(TEXT("Small collision corrections settle to idle"),Waiting203);
+    }
+    TestFalse(TEXT("Resume after clearing obstacle"),MotionProbe.Stationary(FVector(28.,0.,0.),1.));
+    for(int32 Tick203=1;Tick203<80;++Tick203)
+        TestFalse(TEXT("Continuous walking"),MotionProbe.Stationary(FVector(28.+Tick203*2.,0.,0.),1.+Tick203/60.));
+    int32 AtNine203=0,Midnight203=0;
+    for(int32 Circuit203=0;Circuit203<16;++Circuit203)
+    {
+        TestEqual(TEXT("Morning power restored"),IslandClimate::RoomPower(Circuit203,8.),1.f);
+        TestEqual(TEXT("No midnight flash"),IslandClimate::RoomPower(Circuit203,23.99),IslandClimate::RoomPower(Circuit203,0.));
+        AtNine203+=IslandClimate::RoomPower(Circuit203,21.)>0.f?1:0;
+        Midnight203+=IslandClimate::RoomPower(Circuit203,0.)>0.f?1:0;
+    }
+    TestTrue(TEXT("Staggered lights out"),AtNine203<16&&AtNine203>Midnight203&&Midnight203==2);
+    return true;
+}
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FIslandKitTest,"Ridge.Survival.Expedition",
     EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
 bool FIslandKitTest::RunTest(const FString&)
@@ -289,6 +314,24 @@ bool FRidgeArrivalTest::RunTest(const FString&)
         Car.Exit.Points[0].X>2000&&Car.Exit.Points.Last().Equals(Lane.Points[0]));
     TestEqual(TEXT("Stop before the witness"),Car.ReportStop,1250.);
     TestEqual(TEXT("Preserve complete route"),Lane.Arc.Last(),8000.f);
+    TestFalse(TEXT("A close car stays when the call ends"),Car.CanRetire(true,false,1200.));
+    TestFalse(TEXT("Keep visible cars beyond streaming edge"),Car.CanRetire(true,true,10500.));
+    TestTrue(TEXT("Unseen distant car may retire"),Car.CanRetire(true,false,10500.));
+    auto& Recall=Yard.Units[0];
+    Recall.Returning=true;
+    Recall.Along=Recall.ReportStop+Recall.Exit.Arc.Last();
+    for(int TickIndex=0;TickIndex<900&&Recall.Along>0.;++TickIndex)
+    {
+        const double Previous=Recall.Along;
+        Recall.Along=Recall.ReturnStep(1./30.,Recall.Exit.Arc.Last());
+        TestTrue(TEXT("Approach station continuously"),Recall.Along<Previous&&Previous-Recall.Along<32.);
+    }
+    TestEqual(TEXT("Return stops exactly at stall"),Recall.Along,0.);
+    Recall.Released=true;Recall.Bay=INDEX_NONE;
+    Yard.World.Time+=500.;
+    Yard.Dispatch();
+    TestTrue(TEXT("New report reuses slot and leaves yard again"),Yard.World.Calls.Num()==1&&
+        Yard.Units.Num()==1&&!Yard.Units[0].Released&&Yard.Units[0].Bay==0&&Yard.Units[0].Depart>Yard.World.Time);
     City.Fear.Add(7,City.World.Time+100);
     City.Threat.Add(7,FVector(1800,0,0));
     TestTrue(TEXT("Turn away from a visible threat"),City.Escape(7,FVector::ZeroVector,FVector(500,0,0)).X<0);
@@ -531,6 +574,24 @@ bool FRidgeLifeActionTest::RunTest(const FString&)
     Selected.Consider(IslandActions::EUse::Car,-1,.62,150.);
     TestTrue(TEXT("Pick one aimed interaction"),Selected.Kind==IslandActions::EUse::Resident&&Selected.Index==8);
     auto City=MakeUnique<FLanwan>();
+    City->Panel=FLanwan::ProfilePanel;
+    TestTrue(TEXT("Tab uses inventory controls without the full menu"),City->InventoryOpen()&&City->Panel!=1);
+    City->Panel=1;
+    TestTrue(TEXT("B keeps inventory controls"),City->InventoryOpen());
+    City->Panel=2;
+    TestFalse(TEXT("Map ignores inventory controls"),City->InventoryOpen());
+    City->Panel=0;
+    auto& CommutePlan=City->Transit.Plans.AddDefaulted_GetRef();
+    CommutePlan.Key=20123;CommutePlan.Car=14;
+    TestFalse(TEXT("Missing vehicle binding"),City->Transit.Assigned(0,14,20123));
+    City->Transit.ByKey.Add(20123,0);
+    TestTrue(TEXT("Assigned commuter"),City->Transit.Assigned(0,14,20123));
+    TestFalse(TEXT("Cannot drive a neighbour's car"),City->Transit.Assigned(0,15,20123));
+    TestFalse(TEXT("Missing driver"),City->Transit.Assigned(0,14,20124));
+    FIslandTraveller Pedestrian;
+    Pedestrian.Home=19;
+    City->DriveDay(Pedestrian);
+    TestTrue(TEXT("No motor route means no driving"),!Pedestrian.Driving&&Pedestrian.Agenda.IsEmpty());
     City->Trips.SetNum(2);
     City->Trips[0].Arc={0.f,6450.f};
     City->Trips[1].Arc={0.f,6450.f};
@@ -543,11 +604,19 @@ bool FRidgeLifeActionTest::RunTest(const FString&)
     City->World.Time=Patrol.Arrival;
     City->DriveDay(Patrol);
     TestTrue(TEXT("Dismount keeps the incoming route"),Patrol.PatrolStop()&&Patrol.Trip==0);
+    TestEqual(TEXT("Patrol visits last eight real seconds"),Patrol.NextEvent-Patrol.Arrival,192.);
     Patrol.Parked=true;Patrol.CarFeet=FVector(17,23,1);Patrol.Feet=FVector(27,-135,1);
     TestEqual(TEXT("Officer and parked hull have separate positions"),Patrol.VehiclePoint(),Patrol.CarFeet);
     City->World.Time=Patrol.NextEvent;
     City->DriveDay(Patrol);
     TestTrue(TEXT("Officer boards for next leg"),Patrol.Driving&&!Patrol.PatrolStop()&&Patrol.Trip==1);
+    Patrol.NextEvent=Patrol.Arrival=86500.;
+    City->World.Time=86401.;
+    City->DriveDay(Patrol);
+    TestTrue(TEXT("Midnight preserves current leg"),Patrol.Driving&&Patrol.Trip==1&&Patrol.Day==0);
+    City->World.Time=Patrol.Arrival;
+    City->DriveDay(Patrol);
+    TestTrue(TEXT("Off duty is not a roadside stop"),!Patrol.Driving&&!Patrol.PatrolStop());
     for(int Rate:{30,60,144})
     {
         float Stamina=100.f;bool Empty=false;

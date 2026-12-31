@@ -230,6 +230,10 @@ def pavement(B,r,field,others):
             near |= distance<margin
         return near
     crossing=branches(q)
+    # The last block of these feeders is a shared forecourt. Keep both
+    # kerbs and signposts away from the garage mouths and turning areas.
+    if r.name in ('ridge','silver','logyard'):
+        crossing |= (s[-1]-s)<105.
     for i in range(0,len(q)-1,11):
         end=min(len(q),i+12)
         subset=slice(i,end)

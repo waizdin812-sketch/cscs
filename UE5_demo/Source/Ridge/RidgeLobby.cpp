@@ -528,7 +528,7 @@ void ARidgeLobby::Click(FVector2D P)
         if(In(890,959,342,84))Board();
         return;
     }
-    if(In(635,959,228,84)){Pose(false);Player->Lan.Panel=4;Player->Lan.ShowCarry=false;Player->Lan.Cursor=0;return;}
+    if(In(635,959,228,84)){Pose(false);Player->Lan.SetLoadoutPage(false);return;}
     if(In(890,959,342,84)){Board();return;}
 
     for(int I=0;I<3;++I)if(In(500+I*230,22,229,79))

@@ -499,6 +499,9 @@ void ARidgeIsland::BedLinen(const FIslandBedrooms& Rooms,const FVector& Here)
     {
         if(Keep.Num()==8)break;
         const auto& Bed=Rooms.Beds[Id];
+        // Hotel registrations point to the clear floor at the foot of
+        // the bed. Their actual mattresses and quilts are part of the room.
+        if(Bed.GuestRoom)continue;
         const FVector& Anchor=Bed.Path.Last();
         if(FMath::Abs(Anchor.Z+90.-Here.Z)>171.||FVector::DistSquared2D(Here,Anchor)>1980.*1980.)continue;
         Keep.Add(Id);

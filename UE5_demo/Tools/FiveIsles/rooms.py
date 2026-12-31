@@ -158,7 +158,7 @@ def detail(plot,what,x,y,a=0.,v=None,z=0.,size=(1.,1.,1.)):
     k=(plot.key if v is None else v)%5
     plot.model(('kit',what,k),lambda:kit(what,k),x,y,z,a,13,size=size,dry=True)
 
-def divide(plot,x1,y1,x2,y2,gaps=(),colour=CREAM,trim=CEDAR,glass=False,top=3.089,short=False,mat=99):
+def divide(plot,x1,y1,x2,y2,gaps=(),colour=CREAM,trim=CEDAR,glass=False,top=3.089,short=False,mat=99,leaf=0):
     # Distances are along the segment, measured from the first endpoint.
     length=hypot(x2-x1,y2-y1)
     theta=atan2(y2-y1,x2-x1)
@@ -187,14 +187,24 @@ def divide(plot,x1,y1,x2,y2,gaps=(),colour=CREAM,trim=CEDAR,glass=False,top=3.08
                 q.model(('mull',trim,top),lambda:plank(91,trim,.061,.112,top),u,0,top*.5,k=13,dry=True)
     start=0.
     for delta,width in gaps:
+        # A door has a fixed clear reveal and swing, even in a wider opening.
+        # Positive leaf opens to the left of a directed wall in plan (+Y).
+        if leaf:width=1.639
         assert delta-width*.5>=start and delta+width*.5<=length and top>2.39,(delta,width,length,top)
         plaster(start,delta-width*.5)
+        head=2.538 if leaf else 2.35
+        assert top>head
         def trimout():
-            a=Shape();a.block(mat,colour,0,0,(top+2.35)*.5,width,.123,top-2.35)
-            a.block(87,trim,0,0,2.375,width+.151,.191,.103)
-            for i in (-1.,1.):a.block(87,trim,i*width*.5,0,1.189,.104,.19,2.382)
+            a=Shape();a.block(mat,colour,0,0,(top+head)*.5,width,.123,top-head)
+            a.block(87,trim,0,0,head+.025,width+.151,.191,.103)
+            for i in (-1.,1.):a.block(87,trim,i*width*.5,0,head*.5,.104,.19,head+.02)
             return a
-        q.model(('lintel',width,colour,trim,top,mat),trimout,delta,0,k=13,dry=True)
+        q.model(('lintel',width,colour,trim,top,mat,head),trimout,delta,0,k=13,dry=True)
+        if leaf:
+            direction=1 if leaf>0 else -1
+            colourway=plot.key%2
+            q.door(('room',trim,colourway),delta+direction*.744,0.,0.,direction*pi*.5,
+                   lambda:entrance(87,trim,style=colourway),inside=True)
         start=delta+width*.5
     plaster(start,length)
 
@@ -209,7 +219,7 @@ def pieces(p,line):
         if name.startswith('.'):detail(p,name[1:],x,y,theta,k)
         else:make(p,name,x,y,theta,var=k)
 
-def bedding(p,w,d,style,seed,private=True):
+def bedding(p,w,d,style,seed,private=True,side_entry=0.):
     # Unit faces -Y, access in the centre of the front third.
     assert w>=4.01 and d>=4.16,(style,w,d)
     v=seed%5
@@ -224,6 +234,11 @@ def bedding(p,w,d,style,seed,private=True):
                 pieces(p,[('locker',sign*(w*.5-.461),1.111,sign,v)])
         elif style=='studio':
             pieces(p,[('drawing',left,1.464,-1,v),('stool',left+1.,1.446,1),('shelf',right,1.367,1)])
+        elif side_entry:
+            # This room has a side entrance on the corridor wall.
+            # Keep the full arc of the leaf and the two approach points clear.
+            pieces(p,[('coat',-side_entry*right,1.186,-side_entry,v),
+                      ('bench',.0,.626,2,v)])
         else:
             pieces(p,[('coat',left,1.371,-1,v),('bench',right,1.509,1)])
     else:
@@ -236,7 +251,14 @@ def bedding(p,w,d,style,seed,private=True):
             if style=='grand':
                 pieces(p,[('bench',offset,d-2.983,0,v),('.rug',offset,d-2.923,0,v)])
             else:pieces(p,[('.rug',offset,d-3.174,0,v)])
-        if seed%3==0 and d>5.1:
+        if side_entry:
+            # Put the dressing glass on the perpendicular wall. Glass
+            # faces the room and never covers the door handle or latch.
+            pieces(p,[('coat',-side_entry*right,1.166,-side_entry,v),
+                      ('.mirror',-side_entry*.368,.186,2,v)])
+            if d>=6.28:
+                pieces(p,[('club',-side_entry*(right-.231),2.699,-side_entry*.621,v)])
+        elif seed%3==0 and d>5.1:
             pieces(p,[('desk',left,1.554,-1,v),('chair',left+.741,1.554,1,v),('case',right,1.408,1)])
         elif seed%3==1 or not private:
             pieces(p,[('club',right-.126,1.256,.632,v),('coat',left,1.355,-1,v),('.mirror',right+.344,1.956,1)])
@@ -309,11 +331,12 @@ def bedwing(p,mid,w,d,side,k,purpose,tag,tiled=False):
     if purpose in ('cot','queen','grand','single','studio','bunks','twin','mattress'):
         bedding(room,w,d,purpose,k)
     elif purpose in ('drawing','desk','repair'):deskwork(room,w,d,k,purpose)
-    elif purpose in ('library','screen','hearth'):lounge(room,w,d,k,'bookcase' if purpose=='library' else purpose)
+    elif purpose in ('library','screen','hearth'):
+        lounge(room.shift(w*.5,d*.5+.399,0.,pi*.5),d-.798,w,k,'bookcase' if purpose=='library' else purpose,True)
     elif purpose=='kitchen':galley(room,w,d,k)
     elif purpose=='bath':
         # Private wet room behind a dressing lobby.
-        divide(room,-w*.5,2.413,w*.5,2.413,[(w*.5,1.46)],colour=MIST)
+        divide(room,-w*.5,2.413,w*.5,2.413,[(w*.5,1.639)],colour=MIST,leaf=1)
         washroom(room.shift(0,2.413),w,d-2.413,tiled)
         pieces(room,[('locker',-w*.5+.53,1.217,-1,k),('coat',w*.5-.53,1.217,1,k)])
         room.checkpath(tag+'bath',[(0,.921,0),(0,3.56,0)])
@@ -327,9 +350,12 @@ def apartment(shell,level,seed,purposes,face='salon',office=False,luxe=False):
     w=shell.width;d=shell.depth
     assert 13.91<=w<=30. and d>=13.11 and not shell.flight_y
     label=shell.label+'l'+str(level)+'.'
-    mid=2.211
+    from homelife import livingfloor,corner,hearthside,workroom
+    coast=DIST[a.key].coast
+    mid=min(w*.5-4.64,2.211+(.0,.351,.195,.836,.483,.012)[(shell.code+level*3)%6])
     wide=w*.5-mid
-    end=d-7.303
+    recess=min(max(0.,d-14.188),(.624,.0,1.261,.171,.49,1.022,.288)[(seed*5+1)%7])
+    end=d-7.303-recess
     hue=FABRIC[(seed+2)%8]
     grounded=level==0
     core=shell.levels>1 or shell.roof
@@ -339,23 +365,23 @@ def apartment(shell,level,seed,purposes,face='salon',office=False,luxe=False):
         lane=mid*side
         openstay=theme in ('library','desk','screen','hearth') and seed%3>0
         if not openstay:
-            divide(a,lane,end,w*.5*side,end,[(wide*.5,1.542 if not luxe else 1.929)],colour=WHITE,trim=shell.s.trim)
+            divide(a,lane,end,w*.5*side,end,[(wide*.5,1.639)],colour=WHITE,trim=shell.s.trim,leaf=side)
         divide(a,lane,end,lane,d,colour=CREAM,trim=shell.s.trim)
         bedwing(a.shift(0,end),lane,wide,d-end,side,seed+jj*3+level,theme,label,luxe)
-        if theme not in ('library','screen','hearth'):
-            a.checkpath(label+'room'+str(jj),[(x,end-1.,0),(x,end+1.13,0)])
+        a.checkpath(label+'room'+str(jj),[(x,end-1.,0),(x,end+1.13,0)])
     if not core:
         if shell.yard:
             pieces(a,[('basket',-1.511,d-.916),('coat',1.74,d-1.239,1),('bench',-1.735,d-3.956,-1)])
             a.checkpath(label+'garden',[(0,end-.6,0),(0,d-.8,0)])
         else:
             washroom(a.shift(0,end+2.67),mid*2,4.623,luxe)
-            divide(a,-mid,end+2.67,mid,end+2.67,[(mid,1.364)])
+            divide(a,-mid,end+2.67,mid,end+2.67,[(mid,1.639)],leaf=1)
             pieces(a,[('coat',mid-.534,end+1.331,1,seed),('basket',-mid+.668,end+1.475)])
             a.checkpath(label+'wet',[(0,end-.781,0),(0,end+3.942,0)])
     # Window wall gives each room a distinct long axis. Keep the middle of
     # the house clear even if the main entrance is offset.
-    span=w*.5-1.611
+    width=min(w*.5-4.965,(1.611,1.739,1.925,1.657,1.884,1.61)[(seed+level)%6])
+    span=w*.5-width
     size=end-1.578
     assert size>=4.211 and span>=4.941
     mirror=(-1.,1.)[seed%2]
@@ -369,18 +395,22 @@ def apartment(shell,level,seed,purposes,face='salon',office=False,luxe=False):
               ('lounge','library') if face=='quiet' else
               ('twin','single') if face=='rent' else ('twin','kitchen'))[i]
         if role in ('kitchen','single','twin','drawing','repair','desk') or (seed+i)%4==0:
-            divide(a,side*1.611,.02,side*1.611,size-.082,[(size*.584,1.611+i*.124)],colour=CREAM,
-                   trim=WOOD[seed%8],glass=role in ('drawing','desk','repair'))
+            divide(a,side*width,.02,side*width,size-.082,[(size*(.584 if seed%3 else .489),1.611+i*.124)],colour=CREAM,
+                   trim=WOOD[seed%8],glass=role in ('drawing','desk','repair'),leaf=-side if role in ('single','twin') else 0)
         p=a.shift(x,size,0,pi)
         if role in ('lounge','library'):
-            lounge(p,span,size,seed,'bookcase' if role=='library' else
-                   'hearth' if shell.s.style=='snow' else 'screen',True)
-        elif role in ('drawing','repair','desk'):deskwork(p,span,size,seed,role)
-        elif role=='kitchen':galley(p,span,size,seed)
-        else:bedding(p,span,size,role,seed)
+            corner(p,span,size,seed,'bookcase' if role=='library' else
+                   'hearth' if shell.s.style=='snow' else 'screen',coast,luxe)
+        elif role in ('drawing','repair','desk'):workroom(p,span,size,seed,role,coast)
+        elif role=='kitchen':hearthside(p,span,size,seed,coast,luxe)
+        else:
+            bedding(p,span,size,role,seed,side_entry=side)
+            slot=.02+size*(.584 if seed%3 else .489)
+            a.checkpath(label+'side'+str(i),[(0.,slot,0.),(side*(width+1.194),slot,0.)])
         if size>5.4 and role not in ('lounge','library'):
             pieces(a,[('.clock',x,.34,2,seed)])
         light(a,x,end-.844,3.07)
+    livingfloor(shell,level,a,w,size,seed)
     light(a,0,end*.5,3.06,'pendant' if luxe else 'lamp')
     a.checkpath(label+'hall',[(shell.entry,1.26,0),(0,2.461,0),(0,end-.815,0)])
     a.checkpath(label+'side',[(-(mid+wide*.5),end-.792,0),(mid+wide*.5,end-.792,0)])

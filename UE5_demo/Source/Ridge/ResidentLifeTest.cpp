@@ -340,6 +340,14 @@ bool FRidgeIslandPromise::RunTest(const FString&)
                 if(!TestTrue(TEXT("Only physical participation progresses"),Help.Booking(Who)->Effort==N-1))return false;
                 Help.WorkWithPlayer(true,1);
                 Help.WorkWithPlayer(true,1);
+                if(N==9)
+                {
+                    const auto& Pending=*Help.Booking(Who);
+                    TestTrue(TEXT("Three minutes is the remaining time"),
+                        Help.HelpText(Pending).Contains(TEXT("还需3分钟")));
+                    if(Pending.Need==ENeed::ShiftCover)
+                        TestEqual(TEXT("Closing help takes place at work"),Help.HelpPlace(Pending),Help.People[Who].Work);
+                }
                 if(!TestTrue(TEXT("Duplicate ticks do not count as a second minute"),Help.Booking(Who)->Effort==N))return false;
             }
             if(!TestTrue(TEXT("Real assistance earned an invitation"),
@@ -1044,6 +1052,74 @@ bool FRidgeLanding::RunTest(const FString&)
     Reversed.RebuildTravel();
     for(int I=0;I<Team.Num();++I)
         TestEqual(TEXT("Repeatable roster on reload"),Reversed.People[I].Origin.Begin,Base.People[I].Origin.Begin);
+    return true;
+}
+
+// Office doors without measured stair paths still have morning and evening traffic.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRidgeOfficeDoor,"Ridge.Neighbours.OfficeDoor",
+    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FRidgeOfficeDoor::RunTest(const FString&)
+{
+    TArray<FOrigin> Staff;
+    for(int N=0;N<26;++N)
+    {
+        auto& O=Staff.AddDefaulted_GetRef();
+        O.Key=O.Persistent=20000+N*31;
+        O.Trade=ETrade::Office;O.FixedPost=true;O.Home=11;O.Work=12;
+        O.Begin=480;O.FlexStart=N==24?-1:480;O.Duration=540;O.Transit=N==25;
+        O.OfficeEntrance=true;
+    }
+    FVenue A,B;
+    A.Id=11;A.Type=ESpot::Housing;A.Point=FVector(100.,100.,0.);
+    B.Id=12;B.Type=ESpot::Work;B.Point=FVector(8100.,100.,0.);
+    FCommunity Life;
+    Life.Bind(517,Staff,{A,B},{},{});
+    Life.RebuildTravel();
+    TSet<int> Arrivals,Departures;
+    for(int N=0;N<24;++N)
+    {
+        const auto& O=Life.People[N].Origin;
+        Arrivals.Add(O.Begin);Departures.Add(O.Begin+O.Duration);
+        TestTrue(TEXT("Individual shift with unchanged hours"),O.Duration==540&&O.Journey>0&&FMath::Abs(O.Begin-480)<=60);
+    }
+    TestEqual(TEXT("Separate arrivals"),Arrivals.Num(),24);
+    TestEqual(TEXT("Separate returns"),Departures.Num(),24);
+    TestEqual(TEXT("Fixed service unchanged"),Life.People[24].Origin.Begin,480);
+    TestEqual(TEXT("Driver follows car timetable"),Life.People[25].Origin.Begin,480);
+    Staff.Reset();
+    for(int N=0;N<251;++N)
+    {
+        auto& O=Staff.AddDefaulted_GetRef();
+        O.Key=O.Persistent=21000+N;
+        O.Trade=ETrade::Office;O.FixedPost=true;O.Home=11;O.Work=12;
+        O.Begin=O.FlexStart=420+60*(N%3);
+        O.Duration=1080+60*(N%4)-O.Begin;
+        O.OfficeEntrance=true;O.WorkCm=350;
+    }
+    FCommunity Tower;
+    Tower.Bind(517,Staff,{A,B},{},{});
+    Tower.RebuildTravel();
+    TMap<int,int> Morning,Evening;
+    int Peak=0;
+    TArray<int> Times;
+    for(const auto& Person:Tower.People)
+    {
+        const auto& O=Person.Origin;
+        Times.Add(O.Begin);
+        Peak=FMath::Max(Peak,++Morning.FindOrAdd(O.Begin));
+        Peak=FMath::Max(Peak,++Evening.FindOrAdd(O.Begin+O.Duration));
+    }
+    TestTrue(TEXT("Tower spreads arrivals and departures"),Peak<=2);
+    auto Bytes=Tests::Data(Tower);
+    FMemoryReader Reader(Bytes);
+    FCommunity Loaded;
+    Loaded.Archive(Reader);
+    if(!TestTrue(TEXT("Read tower roster"),Reader.AtEnd()&&!Reader.IsError()))return false;
+    Algo::Reverse(Staff);
+    Loaded.Bind(517,Staff,{B,A},{},{});
+    Loaded.RebuildTravel();
+    for(int N=0;N<Times.Num();++N)
+        TestEqual(TEXT("Same door appointment after reload"),Loaded.People[N].Origin.Begin,Times[N]);
     return true;
 }
 

@@ -10,6 +10,18 @@ LENGTH=6.8
 RUN=3.2
 SPAN=1.996
 
+def ramp(a,m,c,width,start,z0,end,z1,thickness=.204):
+    # Keep the collision surface continuous below the visible treads.
+    # Sorting the ends gives the same top-face winding in both directions.
+    if end<start:start,end,z0,z1=end,start,z1,z0
+    assert end>start and width>0
+    x=width*.5
+    slab=np.array([(-x,start,z0),(x,start,z0),(x,end,z1),(-x,end,z1)])
+    bottom=slab-(0.,0.,thickness)
+    a.face(m,c,slab)
+    a.face(m,tone(c,.83),bottom[::-1])
+    for j in range(4):a.face(m,c,[bottom[j-1],bottom[j],slab[j],slab[j-1]])
+
 def stairhalf(m,c,h,rail,metal):
     a=Shape()
     unit=h/20.
@@ -21,11 +33,7 @@ def stairhalf(m,c,h,rail,metal):
         a.block(-m,c,0,y,z-.14,SPAN,.323,.28)
         a.block(-m,tone(c,.78),0,y-.143,z+.004,SPAN,.024,.006)
         if j in (0,9):a.block(-90,BRASS,0,y+.082,z+.006,SPAN,.02,.012)
-    slab=np.array([(-.998,-1.60,0.),(.998,-1.60,0.),(.998,1.60,h*.5),(-.998,1.60,h*.5)])
-    bottom=slab-(0.,0.,.27)
-    a.face(m,c,slab)
-    a.face(m,tone(c,.83),bottom[::-1])
-    for j in range(4):a.face(m,c,[bottom[j-1],bottom[j],slab[j],slab[j-1]])
+    ramp(a,m,c,SPAN,-1.60,0.,1.60,h*.5,.27)
     for sign in (-1.,1.):
         x=sign*.916
         for j in (0,3,6,9):

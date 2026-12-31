@@ -20,6 +20,7 @@ void FLanwan::Populate(ARidgePawn& P)
     auto* Map=P.Island.Get();
     const FVector Here=P.GetActorLocation();
     FRandomStream Rand(HashCombineFast(World.Seed,World.Wave));
+    AssignInfestedYard(P);
     TArray<int> Order;
     for(int I=0;I<PoliceRoads.Num();++I)Order.Add(I);
     for(int I=Order.Num()-1;I>0;--I)Order.Swap(I,Rand.RandRange(0,I));
@@ -173,7 +174,14 @@ void FLanwan::WildTick(ARidgePawn& P,float Dt)
                 // Unaware infected roam locally. Streaming a street must not reveal its residents.
                 Z.Resting=FMath::FRand()<.30f;
                 Z.Goal=Z.Position+FRotator(0,FMath::FRandRange(-180.f,180.f),0).Vector()*1600.;
-                if(PoliceRoads.IsValidIndex(Z.DispatchRoute))
+                if(Isles::IsYardInfected(Z.DispatchRoute))
+                {
+                    // Keep the ambient patrol inside the aisle. Chases still
+                    // use line of sight, doors and the same physical sweeps.
+                    if(const auto* Berth=Map->Shores.Directory.Find(-Z.DispatchRoute))
+                        Z.Goal=Berth->At(FMath::FRandRange(-1.15f,1.6f),FMath::FRandRange(-.43f,.43f),.01)*100.;
+                }
+                else if(PoliceRoads.IsValidIndex(Z.DispatchRoute))
                 {
                     const FVector Site=PoliceRoads[Z.DispatchRoute].Points.Last();
                     if(FVector::DistSquared2D(Site,Z.Goal)>4400.*4400.)Z.Goal=FMath::Lerp(Z.Position,Site,.35);

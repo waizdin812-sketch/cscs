@@ -154,7 +154,7 @@ def bay(s,w,h,shop,shade,far):
     return a
 
 
-from flights import steps,frame_deck,RISE
+from flights import steps,frame_deck,ramp,RISE
 
 def length_of_wall(plot,s,w,h,doors=(),shop=False,shade=False):
     # Dimension the masonry piers against the full wall. Catalogue by glass
@@ -268,14 +268,15 @@ def base_parts(s,w,d,stilts,floor):
 def stairs_at_door(plot,s,rise,label):
     t=Shape()
     count=max(1,int(math.ceil((rise+.06)/.16)))
-    step=(rise+.06)/count
+    step=rise/count
     edge=-2.051
-    t.block(81,s.field,0,-1.123,-.112,3.18,1.92,.214)
+    t.block(81,s.field,0,-1.065,-.112,3.18,2.039,.214)
     for j in range(count):
-        z=-(j+1)*step
-        t.block(81,s.field,0,edge-.384*(j+.5),z-.175,3.18,.411,.35)
+        z=-(j+.5)*step
+        t.block(-81,s.field,0,edge-.384*(j+.5),z-.175,3.18,.411,.35)
         t.block(-s.rail,s.trim,0,edge-.384*(j+1),z-.043,3.16,.049,.071)
         plot.test(label+'porch',0,edge-.384*(j+.5),z)
+    ramp(t,81,s.field,3.18,edge,0.,edge-.384*count,-rise)
     # Stop below the lowest terrain cell. The sidewalk may be cambered.
     t.block(81,tone(s.field,.61),0,edge-.192*count,-rise-.576,3.11,.38*count+.11,.64)
     if rise>.49:

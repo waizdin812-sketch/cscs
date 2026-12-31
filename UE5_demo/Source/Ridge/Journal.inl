@@ -4,7 +4,7 @@ namespace Lessons121
 struct FCard {int Door;const TCHAR* Name;const TCHAR* Action;};
 static constexpr FCard Cards[]={
     {3,TEXT("初到中庭"),TEXT("跟随白色导航带走到创新园中庭门口")},
-    {1,TEXT("清点背包"),TEXT("在云顶大厦门口按 B 查看背包")},
+    {1,TEXT("清点背包"),TEXT("在云顶大厦门口按 Tab 或 B 查看背包")},
     {7,TEXT("艺术馆夜巡"),TEXT("在缪斯艺术馆门口按 C 打开手电")},
     {9,TEXT("市民问路"),TEXT("在市民大厦附近面向居民按 F 交谈")},
     {8,TEXT("港口低姿"),TEXT("在海港中心门口蹲下")},
@@ -70,7 +70,7 @@ void FLanwan::Practice(ARidgePawn& P,bool Sprint)
     switch(I)
     {
     case 0:Done=!Panel;break;
-    case 1:Done=Panel==1;break;
+    case 1:Done=InventoryOpen();break;
     case 2:Done=Lit;break;
     case 3:Done=Listener>=0&&P.GetController()&&Cast<APlayerController>(P.GetController())->WasInputKeyJustPressed(EKeys::F);break;
     case 4:Done=P.bIsCrouched;break;

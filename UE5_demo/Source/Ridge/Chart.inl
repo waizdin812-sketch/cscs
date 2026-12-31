@@ -695,6 +695,37 @@ if(Inside(Self,14))
         Fill({Self+F*Radius*.85,Self-F*Radius*.56+Side*(Sign*Radius*.54),Self-F*Radius*.27},Sign<0?White:Cyan);
 }
 Flush();
+if(PeerFinder)
+{
+    int Nearest=-1;
+    double Gap=MAX_dbl;
+    for(int I=Quay::Count;I<Street.Num()&&World.Town.IsValidIndex(I);++I)
+    {
+        const auto& Skin=World.Town[I].Skin;
+        const auto* Sortie=World.ActiveRun(Skin);
+        if(Skin==Id||!Sortie||Sortie->Dead||Sortie->Exited||World.Fallen.Contains(Skin))continue;
+        const double D=FVector2D::DistSquared(FVector2D(World.Town[I].Feet.X,World.Town[I].Feet.Y),FVector2D(Here.X,Here.Y));
+        if(D<Gap){Gap=D;Nearest=I;}
+    }
+    const Color Hot(1,.36,.08);
+    if(Nearest<0)Text(TEXT("附近没有冒险者"),A.X+16,A.Y+84,24,Hot,300);
+    else
+    {
+        const auto& C=World.Town[Nearest];
+        const V Pt=Project(V(C.Feet.X,C.Feet.Y));
+        const V Edge(FMath::Clamp(Pt.X,A.X+30,B.X-30),FMath::Clamp(Pt.Y,A.Y+90,B.Y-70));
+        const bool Seen=Inside(Pt,14);
+        if(Inside(Self,14)||Seen)Stroke(Self,Edge,2,Color(1,.36,.08,.55));
+        Disc(Edge,15,Ink);Disc(Edge,11,Hot);Disc(Edge,4.5,White);
+        Flush();
+        FString Label=Names.FindRef(C.Skin);
+        if(Label.IsEmpty())Label=C.Skin;
+        const FString Line=FString::Printf(TEXT("最近的冒险者  %s  %s  %.0f 米%s"),*World.OperatorCode(C.Skin),*Label,FMath::Sqrt(Gap)*.01,Seen?TEXT(""):TEXT("  (超出当前视野)"));
+        Box(A.X+12,A.Y+80,560,40,Ink);Box(A.X+12,A.Y+80,4,40,Hot);
+        Text(Line,A.X+26,A.Y+88,22,White,540);
+        if(Seen)Text(Label,Edge.X+20,Edge.Y-11,20,Hot,200);
+    }
+}
 for(int J:World.Exits)
 {
     const V Pt=Project(V(Marker(J)));

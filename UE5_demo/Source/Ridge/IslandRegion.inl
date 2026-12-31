@@ -151,6 +151,46 @@ bool ARidgeIsland::LoadRegion(const FString& Root)
         for(int32 K=0;K<I;++K)if(Ids[K]>=uint32(V))return false;
         AddModels.Add({V,I,Offset});
     }
+    // Furniture adjustments belong to this exact revision of the island.
+    // Do not reuse them on another island bake. One dresser is composed
+    // of pieces shared with Classic so those moves address instances only.
+    struct FFixture
+    {
+        int32 Record,Model;
+        float Horizontal;
+    };
+    TMap<int32,TArray<FFixture>> Dressing;
+    const FString Aisles=Isles::Root()/TEXT("Clearances.bin");
+    if(FPaths::FileExists(Aisles))
+    {
+        TArray<uint8> LayoutData;
+        if(!Isles::Inflate(Aisles,LayoutData,4*1024*1024))return false;
+        FScan Moves{LayoutData};
+        if(Moves.Next()!=1)return false;
+        const uint32 ExpectedSurvey=uint32(Moves.Next());
+        const int32 Edits=Moves.Next(),Separate=Moves.Next();
+        if(Edits<0||Separate<0||16LL+24LL*Edits+16LL*Separate!=LayoutData.Num())return false;
+        if(ExpectedSurvey==Check)
+        {
+            for(int32 I=0;I<Edits;++I)
+            {
+                const int32 ModelId=Moves.Next(),ExpectedCount=Moves.Next(),Begin=Moves.Next(),End=Moves.Next();
+                const int32 Ratio=Moves.Next(),DeltaMM=Moves.Next();
+                if(!AddModels.IsValidIndex(ModelId)||ExpectedCount!=AddModels[ModelId].Count||
+                    Begin<0||Begin>=End||End>ExpectedCount||Ratio<750||Ratio>1100||DeltaMM< -2000||DeltaMM>2000)return false;
+                FPoint* Points=reinterpret_cast<FPoint*>(Raw.GetData()+ArtAt+(AddModels[ModelId].Offset-Bytes.Num()));
+                for(int32 K=Begin;K<End;++K)Points[K].X=(Points[K].X*float(Ratio)+float(DeltaMM))*.001f;
+            }
+            for(int32 I=0;I<Separate;++I)
+            {
+                const int32 J=Moves.Next(),Row=Moves.Next(),ModelId=Moves.Next(),DeltaMM=Moves.Next();
+                if(J<0||J>=CountPages||Row<0||!AddModels.IsValidIndex(ModelId)||DeltaMM< -2000||DeltaMM>2000)return false;
+                Dressing.FindOrAdd(J).Add(FFixture{Row,ModelId,.001f*float(DeltaMM)});
+            }
+            UE_LOG(LogTemp,Display,TEXT("ISLAND furniture rows=%d pieces=%d"),Edits,Separate);
+        }
+        else UE_LOG(LogTemp,Warning,TEXT("ISLAND survey changed, skipped old furniture adjustments"));
+    }
     for(int32 J=0;J<CountPages;++J)
     {
         FTile Page;
@@ -187,6 +227,16 @@ bool ARidgeIsland::LoadRegion(const FString& Root)
              Page.Kind!=11&&Page.Kind!=14&&Page.Kind!=15)||!Scan.Take(88LL*Page.Count))return false;
         if(Extended&&!(Extended&LayoutMask))continue;
         auto* Records=reinterpret_cast<FRecord*>(Raw.GetData()+Offset);
+        if(const auto* Moved=Dressing.Find(J))
+        {
+            for(const FFixture& Fixture:*Moved)
+            {
+                if(Extended!=1||Fixture.Record>=Page.Count||Records[Fixture.Record].Model!=Fixture.Model)return false;
+                FRecord& Part=Records[Fixture.Record];
+                Part.V[3]+=Part.V[0]*Fixture.Horizontal;
+                Part.V[11]+=Part.V[8]*Fixture.Horizontal;
+            }
+        }
         for(int32 K=0;K<Page.Count;++K)
         {
             FRecord& R=Records[K];

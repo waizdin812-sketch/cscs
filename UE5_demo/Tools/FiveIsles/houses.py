@@ -65,25 +65,28 @@ def pool(p,w,d,temperature=False):
     for side in (-1.,1.):
         for mat,col,z,h,extra in ((89,tile,.482,.958,.0),(85,PAPER,.989,.087,.081)):
             a.block(mat,col,(w*.5+.119)*side,0,z,.237+extra,d+.448+extra,h)
-            if side<0 or mat==85:
+            if side<0:
                 a.block(mat,col,0,(d*.5+.12)*side,z,w,.239+extra,h)
             else:
                 gap=1.739
-                for x in (-1.,1.):a.block(mat,col,x*(w+gap)*.25,(d*.5+.12)*side,z,(w-gap)*.5,.239,h)
+                for x in (-1.,1.):a.block(mat,col,x*(w+gap)*.25,(d*.5+.12)*side,z,(w-gap)*.5,.239+extra,h)
         a.block(-123,LAMP,side*(w*.5-.012),0,.59,.054,d-.117,.066)
         a.block(-90,BRASS,side*(w*.5+.289),0,.881,.093,d+.466,.058)
         for j in range(max(2,round(d/.18))):
             a.block(-85,GREY,side*(w*.5+.333),j*.18-d*.5,.966,.136,.057,.029)
-    # Correct the uninterrupted cap at the head of the submerged steps.
+    # Basin floor. A full-width lip would block the path to the pool.
     a.block(89,tile,0,0,.062,w,d,.112)
     for j in range(1,6):
         a.block(-89,tone(tile,.63),w*(j/6.-.5),0,.124,.042,d,.016)
     # The shared water shader can change with light and snow.
     a.block(-108,water,0,.0,.869,w-.008,d-.008,.029)
-    for j in range(7):
-        z=1.029-j*(1.029/7)
-        for side in (-1,1):
-            a.block(85,CREAM,0,d*.5+.119+side*.363*j,z*.5,1.726,.371,z)
+    peak=d*.5+.119
+    a.block(-85,CREAM,0,peak,.5145,1.726,.371,1.029)
+    for direction,level,run in [(-1,.119,2.314),(1,.008,2.518)]:
+        for j in range(1,7):
+            z=1.029+(level-1.029)*j/7.
+            a.block(-85,CREAM,0,peak+direction*run*j/7.,z*.5,1.726,run/7.+.009,z)
+        ramp(a,85,CREAM,1.726,peak,1.029,peak+direction*run,level)
     for side in (-1.,1.):
         x=side*.756
         for y in (-2.05,2.05):
@@ -133,7 +136,7 @@ def porch(shell,reach,cover=0,back=False):
     a=Shape()
     a.block(88,ASH,0,-reach*.5,-.111,w,reach,.209)
     for x in np.linspace(-w*.5+.187,w*.5-.187,max(4,round(w/3.1)+1)):
-        if abs(x)<1.736:continue
+        if abs(x-(0. if back else shell.entry))<1.736:continue
         if not cover:a.drum(87,s.trim,x,-reach+.179,-2.055,.111,2.013,8)
         a.block(s.rail,s.trim,x,-reach+.189,1.388,.152,.155,2.89)
         for side in (-1,1):
@@ -142,7 +145,8 @@ def porch(shell,reach,cover=0,back=False):
     for sign in (-1.,1.):
         x=(w*.5-.186)*sign
         a.baluster(s.rail,s.trim,(x,-.084,.0),(x,-reach+.186,.0))
-        a.baluster(s.rail,s.trim,(x,-reach+.186,.0),(sign*(1.649 if not cover else 0.),-reach+.186,.0))
+        gate=(0. if back else shell.entry)+sign*1.649 if not cover else 0.
+        a.baluster(s.rail,s.trim,(x,-reach+.186,.0),(gate,-reach+.186,.0))
     a.strut(s.roof,s.tile,(0,-.092,3.115),(0,-reach-.325,2.919),w+.639,.112)
     if not cover:
         for sign in (-1,1):

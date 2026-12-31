@@ -1,4 +1,5 @@
 #include "StationYard.inl"
+#include "RoadBypass.inl"
 // The road bake labels every destination with the nearest reachable precinct.
 // The clock, report and car route exist even outside the player's streaming radius.
 void FLanwan::LoadPoliceRoads(ARidgePawn& P)
@@ -214,7 +215,9 @@ void FLanwan::Dispatch(ARidgePawn* ListenerPawn)
     // The log fixes crew identities and start times even if a different site is cleared before saving.
     auto Send=[&](const FPoliceCall& Call,int Slot){
         if(!PoliceRoads.IsValidIndex(Call.Route))return;
-        auto& U=Units.AddDefaulted_GetRef();
+        if(Slot>=Units.Num())Units.SetNum(Slot+1);
+        auto& U=Units[Slot];
+        U=FPoliceUnit();
         static_cast<FPoliceCall&>(U)=Call;
         U.FirstKey=11000+Slot*2;
         U.Car.Index=U.FirstKey;U.Car.Police=true;
@@ -271,15 +274,18 @@ void FLanwan::Dispatch(ARidgePawn* ListenerPawn)
     {
         for(int Car=0;Car<CarsFor(Call.Value);++Car)
         {
-            if(Units.ContainsByPredicate([&](const FPoliceUnit& U){return U.Route==Call.Key&&U.Order==Car;}))continue;
-            if(World.Calls.Num()>=FLanWorld::WildLimit)continue;
+            const int Existing=Units.IndexOfByPredicate([&](const FPoliceUnit& Unit){return Unit.Route==Call.Key&&Unit.Order==Car;});
+            if(Existing>=0&&!Units[Existing].Released)continue;
+            if(Existing<0&&World.Calls.Num()>=FLanWorld::WildLimit)continue;
             FPoliceCall U;
             U.Route=Call.Key;U.Order=Car;U.Crew=Call.Value-2*Car>=2?2:1;
             U.Depart=World.Time+24.*IslandActions::Seconds;
             for(const auto& Previous:Units)
-                if(PoliceRoads[Previous.Route].Start==PoliceRoads[U.Route].Start)
+                if(!Previous.Released&&PoliceRoads[Previous.Route].Start==PoliceRoads[U.Route].Start)
                     U.Depart=FMath::Max(U.Depart,Previous.Depart+24.*1.4);
-            Send(U,World.Calls.Add(U));
+            const int Slot=Existing>=0?Existing:World.Calls.Add(U);
+            World.Calls[Slot]=U;
+            Send(U,Slot);
             const int Station=PoliceRoads[U.Route].Start;
             if(ListenerPawn&&!Notified.Contains(Station))
             {
@@ -301,6 +307,7 @@ void FLanwan::Reinforce(ARidgePawn& P,float Dt)
     FCollisionQueryParams Q(NAME_None,false,&P);
     for(const auto& It:PersonalSpace)if(It.Value.IsValid())Q.AddIgnoredComponent(It.Value.Get());
     const double Now=World.Time;
+    bool Resend=false;
     for(auto& U:Units)
     {
         auto& A=U.Car;
@@ -311,7 +318,7 @@ void FLanwan::Reinforce(ARidgePawn& P,float Dt)
             if(A.Vehicle.IsValid())HideCar(P,A);
             for(auto& O:U.Officers)if(O.Figure)Map->StreetPose(O.Figure,FString(),O.Feet,0,nullptr,0,false);
         };
-        if(Now<U.Depart-24.*IslandActions::Seconds)continue;
+        if(U.Released||Now<U.Depart-24.*IslandActions::Seconds)continue;
         int Target=INDEX_NONE;
         double Best=DBL_MAX;
         for(int I=0;I<World.Wild.Num();++I)
@@ -321,24 +328,79 @@ void FLanwan::Reinforce(ARidgePawn& P,float Dt)
             const double Dist=FVector::DistSquared2D(Z.Position,PathToSite.Points.Last());
             if(Dist<Best){Best=Dist;Target=I;}
         }
-        if(Target<0)
-        {
-            if(!U.Arrived||FVector::Dist2D(A.Feet,Here)>8500){Hide();continue;}
-            if(A.Beacon.IsValid())A.Beacon->SetVisibility(false);
-            for(int I=0;I<2;++I)if(A.Leaves[I].Last>0)Swing(P,A.Vehicle.Get(),A.Leaves[I],I?1:-1,0.);
-            for(int J=0;J<U.Crew;++J)
-            {
-                auto& O=U.Officers[J];if(!O.Figure)continue;
-                int Key=U.FirstKey+J;
-                bool Dead=World.Injuries.FindRef(Key)>=100;
-                if(Dead)Lay(P,Key,O.Figure,O.Feet,O.Heading,TEXT("Q17"),17);
-                else
-                    Map->StreetPose(O.Figure,TEXT("Q17"),O.Feet,O.Heading,Moves.GetData(),
-                        ClipStart[0]+int(Now*1.25+J*7)%ClipCount[0],true,-36.f);
-            }
-            continue;
-        }
         const double Lead=U.Exit.Arc.Num()?U.Exit.Arc.Last():0.;
+        const bool Seen=A.Vehicle.IsValid()&&A.Vehicle->WasRecentlyRendered(.6f);
+        auto Release=[&]()
+        {
+            Hide();
+            U.Released=true;U.Bay=INDEX_NONE;U.Obstructed=false;
+            Resend|=Target>=0;
+        };
+        if(Target<0||U.Returning)
+        {
+            if(U.CanRetire(A.Vehicle.IsValid(),Seen,FVector::Dist2D(A.Feet,Here)))
+            {Release();continue;}
+            if(A.Beacon.IsValid())A.Beacon->SetVisibility(false);
+            if(U.Arrived&&!U.Returning)
+            {
+                bool Ready=true;
+                int DriverSeat=INDEX_NONE;
+                for(int J=0;J<U.Crew;++J)
+                {
+                    auto& O=U.Officers[J];
+                    const int Key=U.FirstKey+J;
+                    if(World.Injuries.FindRef(Key)>=100)
+                    {
+                        Lay(P,Key,O.Figure,O.Feet,O.Heading,TEXT("Q17"),17);
+                        continue;
+                    }
+                    if(DriverSeat==INDEX_NONE)DriverSeat=J;
+                    if(O.Feet.IsZero())continue;
+                    // Follow the same corners back, rather than cutting through
+                    // the vehicle or a building on a direct line to the door.
+                    while(O.Backtrack.Num()&&FVector::DistSquared(O.Feet,O.Backtrack.Last())<4.)
+                        O.Backtrack.Pop();
+                    if(O.Backtrack.Num())
+                    {
+                        Ready=false;
+                        const FVector To=O.Backtrack.Last()-O.Feet;
+                        const FVector Next=O.Feet+To.GetClampedToMaxSize(360.*FMath::Min(Dt,.08f));
+                        if(!Scene->SweepTestByChannel(O.Feet+Lift,Next+Lift,FQuat::Identity,ECC_Pawn,
+                            FCollisionShape::MakeCapsule(25,78),Q))O.Feet=Next;
+                        O.Heading=To.Rotation().Yaw;
+                    }
+                    const int Clip=O.Backtrack.Num()?ResidentPose::Run:ResidentPose::Idle;
+                    Map->StreetPose(O.Figure,TEXT("Q17"),O.Feet,O.Heading,Moves.GetData(),
+                        StrideFrame(P,Key,17,O.Feet,Clip,ClipStart[Clip]+int(Now*1.25+J*7)%ClipCount[Clip]),true,-36.f);
+                }
+                if(!Ready||DriverSeat==INDEX_NONE)continue;
+                U.BoardTime+=Dt;
+                for(int J=0;J<U.Crew;++J)if(World.Injuries.FindRef(U.FirstKey+J)<100)
+                {
+                    auto& O=U.Officers[J];
+                    if(!O.Feet.IsZero())Rider(P,A,O.Figure,TEXT("Q17"),A.Feet,A.Facing,
+                        U.BoardTime/IslandActions::Seconds,J?1:-1,O.Feet);
+                }
+                if(U.BoardTime<IslandActions::Seconds)continue;
+                Swap(A.Driver,U.Officers[DriverSeat].Figure);
+                U.Arrived=false;
+            }
+            if(!U.Returning){A.Drift=-A.Drift;A.DriftTo=A.Drift;A.DriftLeft=500.;}
+            U.Returning=true;
+            if(U.Along<=0.)
+            {
+                if(U.Bay!=INDEX_NONE)
+                {
+                    if(A.Driver)Leave(P,U.FirstKey,A.Driver,A.Feet+FRotator(0,A.Facing,0).RotateVector(FVector(10,-158,0)),A.Facing,TEXT("Q17"),17);
+                    if(U.Officers[1].Figure)Leave(P,U.FirstKey+1,U.Officers[1].Figure,A.Feet+FRotator(0,A.Facing,0).RotateVector(FVector(10,158,0)),A.Facing,TEXT("Q17"),17);
+                    A.Parked=true;
+                    MotorPool[U.Bay]=MoveTemp(A);A=FIslandTraveller();
+                    Release();
+                }
+                else if(!Seen&&FVector::Dist2D(A.Feet,Here)>1600.)Release();
+                continue;
+            }
+        }
         const double Stop=Lead+FMath::Max(0.,U.ReportStop-U.Order*740.);
         const double Elapsed=(Now-U.Depart)/24.;
         const double Speed=1450.;
@@ -355,7 +417,7 @@ void FLanwan::Reinforce(ARidgePawn& P,float Dt)
         const double Brake=FMath::Min(350.,Stop*.25);
         if(Brake>0&&Travel>Stop-Brake)
             Travel=Stop-FMath::Square(FMath::Max(0.,Stop+Brake-Travel))/(4.*Brake);
-        const double Along=FMath::Clamp(Travel,0.,Stop);
+        const double Along=U.Returning?U.ReturnStep(Dt,Lead):FMath::Clamp(Travel,0.,Stop);
         const bool Leaving=Along<Lead;
         const auto& Lane=Leaving?U.Exit:PathToSite;
         const double Offset=Leaving?Along:Along-Lead;
@@ -365,14 +427,17 @@ void FLanwan::Reinforce(ARidgePawn& P,float Dt)
             const int Mid=(Lo+Hi)/2;
             if(Lane.Arc[Mid]<Offset)Lo=Mid;else Hi=Mid;
         }
-        const FVector V=Lane.Points[Hi]-Lane.Points[Lo];
-        FVector At=Lane.Points[Lo]+V*((Offset-Lane.Arc[Lo])/FMath::Max(.1f,Lane.Arc[Hi]-Lane.Arc[Lo]));
-        const bool PullingIn=!U.Arrived&&A.Vehicle.IsValid()&&Along>=Stop;
-        U.Arrived=Along>=Stop;
+        const FVector Segment=Lane.Points[Hi]-Lane.Points[Lo];
+        // Reverse into the station stall, keeping its original outward heading.
+        const FVector V=U.Returning?-Segment:Segment;
+        FVector At=Lane.Points[Lo]+Segment*((Offset-Lane.Arc[Lo])/FMath::Max(.1f,Lane.Arc[Hi]-Lane.Arc[Lo]));
+        const bool WasAtScene=U.Arrived;
+        U.Arrived=!U.Returning&&Along>=Stop;
         U.Obstructed=false;
-        auto& Z=World.Wild[Target];
-        if(FVector::Dist2D(At,Here)>10000&&(!U.Arrived||FVector::Dist2D(Z.Position,Here)>8400))
+        if(!U.Returning&&!Seen&&FVector::Dist2D(At,Here)>10000&&
+           (!U.Arrived||FVector::Dist2D(World.Wild[Target].Position,Here)>8400))
         {
+            auto& Z=World.Wild[Target];
             Hide();
             // Resolve distant engagements only after a full drive and search. Do not kill a visible target remotely.
             if(U.Arrived&&Elapsed>Roll+(Stop-Lead)/Speed+22&&Now>=U.NextShot)
@@ -388,25 +453,76 @@ void FLanwan::Reinforce(ARidgePawn& P,float Dt)
             continue;
         }
         if(!CarModel.IsValid())continue;
-        if(A.Vehicle.IsValid()&&!U.Arrived&&Elapsed>0)
+        const FRotator Heading=(Leaving?Segment:V).Rotation();
+        if(A.Vehicle.IsValid()&&!U.Arrived&&(U.Returning||Elapsed>0))
         {
-            auto BlockedBy=[&](FVector Obstacle,double Range){
-                const FVector Gap=Obstacle-At;
-                return FMath::Abs(Gap.Z)<175&&Gap.SizeSquared2D()<Range*Range&&(Gap|V)>0&&
-                    FMath::Abs(Gap.X*V.Y-Gap.Y*V.X)<145*V.Size2D();
+            const FVector Forward=V.GetSafeNormal2D(),Side(-Forward.Y,Forward.X,0);
+            const FVector LanePoint=At;
+            At+=Side*A.Drift;
+            FRoadBlock Obstacle;
+            double Nearest=DBL_MAX;
+            auto CheckFront=[&](const FVector& Point,double Range,double Half){
+                const FVector Gap=Point-At;
+                const double Ahead=Gap|Forward;
+                if(FMath::Abs(Gap.Z)<175.&&Ahead>0.&&Ahead<Range&&Ahead<Nearest&&FMath::Abs(Gap|Side)<Half+100.)
+                {
+                    Obstacle={FRoadBlock::Fixed,Point,Half};
+                    Nearest=Ahead;
+                }
             };
-            if(BlockedBy(Here,395)||BlockedBy(World.CarPos,550)||
-                LocalTraffic.ContainsByPredicate([&](int K){return Travellers[K].Vehicle.IsValid()&&BlockedBy(Travellers[K].VehiclePoint(),520);})||
-                Units.ContainsByPredicate([&](const auto& Other){return &Other!=&U&&Other.Car.Vehicle.IsValid()&&BlockedBy(Other.Car.Feet,535);}))
+            CheckFront(Here,395.,52.);
+            CheckFront(World.CarPos,550.,108.);
+            for(int K:LocalTraffic)if(Travellers[K].Vehicle.IsValid())
+                CheckFront(Travellers[K].VehiclePoint(),535.,105.);
+            for(const auto& Other:Units)if(&Other!=&U&&Other.Car.Vehicle.IsValid())
+                CheckFront(Other.Car.Feet,535.,105.);
+            U.Obstructed=Nearest<DBL_MAX;
+            const bool Turning=U.Returning&&FMath::Abs(FMath::FindDeltaAngleDegrees(double(A.Facing),Heading.Yaw))>40.;
+            if(U.Obstructed||Turning)
             {
-                U.Obstructed=true;
-                U.Depart+=24.*Dt;At=A.Feet;
-                World.Calls[(U.FirstKey-11000)/2].Depart=U.Depart;
+                At=A.Feet;
+                if(!U.Returning)
+                {
+                    U.Depart+=24.*Dt;
+                    World.Calls[(U.FirstKey-11000)/2].Depart=U.Depart;
+                }
+                A.Blocked+=Dt;
+                if(!Turning&&A.Blocked>StreetYield::Patience&&Now>=A.Replan)
+                {
+                    A.Replan=Now+6.;
+                    double Room=0.;
+                    if(RoadBypass(*this,P,-U.FirstKey,LanePoint,Forward,Obstacle,Room))
+                    {A.DriftTo=Room;A.DriftLeft=1100.;}
+                }
+            }
+            else
+            {
+                A.Blocked=0.;
+                A.DriftLeft=FMath::Max(0.,A.DriftLeft-FMath::Abs(U.Along-Along));
+                if(A.DriftLeft<=0.)A.DriftTo=0.;
+                U.Along=Along;
+            }
+            const double Shift=FMath::FInterpConstantTo(A.Drift,A.DriftTo,double(Dt),115.);
+            At+=Side*(Shift-A.Drift);
+            A.Drift=Shift;
+        }
+        else U.Along=Along;
+        // Changing lane tangents must not snap a bypass offset across a bend.
+        // Base the ground probe on route height, never the last chassis lift.
+        if(A.Vehicle.IsValid()&&!WasAtScene)
+        {
+            const FVector Gap=At-A.Feet;
+            const double Limit=1550.*FMath::Min(.08f,Dt);
+            if(Gap.SizeSquared2D()>Limit*Limit)
+            {
+                At=A.Feet+Gap.GetClampedToMaxSize2D(Limit);
+                if(U.Arrived)U.Arrived=false;
             }
         }
+        const bool PullingIn=!WasAtScene&&A.Vehicle.IsValid()&&U.Arrived;
+        At.Z=Lane.Points[Lo].Z+Segment.Z*((Offset-Lane.Arc[Lo])/FMath::Max(.1f,Lane.Arc[Hi]-Lane.Arc[Lo]));
         FCollisionQueryParams GroundQ=Q;
         if(A.Hull.IsValid())GroundQ.AddIgnoredComponent(A.Hull.Get());
-        const FRotator Heading=V.Rotation();
         A.Facing=A.Vehicle.IsValid()?FMath::FixedTurn(A.Facing,Heading.Yaw,Dt*185.):Heading.Yaw;
         // Fit both axles to the rendered terrain, including the cross-slope at the kerb.
         const FRotator Flat(0,A.Facing,0);
@@ -427,7 +543,7 @@ void FLanwan::Reinforce(ARidgePawn& P,float Dt)
         if(PullingIn)CueAt(P,TEXT("Brake"),At+Lift,.46f,U.Crew==2?.88f:1.f);
         if(A.Beacon.IsValid())
         {
-            A.Beacon->SetVisibility(true);
+            A.Beacon->SetVisibility(!U.Returning);
             A.Beacon->SetLightColor(int(Now*.17)%2?FLinearColor(.02,.14,1):FLinearColor(1,.04,.02));
         }
         if(!U.Arrived)
@@ -435,9 +551,10 @@ void FLanwan::Reinforce(ARidgePawn& P,float Dt)
             U.DismountAt=-1.;
             const double Progress=FMath::Clamp(1.+Elapsed/IslandActions::Seconds,0.,1.);
             Rider(P,A,A.Driver,TEXT("Q17"),At,A.Facing,Progress,-1,At+Turn.RotateVector(FVector(10,-158,0)));
-            if(U.Crew>1)Rider(P,A,U.Officers[1].Figure,TEXT("Q17"),At,A.Facing,Progress,1,At+Turn.RotateVector(FVector(10,158,0)));
+            if(U.Crew>1&&(!U.Returning||U.Officers[1].Figure))Rider(P,A,U.Officers[1].Figure,TEXT("Q17"),At,A.Facing,Progress,1,At+Turn.RotateVector(FVector(10,158,0)));
             continue;
         }
+        auto& Z=World.Wild[Target];
         if(U.DismountAt<0.)U.DismountAt=PullingIn?Now:Now-24.*IslandActions::Seconds;
         if(A.Driver)Swap(A.Driver,U.Officers[0].Figure);
         if(A.Driver)Map->StreetPose(A.Driver,FString(),At,0,nullptr,0,false);
@@ -459,7 +576,7 @@ void FLanwan::Reinforce(ARidgePawn& P,float Dt)
             };
             if(O.Feet.IsZero())
             {
-                for(double X:{45.,-60.,185.,-185.,290.,-290.})
+                for(double X:{45.,-60.,185.,-185.,290.,-290.,340.,-340.})
                 {
                     FVector Exit=At+Turn.RotateVector(FVector(X,J?167:-167,0));
                     if(Walkable(Exit))
@@ -489,6 +606,7 @@ void FLanwan::Reinforce(ARidgePawn& P,float Dt)
             if(Bodies[Target].Hit.IsValid())SightQ.AddIgnoredComponent(Bodies[Target].Hit.Get());
             const bool Clear=!Scene->LineTraceTestByChannel(Muzzle,Aim,ECC_Visibility,SightQ);
             const double D=FVector::Dist(Muzzle,Aim);
+            const FVector BeforeStep=O.Feet;
             bool Run=false,Backpedal=false;
             if(Clear&&D<610)
             {
@@ -512,6 +630,9 @@ void FLanwan::Reinforce(ARidgePawn& P,float Dt)
                     O.Feet=Next;Run=true;break;
                 }
             }
+            if(!O.Feet.Equals(BeforeStep)&&
+               (O.Backtrack.IsEmpty()||FVector::DistSquared(O.Backtrack.Last(),BeforeStep)>32.*32.))
+                O.Backtrack.Add(BeforeStep);
             if(Clear&&D<=4100&&Z.HP&&Now>=Z.RiseAt&&Now>=O.Strike&&Now>=O.ReloadUntil)
             {
                 if(!O.Ammo)O.Ammo=12;
@@ -531,4 +652,5 @@ void FLanwan::Reinforce(ARidgePawn& P,float Dt)
             Map->StreetPose(O.Figure,TEXT("Q17"),HitPose(Key,O.Feet,O.Heading,Scene->GetTimeSeconds()),O.Heading,Moves.GetData(),Frame,true,Pitch);
         }
     }
+    if(Resend)Dispatch(&P);
 }

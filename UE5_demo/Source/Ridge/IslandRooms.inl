@@ -108,12 +108,17 @@ namespace IslandRooms
         }
         const FVector Here=Player->GetActorLocation();
         const FVector Eye=Here+FVector(0.,0.,58.);
-        TArray<FVector,TInlineAllocator<32>> Nearby;
+        struct FRoomSource { FVector Centre;float Power; };
+        TArray<FRoomSource,TInlineAllocator<32>> Nearby;
         for(const auto& Tile:Loaded)
+        {
+            const float Power=IslandClimate::RoomPower(IslandClimate::RoomCircuit(Tile.Key),Hour);
+            if(Power<=0.f)continue;
             for(const FVector& L:Tile.Value)
                 if(L.Z>Here.Z+69.&&L.Z<Here.Z+266.&&(Night>.001||L.Z>Here.Z+149.)&&
                    FVector::DistSquared(Here,L)<FMath::Square(810.))
-                    Nearby.Add(L);
+                    Nearby.Add(FRoomSource{L,Power});
+        }
         // Keep the same lamp while walking across a desk group. Never
         // drag a light through the wall toward the next room.
         auto Rank=[Here,Focus](const FVector& L)
@@ -122,19 +127,19 @@ namespace IslandRooms
             if(Focus&&Focus->GetComponentLocation().Equals(L,1.))Dist-=68.;
             return Dist;
         };
-        Nearby.Sort([&Rank](const FVector& A,const FVector& B){
-            return Rank(A)<Rank(B);
+        Nearby.Sort([&Rank](const FRoomSource& A,const FRoomSource& B){
+            return Rank(A.Centre)<Rank(B.Centre);
         });
         FCollisionQueryParams Query(NAME_None,false,Player);
         int32 Used=0;
         bool HasFocus=false;
         for(int32 I=0;I<FMath::Min(9,Nearby.Num())&&Used<4;++I)
         {
-            const FVector& L=Nearby[I];
+            const FVector& L=Nearby[I].Centre;
             const bool Pendant=L.Z>Here.Z+149.;
             if(World.LineTraceTestByChannel(Eye,L,ECC_Visibility,Query))continue;
             UPointLightComponent* Light=Pool[Pool.Num()-1-Used++].Get();
-            const double Fade=1.-FMath::SmoothStep(505.,810.,FVector::Dist(Here,L));
+            const double Fade=Nearby[I].Power*(1.-FMath::SmoothStep(505.,810.,FVector::Dist(Here,L)));
             if(Pendant&&Focus&&!HasFocus&&FVector::DistSquared(Here,L)<FMath::Square(552.))
             {
                 // Exchange the closest point source for a shaded downlight.

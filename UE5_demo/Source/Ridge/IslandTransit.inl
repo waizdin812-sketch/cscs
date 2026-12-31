@@ -144,9 +144,30 @@ void FLanwan::ServiceAt(int32 Index)
     // On hold while its driver has a passenger.
     if(const auto* Ride=Rides.Find(Index);Ride&&Ride->Phase!=FRide::Hailed)return;
     auto& S=Transit.Plans[Index];
+    if(!Travellers.IsValidIndex(S.Car))return;
     auto& A=Travellers[S.Car];
+    if(A.Service!=Index||!Transit.Assigned(Index,A.Index,A.PersonKey()))return;
+    const int32 ResidentSlot=World.Community.Index(S.Key);
+    const bool LostOwner=World.Injuries.FindRef(S.Key)>=100||(World.Community.Bound&&
+        (ResidentSlot<0||!World.Community.People[ResidentSlot].Origin.OwnCar||!World.Community.Alive(ResidentSlot)));
+    S.OwnerAbsent=LostOwner||Guests.Contains(S.Key)||World.Community.Away(S.Key,World.Time);
+    // Stop the trip, not the entire day's timetable. A visit during a long
+    // shift only delays departure if it actually overlaps the next journey.
+    if(S.OwnerAbsent&&S.Where>=0&&World.Time>=S.Stamp&&
+       (LostOwner||S.Active()||S.Boarding()||S.Stage==IslandTransit::EStage::Approach))
+    {
+        if(!LostOwner&&World.Time>S.Stamp)
+        {
+            S.Delay+=(World.Time-S.Stamp)/IslandTransit::Rate;
+            World.Memories.FindOrAdd(-460000-S.Key)=S.Date+1;
+            World.Memories.FindOrAdd(-510000-S.Key)=FMath::RoundToInt(1000.*FMath::Min(S.Delay,3600.));
+        }
+        S.Stamp=World.Time;
+        A.Driving=false;A.Parked=true;
+        return;
+    }
     Transit.Seek(S,World.Time,World.Seed);
-    A.Parked=!S.Active();A.Driving=S.Active();A.Leg=S.Leg+1;
+    A.Driving=S.Active()&&!S.OwnerAbsent;A.Parked=!A.Driving;A.Leg=S.Leg+1;
     if(!A.Vehicle.IsValid())A.CarFeet=S.Now.At;
     const auto& Stop=Transit.Stops[S.Goal];
     A.Destination=Stop.Door<IslandTransit::Rural?Stop.Door:0;
@@ -240,17 +261,19 @@ static double StreetPace(const FLanwan& L,const ARidgePawn& P,const FIslandTrave
     const bool First=Plan.GoUntil>P.GetWorld()->GetTimeSeconds();
     // The passenger is not standing in the road.
     // A person in the lane steps aside; they cannot hold a car for good.
-    if((!L.Riding()||L.Riding()->Plan!=Self.Service)&&Plan.Stuck<1.8)Yield(P.GetActorLocation(),Reaction,166.,375.,FRoadBlock::Person,52.);
+    if((!L.Riding()||L.Riding()->Plan!=Self.Service))Yield(P.GetActorLocation(),Plan.Stuck<1.8?Reaction:60.,Plan.Stuck<1.8?166.:128.,Plan.Stuck<1.8?375.:292.,FRoadBlock::Person,52.);
     Yield(L.World.CarPos,Reaction,223.,601.);
     for(const auto& Unit:L.Units)if(Unit.Car.Vehicle.IsValid())
         Yield(Unit.Car.Feet,Reaction,223.,572.);
-    for(const auto& Body:L.Locals)if(Body.Key!=Plan.Key&&Plan.Stuck<1.8)
-        Yield(Body.Feet,Reaction*.78,Plan.Stuck>2.?112.:140.,350.,FRoadBlock::Person,28.);
+    // After a wait only somebody right in front of the bumper still counts.
+    const bool Waited=Plan.Stuck>1.8;
+    for(const auto& Body:L.Locals)if(Body.Key!=Plan.Key)
+        Yield(Body.Feet,Waited?60.:Reaction*.78,Waited?112.:140.,Waited?284.:350.,FRoadBlock::Person,28.);
     for(int32 I:L.LocalTraffic)
     {
         const auto& Other=L.Travellers[I];
         if(&Self==&Other)continue;
-        if(Other.Figure&&Plan.Stuck<1.8)Yield(Other.Feet,Reaction*.76,Plan.Stuck>2.?112.:140.,350.,FRoadBlock::Person,28.);
+        if(Other.Figure)Yield(Other.Feet,Waited?60.:Reaction*.76,Waited?112.:140.,Waited?284.:350.,FRoadBlock::Person,28.);
         if(!Other.Vehicle.IsValid())continue;
         const FVector At=Other.Vehicle->GetComponentLocation();
         const FVector Delta=At-M.At;
@@ -390,7 +413,7 @@ void FLanwan::StreetService(ARidgePawn& P,FIslandTraveller& A,float Dt,int& Load
     };
     // Distant owners are evaluated once per roster update. Use a continuous
     // clock near the player, including the wait behind a stopped bus or car.
-    if(S.Stamp!=World.Time)Transit.Seek(S,World.Time,World.Seed);
+    if(!S.OwnerAbsent&&S.Stamp!=World.Time)Transit.Seek(S,World.Time,World.Seed);
     // Apply the current swing exactly once to each fresh sample of the route.
     auto Swerve=[&]()
     {
@@ -400,7 +423,7 @@ void FLanwan::StreetService(ARidgePawn& P,FIslandTraveller& A,float Dt,int& Load
         S.Now.Side=S.Shift;
     };
     Swerve();
-    if(S.Active()&&A.Vehicle.IsValid()&&FVector::DistSquared2D(S.Now.At,Here)<FMath::Square(10600.))
+    if(!S.OwnerAbsent&&S.Active()&&A.Vehicle.IsValid()&&FVector::DistSquared2D(S.Now.At,Here)<FMath::Square(10600.))
     {
         double Rate=RoadQueue(P,A,S,Dt,Transit.Links[S.Legs[S.Leg].Drive].Duration()-S.Travel);
         // Somebody at the kerb is waving. Slow down and wait for them.
@@ -420,11 +443,11 @@ void FLanwan::StreetService(ARidgePawn& P,FIslandTraveller& A,float Dt,int& Load
         S.Progress=1.;S.Stuck=0.;RoadWaits.Remove(A.Index);
         if(!S.Active()||!A.Vehicle.IsValid())S.Shift=S.ShiftTo=S.ShiftLeft=0.;
     }
-    A.Parked=!S.Active();A.Driving=S.Active();
+    A.Driving=S.Active()&&!S.OwnerAbsent;A.Parked=!A.Driving;
     const auto& Bay=Transit.Stops[S.Where];
     const auto& Frame=S.Now;
-    const bool Entering=S.Stage==EStage::BoardCar;
-    const bool Transfer=S.Boarding();
+    const bool Entering=!S.OwnerAbsent&&S.Stage==EStage::BoardCar;
+    const bool Transfer=!S.OwnerAbsent&&S.Boarding();
     double TransferProgress=0.,Open=0.;
     if(Transfer)
     {
@@ -443,7 +466,8 @@ void FLanwan::StreetService(ARidgePawn& P,FIslandTraveller& A,float Dt,int& Load
     const double Range=FVector::Dist(Here,Frame.At);
     const bool Detailed=Range<(A.Gear&&A.Gear->Detailed?3540.:2840.);
     const bool Wanted=Range<(S.Active()?11000.:A.Vehicle.IsValid()?10800.:9900.);
-    if(!Wanted&&(!A.Vehicle.IsValid()||!Observed(P,A.Vehicle->GetComponentLocation(),9500.)))
+    if(!Wanted&&(!A.Vehicle.IsValid()||(!A.Vehicle->WasRecentlyRendered(.5f)&&
+       !Observed(P,A.Vehicle->GetComponentLocation(),12500.))))
     {
         if(A.Vehicle.IsValid()||A.Driver)HideCar(P,A);
         A.CarFeet=Frame.At;
@@ -479,7 +503,7 @@ void FLanwan::StreetService(ARidgePawn& P,FIslandTraveller& A,float Dt,int& Load
                 if(!A.Vehicle.IsValid())
                 {
                     // Cars drive in from out of sight as well.
-                    if(Observed(P,At,9500.))Free=false;
+                    if(Observed(P,At,11000.))Free=false;
                     for(const FVector& Other:{Here,World.CarPos})
                     {
                         const FVector Gap=Orientation.UnrotateVector(Other-At);
@@ -493,15 +517,18 @@ void FLanwan::StreetService(ARidgePawn& P,FIslandTraveller& A,float Dt,int& Load
                         if(FMath::Abs(Gap.Z)<155.&&FMath::Abs(Gap.X)<468.&&FMath::Abs(Gap.Y)<188.){Free=false;break;}
                     }
                 }
-                if(!Free){Release();return;}
-                if(Rebuild)
+                if(!Free)
                 {
-                    // Changing the level of detail must not replace the driver.
-                    auto Seat=MoveTemp(A.Driver);
-                    A.Driver.Reset();
-                    HideCar(P,A);
-                    A.Driver=MoveTemp(Seat);
+                    if(Entering)
+                    {
+                        // Wait at the kerb until the assigned car can be shown.
+                        DelayClock(S.Offset-S.Legs[S.Leg].Walk+.001);
+                        Transit.Seek(S,World.Time,World.Seed);
+                    }
+                    else if(S.Stage!=EStage::Approach)Release();
+                    return;
                 }
+                if(A.Gear)A.Gear->Disassemble();
                 A.Gear=MakeShared<FRidgeVehicle>();
                 StreetCars->Assemble(Map,Map->Surfaces,A,*A.Gear,S.Vehicle,S.Key,Detailed);
                 if(!A.Vehicle.IsValid()){Release();return;}
@@ -519,6 +546,12 @@ void FLanwan::StreetService(ARidgePawn& P,FIslandTraveller& A,float Dt,int& Load
             if(A.DoorPhase>.035&&Open<=.035)CueAt(P,TEXT("Shut"),A.CarFeet,.51f);
             A.DoorPhase=Open;
         }
+    }
+    if(S.OwnerAbsent)
+    {
+        if(A.Driver)Leave(P,Key,A.Driver,A.CarFeet,A.Facing,Dress(),A.Art);
+        Release();
+        return;
     }
     // Driver and pedestrian share one identity, outfit, wallet and injury
     // history. Reuse the pose object when moving through the driver's door.

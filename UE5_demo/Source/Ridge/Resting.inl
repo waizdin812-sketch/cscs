@@ -84,6 +84,22 @@ void FIslandBedrooms::Load(const FLanwan& Island,ARidgeIsland& Map)
     if(In.IsError()||!In.AtEnd())return;
     Poses=MoveTemp(Data);
     Beds=MoveTemp(Slots);
+    for(const auto& Place:Map.Shores.Directory.Addresses)
+    {
+        if(Place.Use!=TEXT("guest"))continue;
+        // Clip 2 approaches from the foot. The capsule stays at the
+        // checked bedside position, away from the corridor and the door.
+        auto& Stay=Beds.AddDefaulted_GetRef();
+        Stay.GuestRoom=Place.Code;
+        Stay.Address=-Place.Code;
+        Stay.Kind=5;
+        Stay.Mirror=2;
+        Stay.Yaw=float(Place.Facing);
+        Stay.Landing=Place.Door*100.;
+        Stay.Path.Add(Stay.Landing);
+        Stay.Arc.Add(0.f);
+        Stay.Mattress=Place.Title.Contains(TEXT("套房"))?181.f:Place.Title.Contains(TEXT("大床"))?162.f:111.f;
+    }
     for(int J=0;J<Beds.Num();++J)Index.Add(Beds[J].Path.Last()+FVector(0,0,90),J);
 }
 
@@ -101,7 +117,7 @@ void FLanwan::AssignBeds(ARidgeIsland& Map)
     for(int J=0;J<D.Beds.Num();++J)
     {
         auto& B=D.Beds[J];
-        if(!Changed(B.Address))continue;
+        if(B.GuestRoom||!Changed(B.Address))continue;
         const auto* Candidates=Life.Households.Find(B.Address);
         int Person=-1,Best=MIN_int32;
         if(Candidates)for(int I:*Candidates)

@@ -108,15 +108,16 @@ class Plot:
             for v in np.linspace(p,q,1+int(math.ceil(np.linalg.norm(np.subtract(q,p))/step)),endpoint=False):
                 self.test(label+'.'+str(n),*v);n+=1
         self.test(label+'.'+str(n),*points[-1])
-    def door(self,style,x,y,z,angle,design):
+    def door(self,style,x,y,z,angle,design,inside=False,span=1.47,height=2.48):
         # ARidgeDoor consumes the world pose of the first record, with the
         # remaining models attached in hinge-local space. Never merge leaves.
         self.plans.leaves+=1
         pivot=self.at(x,y,z)
         parts=self.b.family(('leaf',style),design)
         assert parts
-        args=dict(centre=pivot,unique=self.plans.leaves,exposure=0.)
-        self.b.put(parts[:1],pivot,self.a+angle,kind=12,**args)
+        args=dict(centre=pivot,unique=self.plans.leaves,exposure=0.,flag=32 if inside else 0)
+        assert .83<span<1.806 and 2.06<height<2.971
+        self.b.put(parts[:1],pivot,self.a+angle,kind=12,scale=(1.,span/1.47,height/2.48),**args)
         self.b.put(parts,(0,0,0),0,kind=12,**args)
 
 def railbox(m,c,a,b,h0,h1,width):

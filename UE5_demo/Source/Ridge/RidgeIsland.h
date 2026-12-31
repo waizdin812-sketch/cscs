@@ -122,7 +122,7 @@ private:
         uint8 CoastDetail=0;
         int32 Bank=INDEX_NONE,RecordOffset=0;
         TWeakObjectPtr<class ARidgeDoor> CoastDoor;
-        bool WasOpen=false;
+        bool WasOpen=false,RoomDoor=false,Reversed=false;
     };
     struct FModel { int32 Count,Indices,Offset,Bank=INDEX_NONE; };
     // The legacy stream is already larger than 1 GiB. Keep external
@@ -155,6 +155,7 @@ private:
     struct FIslandRotor
     {
         TWeakObjectPtr<UPrimitiveComponent> Part;
+        TWeakObjectPtr<class USpotLightComponent> Beacon;
         FVector Pivot=FVector::ZeroVector;
         FQuat Mount=FQuat::Identity;
         double ReachSquared=0.,Angle=0.;
@@ -246,6 +247,7 @@ private:
     TArray<FVector> Lamps;
     TWeakObjectPtr<ARidgePawn> Walker;
     UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> Surfaces;
+    UPROPERTY() TMap<int32,TObjectPtr<UMaterialInstanceDynamic>> RoomCircuits;
     UPROPERTY() TArray<TObjectPtr<class UStaticMesh>> Trees;
     UPROPERTY() TArray<TObjectPtr<class UAudioComponent>> Loops;
     UPROPERTY() TArray<TObjectPtr<class UPointLightComponent>> LocalLights;
@@ -296,6 +298,22 @@ private:
     FIntPoint CoverOrigin=FIntPoint(-8,-8);
     TMap<FIntPoint,TArray<TWeakObjectPtr<class UInstancedStaticMeshComponent>>> Underbrush;
     void Understory(const FVector& Metres);
+    // Independent tree and ground-cover cells use the outlying terrain
+    // survey. No seed or species index is shared with the centre flora.
+    UPROPERTY(Transient) TArray<TObjectPtr<UStaticMesh>> Woodland;
+    UPROPERTY(Transient) TObjectPtr<UStaticMesh> TreeHull;
+    UPROPERTY(Transient) TMap<FName,TObjectPtr<UMaterialInstanceDynamic>> PlantLayers;
+    TArray<uint8> Planting;
+    struct FStand
+    {
+        TArray<TWeakObjectPtr<class UInstancedStaticMeshComponent>> Groups;
+        bool Shadow=false;
+    };
+    TMap<FIntPoint,FStand> Copse,GroundPlants;
+    FIntPoint LastCopse=FIntPoint(-77,-77),LastPatch=FIntPoint(-77,-77);
+    void ReadForest();
+    void StreamForest(const FVector& Here,bool High);
+    void GrowPatch(FStand& Group,FIntPoint Grid,bool Ground);
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> CampusLetters;
     UPROPERTY(Transient) TObjectPtr<class UTexture2D> CoastalRelief;
     UPROPERTY(Transient) TObjectPtr<class UTexture2D> FiveRelief;

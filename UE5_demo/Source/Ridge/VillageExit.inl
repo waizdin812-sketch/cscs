@@ -1,5 +1,5 @@
-// Open village porches have no moving leaf. Only connect a reachable landing to a
-// verified outdoor cell. Storeys above a shop also require a clear flight of stairs.
+// Connect a reachable landing to a verified outdoor cell. Account for
+// doors added to the original porches and the flight above a shop.
 if(P.Island.IsValid())
 {
     for(const auto& Porch:P.Island->VillagePorches)
@@ -37,11 +37,15 @@ if(P.Island.IsValid())
         }
         if(!Walk.Leg(Landing,Approach,Stop)&&Walk.Detour(Landing,Approach).IsEmpty())continue;
         const FVector Foot(Approach,Porch.Sill.Z+Walk.Half+2.);
+        Lan::FWalkProbe ThroughPorch(P);
+        for(TActorIterator<ARidgeDoor> It(P.GetWorld());It;++It)
+            if(It->ActorHasTag(TEXT("StreetLeaf"))&&FVector::DistSquared(Porch.Sill,It->GetActorLocation())<180.*180.)
+                ThroughPorch.Query.AddIgnoredActor(*It);
         for(double Len:{165.,235.,305.})
         {
             const int Index=Cell(D+Porch.Outward*Len);
             if(!Cost->IsValidIndex(Index)||!(*Cost)[Index]||Roof[Index])continue;
-            if(!Walk.Leg(Foot,Lan::Point(Index),Stop))continue;
+            if(!ThroughPorch.Leg(Foot,Lan::Point(Index),Stop))continue;
             Best=Distance;Door=Marker;Outside=Lan::Point(Index);
             break;
         }

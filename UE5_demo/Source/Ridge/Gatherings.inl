@@ -130,6 +130,13 @@ static void Portion(const FEntryWays& Library,const FEntryWays::FLeg& Leg,double
     Goal=FMath::Lerp(A,B,Ratio);
     Sample.Direction=(Enter?B-A:A-B).GetSafeNormal2D();
     if(Leg.Use==FEntryWays::Street)return;
+    if(Leg.Use==FEntryWays::Foyer)
+    {
+        const double UntilDoor=Nodes[Leg.Count-2].Arc-Along;
+        if(UntilDoor<=425.)Sample.Door=Leg.Door;
+        if(UntilDoor<=210.){Sample.Stage=1;Sample.Entering=Enter;}
+        return;
+    }
     // Keep right on the measured treads. Adjacent flats blend the offset
     // away before the landing turns. The longitudinal coordinate stays
     // locked to the same eleven risers in both directions.
@@ -315,8 +322,8 @@ struct FWalk
             if(Lobby)Step.Door=0;
             return true;
         }
-        if(First>=0&&At<StartCost+205.)Step.Door=Library.Legs[First].Door;
-        if(Last>=0&&At>Cost-FinishCost-205.)Step.Door=Library.Legs[Last].Door;
+        if(First>=0&&At<StartCost+205.&&Library.Legs[First].Use!=FEntryWays::Foyer)Step.Door=Library.Legs[First].Door;
+        if(Last>=0&&At>Cost-FinishCost-205.&&Library.Legs[Last].Use!=FEntryWays::Foyer)Step.Door=Library.Legs[Last].Door;
         if(!Shared)
         {
             Began+=StartCost*Unit;
@@ -670,7 +677,14 @@ void FLanwan::Gatherings(ARidgePawn& P,float Dt)
         {Hide();continue;}
         if(!B.Figure&&!Panic)
         {
-            if(!Enter(P,Key,B.Figure,B.Feet,B.Facing,At,C.Origin.Skin,C.Origin.Art,Inside||Indoor?3000.:7400.))continue;
+            int SourceDoor=INDEX_NONE;
+            if(V.What==EActivity::Duty&&C.Origin.Trade==Neighbours::ETrade::Office)
+            {
+                const auto* Source=Life.Site(V.State==EPlaceState::Returning?V.Place:V.From);
+                SourceDoor=Source&&Walking&&!Inside?Source->Door:0;
+            }
+            if(!Enter(P,Key,B.Figure,B.Feet,B.Facing,At,C.Origin.Skin,C.Origin.Art,
+                SourceDoor==INDEX_NONE?(Inside||Indoor?3000.:7400.):7600.,SourceDoor))continue;
             if(B.Figure){B.Stamp=Now;B.Sitting=false;--NewBodies;}
         }
         const FVector Last=B.Feet;

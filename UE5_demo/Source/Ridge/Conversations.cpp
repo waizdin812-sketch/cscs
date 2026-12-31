@@ -401,8 +401,10 @@ FString FCommunity::HelpText(const FPlan& P)const
 {
     if(P.Need==ENeed::FareMoney)
         return FString::Printf(TEXT("在%s前当面垫付%d岛元"),*ClockText(P.Due()),Fare);
-    return FString::Printf(TEXT("%s至%s  %s  和%s一起干活%d分钟"),
-        *ClockText(P.StartHelp()),*ClockText(P.Due()),*PlaceName(HelpPlace(P)),*Name(P.Requester),
+    const TCHAR* Job=P.Need==ENeed::ShiftCover?TEXT("帮忙收尾"):
+        P.What==EActivity::Move?TEXT("帮忙搬家"):TEXT("帮忙维修");
+    return FString::Printf(TEXT("%s  %s至%s  %s  还需%d分钟"),Job,
+        *ClockText(P.StartHelp()),*ClockText(P.Due()),*PlaceName(HelpPlace(P)),
         FMath::Max(0,CoverMinutes-P.Effort));
 }
 FString FCommunity::Exchange(const FPlan& P,bool Second)const

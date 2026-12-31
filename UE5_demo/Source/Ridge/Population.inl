@@ -400,13 +400,13 @@ void FLanwan::OpenCommunity(ARidgePawn& P)
         Place(10000+I,0,Title,FString::Printf(TEXT("%s%d号%s"),Title,I+1,Shop[Role]),
               Porch.Sill+FVector(Porch.Outward,0.)*143.,Use);
     }
-    auto Nearby=[&](int From,bool House,int Who)
+    auto Nearby=[&](int OriginKey,bool House,int Who)
     {
-        if(!Lookup.Contains(From))return 6;
-        const auto& Source=Sites[Lookup.FindChecked(From)];
+        if(!Lookup.Contains(OriginKey))return 6;
+        const auto& Source=Sites[Lookup.FindChecked(OriginKey)];
         const auto* Choices=(House?Housing:Jobs).Find(Source.District);
-        if(!Choices||Choices->IsEmpty())return From;
-        int Selected=From;double Best=MAX_dbl;
+        if(!Choices||Choices->IsEmpty())return OriginKey;
+        int Selected=OriginKey;double Best=MAX_dbl;
         for(int K:*Choices)
         {
             const auto& V=Sites[K];
@@ -421,11 +421,11 @@ void FLanwan::OpenCommunity(ARidgePawn& P)
         for(const auto* Word:{TEXT("学校"),TEXT("中学"),TEXT("小学"),TEXT("大学"),TEXT("学院"),TEXT("夜校")})
             if(Sites[K].Name.Contains(Word)&&Sites[K].Type!=ESpot::Housing&&!Sites[K].Name.Contains(TEXT("地铁")))
             {Schools.AddUnique(K);break;}
-    auto NearSchool=[&](int From)
+    auto NearSchool=[&](int OriginKey)
     {
         int Best=0;
         double Range=26000.*26000.;
-        if(const int* Source=Lookup.Find(From))for(int K:Schools)
+        if(const int* Source=Lookup.Find(OriginKey))for(int K:Schools)
         {
             const double D=FVector::DistSquared2D(Sites[*Source].Point,Sites[K].Point);
             if(D<Range){Range=D;Best=Sites[K].Id;}
@@ -457,7 +457,7 @@ void FLanwan::OpenCommunity(ARidgePawn& P)
         {
             const auto& Post=Quay::Posts[I];
             auto& O=Person(I,I,Post.Home,Post.Work,Careers[I],Post.Title,Post.Start*60,Post.Hours*60,I);
-            O.InitialCash=World.Town[I].Wallet;O.OwnCar=O.Trade==ETrade::Driver;
+            O.InitialCash=World.Town[I].Wallet;
             O.Weekend=5;
         }
         // Operators have raid profiles, not jobs, beds or resident schedules.
@@ -508,7 +508,7 @@ void FLanwan::OpenCommunity(ARidgePawn& P)
             AssignRoute(O,S);
             continue;
         }
-        if(A.Parked)continue;
+        if(A.Parked&&!A.Home)continue;
         const auto& R=Trips[A.Trip];
         if(!A.Home&&R.Motor)continue;
         const int Key=A.PersonKey();
@@ -516,22 +516,51 @@ void FLanwan::OpenCommunity(ARidgePawn& P)
         {
             auto& O=Person(Key,100+A.Index,A.Home,A.Work,A.Police?ETrade::Security:ETrade::Driver,
                 A.Police?TEXT("巡逻警员"):TEXT("车队司机"),360+int(A.Phase*154),565,A.Police?17:A.Art);
-            O.OwnCar=true;O.Weekend=(12-A.Index%7)%7;
+            // A patrol vehicle is not a private car available for favours.
+            O.OwnCar=R.Motor&&!A.Police;O.Weekend=(12-A.Index%7)%7;
         }
         else
         {
             const TCHAR* Roles[]={TEXT("送货员"),TEXT("店员"),TEXT("文员"),TEXT("快递员"),TEXT("学徒"),TEXT("夜班厨师")};
             const ETrade Trades[]={ETrade::Courier,ETrade::Merchant,ETrade::Office,ETrade::Courier,ETrade::Student,ETrade::Kitchen};
             const int Starts[]={5,7,9,12,16,21};
-            auto& O=Person(Key,100+A.Index,R.Start,R.End,Trades[A.Task],Roles[A.Task],Starts[A.Task]*60+int(A.Phase*115),455,A.Art);
-            O.OwnCar=A.Index%7==1;
+            Person(Key,100+A.Index,R.Start,R.End,Trades[A.Task],Roles[A.Task],Starts[A.Task]*60+int(A.Phase*115),455,A.Art);
         }
     }
     const int Opens[]={6,5,7,7,15,6},Closes[]={20,18,17,17,24,21};
     for(int J=0;J<6;++J)
         Person(10000+J,10000+J,243,240,J==5?ETrade::Security:ETrade::Merchant,
             J==5?TEXT("山谷巡警"):TEXT("镇上店员"),Opens[J]*60,(Closes[J]-Opens[J])*60,40+J);
-    TMap<int,int> LotResidents;
+    // 8133 has no ClassicPassages. Reuse just the measured crossing of a
+    // building, never another resident's parking bay, flat or chair.
+    TMap<int,int> Foyers;
+    if(!Map->ClassicFittings)for(const auto& Stop:Transit.Stops)
+    {
+        const int D=Stop.Door,N=Stop.Entrance;
+        if(D<=0||D>=IslandTransit::Rural||!Doors.IsValidIndex(D)||Foyers.Contains(D)||
+           N<1||!Stop.Line.IsValidIndex(N+1))continue;
+        const FVector Mid=Stop.Threshold();
+        const FVector Outside=FVector(Stop.Line[N-1])-Mid,Inside=FVector(Stop.Line[N+1])-Mid;
+        if(FVector::DistSquared(Mid,Doors[D])>300.*300.||Outside.Size2D()<25.||Inside.Size2D()<25.||
+           (Outside|Inside)>=0.||FMath::Abs(Inside.Z)>45.||FMath::Abs(Outside.Z)>65.)continue;
+        const FVector EndPoint=Mid+Inside.GetClampedToMaxSize(280.);
+        // Join the street grid on the approach, clear of the roof mask at
+        // the entrance. Keep every bend of the surveyed pedestrian path.
+        int FirstPoint=N-1;
+        while(FirstPoint>1&&Stop.Walk[N]-Stop.Walk[FirstPoint]<1750.f&&
+              Stop.Walk[N]-Stop.Walk[FirstPoint-1]<3200.f)--FirstPoint;
+        const int Id=EntryWays.Legs.AddDefaulted();
+        auto& Path=EntryWays.Legs[Id];
+        Path.Door=D;Path.Use=FEntryWays::Foyer;Path.First=EntryWays.Nodes.Num();Path.Count=N-FirstPoint+2;
+        Path.Anchor=EndPoint;
+        const float Approach=Stop.Walk[N]-Stop.Walk[FirstPoint];
+        Path.Length=Approach+float(FVector::Dist(Mid,EndPoint));
+        for(int K=FirstPoint;K<=N;++K)
+            EntryWays.Nodes.Add({Stop.Line[K],Stop.Walk[K]-Stop.Walk[FirstPoint]});
+        EntryWays.Nodes.Add({FVector3f(EndPoint),Path.Length});
+        Foyers.Add(D,Id);
+    }
+    TMap<int,int> LotResidents,OfficeHouseholds;
     for(int J=0;J<Rooms.Num();++J)
     {
         const auto& R=Rooms[J];
@@ -588,20 +617,54 @@ void FLanwan::OpenCommunity(ARidgePawn& P)
         // Pupils go to an actual school when there is one within reach.
         if(R.Role==0&&!R.Village&&Trade==ETrade::Student)
             if(const int School=NearSchool(Home)){Work=School;Start=8;Length=8;Job=TEXT("学生");}
+        const bool OfficeDay=Trade==ETrade::Office&&R.Role==1&&!R.Village&&!R.OnGuard&&
+            R.Service<0&&(R.Rota==0||(R.Rota==2&&R.WorkOrder>=0));
+        if(OfficeDay&&!Map->ClassicFittings&&Lookup.Contains(Work))
+        {
+            // A district can have hundreds of desks and just one residential
+            // address. Include nearby flats across the district boundary.
+            const FVector BasePoint=Sites[Lookup.FindChecked(Work)].Point;
+            double BestScore=MAX_dbl;
+            for(const auto& Flat:Sites)
+            {
+                if(Flat.Type!=ESpot::Housing||Flat.Id==Work||Flat.Door<=0)continue;
+                const double Distance=FVector::Dist2D(BasePoint,Flat.Point);
+                if(Distance>24500.)continue;
+                uint32 Draw=uint32(Persistent)*2654435761u+uint32(Flat.Id)*2246822519u;
+                Draw=(Draw^(Draw>>16))*3266489917u;
+                const double Score=Distance+OfficeHouseholds.FindRef(Flat.Id)*140.+double(Draw%11000u);
+                if(Score<BestScore){Home=Flat.Id;BestScore=Score;}
+            }
+            ++OfficeHouseholds.FindOrAdd(Home);
+        }
         auto& O=Person(Key,Persistent,Home,Work,Trade,Job,Start*60,Length*60,Art);
         // Stable flex-time for civilian flats and offices. Stagger people
         // sharing a landing, keep the same number of paid minutes, and
         // leave all staffed services and transport timetables alone.
         const bool Flexible=Map->ClassicFittings&&!R.Village&&!R.OnGuard&&R.Service<0&&
             R.Appearance<0&&(R.Role==0||R.Role==1);
-        if(Flexible)
+        // Imported office work orders also commute. Keep shift coverage for
+        // shops, guards and the round-the-clock rota, and leave cars on their timetable.
+        if(Flexible||OfficeDay)
         {
             O.FlexStart=O.Begin;
             O.Begin+=((Persistent%31)*7+(Door%31)*5)%31-15;
         }
         if(R.Village)O.Name=Resident(Persistent);
         O.Flat=Map->ClassicFittings&&R.Role==0?J:R.FlatOrder;
-        O.FixedPost=true;O.Station=R.A;O.HomePost=House;O.OwnCar=Persistent%9==2;
+        O.FixedPost=true;O.Station=R.A;O.HomePost=House;
+        if(OfficeDay)
+        {
+            O.WorkWay=EntryWays.Target(R.A,Work,FEntryWays::Office);
+            O.OfficeEntrance=O.WorkWay<0&&!Map->ClassicFittings;
+            if(const int* Approach=Foyers.Find(Work))O.WorkWay=*Approach;
+            O.WorkCm=EntryWays.Effort(O.WorkWay);
+            if(const int* Approach=Foyers.Find(Home))
+            {
+                O.HomeWay=*Approach;
+                O.HomeCm=EntryWays.Effort(O.HomeWay);
+            }
+        }
         if(House&&Map->ClassicFittings&&!R.Village)
         {
             O.HomeWay=EntryWays.Front(J,Home);
@@ -653,7 +716,7 @@ void FLanwan::OpenCommunity(ARidgePawn& P)
         if(I>=0)A.Art=Life.People[I].Origin.Art;
     }
     FurnishOffices(Map->ClassicFittings?Map->ClassicKit:0);
-    if(!EntryWays.Legs.IsEmpty())Life.RebuildTravel();
+    Life.RebuildTravel();
     Life.Advance(World.Time);
     RoomIndex.Cells.Reset();
     for(int J=0;J<Rooms.Num();++J)RoomIndex.Add(Rooms[J].A,J);

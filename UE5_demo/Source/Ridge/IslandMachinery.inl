@@ -18,7 +18,7 @@ void ARidgeIsland::UpdateMachinery(float Delta)
         else Unit.Drive=Demand;
         Unit.Angle=FMath::Fmod(Unit.Angle+6.*Delta*Unit.Drive,360.);
         bool Near=!Underground&&FVector::DistSquared(Eye,Unit.Pivot)<=Unit.ReachSquared;
-        if(Unit.Mode==1)
+        if(Unit.Mode==1&&Unit.Model<3000)
         {
             // The nacelle is in the 64 m skyline page at the blade pivot.
             const double DX=LastPage.X-64.*FMath::RoundToDouble(Unit.Pivot.X/6400.);
@@ -36,7 +36,13 @@ void ARidgeIsland::UpdateMachinery(float Delta)
         if(!Near)
         {
             if(Unit.Part.IsValid()&&Unit.Part->IsVisible())Unit.Part->SetVisibility(false);
+            if(Unit.Beacon.IsValid()&&Unit.Beacon->IsVisible())Unit.Beacon->SetVisibility(false);
             continue;
+        }
+        if(!Unit.Part.IsValid()&&Unit.Model>=3000)
+        {
+            Unit.Part=MovingPart(Unit.Model);
+            if(!Unit.Part.IsValid())continue;
         }
         if(!Unit.Part.IsValid())
         {
@@ -105,8 +111,34 @@ void ARidgeIsland::UpdateMachinery(float Delta)
             }
             RotationLocal=FQuat(FVector::UpVector,HeadTurn)*FQuat(FVector::RightVector,NodAngle);
         }
-        Unit.Part->SetWorldLocationAndRotation(WorldPivot,Unit.Mount*RotationLocal,
-            false,nullptr,ETeleportType::TeleportPhysics);
+        const FQuat FacingRotor=Unit.Mount*RotationLocal;
+        Unit.Part->SetWorldLocationAndRotation(WorldPivot,FacingRotor,false,nullptr,ETeleportType::TeleportPhysics);
+        // The hood faces local +X. Keep the light just outside its lens
+        // and the roof struts, so the spot follows the visible rotation.
+        if(Unit.Model>=3150&&Unit.Model<=3152)
+        {
+            const bool Lit=Hour<6.7f||Hour>=18.32f;
+            if(Lit&&!Unit.Beacon.IsValid())
+            {
+                USpotLightComponent* BeamLight=NewObject<USpotLightComponent>(this);
+                BeamLight->SetMobility(EComponentMobility::Movable);
+                BeamLight->SetCastShadows(false);
+                BeamLight->SetLightColor(Unit.Model==3150?FLinearColor(1.f,.76f,.46f):FLinearColor(.6f,.85f,1.f));
+                BeamLight->SetIntensity(350000.f);
+                BeamLight->SetAttenuationRadius(31700.f);
+                BeamLight->SetInnerConeAngle(2.4f);
+                BeamLight->SetOuterConeAngle(7.7f);
+                BeamLight->SetVolumetricScatteringIntensity(2.8f);
+                BeamLight->RegisterComponent();
+                Unit.Beacon=BeamLight;
+            }
+            if(USpotLightComponent* Lantern=Unit.Beacon.Get())
+            {
+                if(Lantern->IsVisible()!=Lit)Lantern->SetVisibility(Lit);
+                if(Lit)Lantern->SetWorldLocationAndRotation(WorldPivot+FacingRotor.RotateVector(FVector(233.,0.,0.)),
+                    FacingRotor*FRotator(-4.8,0.,0.).Quaternion(),false,nullptr,ETeleportType::TeleportPhysics);
+            }
+        }
         if(!Unit.Part->IsVisible())Unit.Part->SetVisibility(true);
     }
 }

@@ -2,6 +2,23 @@
 #include "Misc/FileHelper.h"
 #include "FiveIsles.h"
 
+void Isles::FDrive::Pose(double Along,FVector& Feet,double& Facing) const
+{
+    if(Nodes.IsEmpty())return;
+    int32 Left=0,Right=Nodes.Num()-1;
+    while(Right>Left+1)
+    {
+        const int32 Middle=(Left+Right)/2;
+        if(Nodes[Middle].Along>Along)Right=Middle;
+        else Left=Middle;
+    }
+    const FLaneNode& A=Nodes[Left];
+    const FLaneNode& B=Nodes[Right];
+    const double Mix=Right>Left?FMath::Clamp((Along-A.Along)/(B.Along-A.Along),0.,1.):0.;
+    Feet=FMath::Lerp(A.Feet,B.Feet,Mix);
+    Facing=A.Facing+FMath::FindDeltaAngleDegrees(A.Facing,B.Facing)*Mix;
+}
+
 bool Isles::FDirectory::Import(const FString& Source)
 {
     if(!FPaths::FileExists(Source))return true;
@@ -29,6 +46,41 @@ bool Isles::FDirectory::Import(const FString& Source)
                Place.Opens<0.||Place.Closes>24.)return false;
             Index.Add(Place.Code,Addresses.Num());
             Addresses.Add(MoveTemp(Place));
+            continue;
+        }
+        if(Type==TEXT("rotor"))
+        {
+            if(Fields.Num()!=9||I(1)<3000||I(1)>4095||I(2)<0||I(2)>8||
+                Machines.Num()>=1024||P(3).ContainsNaN()||!FWorld::Inside(D(3),D(4))||
+                !FMath::IsFinite(D(6)+D(7)+D(8))||FMath::Abs(D(7))>260.||D(8)<4.||D(8)>3000.)return false;
+            Machines.Add(FMill{I(1),I(2),P(3),D(6),D(7),D(8)});
+            continue;
+        }
+        if(Type==TEXT("auto"))
+        {
+            if(Fields.Num()!=15||I(1)<0||I(1)>63||Coaches.Contains(I(1)))return false;
+            FCoach Motor;
+            Motor.Title=Fields[2];Motor.Front=D(3);Motor.Rear=D(4);
+            Motor.Nose=D(5);Motor.Tail=D(6);Motor.Side=D(7);Motor.Tyre=D(8);
+            Motor.Roof=D(9);Motor.Hinge=D(10);Motor.Seat=P(11);Motor.Opening=D(14);
+            if(Motor.Title.IsEmpty()||Motor.Seat.ContainsNaN()||
+                !(Motor.Front>0.&&Motor.Front<Motor.Nose&&Motor.Nose<5.&&
+                  Motor.Rear<0.&&Motor.Rear>Motor.Tail&&Motor.Tail> -5.&&
+                  Motor.Tyre>.13&&Motor.Tyre<.86&&Motor.Side>.29&&Motor.Side<1.7&&
+                  Motor.Roof>Motor.Seat.Z&&Motor.Roof<3.5&&Motor.Opening>.4&&Motor.Opening<3.&&
+                  Motor.Hinge>0.&&Motor.Hinge<Motor.Front))return false;
+            Coaches.Add(I(1),MoveTemp(Motor));
+            continue;
+        }
+        if(Type==TEXT("drive"))
+        {
+            if(Fields.Num()!=7||I(1)< -499||I(1)>499||FMath::Abs(I(1))<100)return false;
+            FDrive& Route=Drives.FindOrAdd(I(1));
+            const FVector Feet=P(2);
+            const double Facing=D(5),Along=D(6);
+            if(Feet.ContainsNaN()||!FWorld::Inside(Feet.X,Feet.Y)||!FMath::IsFinite(Facing+Along)||
+               (Route.Nodes.IsEmpty()?Along!=0.:(Along<=Route.Length()||Along-Route.Length()>8.)))return false;
+            Route.Nodes.Add(FLaneNode{Feet,Along,Facing});
             continue;
         }
         if(Type==TEXT("basement"))
@@ -73,6 +125,26 @@ bool Isles::FDirectory::Import(const FString& Source)
         }
         else return false;
     }
+    for(const auto& It:Drives)
+    {
+        const FSite* A=Find((It.Key<0?860000:850000)+FMath::Abs(It.Key));
+        const FSite* B=Find((It.Key<0?850000:860000)+FMath::Abs(It.Key));
+        if(!A||!B||!Drives.Contains(-It.Key)||A->Use!=(It.Key<0?TEXT("vehicle"):TEXT("park"))||
+            B->Use!=(It.Key<0?TEXT("park"):TEXT("vehicle"))||
+            !Coaches.Contains(FCString::Atoi(*A->Tags))||A->Tags!=B->Tags||It.Value.Nodes.Num()<2||
+            !A->Door.Equals(It.Value.Nodes[0].Feet,.015)||!B->Door.Equals(It.Value.Nodes.Last().Feet,.015))return false;
+    }
+    for(const auto& Site:Addresses)
+    {
+        if(Site.Use==TEXT("hotel"))Lodges.Add(Site.Code);
+        if(Site.Use!=TEXT("guest"))continue;
+        const int32 House=FCString::Atoi(*Site.Tags);
+        const auto* Counter=Find(House);
+        if(!Counter||Counter->Use!=TEXT("hotel")||Counter->Ward!=Site.Ward||
+            (Site.Code-1000000)/10000!=House)return false;
+        GuestRooms.FindOrAdd(House).Add(Site.Code);
+    }
+    for(auto& Inventory:GuestRooms)Inventory.Value.Sort();
     for(const auto& Space:Cellars)
         if(Space.Rooms.IsEmpty()||Space.Trail.Num()<4||Space.Walls.IsEmpty())return false;
     UE_LOG(LogTemp,Display,TEXT("ISLES address book %d parcels %d cellars"),Addresses.Num(),Cellars.Num());

@@ -1,4 +1,5 @@
-// Shared by timetabled cars and the older road traffic.
+#pragma once
+// Shared by timetabled cars, responding units and the older road traffic.
 namespace OnTheWay
 {
 static void Route(const FLanwan& L,FNeighbourBody& Body,FVector2D From,FVector2D To,int& Budget);
@@ -46,6 +47,9 @@ static bool RoadBypass(const FLanwan& L,const ARidgePawn& P,int Self,const FVect
             if(I==Self||I==Block.Who||!Other.Vehicle.IsValid())continue;
             if(Hits(Other.Vehicle->GetComponentLocation(),Offset,204.,420.,800.)){Clear=false;break;}
         }
+        if(Clear)for(const auto& Unit:L.Units)
+            if(Self!=-Unit.FirstKey&&Unit.Car.Vehicle.IsValid()&&Hits(Unit.Car.Feet,Offset,204.,420.,800.))
+            {Clear=false;break;}
         if(Clear)for(const auto& Person:L.Locals)
             if(Hits(Person.Feet,Offset,128.,60.,640.)){Clear=false;break;}
         if(!Clear)continue;

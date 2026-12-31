@@ -88,6 +88,15 @@ bool FIslandShopSectionsTest::RunTest(const FString&)
     Account.Vault.Add({++Game->World.Serial,IslandGear::Para});
     const TArray<int> SharedSlot={4};
     TestTrue(TEXT("Shared pack has a single vault slot"),List(Shop::Equipment)==SharedSlot&&List(Shop::PistolAmmo)==SharedSlot&&List(Shop::SubmachineAmmo)==SharedSlot);
+    Game->SetLoadoutPage(false);
+    TestTrue(TEXT("Lobby opens configuration first"),Game->Panel==4&&!Game->FromLoadout&&!Game->Locker);
+    const int VaultCount=Account.Vault.Num();
+    Game->SetLoadoutPage(true);
+    TestTrue(TEXT("Configuration opens a full vault grid"),Game->Panel==7&&Game->FromLoadout&&Game->Locker&&
+        Game->Listing().Num()==VaultCount&&Game->FilterShop==0&&Game->Offer==0&&Game->PageShop==0);
+    Game->SetLoadoutPage(false);
+    TestTrue(TEXT("Returning keeps contents and clears trade mode"),Game->Panel==4&&!Game->Locker&&!Game->FromLoadout&&
+        Account.Vault.Num()==VaultCount);
     return true;
 }
 

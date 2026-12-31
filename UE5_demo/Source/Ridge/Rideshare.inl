@@ -171,17 +171,26 @@ void FLanwan::RideCar(ARidgePawn& P,FIslandTraveller& A,float Dt,FCollisionQuery
         for(int K=0;K<3;++K)
         {
             const FVector At=To+Nose*(K==0?0.:K>0?1.:-1.);
-            // Follow the road under the car, never the recorded height alone:
-            // some surveyed drives were stored flat.
-            FHitResult Hit;
-            Height[K]=Scene->LineTraceSingleByChannel(Hit,FVector(At.X,At.Y,Ride.At.Z+170.),FVector(At.X,At.Y,Ride.At.Z-260.),ECC_Pawn,RoadQuery)&&
-                Hit.ImpactNormal.Z>.72&&!ARidgeIsland::VehicleRoof(Hit)&&FMath::Abs(Hit.ImpactPoint.Z-Ride.At.Z)<140.?Hit.ImpactPoint.Z+.8:Ride.At.Z;
+            // Of the surfaces stacked here take the one nearest to the survey.
+            // Street furniture and slabs above it are not the road.
+            const double Expected=Ride.Track.At(Ride.Along-Ride.Pull+(K==0?0.:K>0?126.:-126.)).Z;
+            double Top=Expected+103.,Best=53.;
+            Height[K]=Expected;
+            for(int Layer=0;Layer<5;++Layer)
+            {
+                FHitResult Hit;
+                if(!Scene->LineTraceSingleByChannel(Hit,FVector(At.X,At.Y,Top),FVector(At.X,At.Y,Expected-53.),ECC_Pawn,RoadQuery))break;
+                const double Gap=FMath::Abs(Hit.ImpactPoint.Z-Expected);
+                if(Gap<Best&&Hit.ImpactNormal.Z>.75&&!ARidgeIsland::VehicleRoof(Hit)){Best=Gap;Height[K]=Hit.ImpactPoint.Z+.8;}
+                Top=Hit.ImpactPoint.Z-2.;
+            }
         }
         // Height under the middle of the car; the axles only set the tilt.
         const double Level=Height[0];
         const double Tilt=FMath::RadiansToDegrees(FMath::Atan2(Height[1]-Height[2],252.));
-        Ride.At=FVector(To.X,To.Y,Ride.At.Z+FMath::Clamp(FMath::FInterpTo(Ride.At.Z,Level,double(Dt),28.)-Ride.At.Z,FMath::Max(160.,Ride.Speed)*1.5*double(Dt),FMath::Max(160.,Ride.Speed)*1.5*double(Dt)));
-        if(Ride.Driven<160000.&&FVector::Dist(Ride.At,FVector(To.X,To.Y,Ride.At.Z))>120.)UE_LOG(LogTemp,Warning,TEXT("RIDE192 jump %.0f"),FVector::Dist(Ride.At,FVector(To.X,To.Y,Ride.At.Z)));
+        // No road here is steeper than about twenty degrees.
+        const double Climb=FMath::Max(70.,Ride.Speed*.36)*Dt;
+        Ride.At=FVector(To.X,To.Y,Ride.At.Z+FMath::Clamp(FMath::FInterpTo(Ride.At.Z,Level,double(Dt),28.)-Ride.At.Z,-Climb,Climb));
         Ride.Pitch=FMath::FInterpTo(Ride.Pitch,FMath::Clamp(Tilt,-16.,16.),double(Dt),8.);
         const double Later=FMath::FindDeltaAngleDegrees(Yaw,Tangent(FMath::Min(Length,Ride.Along+1100.)).Rotation().Yaw);
         if(FMath::Abs(Later)>28.)LampFlags|=Later>0.?4:8;
@@ -201,14 +210,12 @@ void FLanwan::RideCar(ARidgePawn& P,FIslandTraveller& A,float Dt,FCollisionQuery
     S.Now.Speed=float(FMath::Max(200.,Ride.Speed));S.Progress=FMath::Clamp(Ride.Speed/S.Now.Speed,0.,1.);
     S.Now.Lamps=LampFlags;A.CarFeet=Ride.At;
     const double Range=FVector::Dist(P.GetActorLocation(),Ride.At);
-    if(!Inside&&Range>11500.){HideCar(P,A);return;}
+    if(!Inside&&Range>11500.&&!(A.Vehicle.IsValid()&&A.Vehicle->WasRecentlyRendered(.5f))){HideCar(P,A);return;}
+    if(!Inside&&!A.Vehicle.IsValid()&&Observed(P,Ride.At,11500.))return;
     const bool Detailed=Inside||Range<(A.Gear&&A.Gear->Detailed?3540.:2840.);
     if(!A.Vehicle.IsValid()||!A.Gear||A.Gear->Detailed!=Detailed)
     {
-        auto Seat=MoveTemp(A.Driver);
-        A.Driver.Reset();
-        HideCar(P,A);
-        A.Driver=MoveTemp(Seat);
+        if(A.Gear)A.Gear->Disassemble();
         A.Gear=MakeShared<FRidgeVehicle>();
         StreetCars->Assemble(Map,Map->Surfaces,A,*A.Gear,S.Vehicle,S.Key,Detailed);
         if(!A.Vehicle.IsValid())return;
@@ -326,11 +333,11 @@ void FLanwan::RideTick(ARidgePawn& P,APlayerController& PC,FLanRunner& R,float D
     {
         if(Ride->Driven>1500.)
         {
-            const int Cost=FMath::Min3(R.Cash,Ride->Quote,RideRoads::Fare(Ride->Driven));
-            R.Cash-=Cost;
-            World.Community.Trade(S.Key,Cost);
-            Say(FString::Printf(TEXT("已付车费 %d 元，慢走"),Cost));
-            UE_LOG(LogTemp,Display,TEXT("RIDE192 driver=%d fare=%d metres=%.0f"),S.Key,Cost,Ride->Driven*.01);
+            const int PaidFare=FMath::Min3(R.Cash,Ride->Quote,RideRoads::Fare(Ride->Driven));
+            R.Cash-=PaidFare;
+            World.Community.Trade(S.Key,PaidFare);
+            Say(FString::Printf(TEXT("已付车费 %d 元，慢走"),PaidFare));
+            UE_LOG(LogTemp,Display,TEXT("RIDE192 driver=%d fare=%d metres=%.0f"),S.Key,PaidFare,Ride->Driven*.01);
         }
         Ride->Driven=0.;Ride->Exit=RideExit(P,*Ride);
         Ride->Phase=FRide::Alighting;Ride->Time=0.;Ride->Latched=Ride->Closed=false;

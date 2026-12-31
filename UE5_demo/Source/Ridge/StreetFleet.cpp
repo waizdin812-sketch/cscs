@@ -85,7 +85,10 @@ void FStreetFleet::Assemble(AActor* Owner,const TArray<TObjectPtr<UMaterialInsta
         Mesh->SetCastShadow(!Root||Near);
         return Mesh;
     };
-    auto* Body=Part();
+    // Detail changes replace mesh sections, never the car or its collider.
+    auto* Body=Car.Vehicle.Get();
+    if(Body)Body->ClearAllMeshSections();
+    else Body=Part();
     Car.Vehicle=Body;
     static const FColor Colours[]={
         FColor(176,176,161),FColor(20,35,58),FColor(123,136,147),FColor(210,215,211),
@@ -119,19 +122,23 @@ void FStreetFleet::Assemble(AActor* Owner,const TArray<TObjectPtr<UMaterialInsta
     };
     Install(Body,0);
     if(Near)for(int J=3;J<8;++J)Install(Body,J);
-    Body->RegisterComponent();
-    auto* Hit=NewObject<UBoxComponent>(Owner);
-    Hit->SetupAttachment(Body);
-    Hit->InitBoxExtent(FVector((Pattern.Tail+Pattern.Bonnet)*.486,Pattern.Width-3,Pattern.Top*.487));
-    Hit->SetRelativeLocation(FVector((Pattern.Bonnet-Pattern.Tail)*.5,0,Pattern.Top*.51));
-    Hit->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
-    Hit->SetCollisionResponseToAllChannels(ECR_Ignore);
-    Hit->SetCollisionResponseToChannel(ECC_Pawn,ECR_Block);
-    Hit->SetCollisionResponseToChannel(ECC_Visibility,ECR_Block);
-    Hit->SetGenerateOverlapEvents(false);
-    Hit->SetCanEverAffectNavigation(false);
-    Hit->RegisterComponent();
-    Car.Hull=Hit;
+    if(!Body->IsRegistered())Body->RegisterComponent();
+    if(!Car.Hull.IsValid())
+    {
+        const auto& Shape=Patterns[Kind][0];
+        auto* Hit=NewObject<UBoxComponent>(Owner);
+        Hit->SetupAttachment(Body);
+        Hit->InitBoxExtent(FVector((Shape.Tail+Shape.Bonnet)*.486,Shape.Width-3,Shape.Top*.487));
+        Hit->SetRelativeLocation(FVector((Shape.Bonnet-Shape.Tail)*.5,0,Shape.Top*.51));
+        Hit->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+        Hit->SetCollisionResponseToAllChannels(ECR_Ignore);
+        Hit->SetCollisionResponseToChannel(ECC_Pawn,ECR_Block);
+        Hit->SetCollisionResponseToChannel(ECC_Visibility,ECR_Block);
+        Hit->SetGenerateOverlapEvents(false);
+        Hit->SetCanEverAffectNavigation(false);
+        Hit->RegisterComponent();
+        Car.Hull=Hit;
+    }
     if(!Near)return;
     auto* Door=Part(Body);
     Install(Door,1);

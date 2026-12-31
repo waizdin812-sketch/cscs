@@ -31,6 +31,10 @@ if(R.Activity>=0&&!OfficeMoves.IsEmpty())
         {
             if(Loading<=0||Dist<51.||(Dist>1550&&Scene->LineTraceTestByChannel(
                 P.Eye->GetComponentLocation(),R.A+FVector(0,0,129),ECC_Visibility,Q)))continue;
+            // A walker may still be crossing the lobby when the shift starts.
+            // Adopt the same figure at the seat before showing the desk pose.
+            if(R.Service<0&&Who>=0&&World.Community.People[Who].Origin.Trade==Neighbours::ETrade::Office&&
+               !Enter(P,Key,R.Figure,R.Feet,R.Heading,R.A,World.Community.Outfit(Key,12+J%3),12+J%3,3500.,0))continue;
             --Loading;
         }
         R.Feet=R.A;

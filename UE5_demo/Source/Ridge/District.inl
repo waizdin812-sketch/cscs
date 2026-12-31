@@ -743,7 +743,7 @@ bool FLanwan::CitizenHit(ARidgePawn& P,FVector Origin,FVector Forward,double Max
     for(int J=0;J<6;++J)if(!CabinFeet[J].IsZero())Pick(10000+J,CabinFeet[J]);
     for(int J=0;J<3;++J)if(Responders[J].Figure)Pick(10010+J,Responders[J].Feet);
     for(const auto& Unit:Units)for(int J=0;J<Unit.Crew;++J)
-        if(Unit.Officers[J].Figure)Pick(Unit.FirstKey+J,Unit.Officers[J].Feet);
+        if(Unit.OnFoot()&&Unit.Officers[J].Figure)Pick(Unit.FirstKey+J,Unit.Officers[J].Feet);
     for(int J:NearbyRooms)if(Rooms[J].Figure)Pick(20000+J,Rooms[J].Feet);
     for(int B:Bedrooms.Nearby)
     {
@@ -1104,6 +1104,8 @@ void FLanwan::Commute(ARidgePawn& P,float Dt)
     StreetScenery(P,Dt,RoadQuery);
     for(int Local:LocalTraffic)
         if(auto* Hull=Travellers[Local].Hull.Get())RoadQuery.AddIgnoredComponent(Hull);
+    for(const auto& Unit:Units)
+        if(auto* Hull=Unit.Car.Hull.Get())RoadQuery.AddIgnoredComponent(Hull);
     for(int Local:LocalTraffic)
     {
         auto& A=Travellers[Local];
@@ -1117,17 +1119,18 @@ void FLanwan::Commute(ARidgePawn& P,float Dt)
             if(A.Vehicle.IsValid())
             {
                 const FVector At=A.Vehicle->GetComponentLocation();
-                if(!Observed(P,At,9500.))HideCar(P,A);
+                if(!Observed(P,At,9500.)&&!((A.Police||A.Service>=0)&&A.Vehicle->WasRecentlyRendered(.5f)))HideCar(P,A);
                 else
                 {
                     if(A.Driver)Leave(P,Key,A.Driver,At+A.Vehicle->GetComponentRotation().RotateVector(FVector(10,-158,0)),
-                        A.Facing,World.Community.Outfit(Key,A.Art),A.Art);
+                        A.Facing,A.Police?FString(TEXT("Q17")):World.Community.Outfit(Key,A.Art),A.Police?17:A.Art);
                     if(A.Gear)A.Gear->SetMovement(*A.Vehicle.Get(),Dt,0,0.,false);
                 }
             }
             else HideCar(P,A);
             Leave(P,Key,A.Figure,A.Feet,A.Facing,A.Police?FString(TEXT("Q17")):World.Community.Outfit(Key,A.Art),A.Art);
         };
+        if(A.Service>=0&&!Transit.Assigned(A.Service,A.Index,Key)){Hide();continue;}
         // Somebody giving a lift finishes it before any other appointment.
         if(const auto* Ride=A.Service>=0?Rides.Find(A.Service):nullptr;Ride&&Ride->Phase!=FRide::Hailed)
         {
@@ -1136,6 +1139,12 @@ void FLanwan::Commute(ARidgePawn& P,float Dt)
             if(RideNow==Plan)RideOut(P,true);
             RideRelease(Plan);
         }
+        if(A.Service>=0)
+        {
+            if(Dead)Lay(P,Key,A.Figure,A.Feet,A.Facing,World.Community.Outfit(Key,A.Art),A.Art);
+            StreetService(P,A,Dt,Load,Visible,RoadQuery,Query);
+            continue;
+        }
         if(Guests.Contains(Key)||World.Community.Away(Key,World.Time)){Hide();continue;}
         if(Dead)
         {
@@ -1143,17 +1152,13 @@ void FLanwan::Commute(ARidgePawn& P,float Dt)
             Hide();
             continue;
         }
-        if(A.Service>=0)
-        {
-            StreetService(P,A,Dt,Load,Visible,RoadQuery,Query);
-            continue;
-        }
         if(A.Home)
         {
             // A patrol pauses at the kerb. Keep the actual hull and hand the
             // last dismount pose to the same officer until the next boarding.
-            if(A.Police&&A.Vehicle.IsValid()&&!A.Driving&&
-               FVector::DistSquared2D(Here,A.Vehicle->GetComponentLocation())<=FMath::Square(9900.))
+            if(A.PatrolStop()&&A.Vehicle.IsValid()&&
+               (FVector::DistSquared2D(Here,A.Vehicle->GetComponentLocation())<=FMath::Square(9900.)||
+                A.Vehicle->WasRecentlyRendered(.5f)))
             {
                 A.Parked=true;
                 A.CarFeet=A.Vehicle->GetComponentLocation();
@@ -1167,6 +1172,14 @@ void FLanwan::Commute(ARidgePawn& P,float Dt)
                 if(A.Cadence<=0)A.Cadence=.066f;
                 continue;
             }
+            if(!A.Police&&World.Community.Bound)
+            {
+                // Older routes use their own endpoints as parking places.
+                // Never create a parked car at an unrelated template road.
+                if(!A.Driving&&(A.Day<0||(!A.Leg&&R.Start!=A.Home&&R.End!=A.Home)))
+                {Hide();continue;}
+                A.Parked=!A.Driving;
+            }
             if(A.Police&&A.Parked)
             {
                 A.Parked=false;
@@ -1174,8 +1187,15 @@ void FLanwan::Commute(ARidgePawn& P,float Dt)
                 if(A.Driving&&A.Figure)Swap(A.Figure,A.Driver);
             }
             // Stream an ongoing stop back in at the end of the incoming leg.
-            if(!A.Driving&&!A.PatrolStop())
+            if(!A.Parked&&!A.Driving&&!A.PatrolStop())
             {
+                if(A.Police&&A.Vehicle.IsValid())
+                {
+                    A.Parked=true;
+                    A.CarFeet=A.Vehicle->GetComponentLocation();
+                    if(A.Beacon.IsValid())A.Beacon->SetVisibility(false);
+                    if(A.Leaves[0].Last>0.)Swing(P,A.Vehicle.Get(),A.Leaves[0],-1,0.);
+                }
                 // Having arrived, go in. Shops, classes and visits are indoors.
                 if(A.Vehicle.IsValid()||A.Driver)Hide();
                 if(World.Community.Bound||A.Police||!A.Leg||A.Purpose==0||FVector::DistSquared(Doors[A.Destination],Here)>3800.*3800.)
@@ -1241,12 +1261,14 @@ void FLanwan::Commute(ARidgePawn& P,float Dt)
         // building. It used to be spent standing in front of the door.
         if(!R.Motor&&World.Community.Bound&&Clock>=Travel&&!Back){Hide();continue;}
         const double RoadClock=R.Motor&&A.Home?FMath::Max(0.,Clock-IslandActions::Seconds):Clock;
-        double Along=A.PatrolStop()?Length:A.Parked?0.:FMath::Clamp((Back?2*Travel+A.Wait-Clock:RoadClock)*Speed,0.,Length);
+        const bool AtEnd=A.PatrolStop()||(A.Parked&&A.Home&&!A.Police&&(A.Leg>0||R.End==A.Home));
+        double Along=AtEnd?Length:A.Parked?0.:FMath::Clamp((Back?2*Travel+A.Wait-Clock:RoadClock)*Speed,0.,Length);
         int Lo=0,Hi=R.Arc.Num()-1;
         while(Hi-Lo>1){int Mid=(Hi+Lo)/2;if(R.Arc[Mid]<Along)Lo=Mid;else Hi=Mid;}
         FVector At=FMath::Lerp(R.Points[Lo],R.Points[Hi],(Along-R.Arc[Lo])/FMath::Max(.01f,R.Arc[Hi]-R.Arc[Lo]));
         double D=FVector::Dist2D(At,Here);
-        if(D>(R.Motor?9900:7600)&&(!A.Figure||FVector::Dist2D(A.Feet,Here)>7600)){Hide();continue;}
+        if(D>(R.Motor?9900:7600)&&(!A.Figure||FVector::Dist2D(A.Feet,Here)>7600)&&
+           !(R.Motor&&A.Vehicle.IsValid()&&A.Vehicle->WasRecentlyRendered(.5f))){Hide();continue;}
         FVector Direction=(R.Points[Hi]-R.Points[Lo]).GetSafeNormal2D()*(Back?-1:1);
         const FVector Across(-Direction.Y,Direction.X,0);
         const double Lane=165.*(A.Phase-.5)+23.*FMath::Sin(Along*.0015+A.Index*1.61);
@@ -1345,6 +1367,8 @@ void FLanwan::Commute(ARidgePawn& P,float Dt)
             const bool First=A.GoUntil>Real;
             if(Obstructed(Here,525,155))Stop(FRoadBlock::Person,Here,52.);
             if(Obstructed(World.CarPos,615,200))Stop(FRoadBlock::Fixed,World.CarPos,108.);
+            for(const auto& Unit:Units)if(Unit.Car.Vehicle.IsValid()&&Obstructed(Unit.Car.Feet,570,204))
+                Stop(FRoadBlock::Fixed,Unit.Car.Feet,108.);
             if(World.Site&&World.SuspectHP&&Bandit&&Obstructed(World.Suspect,470,162))Stop(FRoadBlock::Person,World.Suspect,52.);
             for(int Other:LocalTraffic)
             {
@@ -1430,6 +1454,7 @@ void FLanwan::Commute(ARidgePawn& P,float Dt)
             if(!CarModel.IsValid())continue;
             if(!A.Vehicle.IsValid())
             {
+                if(!A.Police&&Observed(P,At,9900.))continue;
                 if(FVector::DistSquared2D(At,World.CarPos)<FMath::Square(355.))continue;
                 bool Occupied=false;
                 for(int Other:LocalTraffic)
@@ -1929,7 +1954,7 @@ void FLanwan::Daily(ARidgePawn& P,float Dt)
         Add(10000+I,CabinFeet[I],I==5,true);
     for(int I=0;I<3;++I)if(Responders[I].Figure)Add(10010+I,Responders[I].Feet,true,true);
     for(const auto& Unit:Units)for(int J=0;J<Unit.Crew;++J)
-        if(Unit.Officers[J].Figure)Add(Unit.FirstKey+J,Unit.Officers[J].Feet,true,false);
+        if(Unit.OnFoot()&&Unit.Officers[J].Figure)Add(Unit.FirstKey+J,Unit.Officers[J].Feet,true,false);
     if(Bandit)Add(10020,World.Suspect,false,false);
     Separate(P);
     if(Listener!=OfferFrom)OfferEnd=0;
@@ -1965,13 +1990,13 @@ void FLanwan::StartRequest(int Who,int FromPerson,int Story)
     if(Who>=0)
     {
         // Public jobs are offered near the applicant, not always downtown.
-        auto NearbyDoor=[&](FVector From,int Skip)
+        auto NearbyDoor=[&](FVector QueryStart,int Skip)
         {
             double Best=MAX_dbl;int Pick=Skip==1?2:1;
             for(int K=1;K<Doors.Num();++K)
             {
                 if(K==Skip||Doors[K].IsZero())continue;
-                double D=FVector::Dist2D(From,Doors[K]);
+                double D=FVector::Dist2D(QueryStart,Doors[K]);
                 if(D<1200)continue;
                 D*=Rng.FRandRange(.5f,1.f);
                 if(D<Best){Best=D;Pick=K;}
@@ -2188,7 +2213,9 @@ void FLanwan::Wave(ARidgePawn& P)
     InitWild(P);
     CueAt(P,TEXT("Outbreak"),P.Eye->GetComponentLocation(),.36f);
     Dispatch(&P);
-    Say(FString::Printf(TEXT("感染警报   /   第 %d 波    请寻找掩护"),World.Wave));
+    const auto* ThreatSite=Map?Map->Shores.Directory.Find(World.Chronicle.Emergency):nullptr;
+    if(ThreatSite)Say(FString::Printf(TEXT("感染警报   /   第 %d 波    避开%s附近"),World.Wave,*ThreatSite->Title));
+    else Say(FString::Printf(TEXT("感染警报   /   第 %d 波    请寻找掩护"),World.Wave));
 }
 
 

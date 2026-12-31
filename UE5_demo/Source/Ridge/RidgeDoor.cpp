@@ -81,8 +81,40 @@ void ARidgeDoor::Toggle()
     }
     SetActorTickEnabled(true);
 }
+void ARidgeDoor::RestoreOpen(bool Positive)
+{
+    // A streamed-in leaf is already open. Replaying a full sweep on top
+    // of an arriving character can falsely stop it across the threshold.
+    FComponentQueryParams Query(SCENE_QUERY_STAT(RestoreDoor),this);
+    const FCollisionObjectQueryParams Pawns(ECC_Pawn);
+    for(int32 Attempt=0;Attempt!=2;++Attempt)
+    {
+        const float Degrees=(Positive!=(Attempt!=0))?102.f:-102.f;
+        const FQuat Rotation=Rest*FQuat(FVector::UpVector,FMath::DegreesToRadians(Degrees));
+        const FTransform Pose=Leaf->GetRelativeTransform()*FTransform(Rotation,GetActorLocation(),GetActorScale3D());
+        TArray<FOverlapResult> Contacts;
+        GetWorld()->ComponentOverlapMulti(Contacts,Leaf,Pose.GetLocation(),Pose.GetRotation(),Query,Pawns);
+        if(!Contacts.IsEmpty())continue;
+        Opening=true;Angle=Degrees;OpenDegrees=Degrees;ReachDelay=0;
+        SetActorRotation(Rotation,ETeleportType::TeleportPhysics);
+        SetActorTickEnabled(false);
+        return;
+    }
+}
 void ARidgeDoor::ToggleByHand(float ReachSeconds)
 {
+    // A person reaching the handle from either side pushes away from
+    // their capsule. Retain the sign until fully shut, including retries.
+    if(!Opening&&FMath::IsNearlyZero(Angle)&&(ActorHasTag(TEXT("StreetLeaf"))||ActorHasTag(TEXT("InsideLeaf"))))
+    {
+        const auto* PC=GetWorld()->GetFirstPlayerController();
+        const APawn* User=PC?PC->GetPawn():nullptr;
+        // A remote opener must not swing all bedrooms onto the corridor
+        // solely because the player happens to be behind a distant wall.
+        const FVector TowardUser=User?User->GetActorLocation()-GetActorLocation():FVector::ZeroVector;
+        const bool WithinReach=TowardUser.SizeSquared()<330.*330.;
+        OpenDegrees=WithinReach&&FVector::DotProduct(TowardUser,Rest.GetForwardVector())>0.?102.f:-102.f;
+    }
     const bool Before=Opening;
     Toggle();
     if(Opening!=Before)ReachDelay=ReachSeconds;

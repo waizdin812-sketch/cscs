@@ -69,9 +69,14 @@ if(OfferEnd<=World.Time&&!Panel&&Playing&&World.Community.Bound&&!InCar())
     if(Life.Plans.IsValidIndex(Life.Taken))
     {
         const auto& Promise=Life.Plans[Life.Taken];
-        Box(60,324,675,95,Dark);Box(60,324,5,95,Lime);
-        Text(TEXT("答应了")+Life.Name(Promise.Requester)+TEXT("    /    I  街坊来信"),84,333,22,Lime,620);
-        Text(Life.HelpText(Promise),84,372,23,White,632);
-        Box(65,415,670.*Promise.Effort/Neighbours::CoverMinutes,4,Sky);
+        bool ReadyToHelp=false;
+        const FString WorkHint=HelpStatus(P,Promise,ReadyToHelp);
+        Box(625,107,670,137,Dark);Box(625,107,5,137,ReadyToHelp?Lime:Sky);
+        Text(Life.Name(Promise.Requester)+TEXT("    /    完成后增加信任、对方请客"),648,115,21,Lime,624);
+        Text(Life.HelpText(Promise),648,146,21,White,624);
+        Text(WorkHint,648,177,22,ReadyToHelp?Lime:Sky,624);
+        Text(FString::Printf(TEXT("已帮忙 %d / %d 分钟    I  街坊来信    Enter  标记地点"),
+            Promise.Effort,Neighbours::CoverMinutes),648,208,19,Grey,624);
+        Box(630,240,665.*Promise.Effort/Neighbours::CoverMinutes,4,Sky);
     }
 }

@@ -33,6 +33,15 @@ bool ARidgeIsland::ReadCoastObjects(const FString& Asset)
         if(Page.Kind<0||Page.Kind>20||Page.Kind==9||Page.Kind==19||Page.Count<1||Page.Count>250000||
             !Isles::FWorld::Inside(Page.X,Page.Y)||!Scan.Take(int64(Page.Count)*sizeof(FRecord)))return false;
         auto* Records=reinterpret_cast<FRecord*>(Raw.GetData()+Page.RecordOffset);
+        if(Page.Kind==12)
+        {
+            if(Page.Count<2)return false;
+            // Use the pivot rather than the 48 m batching grid. It keeps
+            // private leaves in the same streaming band as their room.
+            Page.RoomDoor=(Flags&32)!=0;
+            Page.X=FMath::RoundToInt32(Records[0].V[3]);
+            Page.Y=FMath::RoundToInt32(Records[0].V[11]);
+        }
         for(int32 J=0;J<Page.Count;++J)
         {
             auto& Record=Records[J];
@@ -105,6 +114,17 @@ bool ARidgeIsland::OpenIslands()
             Tiles.Add(MoveTemp(Vista));
         }
     }
+    for(const auto& Plant:Shores.Directory.Machines)
+    {
+        if(!MovingTypes.Contains(Plant.Model))return false;
+        FIslandRotor& Unit=Machinery.AddDefaulted_GetRef();
+        Unit.Model=Plant.Model;Unit.Mode=Plant.Mode;
+        Unit.Pivot=Plant.Point*100.;
+        Unit.Mount=FRotator(0.,Plant.Heading,0.).Quaternion();
+        Unit.ReachSquared=FMath::Square(Plant.Reach*100.);
+        Unit.Rpm=float(Plant.Rpm);
+        Unit.Angle=FMath::Fmod(FMath::Abs(Unit.Pivot.X-Unit.Pivot.Y),360.);
+    }
     UE_LOG(LogTemp,Display,TEXT("ISLES land=%d cells, %d districts, %d patches, %d total tiles, %d bytes"),
         Shores.Cells.Num(),Shores.Wards.Num(),Tiles.Num()-Baseline,Tiles.Num(),Bytes.Num());
     return true;
@@ -116,23 +136,63 @@ void ARidgeIsland::ReliefTile(FTile& Page,bool Collision)
     const int32 Span=Page.Relief==3?128:32;
     const int32 X0=(Page.X-Isles::Origin)/Isles::Pitch-Span/2;
     const int32 Y0=(Page.Y-Isles::Origin)/Isles::Pitch-Span/2;
-    const int32 Size=FMath::DivideAndRoundUp(Span,Stride)+1;
+    // A 4 m terrain triangle can cut diagonally through the end of a
+    // gallery. Subdivide only the affected near tile, at the actual two
+    // sides of each basement wall. Keep the original grid at every seam.
+    TArray<double,TInlineAllocator<64>> East,South;
+    const double OriginU=Isles::Origin+X0*Isles::Pitch,OriginV=Isles::Origin+Y0*Isles::Pitch;
+    const int32 EdgeSteps=FMath::DivideAndRoundUp(Span,Stride);
+    for(int32 K=0;K<=EdgeSteps;++K)
+    {
+        const double D=FMath::Min(K*Stride,Span)*Isles::Pitch;
+        East.Add(OriginU+D);South.Add(OriginV+D);
+    }
+    if(Page.Relief==1)
+    {
+        auto Insert=[EdgeSteps](auto& Axis,double Location)
+        {
+            if(Location>Axis[0]&&Location<Axis[EdgeSteps]&&
+                !Axis.ContainsByPredicate([&](double Current){return FMath::Abs(Location-Current)<.003;}))
+                Axis.Add(Location);
+        };
+        auto Pit=[&](const FBox2D& Limit)
+        {
+            if(Limit.Max.X<OriginU-.11||Limit.Max.Y<OriginV-.11||
+                Limit.Min.X>OriginU+Span*Isles::Pitch+.11||Limit.Min.Y>OriginV+Span*Isles::Pitch+.11)return;
+            for(double Slack:{-.028,.028})
+            {
+                Insert(East,Limit.Min.X+Slack);Insert(East,Limit.Max.X+Slack);
+                Insert(South,Limit.Min.Y+Slack);Insert(South,Limit.Max.Y+Slack);
+            }
+        };
+        for(const auto& Vault:Shores.Directory.PublicFloors)Pit(Vault.Limits);
+        for(const auto& Den:Shores.Directory.Cellars)
+        {
+            const FVector2D Half(12.1,8.1),Centre(Den.Paving);
+            Pit(FBox2D(Centre-Half,Centre+Half));
+        }
+        East.Sort();South.Sort();
+    }
+    const int32 Columns=East.Num(),Rows=South.Num();
     TArray<FProcMeshVertex> Samples;
     TArray<int32> Slots;
-    Samples.SetNum(Size*Size);
-    Slots.SetNumZeroed(Size*Size);
-    for(int32 Row=0;Row<Size;++Row)
-    for(int32 Col=0;Col<Size;++Col)
+    Samples.SetNum(Columns*Rows);
+    Slots.SetNumZeroed(Columns*Rows);
+    for(int32 Row=0;Row<Rows;++Row)
+    for(int32 Col=0;Col<Columns;++Col)
     {
-        const int32 J=Row*Size+Col;
-        const int32 X=X0+FMath::Min(Span,Col*Stride),Y=Y0+FMath::Min(Span,Row*Stride);
+        const int32 J=Row*Columns+Col;
+        const double U=East[Col],V=South[Row];
+        const int32 X=FMath::RoundToInt32((U-Isles::Origin)/Isles::Pitch);
+        const int32 Y=FMath::RoundToInt32((V-Isles::Origin)/Isles::Pitch);
         const auto& C=Shores.At(X,Y);
         Slots[J]=C.Material;
-        const double U=Isles::Origin+X*Isles::Pitch,V=Isles::Origin+Y*Isles::Pitch;
         const FVector N(Shores.At(X-1,Y).Z()-Shores.At(X+1,Y).Z(),
             Shores.At(X,Y-1).Z()-Shores.At(X,Y+1).Z(),Isles::Pitch*2.);
         auto& Vertex=Samples[J];
-        const double Level=Page.Relief==1?Shores.Directory.Excavate(U,V,C.Z()):C.Z();
+        const bool Refined=(Columns!=EdgeSteps+1||Rows!=EdgeSteps+1);
+        const double Height=Refined?Shores.Elevation(U,V,C.Z()):C.Z();
+        const double Level=Page.Relief==1?Shores.Directory.Excavate(U,V,Height):Height;
         Vertex.Position=FVector(U,V,Level)*100.;
         Vertex.Normal=N.GetSafeNormal();
         Vertex.Tangent=FProcMeshTangent(FVector(N.Z,0.,-N.X).GetSafeNormal(),false);
@@ -166,12 +226,12 @@ void ARidgeIsland::ReliefTile(FTile& Page,bool Collision)
             Mesh.ProcIndexBuffer.Add(uint32(Section.Map[J]));
         }
     };
-    for(int32 I=0;I<Size-1;++I)
-    for(int32 J=0;J<Size-1;++J)
+    for(int32 I=0;I<Rows-1;++I)
+    for(int32 J=0;J<Columns-1;++J)
     {
-        const int32 A=I*Size+J;
-        Face(A,A+Size,A+1);
-        Face(A+1,A+Size,A+Size+1);
+        const int32 A=I*Columns+J;
+        Face(A,A+Columns,A+1);
+        Face(A+1,A+Columns,A+Columns+1);
     }
     // Vertical edge skirts continue in the lower LOD. They never affect a
     // physical seam, and both exact neighbouring cells use the same heights.
@@ -190,10 +250,13 @@ void ARidgeIsland::ReliefTile(FTile& Page,bool Collision)
             Skirt.SectionLocalBox+=P.Position;Skirt.SectionLocalBox+=Q.Position;
             Skirt.ProcIndexBuffer.Append({First,First+1,First+2,First+2,First+1,First+3});
         };
-        for(int32 A=0;A<Size-1;++A)
+        for(int32 A=0;A<Columns-1;++A)
         {
-            Edge(A,A+1);Edge((Size-1)*Size+A,(Size-1)*Size+A+1);
-            Edge(A*Size,A*Size+Size);Edge(A*Size+Size-1,A*Size+2*Size-1);
+            Edge(A,A+1);Edge((Rows-1)*Columns+A,(Rows-1)*Columns+A+1);
+        }
+        for(int32 A=0;A<Rows-1;++A)
+        {
+            Edge(A*Columns,(A+1)*Columns);Edge((A+1)*Columns-1,(A+2)*Columns-1);
         }
     }
     if(!Sheets.IsEmpty())

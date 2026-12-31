@@ -51,15 +51,58 @@ bool FLanwan::Reply(ARidgePawn& P,bool Yes)
         Say(FString::Printf(TEXT("已垫车费。%s请你第%d天吃饭，按 I 看地址。"),*Life.Name(I),Life.People[I].NextSupper+1));
     else
     {
-        Say(TEXT("已答应。到约定地点，留在对方身边一起干活。"));
-        if(Booking->Need==Neighbours::ENeed::ExtraHands&&
-           FVector::DistSquared(P.GetActorLocation(),Life.HelpPoint(*Booking))>=405.*405.)
+        Say(FString::Printf(TEXT("到现场靠近%s，4米内能看到对方就会自动帮忙。完成后对方请吃饭。"),*Life.Name(I)));
+        if(FVector::DistSquared(P.GetActorLocation(),Life.HelpPoint(*Booking))>=405.*405.&&
+           (Booking->Need==Neighbours::ENeed::ExtraHands||!Life.CanServe(Listener)))
             Navigate(FVector2D(Life.HelpPoint(*Booking)),0);
     }
     SocialSound(P,Yes?TEXT("LifeAgree"):TEXT("LifeDecline"),-1);
     if(Yes&&Booking->Reply==Neighbours::EReply::Done)GiveCard(Life.Key(I));
     ChatEnd=0;NoteIndex=0;Store(P);
     return true;
+}
+
+// The prompt and the minute tick must agree on who is present and in reach.
+FString FLanwan::HelpStatus(const ARidgePawn& P,const Neighbours::FPlan& Promise,bool& ReadyToHelp)const
+{
+    ReadyToHelp=false;
+    const auto& Community=World.Community;
+    const int HelperKey=Community.Key(Promise.Requester);
+    const auto* PersonHere=Locals.FindByPredicate([HelperKey](const FIslandLocal& Local)
+        {return Local.Key==HelperKey;});
+    const bool AtJob=Promise.Need==Neighbours::ENeed::ShiftCover;
+    const FVector JobSite=Community.HelpPoint(Promise);
+    const bool Started=Community.Minute>=Promise.StartHelp();
+    const bool InPlace=PersonHere&&(AtJob?Community.CanServe(HelperKey):
+        Guests.Contains(HelperKey)&&FVector::Dist2D(PersonHere->Feet,JobSite)<=430.);
+    FVector Destination=JobSite;
+    FString Label=AtJob?TEXT("工作地点"):TEXT("约定地点");
+    if(Started&&PersonHere)
+    {
+        Destination=PersonHere->Feet;
+        Label=Community.Name(Promise.Requester);
+    }
+    else if(AtJob&&Community.Alive(Promise.Requester))
+    {
+        const auto& RequestingWorker=Community.People[Promise.Requester];
+        if(RequestingWorker.Origin.HasStation()&&RequestingWorker.Work==RequestingWorker.Origin.Work)
+        {Destination=RequestingWorker.Origin.Station;Label=TEXT("工位");}
+    }
+    const FVector Gap=Destination-P.GetActorLocation();
+    const FVector Relative=FRotator(0,P.GetControlRotation().Yaw,0).UnrotateVector(Gap);
+    const TCHAR* Side=Relative.X<-.65*Gap.Size2D()?TEXT("身后"):
+        Relative.X>.93*Gap.Size2D()?TEXT("前方"):Relative.Y>0?TEXT("右侧"):TEXT("左侧");
+    const TCHAR* FloorHint=Gap.Z>155.?TEXT("  上楼"):Gap.Z< -305.?TEXT("  下楼"):TEXT("");
+    const FString Direction=FString::Printf(TEXT("%s  %s %.0f米%s"),*Label,Side,Gap.Size2D()*.01,FloorHint);
+    if(!Started)return FString::Printf(TEXT("%s  还有%d分钟开始"),*Direction,Promise.StartHelp()-Community.Minute);
+    if(Fear.FindRef(HelperKey)>World.Time)return Direction+TEXT("  对方正在避险，进度暂停");
+    if(!PersonHere)return Direction+TEXT("  到现场找人");
+    if(!InPlace)return Direction+(AtJob?TEXT("  对方暂时离岗"):TEXT("  等对方到约定地点"));
+    if(Gap.SizeSquared()>405.*405.)return Direction+TEXT("  靠近到4米内");
+    if(P.GetWorld()->LineTraceTestByChannel(P.Eye->GetComponentLocation(),Destination+FVector(0,0,122),
+       ECC_Visibility,FCollisionQueryParams(NAME_None,false,&P)))return Direction+TEXT("  视线被挡住，绕到对方身边");
+    ReadyToHelp=true;
+    return TEXT("正在帮忙  留在4米内即可，无需按键");
 }
 
 void FLanwan::HelpTick(ARidgePawn& P)
@@ -94,16 +137,11 @@ void FLanwan::HelpTick(ARidgePawn& P)
     if(!Life.NeedsHands(Plan))return;
     const int I=Plan.Requester;
     const int Key=Life.Key(I);
-    if(Fear.FindRef(Key)>World.Time)return;
-    for(const auto& NearbyPerson:Locals)
+    bool ReadyToHelp=false;
+    HelpStatus(P,Plan,ReadyToHelp);
+    if(ReadyToHelp)
     {
-        if(NearbyPerson.Key!=Key||!Close(NearbyPerson.Feet))continue;
-        if(Plan.Need==Neighbours::ENeed::ExtraHands)
-        {
-            if(!Guests.Contains(Key)||FVector::Dist2D(NearbyPerson.Feet,Life.HelpPoint(Plan))>430)continue;
-        }
-        else if(!Life.CanServe(Key))continue;
-        if(Navigating&&Plan.Need==Neighbours::ENeed::ExtraHands&&!TargetDoor&&
+        if(Navigating&&!TargetDoor&&
            FVector2D::DistSquared(Goal,FVector2D(Life.HelpPoint(Plan)))<1.)
         {
             Navigating=false;Path.Reset();++Generation;
@@ -122,7 +160,6 @@ void FLanwan::HelpTick(ARidgePawn& P)
             NoteIndex=0;SocialSound(P,TEXT("LifeAgree"),-1);
             Store(P);
         }
-        break;
     }
 }
 
@@ -134,6 +171,14 @@ void FLanwan::FollowNote()
     const auto* V=Life.Site(N.Place);
     if(!V)return;
     FVector Target=V->Point;
+    if(const auto* ActivePlan=Life.Booking(N.Person);ActivePlan&&ActivePlan->Requester==N.Person&&
+       ActivePlan->Reply==Neighbours::EReply::Yes&&N.Begin==ActivePlan->Begin)
+    {
+        Navigate(FVector2D(Life.HelpPoint(*ActivePlan)),0);
+        Notes=false;
+        Say(TEXT("已标记   ")+Life.Name(N.Person)+TEXT("的帮忙地点"));
+        return;
+    }
     if(auto* Plan=Life.Booking(N.Person);Plan&&Plan->Place==N.Place&&N.Begin==Plan->Begin)
         Target=Life.Spot(*Plan);
     Navigate(FVector2D(Target),V->Door);
@@ -209,7 +254,7 @@ FString FLanwan::Notebook(int Line)const
         if(N.What==EMemory::PlayerMissed)return TEXT("我没赶上，答应的事没做到。");
         if(N.What==EMemory::Postponed)return TEXT("事情有变，这次约定取消了。");
         if(N.What==EMemory::TurnedDown)return TEXT("我婉拒了。对方打算另想办法。");
-        if(N.What==EMemory::Accepted)return TEXT("我答应了帮忙。");
+        if(N.What==EMemory::Accepted)return TEXT("我答应了帮忙。完成后增加信任，对方请吃饭。");
         if(N.Activity==Neighbours::EActivity::Supper)
             return N.Other>=0?Who+TEXT("约我吃饭，")+Life.Name(N.Other)+TEXT("也会来。"):Who+TEXT("约我吃饭。");
         return Who+TEXT("问我能不能帮忙")+Life.ActivityText(N.Activity)+TEXT("。");
@@ -229,6 +274,8 @@ FString FLanwan::Notebook(int Line)const
         {
             if(!Current||Life.Minute>=P->Due())return TEXT("这件事的时间已经过了。");
             if(P->Reply==Neighbours::EReply::No)return TEXT("已经婉拒。");
+            if(P->Reply==Neighbours::EReply::Yes&&N.What==EMemory::Accepted)
+                return TEXT("步行靠近到4米内，能看到对方时自动计时。离开会暂停。");
             if(N.What==EMemory::Told)return TEXT("这是熟人告诉我的地址。");
             return TEXT("到场后靠近对方，别让人家白等。");
         }
@@ -280,6 +327,6 @@ FString FLanwan::Speech(int Line)const
     }
     if(Line==3&&PendingTask>=0)return TEXT("F   听任务        N   停止互动");
     if(Line==3)
-        return Ask?TEXT("Y   答应      N   婉拒      F   继续聊"):TEXT("F   再聊几句        N   停止互动");
+        return Ask?TEXT("Y   答应      N   婉拒      F   继续聊       回报   增加信任、对方请客"):TEXT("F   再聊几句        N   停止互动");
     return {};
 }

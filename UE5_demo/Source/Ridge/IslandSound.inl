@@ -131,12 +131,22 @@ int FLanwan::StrideFrame(ARidgePawn& P,int Key,int Art,FVector Feet,int Clip,int
             Frame=ClipStart[Clip]+(Sample-ClipCount[ResidentPose::Talk])%ClipCount[Clip];
         }
     }
+    auto& S=Sources.FindOrAdd(Key);
+    if(World.Community.Index(Key)>=0||Key>=10010)
+    {
+        const double PoseSeconds=P.GetWorld()->GetTimeSeconds();
+        if(S.StrideProgress.Stationary(Feet,PoseSeconds)&&
+           (Clip==ResidentPose::Walk||Clip==ResidentPose::Run))
+        {
+            Clip=ResidentPose::Idle;
+            Frame=ClipStart[Clip]+int(PoseSeconds*30.)%ClipCount[Clip];
+        }
+    }
     const int Style=ResidentPose::Style(World.Seed,Key,Clip);
     const bool Custom=Style>=0&&StyleLength[Style]>0;
     const bool Close=FVector::DistSquared(P.GetActorLocation(),Feet)<=2100.*2100.;
     if(Custom&&Clip==ResidentPose::Idle)
         Frame=ClipStart[Clip]+(Frame-ClipStart[Clip]+Key%ClipCount[Clip])%ClipCount[Clip];
-    auto& S=Sources.FindOrAdd(Key);
     if(Clip==ResidentPose::Walk||Clip==ResidentPose::Run)
     {
         static constexpr double WalkCm[]={5.258503,5.127896,4.702294,4.954051};
@@ -292,7 +302,7 @@ void FLanwan::Soundscape(ARidgePawn& P,float Dt)
     struct FCarSound { int Id; float Distance; };
     for(const auto& U:Units)
     {
-        if(World.Time<U.Depart||U.Arrived||!U.Car.Vehicle.IsValid())continue;
+        if(World.Time<U.Depart||U.Arrived||U.Returning||U.Released||!U.Car.Vehicle.IsValid())continue;
         const FVector Pos=U.Car.Feet+FVector(0,0,154);
         const float D=FVector::Dist(Here,Pos);
         if(D>9800.f)continue;

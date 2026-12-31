@@ -1145,6 +1145,7 @@ static void StaggerShifts(FCommunity& L)
     struct FPass { double Door,Mid; };
     struct FPair { FPass In,Out; };
     TMap<int,TArray<FPair>> Crossings;
+    TMap<FIntPoint,int> OfficeTraffic;
     for(int I:L.Active)
     {
         const auto& Person=L.People[I];
@@ -1152,20 +1153,52 @@ static void StaggerShifts(FCommunity& L)
         if(O.FlexStart<0||O.Transit||!O.FixedPost||O.Home==O.Work)continue;
         const auto* A=L.Site(O.Home);
         const auto* B=L.Site(O.Work);
-        if(!A||!B||(!O.HomeCm&&!O.WorkCm))continue;
+        if(!A||!B||(!O.OfficeEntrance&&!O.HomeCm&&!O.WorkCm))continue;
         const double Direct=FVector::Dist2D(A->Point,B->Point);
         const int Nominal=FMath::Clamp(FMath::CeilToInt(Direct/385.)+4,7,76);
         const int Trip=FCommunity::WalkingTime(*A,*B,O.HomeCm,O.WorkCm,Nominal);
         const int Link=O.HomeCm>0&&O.WorkCm>0?A->Roads.FindRef(B->Id):0;
         const int Interior=O.HomeCm+O.WorkCm;
         const double Street=Link?double(Link):FMath::Clamp(Direct*1.16,0.,FMath::Max(0.,Trip*425.-.7*Interior));
-        const double Scale=Trip/(Street+Interior);
+        const double Scale=Trip/FMath::Max(1.,Street+Interior);
         const int Early=O.FlexStart,Late=Early+O.Duration;
         const double House=FMath::Min(1710.,O.HomeCm*.66)*Scale;
         const double Office=FMath::Min(1710.,O.WorkCm*.66)*Scale;
-        const double HomePart=Trip-O.HomeCm*Scale,WorkPart=O.WorkCm*Scale;
+        // On a shared approach the threshold is about two metres from
+        // the interior end. The rest of the leg is outside on the pavement.
+        const double HomePart=Trip-(O.OfficeEntrance?FMath::Min(206,O.HomeCm):O.HomeCm)*Scale;
+        const double WorkPart=(O.OfficeEntrance?FMath::Min(206,O.WorkCm):O.WorkCm)*Scale;
         const FPair Home={{Late+HomePart,Late+HomePart+House},{Early-HomePart,Early-HomePart-House}};
         const FPair Work={{Early-WorkPart,Early-WorkPart+Office},{Late+WorkPart,Late+WorkPart-Office}};
+        // Large towers have more than 250 staff. Book both directions
+        // together, with a constant-time lookup for each candidate minute.
+        if(O.OfficeEntrance)
+        {
+            const int WantOffice=O.Duration==720&&(Early==0||Early==720)?
+                int((uint32(O.Persistent)*2654435761u>>8)%30u):
+                int((uint32(O.Persistent)*2654435761u>>8)%121u)-60;
+            auto Slot=[](int Id,double MinuteAt){return FIntPoint(Id,(FMath::RoundToInt(MinuteAt)+Day)%Day);};
+            int BestCost=MAX_int32,Selected=0;
+            for(int Trial=0;Trial<=360;++Trial)
+            {
+                const int Delta=(Trial+1)/2;
+                if(Delta>=BestCost)break;
+                const int Shift=WantOffice+(Trial%2?-Delta:Delta);
+                if(FMath::Abs(Shift)>120||Early+Shift<0||Early+Shift>=Day)continue;
+                const int Cost=Delta+
+                    10000*(OfficeTraffic.FindRef(Slot(O.Work,Work.In.Door+Shift))+
+                           OfficeTraffic.FindRef(Slot(O.Work,Work.Out.Door+Shift)))+
+                    12*(OfficeTraffic.FindRef(Slot(O.Home,Home.Out.Door+Shift))+
+                        OfficeTraffic.FindRef(Slot(O.Home,Home.In.Door+Shift)));
+                if(Cost<BestCost){BestCost=Cost;Selected=Shift;}
+            }
+            O.Begin=Early+Selected;
+            ++OfficeTraffic.FindOrAdd(Slot(O.Work,Work.In.Door+Selected));
+            ++OfficeTraffic.FindOrAdd(Slot(O.Work,Work.Out.Door+Selected));
+            ++OfficeTraffic.FindOrAdd(Slot(O.Home,Home.In.Door+Selected));
+            ++OfficeTraffic.FindOrAdd(Slot(O.Home,Home.Out.Door+Selected));
+            continue;
+        }
         // Add entries before borrowing pointers. A map growth can move them.
         if(O.HomeCm)Crossings.FindOrAdd(O.Home);
         if(O.WorkCm)Crossings.FindOrAdd(O.Work);
@@ -1814,6 +1847,13 @@ bool FCommunity::CanAsk(int I)const
     const auto* P=Booking(I);
     if(!P||!P->Open(Minute)||P->Requester!=I||C.AvoidPlayerUntil>Minute||C.Confidence<0||C.NextSupper>=Minute/Day)return false;
     if(!P->EnoughTime(Minute))return false;
+    // Only offer closing help if the requester can still be found at work
+    // for the required number of ticks. A regular shift can end before Due().
+    if(P->Need==ENeed::ShiftCover)
+    {
+        if(!CanServe(C.Origin.Key))return false;
+        for(int N=1;N<=CoverMinutes;++N)if(!C.AtWork(Minute+N))return false;
+    }
     if(P->ToldPlayer||C.Confidence>=10||C.Talks>=2)return true;
     // A stranded mover will ask a passerby on the spot. Borrowing money is
     // more personal and requires an introduction, prior help or conversation.

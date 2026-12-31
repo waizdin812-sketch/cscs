@@ -97,6 +97,7 @@ struct FOrigin
     int Journey=0,Flat=-1;
     int HomeWay=-1,WorkWay=-1,FormerDoor=0;
     int HomeCm=0,WorkCm=0,FlexStart=-1;
+    bool OfficeEntrance=false; // Schedule by the public door when no individual desk path exists.
     ETrade Trade=ETrade::Household;
     bool OwnCar=false, FixedPost=false, HomePost=false, Transit=false;
     FString Name, Job, Skin;

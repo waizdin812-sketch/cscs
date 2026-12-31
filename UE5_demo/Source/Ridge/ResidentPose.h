@@ -29,6 +29,27 @@ namespace ResidentPose
     // Bed clips have a separate bank and a mattress-relative vertical origin.
     constexpr int Bed=84,Bread=85,Cabin=86,Stairs=87,Chair=88,Prepare=89;
     constexpr int Styles=8;
+    // Collision corrections can alternate directions each tick. Require
+    // progress away from a fixed point before starting another stride.
+    struct FStrideProgress
+    {
+        FVector Anchor=FVector::ZeroVector;
+        double LastAdvance=-1.,LastSample=-1.;
+        bool Waiting=false;
+        bool Stationary(const FVector& Position,double Seconds)
+        {
+            const bool Restart=LastSample<0.||Seconds<LastSample||Seconds-LastSample>.6;
+            LastSample=Seconds;
+            if(Restart||FVector::DistSquared2D(Position,Anchor)>=FMath::Square(Waiting?12.:8.))
+            {
+                Anchor=Position;
+                LastAdvance=Seconds;
+                Waiting=false;
+            }
+            else if(Seconds-LastAdvance>=.24)Waiting=true;
+            return Waiting;
+        }
+    };
     inline int Style(int Seed,int Key,int Clip)
     {
         // Only the daily gait bank has the fitted 30/24-frame foot support.

@@ -109,7 +109,7 @@ void FNetwork::Build(const TArray<IslandTransit::FLink>& Links)
             for(int K=0;K<Count;++K)
             {
                 const FVector P=FMath::Lerp(A,B,double(K)/Count);
-                const FKey Key{FMath::FloorToInt(P.X/Merge),FMath::FloorToInt(P.Y/Merge),FMath::FloorToInt(P.Z/300.),H};
+                const FKey Key{FMath::FloorToInt32(P.X/Merge),FMath::FloorToInt32(P.Y/Merge),FMath::FloorToInt32(P.Z/300.),H};
                 int32* Found=Known.Find(Key);
                 int32 Node=Found?*Found:INDEX_NONE;
                 if(Node<0)

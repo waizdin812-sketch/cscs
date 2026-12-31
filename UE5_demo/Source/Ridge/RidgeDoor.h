@@ -16,6 +16,7 @@ public:
     static ARidgeDoor* Focus(APlayerController* Player,bool bIncludeOpenFrame=true);
     UFUNCTION(BlueprintCallable, Category="Door") void Toggle();
     void ToggleByHand(float ReachSeconds);
+    void RestoreOpen(bool Positive);
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Door") TObjectPtr<class UStaticMeshComponent> Leaf;
     UPROPERTY(EditAnywhere, Category="Door", meta=(ClampMin="-150",ClampMax="150")) float OpenDegrees=98;
     UPROPERTY(EditAnywhere, Category="Door", meta=(ClampMin="10",ClampMax="240")) float DegreesPerSecond=110;

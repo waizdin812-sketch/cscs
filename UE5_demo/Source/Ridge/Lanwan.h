@@ -8,6 +8,7 @@
 #include "IslandTransit.h"
 #include "IslandItinerary.h"
 #include "IslandChronicle.h"
+#include "ShoreCars.h"
 #include "IslandVenue.h"
 #include "RideRoads.h"
 #include "Async/Async.h"
@@ -36,6 +37,30 @@ struct FLanItem
     bool Vertical=false;
     friend FArchive& operator<<(FArchive& A,FLanItem& I){return A<<I.Id<<I.Kind<<I.Cell<<I.Vertical<<I.Loaded<<I.Spare<<I.Count<<I.Durability;}
 };
+namespace Isles
+{
+    struct FBooking
+    {
+        int32 Chamber=0;
+        double Departure=0.;
+        // Each checked bag stays in the physical lodge, even on expiry.
+        TMap<int32,FLanItem> Baggage;
+        bool Holds(int32 Key,double Second)const
+        {
+            return Key>0&&Chamber==Key&&Departure>Second;
+        }
+        friend FArchive& operator<<(FArchive& A,FBooking& Entry)
+        {
+            return A<<Entry.Chamber<<Entry.Departure<<Entry.Baggage;
+        }
+    };
+    struct FReception
+    {
+        int32 Desk=0,Selection=0,Choice=0,Luggage=-1,Rate=0;
+        bool Available=false,Open=false;
+        TWeakObjectPtr<class UPrimitiveComponent> Pendulum;
+    };
+}
 struct FLanRunner
 {
     FVector Position=FVector::ZeroVector;
@@ -255,6 +280,7 @@ struct FLanWorld
     };
     TMap<FString,FAddressBook> AddressBooks;
     Isles::FChronicle Chronicle;
+    TMap<FString,Isles::FBooking> Reservations;
     int64 Revision=0,Serial=0;
     FVector CarPos=FVector(231600,91400,750);
     float Yaw=180,Fuel=100;
@@ -427,6 +453,8 @@ struct FIslandTraveller
 };
 struct FIslandResponse
 {
+    // Retrace the ground actually walked to the scene when recalled.
+    TArray<FVector> Backtrack;
     TSharedPtr<struct FPineClerk> Figure;
     FVector Feet=FVector::ZeroVector;
     double Strike=0;
@@ -448,6 +476,18 @@ struct FPoliceUnit : FPoliceCall
     double NextShot=0;
     double DismountAt=-1.;
     bool Arrived=false,Obstructed=false;
+    double Along=0.,BoardTime=0.;
+    bool Returning=false,Released=false;
+    bool OnFoot()const{return Arrived&&!Returning&&!Released;}
+    bool CanRetire(bool HasCar,bool RecentlySeen,double Distance)const
+    {
+        return !HasCar||(Distance>10000.&&!RecentlySeen);
+    }
+    double ReturnStep(double Dt,double Lead)const
+    {
+        const double Rate=Along<=Lead?450.:FMath::Min(950.,FMath::Sqrt(1250.*(Along-Lead)+450.*450.));
+        return FMath::Max(0.,Along-FMath::Min(.1,Dt)*Rate);
+    }
     int SirenKey() const {return -60000-FirstKey*2;}
 };
 
@@ -473,7 +513,7 @@ struct FHomeTelevision
 struct FIslandBed
 {
     FHomeTelevision Television;
-    int Address=0,Flat=-1,Room=-1,Kind=0,Mirror=0;
+    int Address=0,Flat=-1,Room=-1,Kind=0,Mirror=0,GuestRoom=0;
     FVector Landing=FVector::ZeroVector;
     float Yaw=0,Mattress=142.7f;
     int LinenTone()const
@@ -566,7 +606,7 @@ struct FNeighbourHands
 // are sampled from the island clock, including when a floor streams back in.
 struct FEntryWays
 {
-    enum EUse : int32 { House, Office, Counter, Arcade, Street };
+    enum EUse : int32 { House, Office, Counter, Arcade, Street, Foyer };
     struct FNode {FVector3f Point;float Arc;};
     struct FLeg
     {
@@ -634,6 +674,7 @@ struct FNeighbourBody
 // Somebody between two controllers, still in sight of the player.
 struct FResidentTrace
 {
+    FVector PastEntrance=FVector::ZeroVector;
     TSharedPtr<struct FPineClerk> Figure;
     FVector Feet=FVector::ZeroVector,Goal=FVector::ZeroVector,Planned=FVector(1.e8),Inward=FVector::ZeroVector;
     float Facing=0,Cadence=0;
@@ -693,9 +734,10 @@ struct FLanwan
     FVector PresenceAt=FVector(1.e8);
     bool Observed(const ARidgePawn&,const FVector& Feet,double Horizon=7400.)const;
     void PresenceClock(ARidgePawn&);
+    FString HelpStatus(const ARidgePawn&,const Neighbours::FPlan&,bool& ReadyToHelp)const;
     void Leave(ARidgePawn&,int Key,TSharedPtr<FPineClerk>&,const FVector& Feet,float Facing,const FString& Skin,int Art);
     bool Enter(ARidgePawn&,int Key,TSharedPtr<FPineClerk>&,FVector& Feet,float& Facing,const FVector& Target,
-               const FString& Skin,int Art,double Horizon=7400.);
+               const FString& Skin,int Art,double Horizon=7400.,int SourceDoor=INDEX_NONE);
     int NearestDoor(const FVector& Feet,double Range);
     bool HasBody(int Key,const TSharedPtr<FPineClerk>& Except)const;
     void FollowThrough(ARidgePawn&,float Dt);
@@ -902,6 +944,7 @@ struct FLanwan
         FVector Last=FVector::ZeroVector;
         int Frame=-1,Clip=-1;
         double GaitFrame=0;
+        ResidentPose::FStrideProgress StrideProgress;
         double Stamp=0,BrakeAt=0,Stalled=0,CallAt=0;
         float Level=0,Shade=0,Speed=0,Distance=0;
         bool Chasing=false;
@@ -936,6 +979,13 @@ struct FLanwan
     bool Invite(int J,int Who);
     void FlatsTick(ARidgePawn&);
     void Populate(ARidgePawn&);
+    void AssignInfestedYard(ARidgePawn& Pawn);
+    void YardTick(ARidgePawn& Pawn,APlayerController& Controller);
+    bool HelpYard(ARidgePawn& Pawn);
+    TWeakObjectPtr<class UPointLightComponent> YardLamps[6];
+    TSharedPtr<FPineClerk> MineWorker;
+    FString YardHint;
+    int32 YardContact=0;
     void Type(FLanInfected&,int);
 
     int ClipStart[ResidentPose::Count]={},ClipCount[ResidentPose::Count]={},FocusTown=-1;
@@ -964,7 +1014,14 @@ struct FLanwan
         const float Pulse=FMath::Sin(PI*FMath::Min(1.f,Remaining/.24f));
         return Feet-(FRotator(0,Facing,0).Vector()*5.+FVector(0,0,3))*Pulse;
     }
+    TMap<int32,Isles::FCarView> LocalCars;
+    void ShoreTraffic(ARidgePawn& Pawn,float Delta);
     Isles::FPractice Training;
+    Isles::FReception Reception;
+    void LodgeTick(ARidgePawn& Visitor,APlayerController& PC);
+    bool RegisterGuest(int32 Hotel,int32 RoomKey,const Isles::FDirectory& Booklet);
+    bool CheckBag(int32 Hotel,int32 BagIndex);
+    bool CheckOut(int32 Hotel);
     bool CounterTrade(FLanRunner& Runner,int32 StoreId,int32 ItemCode,bool Exchange);
     void Sports(ARidgePawn& Pawn,APlayerController& PC,float Delta);
     bool Borrow(ARidgePawn& Pawn,const Isles::FSite& Centre);
@@ -992,6 +1049,8 @@ struct FLanwan
     double AtlasRadius=204800.;
     int32 DistrictStart=INDEX_NONE;
     bool ChartWeather=false;
+    // N on the chart: mark the closest adventurer. Reset whenever the chart opens.
+    bool PeerFinder=false;
     float Sensitivity=1;
     bool Dragging=false,ShowMeters=true,Planned=false;
     TWeakObjectPtr<class ARidgeLobby> Stand;
@@ -1009,7 +1068,8 @@ struct FLanwan
     double PartClickedAt=0.;
     bool ShopLinkClick(int Product,FVector2D At,double Now);
     bool Locker=false;
-    bool ShowCarry=false;
+    bool FromLoadout=false;
+    void SetLoadoutPage(bool OpenVault);
     TMap<FString,FString> Names;
     TArray<int> Listing() const;
     void MarketInput(ARidgePawn& P,APlayerController& PC);
@@ -1124,6 +1184,8 @@ struct FLanwan
     static constexpr int Built=243;
 
     int Panel=0,Cursor=0,Mark=0;
+    static constexpr int ProfilePanel=9;
+    bool InventoryOpen()const{return Panel==1||Panel==ProfilePanel;}
     struct FPublicPhone
     {
         FVector Feet;

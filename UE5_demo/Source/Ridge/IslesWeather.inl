@@ -194,6 +194,7 @@ void ARidgeIsland::Snowfield(float Delta)
         Isles::Upload(SnowPrints,MoveTemp(Marks),N);
     }
     const float Lux=1.f-FMath::Clamp((Hour-5.3f)*.89f,0.f,1.f)*FMath::Clamp((19.5f-Hour)*.89f,0.f,1.f);
+    for(const auto& Plant:PlantLayers)Plant.Value->SetScalarParameterValue(TEXT("SnowHeight"),SkyNow.SnowDepthCm);
     for(const auto& Pair:IslandFinishes)
     {
         if(Pair.Key<Isles::FirstFinish||Pair.Key>=Isles::Inscription)continue;

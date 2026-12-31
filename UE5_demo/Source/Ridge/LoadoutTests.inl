@@ -1,3 +1,45 @@
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FIslandLobbyPackTest,"Ridge.Survival.LobbyPack",
+    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FIslandLobbyPackTest::RunTest(const FString&)
+{
+    auto State=MakeUnique<FLanWorld>();
+    FLanRunner PlayerKit;
+    PlayerKit.Vault.Add({101,22});
+    TestTrue(TEXT("Equip directly from vault"),Lan::EquipLobbyPack(PlayerKit,0,true)&&
+        PlayerKit.Size==4&&PlayerKit.PackId==101&&PlayerKit.Bag.IsEmpty()&&PlayerKit.Vault.IsEmpty());
+    TestTrue(TEXT("Equip a gun"),PlayerKit.Put({102,4}));
+    PlayerKit.Equipped=102;
+    PlayerKit.Vault.Add({103,24});
+    if(!TestTrue(TEXT("Change packs"),Lan::EquipLobbyPack(PlayerKit,0,true)))return false;
+    TestTrue(TEXT("Old pack returns to vault once"),PlayerKit.Size==6&&PlayerKit.PackId==103&&
+        PlayerKit.Vault.Num()==1&&PlayerKit.Vault[0].Id==101&&PlayerKit.Vault[0].Kind==22&&
+        PlayerKit.Bag.Num()==1&&PlayerKit.Bag[0].Cell<0&&PlayerKit.Equipped==102);
+    FLanRunner Legacy;
+    TestTrue(TEXT("Previously withdrawn pack"),Legacy.Put({104,22})&&Lan::EquipLobbyPack(Legacy,0,false)&&
+        Legacy.PackId==104&&Legacy.Size==4&&Legacy.Bag.IsEmpty()&&Legacy.Vault.IsEmpty());
+    FLanRunner Full;
+    Full.Size=6;Full.PackId=105;Full.Vault.Add({106,19});
+    const int Cells=Lan::Width[1]*Lan::Height[1];
+    for(int N=0;N<=Cells;++N)Full.Bag.Add({200+N,5,N});
+    TestFalse(TEXT("Reject undersized replacement"),Lan::EquipLobbyPack(Full,0,true));
+    TestTrue(TEXT("No partial transfer"),Full.PackId==105&&Full.Size==6&&Full.Vault.Num()==1&&
+        Full.Vault[0].Id==106&&Full.Bag.Num()==Cells+1&&Full.Bag.Last().Cell==Cells);
+    FLanPeer RecipientPeer;
+    RecipientPeer.Collection.Add({107,19});
+    if(!TestTrue(TEXT("Gift transfers ownership"),Lan::GiveOrSell(PlayerKit,0,&RecipientPeer,*State)&&
+        PlayerKit.Vault.IsEmpty()&&PlayerKit.PackId==103&&RecipientPeer.Collection.Num()==2))return false;
+    FIslandRun Trip;
+    Trip.Start(RecipientPeer,0.);
+    TestTrue(TEXT("Recipient wears newest pack"),Trip.Kit.PackId==101&&Trip.Kit.Size==4&&
+        RecipientPeer.Collection.Num()==1&&RecipientPeer.Collection[0].Id==107);
+    Trip.Settle(RecipientPeer,State->Drops,FVector::ZeroVector,true);
+    TestTrue(TEXT("Extraction returns the gift"),RecipientPeer.Collection.Num()==2&&RecipientPeer.Collection.Last().Id==101);
+    Trip.Start(RecipientPeer,1.);
+    Trip.Settle(RecipientPeer,State->Drops,FVector::ZeroVector,false);
+    TestTrue(TEXT("Death drops the pack"),State->Drops.Num()==1&&State->Drops[0].Item.Id==101&&RecipientPeer.Collection.Num()==1);
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FIslandLoadoutTest,"Ridge.Survival.Loadout188",
     EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
 bool FIslandLoadoutTest::RunTest(const FString&)

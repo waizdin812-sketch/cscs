@@ -489,6 +489,7 @@ float ARidgeIsland::Elevation(float X,float Y) const
 }
 #include "Glazing.inl"
 #include "IslandUnderstory.inl"
+#include "IslandWoods.inl"
 static const FName ParkedVehicleTag(TEXT("IslandParkedBody"));
 
 bool ARidgeIsland::VehicleRoof(const FHitResult& Contact)
@@ -537,7 +538,14 @@ void ARidgeIsland::Load(FTile& Page,bool Collision)
     {
         // Separate render geometry and a simple movable collision body at the hinge.
         const float* V=Rec->V;
-        const FTransform Pose(FRotator(0,FMath::RadiansToDegrees(FMath::Atan2(V[8],V[0])),0),FVector(V[3],V[11],V[7])*100.);
+        FTransform Pose(FRotator(0,FMath::RadiansToDegrees(FMath::Atan2(V[8],V[0])),0),FVector(V[3],V[11],V[7])*100.);
+        if(Page.Bank!=INDEX_NONE)
+        {
+            // The transform at a hinge also carries the surveyed reveal
+            // size. Its collision box and all attached trim scale together.
+            const double WidthRatio=FMath::Sqrt(double(V[2])*V[2]+double(V[10])*V[10]);
+            Pose.SetScale3D(FVector(1.,FMath::Clamp(WidthRatio,.55,1.25),FMath::Clamp(double(V[5]),.82,1.2)));
+        }
         Hinge=GetWorld()->SpawnActorDeferred<ARidgeDoor>(ARidgeDoor::StaticClass(),Pose,this,nullptr,ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
         if(!Hinge)return;
         Hinge->Leaf->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube")));
@@ -556,7 +564,8 @@ void ARidgeIsland::Load(FTile& Page,bool Collision)
         if(Page.Bank!=INDEX_NONE)
         {
             Page.CoastDoor=Hinge;
-            if(Page.WasOpen){Hinge->Toggle();Hinge->Tick(2.f);}
+            Hinge->Tags.Add(Page.RoomDoor?TEXT("InsideLeaf"):TEXT("StreetLeaf"));
+            if(Page.WasOpen)Hinge->RestoreOpen(Page.Reversed);
         }
     }
     int32 Slice=0,Remaining=Page.Count-(Hinge?1:0);
@@ -820,10 +829,11 @@ void ARidgeIsland::Load(FTile& Page,bool Collision)
             if(!Hinge&&(Batch.Key==11||Batch.Key==18||Batch.Key==19))
                 for(const auto& Hole:Shattered)CutPane(Batch.Value,Hole.Key,Hole.Value);
             const bool Physical=Collision && Batch.Key>=0 && Batch.Key!=15;
-            if((FabricVersion==IslandRooms::Version &&
+            const bool InteriorLamp=(FabricVersion==IslandRooms::Version &&
                 ((Batch.Key==-13&&(Page.Kind==IslandRooms::Close||Page.Kind==13))||
                  Batch.Key==-1-IslandSurfaces::RoomLamp))||
-               (Page.Bank!=INDEX_NONE&&Batch.Key==-111&&(Page.Kind==13||Page.Kind==IslandRooms::Close)))
+               (Page.Bank!=INDEX_NONE&&Batch.Key==-111&&(Page.Kind==13||Page.Kind==IslandRooms::Close));
+            if(InteriorLamp)
                 IslandRooms::Diffusers(Batch.Value,RoomLights.FindOrAdd(Page.Offset));
             if(Physical)
             {
@@ -855,7 +865,20 @@ void ARidgeIsland::Load(FTile& Page,bool Collision)
             if(Slot==18&&AtriumWindows&&IslandFinishes.Contains(IslandSurfaces::SafetyGlass))
                 Built=IslandFinishes.Find(IslandSurfaces::SafetyGlass);
             if(Tide&&Slot==32)Batch.Value.bSectionVisible=false;
-            Part->SetMaterial(Index,Built?Built->Get():Surfaces[Slot].Get());
+            auto* FinishForPage=Built?Built->Get():Surfaces[Slot].Get();
+            if(FinishForPage&&(InteriorLamp||(Slot==11&&FabricVersion==IslandRooms::Version)))
+            {
+                // The original material is shared with street lamps and vehicles.
+                const int32 CircuitKey=Slot*16+IslandClimate::RoomCircuit(Page.Offset);
+                auto& CircuitMaterial=RoomCircuits.FindOrAdd(CircuitKey);
+                if(!CircuitMaterial)
+                {
+                    CircuitMaterial=UMaterialInstanceDynamic::Create(FinishForPage->Parent,this);
+                    CircuitMaterial->CopyParameterOverrides(FinishForPage);
+                }
+                FinishForPage=CircuitMaterial.Get();
+            }
+            Part->SetMaterial(Index,FinishForPage);
             if(!Commit||Batch.Value.ProcVertexBuffer.Num()<Commit->ProcVertexBuffer.Num())
             {
                 if(Commit)*Part->GetProcMeshSection(CommitIndex)=MoveTemp(*Commit);
@@ -943,10 +966,20 @@ void ARidgeIsland::Stream(bool Force)
     {
         auto& P=Tiles[i];
         double D=FMath::Square(Here.X-P.X)+FMath::Square(Here.Y-P.Y);
-        // The centre keeps its existing doors. External doors remember the
-        // selected position on their page and release the actor in distant areas.
-        bool Want=P.Kind==12?(P.Bank==INDEX_NONE||(!AtAltitude&&D<182.*182.)):
-            (P.Deep==BelowStreet()&&D<FMath::Square(P.Deep?FMath::Min(154.,Range[P.Kind]):Range[P.Kind]));
+        // Closed front doors must render as long as their detailed facades.
+        // A facade's 60 m cell centre can be up to 43 m from the hinge.
+        bool Want=P.Deep==BelowStreet()&&D<FMath::Square(P.Deep?FMath::Min(154.,Range[P.Kind]):Range[P.Kind]);
+        if(P.Kind==12)
+        {
+            if(P.Bank==INDEX_NONE)Want=true;
+            else if(P.RoomDoor)
+            {
+                const auto* Pivot=reinterpret_cast<const FRecord*>(TileRecords(P));
+                Want=!AtAltitude&&D<FMath::Square(Range[13]+15.)&&
+                    IslandRooms::OnLevel(13,Here.Z-Pivot->V[7]);
+            }
+            else Want=D<FMath::Square(Range[10]+44.);
+        }
         // Far pages use the same origin as the matching facade, apron or
         // bridge deck. Switch at exactly its outer boundary, with no flicker
         // from drawing both levels of the same pavement at once.
@@ -986,6 +1019,7 @@ void ARidgeIsland::Stream(bool Force)
             if(auto* Exterior=P.CoastDoor.Get())
             {
                 P.WasOpen=Exterior->Opening;
+                P.Reversed=Exterior->OpenDegrees>0.f;
                 Exterior->Destroy();
                 P.CoastDoor.Reset();
             }
@@ -996,6 +1030,7 @@ void ARidgeIsland::Stream(bool Force)
     }
     for(auto Index:Add)Load(Tiles[Index],Tiles[Index].Solid);
     if(Tide&&!AtAltitude)Understory(Here);
+    if(Tide&&!Planting.IsEmpty())StreamForest(Here,AtAltitude);
 }
 bool ARidgeIsland::Enter(ARidgePawn* Player,bool UseTide)
 {
@@ -1067,7 +1102,11 @@ bool ARidgeIsland::Enter(ARidgePawn* Player,bool UseTide)
         // Load optional scans first. A scan does not depend on the older Built package.
 #include "Real154.inl"
         LoadIslandSurfaces();
-        if(Shores.Active())PrepareCoastMaterials();
+        if(Shores.Active())
+        {
+            PrepareCoastMaterials();
+            ReadForest();
+        }
         static const struct { int32 Slot; const TCHAR* Label; int32 BaseSlot=-1; } Finishes[]={
             {0,TEXT("Masonry")},{1,TEXT("Brick")},{3,TEXT("Plaster")},{4,TEXT("Timber")},
             {5,TEXT("Tile")},{6,TEXT("Oak")},{7,TEXT("Setts")},{8,TEXT("Tar")},{9,TEXT("Metal")},
@@ -1489,9 +1528,9 @@ void ARidgeIsland::Climate(float Delta)
         const auto White=FMath::Lerp(Moon,Solar,Day);
         Sun->SetLightColor(White*FMath::Lerp(FLinearColor::White,FLinearColor(.761f,.911f,.818f),Sombre));
         const float Beam=Tide?5.58f+.58f*PineLight:6.05f;
-        Sun->SetIntensity((Day*Beam+(1-Day)*(Tide?.79f:.36f))*(1-Overcast)*(1.f-1.081f*Sombre));
+        Sun->SetIntensity((Day*Beam+(1-Day)*(Tide?.23f:.36f))*(1-Overcast)*(1.f-1.081f*Sombre));
     }
-    if(Sky)Sky->SetIntensity(Tide?(.835f+Day*(.556f-.092f*PineLight+.26f*Rain))*(1.f-.697f*Sombre):.42f+Day*(1.04f-.12f*PineLight+.28f*Rain));
+    if(Sky)Sky->SetIntensity(Tide?(.22f+Day*(1.171f-.092f*PineLight+.26f*Rain))*(1.f-.697f*Sombre):.42f+Day*(1.04f-.12f*PineLight+.28f*Rain));
     if(VeilEnabled)LocalAtmosphere->SetScalarParameterValue(TEXT("Night"),1.f-Day);
     if(const auto* VaporMaterial=IslandFinishes.Find(IslandSurfaces::Vapor))
         (*VaporMaterial)->SetScalarParameterValue(TEXT("Night"),1.f-Day);
@@ -1507,6 +1546,16 @@ void ARidgeIsland::Climate(float Delta)
     if(Fog)Fog->SetFogDensity(Tour?Haze+Rain*.085f+Mist*.53f:Haze+Walker->Atmosphere.Precip*.05f+Mist*.37f+.51f*FMath::Square(Walker->Atmosphere.Snow)+.09f*Rain*Rain);
     Surfaces[11]->SetScalarParameterValue(TEXT("Glow"),.091f+(1-Day)*.27f);
     Surfaces[12]->SetScalarParameterValue(TEXT("Glow"),1.25f+(1-Day)*3.3);
+    for(const auto& CircuitEntry:RoomCircuits)
+    {
+        const float Supply=IslandClimate::RoomPower(CircuitEntry.Key%16,Hour);
+        const int32 CircuitSlot=CircuitEntry.Key/16;
+        const float Bright=CircuitSlot==11?.091f+(1-Day)*.155f:1.25f+(1-Day)*1.45f;
+        CircuitEntry.Value->SetScalarParameterValue(TEXT("Glow"),Supply*Bright);
+        // Lantern material emits Base * (.16 + 3.7 * Light).
+        if(CircuitSlot==110)
+            CircuitEntry.Value->SetScalarParameterValue(TEXT("Light"),FMath::Lerp(-.16f/3.7f,(1-Day)*.64f,Supply));
+    }
     if(const auto* SilkMaterial=IslandFinishes.Find(IslandSurfaces::Silk))
         (*SilkMaterial)->SetScalarParameterValue(TEXT("Night"),1.f-Day);
     if(const auto* OceanMaterial=IslandFinishes.Find(15))
