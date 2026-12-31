@@ -679,7 +679,21 @@ for(int J=0;J<4;++J)
     V Q(J%2?B.X:A.X,J>=2?B.Y:A.Y);
     Line(Q,Q+V(J%2?-24:24,0),2,Cyan);Line(Q,Q+V(0,J>=2?-24:24),2,Cyan);
 }
-if(Hover&&Inside(Mouse))
+if(ItemSearch&&!ChartTab)
+{
+    const auto Pins=PinLayout();
+    for(int J=0;J<Pins.Num();++J)
+    {
+        const V At=Pins[J];
+        if(!Inside(At,16))continue;
+        const V SourcePoint=Project(V(RewardPins[J].Feet));
+        const bool Focused=J==Cursor||(Mouse-At).Size()<=18.;
+        if((SourcePoint-At).Size()>2.)Line(SourcePoint,At,2,Gold);
+        Disc(At,18,Ink);Disc(At,15,Focused?White:Gold);Flush();
+        Text(Num(J+1),At.X-(J==9?10:5),At.Y-10,19,Ink,24);
+    }
+}
+if(Hover&&Inside(Mouse)&&PinAt(Mouse)<0)
 {
     double X=FMath::Min(Mouse.X+15,B.X-431),Y=FMath::Max(Mouse.Y-65,A.Y+66);
     Box(X,Y,426,54,Ink);Box(X,Y,4,54,Gold);Text(MarkerName(Hover),X+12,Y+12,24,Gold,400);

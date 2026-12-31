@@ -1467,6 +1467,33 @@ void FLanwan::Scatter(ARidgePawn& P)
     }
 }
 
+bool FLanwan::RoomOpen(int J)const
+{
+    const auto& R=Rooms[J];
+    const int Key=20000+J,Hour=int(World.Time/3600)%24,Role=R.Role;
+    const bool Continuous=Role==4||Role==3||Role==6;
+    const bool Dead=World.Injuries.FindRef(Key)>=100;
+    // Preparation follows the three meal periods. Stagger opening,
+    // visitors and the final wash-up within a walking neighbourhood.
+    const int VillageHour=(Hour+24-R.WorkOffset%3)%24;
+    const bool Meal=VillageHour==6||(VillageHour>=10&&VillageHour<=12)||
+        (VillageHour>=16&&VillageHour<19);
+    bool Open=R.Service>=0?Transit.Plans[R.Service].AtWork():
+        R.Village&&R.Rota==4?Meal:R.Appearance>=0?(R.Rota==2||(R.Rota==1?(Hour>=6&&Hour<22):
+        R.Rota==3?(Hour>=8&&Hour<23):(Hour>=7+R.WorkOffset%3&&Hour<18+R.WorkOffset%4))):
+        Role==0?AtHome(J):Continuous?true:
+        Role==2?(Hour>=5||J%4==0):((Hour>=7&&Hour<21)||J%7==1);
+    const int Who=World.Community.Index(Key);
+    if(Who>=0&&Role!=0&&!Dead&&R.Service<0)
+    {
+        const auto& Life=World.Community;
+        const auto& Person=Life.People[Who];
+        const bool House=R.Village&&(R.RuralTrade>=10||R.RuralTrade==8);
+        Open=House?(!Person.AtWork(Life.Minute)&&Person.Home==10000+R.FarmLot):
+            (Life.CanServe(Key)&&(!R.Village||R.Rota!=4||Meal));
+    }
+    return Open;
+}
 void FLanwan::Businesses(ARidgePawn& P,float Dt)
 {
     auto* Map=P.Island.Get();auto* Scene=P.GetWorld();
@@ -1502,25 +1529,8 @@ void FLanwan::Businesses(ARidgePawn& P,float Dt)
         const int Hour=int(Now/3600)%24;
         const int Role=R.Role;
         const bool Continuous=Role==4||Role==3||Role==6;
-        // Preparation follows the three meal periods. Stagger opening,
-        // visitors and the final wash-up within a walking neighbourhood.
-        const int VillageHour=(Hour+24-R.WorkOffset%3)%24;
-        const bool Meal=VillageHour==6||(VillageHour>=10&&VillageHour<=12)||
-            (VillageHour>=16&&VillageHour<19);
-        bool Open=R.Service>=0?Transit.Plans[R.Service].AtWork():
-            R.Village&&R.Rota==4?Meal:R.Appearance>=0?(R.Rota==2||(R.Rota==1?(Hour>=6&&Hour<22):
-            R.Rota==3?(Hour>=8&&Hour<23):(Hour>=7+R.WorkOffset%3&&Hour<18+R.WorkOffset%4))):
-            Role==0?AtHome(J):Continuous?true:
-            Role==2?(Hour>=5||J%4==0):((Hour>=7&&Hour<21)||J%7==1);
         const int Who=World.Community.Index(Key);
-        if(Who>=0&&Role!=0&&!Dead&&R.Service<0)
-        {
-            const auto& Life=World.Community;
-            const auto& Person=Life.People[Who];
-            const bool House=R.Village&&(R.RuralTrade>=10||R.RuralTrade==8);
-            Open=House?(!Person.AtWork(Life.Minute)&&Person.Home==10000+R.FarmLot):
-                (Life.CanServe(Key)&&(!R.Village||R.Rota!=4||Meal));
-        }
+        const bool Open=RoomOpen(J);
         double Dist=FVector::Dist2D(Here,R.A);
         auto Hide=[&](){if(R.Figure)Map->StreetPose(R.Figure,FString(),R.A,0,nullptr,0,false);};
         if(InBed(Key)||Watching(Key)||Guests.Contains(Key)||World.Community.Away(Key,World.Time)){Hide();R.Way.Reset();continue;}
@@ -1817,13 +1827,16 @@ void FLanwan::Finish(int Who)
     {
         auto& Account=World.People.FindChecked(Id);
         Account.Cash+=Fee;++Account.Trust;
-        Say(Aftermath(Job.Source,true)+FString::Printf(TEXT("   +%d 岛元"),Fee));MessageTime=9;
+        const int Prize=Lan::TaskItem(Job.Story);
+        Account.Vault.Add(FLanItem{++World.Serial,Prize});
+        Say(Lan::Label(Prize)+TEXT(" x1 已入仓库   ")+FString::Printf(TEXT("+%d 岛元   "),Fee)+Aftermath(Job.Source,true));MessageTime=9;
         GiveCard(Job.Source);
     }
     else
     {
         auto& Peer=World.Peers[Street[Who].Peer];
         Peer.Cash+=Fee;++Peer.Jobs;++Peer.Trust;
+        Peer.Collection.Add(FLanItem{++World.Serial,Lan::TaskItem(Job.Story)});
         auto& Run=World.Sortie(Peer.Id);
         ++Run.Completed;Run.Goal=0;
     }

@@ -16,6 +16,8 @@ void FLanwan::BeginAddressEdit(ARidgePawn& P)
                 .Text(FText::FromString(Filter)).Font(FCoreStyle::GetDefaultFontStyle("Regular",17))
                 .ColorAndOpacity(FLinearColor::White).SelectAllTextWhenFocused(true)
                 .ClearKeyboardFocusOnCommit(true)
+                .OnTextCommitted_Lambda([this](const FText&,ETextCommit::Type Reason)
+                {if(Reason==ETextCommit::OnEnter)CommitSearch=true;})
             ]
         ]
     ];
@@ -26,6 +28,7 @@ void FLanwan::EndAddressEdit()
 {
     if(AddressLayer&&AddressViewport.IsValid())AddressViewport->RemoveViewportWidgetContent(AddressLayer.ToSharedRef());
     AddressEdit.Reset();AddressLayer.Reset();AddressViewport.Reset();
+    CommitSearch=false;
 }
 
 namespace MapLookup
@@ -68,6 +71,8 @@ namespace MapLookup
     }
 }
 
+#include "RewardSearch.inl"
+
 void FLanwan::ReadAddresses()
 {
     RecentDoors.Reset();
@@ -84,6 +89,7 @@ void FLanwan::ReadAddresses()
 }
 void FLanwan::Search()
 {
+    ItemSearch=false;RewardPins.Reset();
     Cursor=FirstAddress=0;LastAddressClick=-1;
     Results.Reset();
     if(Filter.IsEmpty())
@@ -136,6 +142,7 @@ void FLanwan::SelectAddress(ARidgePawn& P,int RowIndex)
     const FMapRow Row=Results[RowIndex];
     LastAddressClick=-1;
     EndAddressEdit();
+    if(ItemSearch){FollowReward(RowIndex);return;}
     if(Row.Contract<0)
     {
         if(!World.Contracts.Contains(Row.Contract)){Search();return;}
@@ -161,6 +168,7 @@ void FLanwan::SelectAddress(ARidgePawn& P,int RowIndex)
 void FLanwan::ClickAddress(ARidgePawn& P,int RowIndex,double Seconds)
 {
     if(!Results.IsValidIndex(RowIndex)){LastAddressClick=-1;return;}
+    if(ItemSearch){SelectAddress(P,RowIndex);return;}
     Cursor=RowIndex;
     if(LastAddressClick==RowIndex&&Seconds-AddressClickTime<=.42)
     {

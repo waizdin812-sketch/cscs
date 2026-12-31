@@ -8,7 +8,7 @@ for(int Segment=0;Segment<16;++Segment)
 }
 Line({1347,60},{1356,69},2,Ice);
 if(!AddressEdit)
-    Text(Filter.IsEmpty()?TEXT("搜索地点或楼号"):Filter,1376,42,24,Filter.IsEmpty()?Grey:White,382);
+    Text(Filter.IsEmpty()?TEXT("搜索物品、地点或楼号"):Filter,1376,42,24,Filter.IsEmpty()?Grey:White,382);
 if(!Filter.IsEmpty())
 {
     Line({1786,48},{1802,64},2,Ice);Line({1802,48},{1786,64},2,Ice);
@@ -16,19 +16,31 @@ if(!Filter.IsEmpty())
 const bool HasRecent=Results.ContainsByPredicate([](const FMapRow& Row){return Row.Recent;});
 const TCHAR* ListTitle=!Filter.IsEmpty()?TEXT("搜索结果"):!HasRecent?TEXT("任务地点"):
     Results[0].Recent?TEXT("最近地址"):TEXT("任务地点   /   最近地址");
-Text(ListTitle,1310,118,27,White,358);
-Text(TEXT("双击导航"),1785,122,21,Cyan,104);
+Text(ItemSearch?TEXT("物品任务   /   由近到远"):ListTitle,1310,118,27,White,358);
+Text(ItemSearch?TEXT("单击导航"):TEXT("双击导航"),1785,122,21,Cyan,104);
 Box(1310,166,580,1,Rule);
 if(Results.IsEmpty())
 {
-    Text(Filter.IsEmpty()?TEXT("暂无任务地点"):TEXT("没有找到相关地点"),1350,325,26,Ice,475);
-    Text(Filter.IsEmpty()?TEXT("搜索后双击地点，保存在最近地址"):TEXT("请输入地名或楼号"),1350,375,21,Grey,480);
+    Text(ItemSearch?TEXT("暂无可接的物品任务"):Filter.IsEmpty()?TEXT("暂无任务地点"):TEXT("没有找到相关地点"),1350,325,26,Ice,475);
+    Text(ItemSearch?TEXT("稍后再来，或搜索其他材料"):Filter.IsEmpty()?TEXT("搜索后双击地点，保存在最近地址"):TEXT("输入物品名称按回车，查找物品任务"),1350,375,21,Grey,480);
 }
 for(int J=FirstAddress;J<FirstAddress+Lan::PageRows&&Results.IsValidIndex(J);++J)
 {
     const auto& Row=Results[J];
     const int RowY=Lan::ListStart+(J-FirstAddress)*Lan::RowHeight;
     const bool Hot=Lan::In(Mouse,1310,RowY,580,Lan::RowHeight);
+    if(ItemSearch)
+    {
+        const auto& Pin=RewardPins[J];
+        const bool Selected=Navigating&&IssuerRoute==Generation&&Pin.Issuer==FollowIssuer.Issuer;
+        Box(1310,RowY,572,Lan::RowHeight-4,Hot||Cursor==J||Selected?High:Card);
+        Box(1310,RowY,4,Lan::RowHeight-4,Gold);
+        Text(Num(J+1),1325,RowY+20,28,Gold,33);
+        Text(IssuerLabel(Pin.Issuer)+TEXT("  /  ")+Row.Caption,1374,RowY+8,22,White,390);
+        Text(Num(FMath::RoundToInt(Pin.Range/100.))+TEXT(" m"),1770,RowY+10,19,Ice,100);
+        Text(Lan::Label(Pin.Item)+TEXT(" x1    /    当面按 F 接任务"),1374,RowY+41,19,Selected?Gold:Cyan,490);
+        continue;
+    }
     const bool Active=Navigating&&(Row.Door?Row.Door==TargetDoor:Row.Contract==-1&&JobRoute==Generation);
     const Color Accent=Active?Gold:Row.Recent?Grey:Cyan;
     Box(1310,RowY,572,Lan::RowHeight-4,Hot||Cursor==J?High:Card);

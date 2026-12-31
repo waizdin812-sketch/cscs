@@ -1029,5 +1029,26 @@ struct FLanwan
     void Hurt(ARidgePawn& P,int Damage,bool Head=false,bool Front=false);
     void Say(const FString& S){Notice=S;MessageTime=5;}
     void Action(FLanRunner& R,int Key);
+    bool ExchangeArm(FLanRunner& R,int Kind);
+    struct FRewardPin
+    {
+        int Slot=-1,Serial=0,Issuer=-1,Story=-1,Item=0;
+        FVector Feet=FVector::ZeroVector;
+        double Range=0;
+    };
+    TArray<FRewardPin> RewardPins;
+    FRewardPin FollowIssuer;
+    FString IssuerLabel(int Key)const;
+    int IssuerRoute=-1;
+    double NextPinCheck=0,NextIssuerCheck=0;
+    bool ItemSearch=false,CommitSearch=false;
+    bool RoomOpen(int J)const;
+    bool IssuerPoint(int Key,FVector& Point)const;
+    bool CurrentIssuer(FRewardPin& Pin)const;
+    bool FindRewards(FVector Here,bool Frame);
+    void FollowReward(int RowIndex);
+    void UpdateIssuer();
+    TArray<FVector2D> PinLayout()const;
+    int PinAt(FVector2D Pos)const;
     void Search();
 };
