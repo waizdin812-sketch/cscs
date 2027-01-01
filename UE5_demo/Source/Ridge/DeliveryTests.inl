@@ -8,7 +8,10 @@ bool FIslandDeliveryTest::RunTest(const FString&)
     Game->Doors.Init(FVector(8000,100,0),141);
     Game->Doors[1]=R.Position;
     W.Time=120;W.Next=180;W.Orders=3;
-    R.Put({++W.Serial,1});
+    R.Cash=Lan::Price(1)*5;
+    for(int Purchase=0;Purchase<5;++Purchase)Game->Action(R,2);
+    TestTrue(TEXT("Five hot meals from the counter occupy one cell"),
+        R.Bag.Num()==1&&R.Bag[0].Kind==1&&R.Bag[0].Count==5&&R.Cash==0&&W.Stock==3);
     Game->Action(R,0);
     TestTrue(TEXT("no partial pickup with three cells free"),!R.Due&&R.Bag.Num()==1&&W.Orders==3);
     R.Bag.Reset();

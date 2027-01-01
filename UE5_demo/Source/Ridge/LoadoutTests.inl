@@ -1,3 +1,96 @@
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FIslandLootBagTest,"Ridge.Survival.LootBag",
+    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FIslandLootBagTest::RunTest(const FString&)
+{
+    auto Session=MakeUnique<FLanwan>();
+    auto& State=Session->World;
+    State.Serial=500;
+    FLanPeer Adventurer;
+    FIslandRun Sortie;
+    Sortie.Kit.Size=1;Sortie.Kit.PackId=100;
+    FLanItem Pistol{101,4};Pistol.Loaded=7;Pistol.Spare=23;
+    FLanItem Meals{102,1};Meals.Count=5;
+    if(!TestTrue(TEXT("Equip adventurer"),Sortie.Kit.Put(Pistol)&&Sortie.Kit.Put(Meals)))return false;
+    State.Drops.AddDefaulted_GetRef().Item={99,5};
+    const FVector Site=FVector::ZeroVector;
+    Sortie.Settle(Adventurer,State.Drops,Site,false,State.Serial);
+    Sortie.Settle(Adventurer,State.Drops,Site,false,State.Serial);
+    if(!TestTrue(TEXT("One searchable bag, no loose duplicates"),State.Drops.Num()==2&&State.Drops[1].Contents.Num()==3))return false;
+    Session->LootDropId=State.Drops[1].Item.Id;
+    FLanRunner VisitorKit;
+    TestFalse(TEXT("No direct pickup of container"),Session->Recover(VisitorKit,1));
+    TestFalse(TEXT("Cannot loot remotely"),Session->TakeLoot(VisitorKit,FVector(500,0,0),102,false));
+    State.Drops.RemoveAt(0);
+    if(!TestTrue(TEXT("Select one meal after index change"),Session->TakeLoot(VisitorKit,Site,102,true)&&
+        VisitorKit.Bag.Num()==1&&VisitorKit.Bag[0].Count==1&&VisitorKit.Bag[0].Id!=102&&
+        State.Drops[0].Contents[1].Count==4))return false;
+    TestTrue(TEXT("Take empty pack without taking gun"),Session->TakeLoot(VisitorKit,Site,100,false)&&
+        VisitorKit.Find(19)>=0&&VisitorKit.Find(4)<0);
+    TestFalse(TEXT("Cannot take the same pack twice"),Session->TakeLoot(VisitorKit,Site,100,false));
+    TArray<uint8> Saved;
+    FMemoryWriter Writer(Saved);
+    Writer<<State.Drops;ArchiveLootBags(Writer,State.Drops);
+    State.Drops.Reset();
+    FMemoryReader Reader(Saved);
+    Reader<<State.Drops;ArchiveLootBags(Reader,State.Drops);
+    if(!TestTrue(TEXT("Partial loot survives reload"),!Reader.IsError()&&Reader.Tell()==Saved.Num()&&
+        State.Drops.Num()==1&&State.Drops[0].Contents.Num()==2&&State.Drops[0].Contents[1].Count==4))return false;
+    FLanRunner NoRoom;
+    for(int N=0;N<4;++N)NoRoom.Bag.Add({200+N,3,N});
+    TestTrue(TEXT("Full bag leaves contents untouched"),!Session->TakeLoot(NoRoom,Site,102,false)&&
+        State.Drops[0].Contents.Num()==2&&State.Drops[0].Contents[1].Count==4);
+    TestTrue(TEXT("Remaining meals stack"),Session->TakeLoot(VisitorKit,Site,102,false)&&VisitorKit.Bag[0].Count==5);
+    TestTrue(TEXT("Last transfer removes container, preserves gun state"),Session->TakeLoot(VisitorKit,Site,101,false)&&
+        State.Drops.IsEmpty()&&VisitorKit.Bag.Last().Id==101&&VisitorKit.Bag.Last().Loaded==7&&VisitorKit.Bag.Last().Spare==23);
+    TestFalse(TEXT("No duplicate on stale input"),Session->TakeLoot(VisitorKit,Site,101,false));
+    Session->LootDropId=0;Session->LootOwnerId=TEXT("Other");
+    auto& LostRunner=State.People.FindOrAdd(Session->LootOwnerId);
+    LostRunner.Return=900;LostRunner.Remains={{301,5},{302,7}};
+    TestTrue(TEXT("Select a specific item from player remains"),Session->TakeLoot(VisitorKit,Site,301,false)&&
+        LostRunner.Remains.Num()==1&&LostRunner.Remains[0].Id==302);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FIslandInventoryStacksTest,"Ridge.Survival.InventoryStacks",
+    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FIslandInventoryStacksTest::RunTest(const FString&)
+{
+    auto StackWorld=MakeUnique<FLanWorld>();
+    FLanRunner Shopper;
+    Shopper.Cash=5*Lan::Price(1);
+    for(int Purchase=0;Purchase<5;++Purchase)
+        TestTrue(TEXT("Buy hot meal"),Lan::Trade(*StackWorld,Shopper.Vault,Shopper.Cash,1,false));
+    if(!TestTrue(TEXT("Five purchases use one slot"),Shopper.Cash==0&&Shopper.Vault.Num()==1&&Shopper.Vault[0].Count==5))return false;
+    const int EmptyMass=Shopper.Mass();
+    if(!TestTrue(TEXT("Split one"),Lan::Withdraw(Shopper,0,true,StackWorld->Serial)&&Shopper.Vault[0].Count==4&&
+        Shopper.Bag.Num()==1&&Shopper.Bag[0].Id!=Shopper.Vault[0].Id))return false;
+    const int64 FirstId=Shopper.Bag[0].Id;
+    if(!TestTrue(TEXT("Withdraw remainder"),Lan::Withdraw(Shopper,0,false,StackWorld->Serial)&&Shopper.Vault.IsEmpty()&&
+        Shopper.Bag.Num()==1&&Shopper.Bag[0].Count==5&&Shopper.Bag[0].Id==FirstId&&Shopper.Mass()==EmptyMass+1750))return false;
+    Lan::ConsumeOne(Shopper.Bag,0);
+    TestTrue(TEXT("Eat one"),Shopper.Bag.Num()==1&&Shopper.Bag[0].Count==4);
+    FLanRunner OldKit;
+    for(int Piece=0;Piece<5;++Piece)OldKit.Vault.Add({100+Piece,1});
+    Lan::CompactStacks(OldKit.Vault);
+    Lan::CompactStacks(OldKit.Vault);
+    TestTrue(TEXT("Old saves compact once"),OldKit.Vault.Num()==1&&OldKit.Vault[0].Count==5&&OldKit.Vault[0].Id==100);
+    for(int Piece=0;Piece<9;++Piece)TestTrue(TEXT("Repeated purchase in bag"),OldKit.Put({110+Piece,1}));
+    if(!TestTrue(TEXT("Fill remaining cells"),OldKit.Put({130,5})&&OldKit.Put({131,7})&&OldKit.Put({132,8})&&OldKit.Bag.Num()==4))return false;
+    TestTrue(TEXT("Failed withdrawal is atomic"),!Lan::Withdraw(OldKit,0,false,StackWorld->Serial)&&
+        OldKit.Bag[0].Count==9&&OldKit.Vault.Num()==1&&OldKit.Vault[0].Count==5);
+    OldKit.Bag.Pop();
+    TestTrue(TEXT("Fill first and place overflow"),Lan::Withdraw(OldKit,0,false,StackWorld->Serial)&&
+        OldKit.Bag.Num()==4&&OldKit.Bag[0].Count==10&&OldKit.Bag.Last().Count==4);
+    TArray<FLanItem> Separate;
+    for(int KindId:{0,4,9,19,Lan::Pass})
+    {
+        Lan::AddStack(Separate,{++StackWorld->Serial,KindId});
+        Lan::AddStack(Separate,{++StackWorld->Serial,KindId});
+    }
+    TestEqual(TEXT("Cargo, weapons, gear, packs and cards stay separate"),Separate.Num(),10);
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FIslandLobbyPackTest,"Ridge.Survival.LobbyPack",
     EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
 bool FIslandLobbyPackTest::RunTest(const FString&)
@@ -32,11 +125,11 @@ bool FIslandLobbyPackTest::RunTest(const FString&)
     Trip.Start(RecipientPeer,0.);
     TestTrue(TEXT("Recipient wears newest pack"),Trip.Kit.PackId==101&&Trip.Kit.Size==4&&
         RecipientPeer.Collection.Num()==1&&RecipientPeer.Collection[0].Id==107);
-    Trip.Settle(RecipientPeer,State->Drops,FVector::ZeroVector,true);
+    Trip.Settle(RecipientPeer,State->Drops,FVector::ZeroVector,true,State->Serial);
     TestTrue(TEXT("Extraction returns the gift"),RecipientPeer.Collection.Num()==2&&RecipientPeer.Collection.Last().Id==101);
     Trip.Start(RecipientPeer,1.);
-    Trip.Settle(RecipientPeer,State->Drops,FVector::ZeroVector,false);
-    TestTrue(TEXT("Death drops the pack"),State->Drops.Num()==1&&State->Drops[0].Item.Id==101&&RecipientPeer.Collection.Num()==1);
+    Trip.Settle(RecipientPeer,State->Drops,FVector::ZeroVector,false,State->Serial);
+    TestTrue(TEXT("Death drops the pack"),State->Drops.Num()==1&&State->Drops[0].Contents.Num()==1&&State->Drops[0].Contents[0].Id==101&&RecipientPeer.Collection.Num()==1);
     return true;
 }
 

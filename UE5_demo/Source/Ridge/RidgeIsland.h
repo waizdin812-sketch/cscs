@@ -5,6 +5,7 @@
 #include "CoastAir.h"
 #include "FiveIsles.h"
 #include "IslandFerries.h"
+#include "CrowdPose.h"
 #include "RidgeIsland.generated.h"
 
 class UProceduralMeshComponent;
@@ -66,6 +67,7 @@ private:
         const FVector& Feet,float Yaw,const struct FAdventurerPose& Pose,bool Refresh);
     TSet<int32> ResidentExtras;
     TArray<TSharedPtr<struct FPineClerk>> Clerks;
+    FCrowdPoseBudget CrowdPoses;
     TWeakObjectPtr<class UPointLightComponent> StreetBounce;
     TArray<float> Idle;
     int PineWalkStart=0,PineWalkLength=0;

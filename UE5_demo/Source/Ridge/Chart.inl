@@ -793,6 +793,15 @@ if(ItemSearch&&!ChartTab)
         Disc(At,18,Ink);Disc(At,15,Focused?White:Gold);Flush();
         Text(Num(J+1),At.X-(J==9?10:5),At.Y-10,19,Ink,24);
     }
+    const int HoveredReward=PinAt(Mouse);
+    if(RewardPins.IsValidIndex(HoveredReward))
+    {
+        const V RewardAnchor=Pins[HoveredReward];
+        const double HintLeft=FMath::Clamp(RewardAnchor.X-175.,A.X+8.,B.X-358.);
+        const double HintTop=RewardAnchor.Y<A.Y+150.?RewardAnchor.Y+24.:RewardAnchor.Y-71.;
+        Box(HintLeft,HintTop,350,46,Ink);
+        Text(IssuerLabel(RewardPins[HoveredReward]),HintLeft+12,HintTop+9,24,Gold,326);
+    }
 }
 if(Hover&&Inside(Mouse)&&PinAt(Mouse)<0)
 {

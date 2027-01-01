@@ -196,7 +196,7 @@ void FLanwan::RestTick(ARidgePawn& P)
         auto Close=[&](int J)
         {
             const FVector Point=D.Beds[J].Path.Last();
-            return FVector::DistSquared2D(Point,Here)<2480.*2480.&&FMath::Abs(Point.Z+90.-Here.Z)<288.;
+            return FVector::DistSquared2D(Point,Here)<FMath::Square(CharacterRange::Sleeper.Cm(true)+400.)&&FMath::Abs(Point.Z+90.-Here.Z)<288.;
         };
         for(int J:D.Nearby)if(!Close(J))
         {
@@ -210,7 +210,7 @@ void FLanwan::RestTick(ARidgePawn& P)
             B.Phase=-1;
         }
         D.Nearby.Reset();
-        D.Index.Nearby(Here,[&](int J){if(Close(J))D.Nearby.Add(J);});
+        D.Index.Nearby(Here,[&](int J){if(Close(J))D.Nearby.Add(J);},2);
         D.Nearby.Sort([&](int X,int Y){return FVector::DistSquared(Here,D.Beds[X].Path.Last())<
                                                FVector::DistSquared(Here,D.Beds[Y].Path.Last());});
     }
@@ -234,7 +234,7 @@ void FLanwan::RestTick(ARidgePawn& P)
         }
         Neighbours::FRestPeriod Sleep;
         if(World.Injuries.FindRef(Key)>=100||Guests.Contains(Key)||!Life.RestAt(B.Index,Now,Sleep)||
-           FMath::Abs(BedAnchor.Z+90.-Here.Z)>171.||FVector::DistSquared2D(Here,BedAnchor)>1980.*1980.)
+           FMath::Abs(BedAnchor.Z+90.-Here.Z)>171.||FVector::DistSquared2D(Here,BedAnchor)>FMath::Square(CharacterRange::Sleeper.Cm(B.Figure.IsValid())))
         {Release();continue;}
         if(Fear.FindRef(Key)>Now||Cover.FindRef(Key)>Now)
         {
@@ -292,7 +292,7 @@ void FLanwan::RestTick(ARidgePawn& P)
             }
             FVector Spot=B.Feet;
             float Turn=B.Angle;
-            if(!Enter(P,Key,B.Figure,Spot,Turn,B.Feet,Person.Origin.Skin,Person.Origin.Art)){B.Phase=Old;continue;}
+            if(!Enter(P,Key,B.Figure,Spot,Turn,B.Feet,Person.Origin.Skin,Person.Origin.Art,3960.)){B.Phase=Old;continue;}
             --Loading;
         }
         ++Visible;

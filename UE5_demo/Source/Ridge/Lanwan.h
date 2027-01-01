@@ -1,5 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "CharacterRange.h"
 #include "ResidentPose.h"
 #include "AdventurerPose.h"
 #include "FootBypass.h"
@@ -132,6 +133,8 @@ struct FLanDrop
     FVector Pos=FVector::ZeroVector;
     float Yaw=0;
     TWeakObjectPtr<class UProceduralMeshComponent> Mesh;
+    // Serialized separately so legacy loose drops keep their original record width.
+    TArray<FLanItem> Contents;
     friend FArchive& operator<<(FArchive& A,FLanDrop& D){return A<<D.Item<<D.Pos<<D.Yaw;}
 };
 // Saved identifiers refer to the signed-off roster and to Doors.tsv.
@@ -247,6 +250,19 @@ struct FResidentRemains
     {return A<<R.Slot<<R.Art<<R.Feet<<R.Facing<<R.Skin<<R.At<<R.Rise;}
 };
 
+struct FResidentCase
+{
+    FString Offender;
+    int Victim=INDEX_NONE;
+    double Death=0.;
+    bool Matches(const FResidentRemains& Body)const
+    {return Victim==Body.Slot&&Death==Body.At;}
+    bool Discoverable(const FResidentRemains& Body,double Now)const
+    {return Matches(Body)&&!Body.Rise&&FMath::FloorToInt(Now/86400.)>FMath::FloorToInt(Death/86400.);}
+    friend FArchive& operator<<(FArchive& Ar,FResidentCase& Entry)
+    {return Ar<<Entry.Offender<<Entry.Victim<<Entry.Death;}
+};
+
 struct FLanWorld
 {
     int32 RaidLayout=IslandLayout::Classic;
@@ -307,6 +323,15 @@ struct FLanWorld
     FVector LastCrime=FVector::ZeroVector;
     double WantedUntil=0,CallAt=0,OutbreakAt=0,OutbreakStart=0;
     int Fatalities=0;
+    TArray<FResidentCase> Unreported;
+    TMap<FString,double> Warrants;
+    void ArchiveCases(FArchive& Ar){Ar<<Unreported<<Warrants;}
+    void ReportCrime(const FString& Offender,const FVector& Location,bool Fatal)
+    {
+        LastCrime=Location;
+        double& Until=Warrants.FindOrAdd(Offender);
+        Until=FMath::Max(Until,Fatal?1.e30:Time+3600.);
+    }
     void Crime(FArchive& A){A<<Injuries<<FatalAt<<LastCrime<<WantedUntil<<CallAt<<Fatalities<<OutbreakAt;}
     // Island objectives are shared. Inventory and finances belong to each profile.
     int Lessons=0,Tracking=-1,Landing=0;
@@ -551,13 +576,13 @@ struct FRoomIndex
         return FIntVector(FMath::FloorToInt(P.X/4400.),FMath::FloorToInt(P.Y/4400.),FMath::FloorToInt(P.Z/500.));
     }
     void Add(FVector P,int Value){Cells.FindOrAdd(Cell(P)).Add(Value);}
-    void Nearby(FVector P,TFunctionRef<void(int)> Visit)const
+    void Nearby(FVector P,TFunctionRef<void(int)> Visit,int HorizontalCells=1)const
     {
         if(Cells.IsEmpty())return;
         const FIntVector Origin=Cell(P);
         for(int Z=-1;Z<=1;++Z)
-        for(int Y=-1;Y<=1;++Y)
-        for(int X=-1;X<=1;++X)
+        for(int Y=-HorizontalCells;Y<=HorizontalCells;++Y)
+        for(int X=-HorizontalCells;X<=HorizontalCells;++X)
             if(const auto* Items=Cells.Find(Origin+FIntVector(X,Y,Z)))
                 for(int Value:*Items)Visit(Value);
     }
@@ -749,12 +774,12 @@ struct FLanwan
     FRoomIndex DoorIndex;
     double PresenceGrace=0,PresenceTime=0;
     FVector PresenceAt=FVector(1.e8);
-    bool Observed(const ARidgePawn&,const FVector& Feet,double Horizon=7400.)const;
+    bool Observed(const ARidgePawn&,const FVector& Feet,double Horizon=17100.)const;
     void PresenceClock(ARidgePawn&);
     FString HelpStatus(const ARidgePawn&,const Neighbours::FPlan&,bool& ReadyToHelp)const;
     void Leave(ARidgePawn&,int Key,TSharedPtr<FPineClerk>&,const FVector& Feet,float Facing,const FString& Skin,int Art);
     bool Enter(ARidgePawn&,int Key,TSharedPtr<FPineClerk>&,FVector& Feet,float& Facing,const FVector& Target,
-               const FString& Skin,int Art,double Horizon=7400.,int SourceDoor=INDEX_NONE);
+               const FString& Skin,int Art,double Horizon=15200.,int SourceDoor=INDEX_NONE);
     int NearestDoor(const FVector& Feet,double Range);
     bool HasBody(int Key,const TSharedPtr<FPineClerk>& Except)const;
     void FollowThrough(ARidgePawn&,float Dt);
@@ -917,7 +942,15 @@ struct FLanwan
     FString DestinationText(int Key) const;
 
     FVector CabinFeet[6]={};
-    FIslandResponse Responders[3];
+    FPoliceUnit Pursuit;
+    double NextDiscovery=0.,DetainedUntil=0.;
+    TFuture<TArray<FVector2D>> ChasePlan;
+    bool CityResident(int Key)const;
+    bool Sworn(int Key)const;
+    void Investigate(ARidgePawn& P);
+    void SendPatrol(const FVector& Destination);
+    void Apprehend(ARidgePawn& P,FIslandResponse& Officer,float Dt);
+
     TArray<FIslandTrip> PoliceRoads;
     TArray<FIslandPrecinct> Stations;
     bool CoastPost(int Index)const{return Index>=2380&&Doors.IsValidIndex(Index);}
@@ -1071,11 +1104,11 @@ struct FLanwan
     void Encounter(ARidgePawn& P);
     bool Inspect=false,RestoreTorch=false;
     int InspectWeapon=-1;
-    bool CanFire() const {return !Motion.Busy()&&!Inspect && Armed && !Panel && !Blocked;}
+    bool CanFire() const {return World.Time>=DetainedUntil&&!Motion.Busy()&&!Inspect && Armed && !Panel && !Blocked;}
     TWeakObjectPtr<class UProceduralMeshComponent> CarModel, Tourer, DeliveryVan;
     TArray<TWeakObjectPtr<class UPointLightComponent>> Lamps;
     bool CarTried=false;
-    float CarSpeed=0,WheelAngle=0,MirrorClock=0;
+    float CarSpeed=0,WheelAngle=0,MirrorClock=0,DriveBlocked=0;
     int MirrorIndex=0;
     double LastScare=-100.;
     TWeakObjectPtr<class USceneCaptureComponent2D> Mirrors[2];
@@ -1110,7 +1143,7 @@ struct FLanwan
     bool Discard(ARidgePawn& P,FLanRunner& R,int Index);
     static bool ScannedMesh(UProceduralMeshComponent* Component,int Kind);
     IslandActions::FUseTarget Interaction(ARidgePawn& P)const;
-    bool Recover(FLanRunner& R,int Index);
+    bool Recover(FLanRunner& R,int Index,int64 PickedId=0,bool OneOnly=false);
     int FilterShop=0,PageShop=0,Offer=0,Recipient=0;
     int PendingPart=0,PendingProduct=0;
     double PartClickedAt=0.;
@@ -1237,6 +1270,11 @@ struct FLanwan
 
     int Panel=0,Cursor=0,Mark=0;
     static constexpr int ProfilePanel=9;
+    static constexpr int LootPanel=11;
+    int64 LootDropId=0,LootSelectionId=0;
+    FString LootOwnerId;
+    TArray<FLanItem>* LootItems(const FVector& Here);
+    bool TakeLoot(FLanRunner& RecipientKit,const FVector& Here,int64 SelectedId,bool OneOnly);
     // Lobby: read-only view of every adventurer's warehouse.
     static constexpr int StashPanel=10;
     FString StashSkin;
@@ -1306,7 +1344,12 @@ struct FLanwan
     };
     TArray<FRewardPin> RewardPins;
     FRewardPin FollowIssuer;
-    FString IssuerLabel(int Key)const;
+    FString IssuerLabel(const FRewardPin& Pin)const;
+    FString IssuerFloor(const FRewardPin& Pin)const;
+    FString IssuerDirection(const FRewardPin& Pin,const FVector& PlayerFeet,float HeadingDegrees)const;
+    int IssuerDoor(const FRewardPin& Pin)const;
+    void RouteToIssuer(const FRewardPin& Pin);
+    bool IssuerNearby=false;
     int IssuerRoute=-1;
     double NextPinCheck=0,NextIssuerCheck=0;
     bool ItemSearch=false,CommitSearch=false;

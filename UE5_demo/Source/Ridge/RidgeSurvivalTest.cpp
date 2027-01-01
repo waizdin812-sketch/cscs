@@ -1,5 +1,7 @@
 #include "Lanwan.h"
 #include "IslandClimate.h"
+#include "CrowdPose.h"
+#include "RentalDrive.h"
 #include "RidgeBallistics.h"
 #include "IslandDirectory.h"
 #include "BridgeFootway.h"
@@ -11,6 +13,115 @@
 #include "Misc/Paths.h"
 #include "Serialization/MemoryReader.h"
 #include "Serialization/MemoryWriter.h"
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRidgeRentalDriveTest,"Ridge.Survival.RentalDrive",
+    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FRidgeRentalDriveTest::RunTest(const FString&)
+{
+    const FVector Slope=FVector(-.18,.09,1.).GetSafeNormal();
+    const auto Body=RentalDrive::Chassis(FRotator(0,339.6,0),Slope);
+    TestTrue(TEXT("Front and rear level with slope"),FMath::Abs(Body.GetAxisX()|Slope)<.0001);
+    TestTrue(TEXT("Cross slope"),FMath::Abs(Body.GetAxisY()|Slope)<.0001);
+    TestTrue(TEXT("Banked road allowed"),RentalDrive::Road(12.,Slope.Z));
+    TestFalse(TEXT("Do not climb wall"),RentalDrive::Road(33.,1.)||RentalDrive::Road(2.,.4));
+    TestTrue(TEXT("Reverse from existing front contact"),RentalDrive::Separating(FVector(-3,0,0),FVector(-1,0,0)));
+    TestFalse(TEXT("No advancing through obstacle"),RentalDrive::Separating(FVector(3,0,0),FVector(-1,0,0)));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRidgeCrowdWeatherTest,"Ridge.Survival.CrowdWeather",
+    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FRidgeCrowdWeatherTest::RunTest(const FString&)
+{
+    FCrowdPoseBudget Budget;
+    uint8 Delays[64]={};
+    int32 Updated[64]={};
+    for(uint64 Tick=1;Tick<=32;++Tick)
+    {
+        int32 Work=0;
+        for(int32 I=0;I<64;++I)if(Budget.Allow(Tick,Delays[I],false)){++Work;++Updated[I];}
+        TestEqual(TEXT("Bound the simultaneous refresh on a turn"),Work,FCrowdPoseBudget::Limit);
+        uint8 CloseDelay=0;
+        TestTrue(TEXT("Nearby or scoped figures bypass queue"),Budget.Allow(Tick,CloseDelay,true));
+    }
+    for(int32 Total:Updated)TestEqual(TEXT("Steady crowd shares updates"),Total,4);
+    for(int32 Seed:{1,77,312,928})
+    {
+        int WetSamples=0,BreezySamples=0,Longest=0,Continuous=0;
+        constexpr int Samples=7*24*12;
+        for(int I=0;I<Samples;++I)
+        {
+            const auto Sky=IslandClimate::At(FVector::ZeroVector,I*300.,Seed);
+            if(Sky.Rain+Sky.Snow>=.015f){++WetSamples;++Continuous;}
+            else {Continuous=0;if(Sky.Wind>=7.f)++BreezySamples;}
+            Longest=FMath::Max(Longest,Continuous);
+        }
+        AddInfo(FString::Printf(TEXT("seed %d, wet %d/%d, dry wind %d, longest wet spell %d game minutes"),
+            Seed,WetSamples,Samples,BreezySamples,Longest*5));
+        TestTrue(TEXT("Rain and dry wind both occur"),WetSamples>0&&WetSamples<Samples/4&&BreezySamples>Samples/10);
+        TestTrue(TEXT("Dry break within three game hours"),Longest<=36);
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRidgePoliceWitnessTest,"Ridge.Survival.PoliceWitness",
+    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FRidgePoliceWitnessTest::RunTest(const FString&)
+{
+    FLanwan City;
+    City.Street.SetNum(124);
+    TestFalse(TEXT("Adventurers outside city jurisdiction"),City.CityResident(24)||City.CityResident(123));
+    TestTrue(TEXT("City resident protected"),City.CityResident(4));
+    TestTrue(TEXT("Police and army distinguished"),City.Sworn(17)&&!City.Sworn(18));
+    City.Rooms.SetNum(2);City.Rooms[1].Village=1;
+    TestTrue(TEXT("City and village distinguished"),City.CityResident(20000)&&!City.CityResident(20001));
+    auto& State=City.World;
+    State.Time=86350.;
+    State.Unreported.Add(FResidentCase{TEXT("A"),4,State.Time});
+    FResidentRemains Body;
+    Body.At=State.Time;Body.Slot=4;
+    TestFalse(TEXT("Same day"),State.Unreported[0].Discoverable(Body,86399.));
+    TArray<uint8> Bytes;
+    FMemoryWriter Writer(Bytes);State.ArchiveCases(Writer);
+    State.Unreported.Reset();
+    FMemoryReader Reader(Bytes);State.ArchiveCases(Reader);
+    if(!TestEqual(TEXT("Stored evidence"),State.Unreported.Num(),1))return false;
+    State.Time+=86400.;
+    TestTrue(TEXT("No automatic call at midnight"),State.Warrants.IsEmpty()&&State.Unreported[0].Discoverable(Body,State.Time));
+    Body.At+=1.;
+    TestFalse(TEXT("A different death in the same slot"),State.Unreported[0].Discoverable(Body,State.Time));
+    State.ReportCrime(State.Unreported[0].Offender,FVector::ZeroVector,true);
+    TestTrue(TEXT("Warrant follows offender"),State.Warrants.FindRef(TEXT("A"))>State.Time&&!State.Warrants.Contains(TEXT("B")));
+    auto& Road=City.PoliceRoads.AddDefaulted_GetRef();
+    Road.Start=44;
+    Road.Points={FVector(0,0,0),FVector(4000,0,0),FVector(9000,0,0)};
+    Road.Arc={0.f,4000.f,9000.f};
+    City.SendPatrol(FVector(4000,120,0));
+    TestTrue(TEXT("Board before driving from station"),City.Pursuit.Depart>State.Time&&!City.Pursuit.OnFoot()&&City.Pursuit.Along==0.);
+    TestTrue(TEXT("Stop short of suspect on station route"),City.Pursuit.Route==0&&City.Pursuit.ReportStop==3480.);
+    TestTrue(TEXT("Separate from outbreak"),City.Units.IsEmpty()&&State.Calls.IsEmpty());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FIslandCharacterRangeTest,"Ridge.Survival.CharacterRange",
+    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FIslandCharacterRangeTest::RunTest(const FString&)
+{
+    for(const auto& Band:{CharacterRange::Adventurer,CharacterRange::Street,CharacterRange::Commuter,
+        CharacterRange::Interior,CharacterRange::Guest,CharacterRange::IslandPost,CharacterRange::Shore,
+        CharacterRange::Counter,CharacterRange::Beach,CharacterRange::Fallen,CharacterRange::Sleeper,
+        CharacterRange::Motorist,CharacterRange::Infected})
+    {
+        TestTrue(TEXT("Preload before double distance"),Band.Cm(false)>Band.Original*200.);
+        TestTrue(TEXT("Retain bodies while backing away"),Band.Cm(true)>Band.Cm(false)&&Band.Cm(true,true)>Band.Cm(true));
+    }
+    FRoomIndex RoomsByPosition;
+    RoomsByPosition.Add(FVector(9700.,0.,0.),41);
+    RoomsByPosition.Add(FVector(-10500.,0.,0.),42);
+    TSet<int> FoundRooms;
+    RoomsByPosition.Nearby(FVector::ZeroVector,[&](int RoomId){FoundRooms.Add(RoomId);},3);
+    TestTrue(TEXT("Outer room cells are queried on both sides"),FoundRooms.Contains(41)&&FoundRooms.Contains(42));
+    return true;
+}
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRidgeOperatorTest,"Ridge.Survival.AdventurerActions",
     EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
 bool FRidgeOperatorTest::RunTest(const FString&)
@@ -345,15 +456,15 @@ bool FIslandKitTest::RunTest(const FString&)
     FMemoryWriter Write(Bytes);Write<<One;
     FMemoryReader Read(Bytes);FIslandRun Loaded;Read<<Loaded;
     TArray<FLanDrop> Ground;
-    Loaded.Settle(A,Ground,FVector::ZeroVector,true);
-    Loaded.Settle(A,Ground,FVector::ZeroVector,true);
+    Loaded.Settle(A,Ground,FVector::ZeroVector,true,Directory.Serial);
+    Loaded.Settle(A,Ground,FVector::ZeroVector,true,Directory.Serial);
     TestTrue(TEXT("Exactly one gun after reload and extraction"),A.Collection.Num()==1&&A.Collection[0].Id==17);
     Loaded.Start(A,42);
     A.Cash=90;
-    Loaded.Settle(A,Ground,FVector::ZeroVector,false);
-    Loaded.Settle(A,Ground,FVector::ZeroVector,false);
+    Loaded.Settle(A,Ground,FVector::ZeroVector,false,Directory.Serial);
+    Loaded.Settle(A,Ground,FVector::ZeroVector,false,Directory.Serial);
     Two.Start(A,99);
-    TestTrue(TEXT("No resurrection"),Ground.Num()==1&&Ground[0].Item.Id==17&&Two.Kit.Bag.IsEmpty()&&!A.Cash);
+    TestTrue(TEXT("No resurrection"),Ground.Num()==1&&Ground[0].Contents.Num()==1&&Ground[0].Contents[0].Id==17&&Two.Kit.Bag.IsEmpty()&&!A.Cash);
     return true;
 }
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FIslandReturnTest,"Ridge.Survival.OperatorReturn",
@@ -393,8 +504,8 @@ bool FIslandReturnTest::RunTest(const FString&)
     FMemoryWriter Out(Bytes);Out<<Run;
     FMemoryReader In(Bytes);FIslandRun Next;In<<Next;
     TestTrue(TEXT("Carry injuries and finds"),Next.Leaving&&Next.Kit.Hp==30&&Next.Kit.Find(6)>=0);
-    Next.Settle(Peer,W.Drops,FVector::ZeroVector,true);
-    Next.Settle(Peer,W.Drops,FVector::ZeroVector,true);
+    Next.Settle(Peer,W.Drops,FVector::ZeroVector,true,W.Serial);
+    Next.Settle(Peer,W.Drops,FVector::ZeroVector,true,W.Serial);
     TestEqual(TEXT("Only one extraction"),Peer.Collection.Num(),2);
     Peer.Cash=500;
     W.ShopAI(Peer);
@@ -405,7 +516,7 @@ bool FIslandReturnTest::RunTest(const FString&)
     {
         Next.Start(Peer,Round*100);
         TestTrue(TEXT("Keep the same gun"),Next.Kit.Equipped==Gun.Id);
-        Next.Settle(Peer,W.Drops,FVector::ZeroVector,true);
+        Next.Settle(Peer,W.Drops,FVector::ZeroVector,true,W.Serial);
         W.ShopAI(Peer);
     }
     TestEqual(TEXT("No recurring purchase of owned gear"),Peer.Cash,Balance);
@@ -1035,16 +1146,26 @@ bool FIslandVitalsTest::RunTest(const FString&)
     Sleeper.Food=18;Sleep(Sleeper,SleepHours);
     TestEqual(TEXT("Never negative"),Sleeper.Food,0.f);
     Sleep(R,1);TestEqual(TEXT("Recover"),R.Rest,17.f);
-    FLanRunner Normal,Hot,Cold,Storm;
+    FLanRunner Normal,Hot,Cold,Storm,Passenger,Runner;
+    Passenger.BodyC=34.f;
+    const float StartingRest=Normal.Rest;
     for(int I=0;I<120;++I)
     {
         IslandVitals::Tick(Normal,1,false,20,0,0,1,Debt);
         IslandVitals::Tick(Hot,1,false,40,0,0,1,Debt);
         IslandVitals::Tick(Cold,1,false,-10,1,17,1,Debt);
         IslandVitals::Tick(Storm,1,false,20,1,34,1,Debt);
+        IslandVitals::Tick(Passenger,1,true,-10,1,34,1,Debt,false,true);
+        IslandVitals::Tick(Runner,1,true,20,0,0,1,Debt);
     }
     TestTrue(TEXT("Weather"),Cold.BodyC<36&&Cold.Illness>0&&Hot.BodyC>38&&Normal.BodyC==37);
     TestTrue(TEXT("Stress"),Storm.Rest<Normal.Rest&&Hot.Rest<Normal.Rest&&Cold.Rest<Normal.Rest);
+    TestEqual(TEXT("Ordinary walking has no passive spirit drain"),Normal.Rest,StartingRest);
+    TestTrue(TEXT("Running still costs spirit"),Runner.Rest<StartingRest);
+    TestEqual(TEXT("Cold passenger sheltered from storms and residual strain"),Passenger.Rest,StartingRest);
+    TestTrue(TEXT("Cabin warms passenger and hunger continues"),Passenger.BodyC>36.f&&Passenger.Food<88.f);
+    IslandVitals::Tick(Passenger,1,false,20,1,0,1,Debt);
+    TestTrue(TEXT("Rain outside matters again after exiting"),Passenger.Rest<StartingRest);
     Sleep(Cold,6);TestTrue(TEXT("Sleep"),Cold.BodyC==37&&Cold.Illness==0&&Cold.Rest==100);
     return true;
 }

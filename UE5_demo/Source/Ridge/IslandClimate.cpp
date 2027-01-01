@@ -14,6 +14,7 @@ namespace IslandClimate
     {
         static const TCHAR* const Labels[]={TEXT("晴"),TEXT("多云"),TEXT("雾"),TEXT("小雨"),TEXT("雨"),
             TEXT("暴雨"),TEXT("雨夹雪"),TEXT("小雪"),TEXT("雪"),TEXT("暴雪")};
+        if(Front()<=1&&Wind>=7.f)return Cloud>.32f?TEXT("多云有风"):TEXT("晴间有风");
         return Labels[Front()];
     }
 
@@ -32,8 +33,12 @@ namespace IslandClimate
         const double Humidity=.57*FMath::Sin(Flow)+.27*FMath::Cos(.28*H+1.56*Y-.65*X)
             +.16*FMath::Sin(1.14*H+1.7*X-.55*Y+Phase);
         const double Storm=Humidity+.15*East+.07*North-.10*West-.17*South;
-        const double Cloud=FMath::SmoothStep(-.51,.64,Storm);
-        const double Rate=FMath::SmoothStep(.29,.88,Storm);
+        // Moving breaks in the cloud interrupt a long wet front. The wind
+        // follows independent pressure changes even when there is no rain.
+        const double Clearing=FMath::SmoothStep(-.25,.68,FMath::Cos(1.61*H-.4*X+.33*Y+Phase*.8));
+        const double Breeze=FMath::SmoothStep(.45,.98,FMath::Sin(1.19*H-.5*X+.26*Y+Phase*1.7));
+        const double Cloud=FMath::SmoothStep(-.51,.64,Storm)*(1.-.47*Clearing);
+        const double Rate=FMath::SmoothStep(.38,.89,Storm)*(1.-Clearing);
         const double Altitude=FMath::Max(0.,Metres.Z-5.);
         const double Temp=17.2-14.6*North+10.*South+2.2*West+Day*(4.1-2.7*Cloud)
             -Altitude*.016-4.5*Cloud+4.8*FMath::Sin(.079*H-.16*X+Phase*.7);
@@ -46,7 +51,7 @@ namespace IslandClimate
             Dawn*(.14+West*.67+North*.22)*FMath::SmoothStep(-.55,.14,Storm),0.,1.));
         Out.Rain=float(Rate*Water);
         Out.Snow=float(Rate*(1.-Water));
-        Out.Wind=float(2.7+North*1.7+10.*Rate+1.6*FMath::Sin(.55*Flow));
+        Out.Wind=float(2.7+North*1.7+10.*Rate+1.6*FMath::Sin(.55*Flow)+7.7*Breeze*(1.-Rate));
         Out.Azimuth=float(43.+36.*FMath::Sin(.18*H+Phase)+X*4.+Y*2.);
         return Out;
     }

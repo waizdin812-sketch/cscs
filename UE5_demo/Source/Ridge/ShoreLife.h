@@ -44,7 +44,7 @@ namespace Isles
     {
         TSharedPtr<FPineClerk> Body;
         FVector Ground=FVector::ZeroVector;
-        double Angle=0.;
+        double Angle=0.,NextPoseAt=0.;
         int32 Clip=-1;
         float Phase=0.f;
         FRouteRecovery Route;

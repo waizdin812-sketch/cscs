@@ -1,4 +1,5 @@
 #include "ShoreLife.h"
+#include "CharacterRange.h"
 
 namespace Isles
 {
@@ -376,7 +377,7 @@ namespace Isles::Neighbourhood
             Person->Feet=Pose.Feet;
             Person->Clock=Time;
             Person->State=Activity==ResidentPose::Walk?1:Activity==ResidentPose::Run?2:Pose.Armed?4:3;
-            if(FVector::DistSquared(Observer,Pose.Feet)<FMath::Square(91.))
+            if(FVector::DistSquared(Observer,Pose.Feet)<FMath::Square(CharacterRange::Shore.Radius(true,true)))
                 Active.Add(Key,Pose);
         }
     };

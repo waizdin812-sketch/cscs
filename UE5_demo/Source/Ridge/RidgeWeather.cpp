@@ -71,6 +71,7 @@ FString FRidgeWeather::Name() const
 {
     if(Front==10)return TEXT("HEATWAVE");
     if(Front==11)return TEXT("HURRICANE");
+    if(Precip<.025f&&Fog<=.58f&&Speed>=7.f)return TEXT("WINDY");
     if(Precip<.025f)return Fog>.58f?TEXT("FOG"):(Cloud>.31f?TEXT("CLOUDY"):TEXT("CLEAR"));
     if(Rain>.1f*Precip && Snow>.1f*Precip)return TEXT("SLEET");
     if(Snow>Rain)return Precip<.33f?TEXT("LIGHT SNOW"):(Precip<.75f?TEXT("SNOW"):(Speed>12?TEXT("BLIZZARD"):TEXT("HEAVY SNOW")));
@@ -202,10 +203,11 @@ void FRidgeWeather::DrawPrecipitation(ARidgePawn& Pawn,const FVector& Eye,const 
     {
         const bool Flake=Type==1;
         const int32 CountHere=FMath::RoundToInt(FMath::Clamp(Flake?Snow:Rain,0.f,1.f)*(Flake?6100:5700));
-        if(!CountHere){Mesh->ClearMeshSection(Type);continue;}
+        if(!CountHere){if(Mesh->GetProcMeshSection(Type)&&Mesh->GetProcMeshSection(Type)->ProcVertexBuffer.Num())Mesh->ClearMeshSection(Type);continue;}
         auto& V=Vertices;auto& N=Normals;auto& Tri=Indices;auto& Colors=Shades;
         V.Reset();N.Reset();Tri.Reset();Colors.Reset();
-        V.Reserve(CountHere*2);N.Reserve(CountHere*2);Colors.Reserve(CountHere*2);Tri.Reserve(CountHere*6);
+        const int32 VertexCapacity=CountHere*(Flake?6:4);
+        V.Reserve(VertexCapacity);N.Reserve(VertexCapacity);Colors.Reserve(VertexCapacity);Tri.Reserve(CountHere*(Flake?24:12));
         auto& Pool=Samples[Type];
         if(Pool.IsEmpty())
         {

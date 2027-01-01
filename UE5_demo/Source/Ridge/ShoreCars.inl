@@ -131,7 +131,7 @@ void FLanwan::ShoreTraffic(ARidgePawn& Pawn,float Delta)
             if(!Seen.Hull->GetComponentTransform().Equals(Position))
                 Seen.Hull->SetWorldTransform(Position,false,nullptr,ETeleportType::TeleportPhysics);
         }
-        if(!Away&&Distance<104.*104.&&!Cabin.IsEmpty()&&!Moves.IsEmpty())
+        if(!Away&&Distance<FMath::Square(CharacterRange::Motorist.Radius(Seen.Owner.IsValid(),Land->RecentlyVisible(Seen.Owner)))&&!Cabin.IsEmpty()&&!Moves.IsEmpty())
         {
             constexpr int32 StreetOutfits[]={18,4,20,3,19};
             const uint32 WardrobeSeed=uint32(Number)*0x814769dbu+uint32(Resident.Crew)*227u;

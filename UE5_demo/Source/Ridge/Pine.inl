@@ -258,6 +258,7 @@ struct FPineClerk
     const float* LastStream=nullptr;
     double Grounding=0,LastPoseTime=-100.;
     bool Throttled=false;
+    uint8 PoseDelay=0;
     int32 Level=-1;
     int32 Stride=64;
     int32 Frame=-1,Blend=0,Variant=-1,LastClip=-1;
@@ -829,11 +830,11 @@ void ARidgeIsland::StreetPose(TSharedPtr<FPineClerk>& Actor,const FString& Skin,
     // A fixed driving pose still needs the vehicle transform every frame.
     const bool FixedSeat=Actor->LastClip==ResidentPose::Cabin&&Actor->LastStream==Data&&
         Actor->Frame==Frame&&Actor->Blend<=0;
-    if(Refresh&&!FixedSeat)
+    if((Refresh||Actor->PoseDelay)&&!FixedSeat)
     {
         const double TimeNow=GetWorld()->GetTimeSeconds();
         bool Hidden=false;
-        if(Actor->Frame>=0&&Actor->Variant>=0&&!Actor->Officer&&Walker.IsValid()&&Distance>205.*205.)
+        if(Actor->Frame>=0&&Actor->Variant>=0&&!Actor->Drawing&&Walker.IsValid()&&Distance>205.*205.)
         {
             // The component transform, collision, conversation and the island
             // clock still advance. Only the CPU skin and vertex upload slow down.
@@ -846,12 +847,15 @@ void ARidgeIsland::StreetPose(TSharedPtr<FPineClerk>& Actor,const FString& Skin,
                 (!Behind&&Actor->Body->WasRecentlyRendered(.14f)));
             Hidden=!OnScreen&&(Outside||(FApp::CanEverRender()&&VisualRange>315.*315.));
         }
-        const bool Remote=Actor->Variant>=0&&!Actor->Officer&&Actor->Level==1;
-        const bool Far=Remote&&VisualRange>1920.*1920.;
-        const double Minimum=Hidden?(Far?.63:Remote?.46:.325):
-            Far?.064:Remote&&VisualRange>1310.*1310.?.043:0.;
-        if(Actor->Frame<0||Refit||(!Hidden&&Actor->Throttled)||TimeNow<Actor->LastPoseTime||
-           TimeNow-Actor->LastPoseTime>=Minimum)
+        const bool Remote=Actor->Variant>=0&&Actor->Level==1&&!Actor->Drawing;
+        const bool Far=Remote&&VisualRange>2600.*2600.;
+        const double Minimum=Hidden?(Far?1.2:Remote?.65:.35):
+            Far?(VisualRange>6000.*6000.?.16:.09):Remote&&VisualRange>1310.*1310.?.05:0.;
+        const bool Required=Actor->Frame<0||Refit||TimeNow<Actor->LastPoseTime;
+        const bool Due=Required||Actor->PoseDelay||(!Hidden&&Actor->Throttled)||TimeNow-Actor->LastPoseTime>=Minimum;
+        const bool Urgent=Required||!Remote||VisualRange<=1200.*1200.||VisualRange<Distance||
+            (Actor->Officer&&VisualRange<=2500.*2500.);
+        if(Due&&CrowdPoses.Allow(GFrameCounter,Actor->PoseDelay,Urgent))
         {
             Actor->LastPoseTime=TimeNow;
             if(!Hidden&&Actor->Throttled)Actor->Blend=0;
@@ -870,6 +874,10 @@ void ARidgeIsland::StreetPose(TSharedPtr<FPineClerk>& Actor,const FString& Skin,
         }
         Actor->Throttled=Hidden;
     }
+    // Preserve the body at its full draw range. Only distant dynamic
+    // shadows drop out, with a separate return distance to avoid churn.
+    if(Actor->Level>=0&&Actor->Body->CastShadow&&Distance>3900.*3900.)Actor->Body->SetCastShadow(false);
+    else if(Actor->Level>=0&&!Actor->Body->CastShadow&&Distance<3300.*3300.)Actor->Body->SetCastShadow(true);
     Actor->Body->SetWorldLocationAndRotation(Ground-FVector(0,0,Actor->Grounding),FRotator(0,Heading-90,0));
     if(WearingKit)
     {

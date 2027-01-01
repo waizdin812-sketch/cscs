@@ -300,8 +300,9 @@ void FLanwan::Soundscape(ARidgePawn& P,float Dt)
     };
 
     struct FCarSound { int Id; float Distance; };
-    for(const auto& U:Units)
+    for(int PatrolIndex=Pursuit.Route>=0?-1:0;PatrolIndex<Units.Num();++PatrolIndex)
     {
+        const auto& U=PatrolIndex<0?Pursuit:Units[PatrolIndex];
         if(World.Time<U.Depart||U.Arrived||U.Returning||U.Released||!U.Car.Vehicle.IsValid())continue;
         const FVector Pos=U.Car.Feet+FVector(0,0,154);
         const float D=FVector::Dist(Here,Pos);

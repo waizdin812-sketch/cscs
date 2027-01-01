@@ -125,6 +125,7 @@ bool FLanwan::ChooseAction(ARidgePawn& P,int I,float Dt,bool Near,bool Panic,con
         {
             const int64 OldSeen=Run.Seen;
             int BestScore=0,Choice=INDEX_NONE;
+            int64 ChosenContentId=0;
             const FVector Eye=C.Feet+FVector(0,0,147);
             const FVector Look=FRotator(0,C.Facing,0).Vector();
             for(int J=0;J<World.Drops.Num();++J)
@@ -132,11 +133,19 @@ bool FLanwan::ChooseAction(ARidgePawn& P,int I,float Dt,bool Near,bool Panic,con
                 const auto& D=World.Drops[J];
                 const FVector To=D.Pos-C.Feet;
                 if(To.SizeSquared()>800.*800.||FMath::Abs(To.Z)>140||(To.GetSafeNormal2D()|Look)<.35)continue;
-                const int Score=Run.LootScore(D.Item,To.Size(),&World);
-                if(Score<=BestScore||P.GetWorld()->LineTraceTestByChannel(Eye,D.Pos+FVector(0,0,15),ECC_Visibility,Query))continue;
-                FLanRunner Trial=R;
-                if(!Trial.Put(D.Item))continue;
-                BestScore=Score;Choice=J;
+                if(Panel==LootPanel&&D.Item.Id==LootDropId)continue;
+                if(P.GetWorld()->LineTraceTestByChannel(Eye,D.Pos+FVector(0,0,15),ECC_Visibility,Query))continue;
+                auto EvaluateFind=[&](const FLanItem& CandidateItem)
+                {
+                    const int Score=Run.LootScore(CandidateItem,To.Size(),&World);
+                    if(Score<=BestScore)return;
+                    FLanRunner Trial=R;
+                    if(!Trial.Put(CandidateItem))return;
+                    BestScore=Score;Choice=J;
+                    ChosenContentId=D.Contents.IsEmpty()?0:CandidateItem.Id;
+                };
+                if(D.Contents.IsEmpty())EvaluateFind(D.Item);
+                else for(const auto& Inside:D.Contents)EvaluateFind(Inside);
             }
             Run.Seen=0;
             if(Choice!=INDEX_NONE)
@@ -144,7 +153,7 @@ bool FLanwan::ChooseAction(ARidgePawn& P,int I,float Dt,bool Near,bool Panic,con
                 const auto& D=World.Drops[Choice];
                 if(FVector::Dist(D.Pos,C.Feet)<175)
                 {
-                    if(Recover(R,Choice))
+                    if(Recover(R,Choice,ChosenContentId))
                     {
                         Sound(TEXT("ZipBag"));
                         S.Playback.Begin(FAdventurerPlayback::EEvent::Pickup,Now,22.);

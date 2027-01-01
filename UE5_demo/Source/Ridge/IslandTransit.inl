@@ -622,7 +622,8 @@ void FLanwan::StreetService(ARidgePawn& P,FIslandTraveller& A,float Dt,int& Load
     const double D=FVector::DistSquared(Ground,Here);
     const FResidentTrace* IncomingBody=!A.Figure?Traces.Find(Key):nullptr;
     const bool HandingOff=IncomingBody&&IncomingBody->Figure.IsValid();
-    if(D>FMath::Square(Walking?7600.:4270.)||FMath::Abs(Here.Z-Ground.Z)>(Walking?1300.:646.)||
+    const auto& TransitBand=Walking?CharacterRange::Street:CharacterRange::Guest;
+    if(D>FMath::Square(TransitBand.Cm(A.Figure.IsValid()))||FMath::Abs(Here.Z-Ground.Z)>(Walking?1300.:646.)||
        (!A.Figure&&!HandingOff&&(Load<=0||Visible>=64))){Release();return;}
     if(!Walking&&!Transfer)
     {
@@ -703,7 +704,7 @@ void FLanwan::StreetService(ARidgePawn& P,FIslandTraveller& A,float Dt,int& Load
         // On arrival the surveyed car is the origin. Never substitute
         // a nearby doorway for it or for the driver's actual home.
         const int DepartureDoor=S.Stage==EStage::Approach&&Bay.Door>0&&Doors.IsValidIndex(Bay.Door)?Bay.Door:0;
-        if(!Enter(P,Key,A.Figure,Ground,A.Facing,Ground,Dress(),A.Art,7400.,DepartureDoor))return;
+        if(!Enter(P,Key,A.Figure,Ground,A.Facing,Ground,Dress(),A.Art,TransitBand.Protected()*100.,DepartureDoor))return;
         if(!HandingOff)--Load;
         CloseWalkers.AddUnique(A.Index);
     }
@@ -804,6 +805,6 @@ void FLanwan::StreetService(ARidgePawn& P,FIslandTraveller& A,float Dt,int& Load
     }
     else Map->StreetPose(A.Figure,Outfit,HitPose(Key,A.Feet,A.Facing,Seconds),A.Facing,Moves.GetData(),
         StrideFrame(P,Key,A.Art,A.Feet,Pose,Sample),A.Cadence<=0);
-    if(A.Cadence<=0)A.Cadence=D<1600.*1600.?.031f:.061f;
+    if(A.Cadence<=0)A.Cadence=D<1600.*1600.?.031f:D>7600.*7600.?.125f:.061f;
     ++Visible;
 }
