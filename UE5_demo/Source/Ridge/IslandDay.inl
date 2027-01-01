@@ -66,6 +66,8 @@ void FLanwan::ReportOperator(int Slot,bool Dead)
     if(Dead)
     {
         World.Fallen.Add(C.Skin,{C.Feet,C.Facing,World.Time+FLanWorld::Recovery});
+        if(Street[Slot].Performer)
+            FallenMeshes.Add(C.Skin,MoveTemp(Street[Slot].Performer));
         if(World.Driver==C.Skin){World.Driver.Reset();CarSpeed=0;}
     }
     FString Label=Names.FindRef(C.Skin);
@@ -77,13 +79,15 @@ void FLanwan::OperatorTick(ARidgePawn& P)
 {
     if(!P.Island.IsValid())return;
     ChooseExits(P);
-    if(Blocked||World.Time<NextRosterCheck)return;
-    NextRosterCheck=World.Time+6.;
+    if(Blocked)return;
+    const bool CheckRoster=World.Time>=NextRosterCheck;
     auto* Island=P.Island.Get();
     const FVector Here=P.GetActorLocation();
     for(auto It=World.Fallen.CreateIterator();It;++It)
     {
         const auto& Body=It.Value();
+        const double Age=FMath::Max(0.,World.Time+FLanWorld::Recovery-Body.Until);
+        if(!CheckRoster&&Age>24.*4.)continue;
         const bool Expired=World.Time>=Body.Until;
         if(Expired||FVector::DistSquared2D(Here,Body.Feet)>4300.*4300.)
         {
@@ -95,10 +99,10 @@ void FLanwan::OperatorTick(ARidgePawn& P)
             if(Expired)It.RemoveCurrent();
             continue;
         }
-        const double Age=FMath::Max(0.,World.Time+FLanWorld::Recovery-Body.Until);
-        const int Frame=ClipStart[ResidentPose::Dead]+FMath::Min(ClipCount[ResidentPose::Dead]-1,int(Age*30/24.));
-        Island->StreetPose(FallenMeshes.FindOrAdd(It.Key()),OperatorRig(It.Key()),Body.Feet,Body.Facing,Moves.GetData(),Frame,true);
+        Island->ShowOperator(FallenMeshes.FindOrAdd(It.Key()),It.Key(),Body.Feet,Body.Facing,FAdventurerPose::Fallen(Age/24.),true);
     }
+    if(!CheckRoster)return;
+    NextRosterCheck=World.Time+6.;
     TSet<FString> Occupied;
     TArray<int> Vacant;
     for(int I=Quay::Count;I<Street.Num();++I)
@@ -132,6 +136,7 @@ void FLanwan::OperatorTick(ARidgePawn& P)
         {
             const int Pick=Draw.RandRange(0,Pool.Num()-1);
             const FVector Candidate=Pool[Pick];Pool.RemoveAtSwap(Pick);
+            if(PeerPaths&&PeerPaths->Ready()&&PeerRegion(Candidate)!=PeerPaths->Main)continue;
             if(FVector::DistSquared2D(Candidate,Here)<6000.*6000.)continue;
             if(World.Town.ContainsByPredicate([&](const auto& C){return FVector::DistSquared2D(C.Feet,Candidate)<2000.*2000.;}))continue;
             Spawn=Candidate;break;

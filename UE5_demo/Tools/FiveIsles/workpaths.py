@@ -86,7 +86,23 @@ class Patch:
         i,j=np.unravel_index(np.argmin(np.where(ok,score,np.inf)),ok.shape)
         return self.metres([j,i])
 
-def rigid(folder):
+def door_motion(payload,offset):
+    # The k12 page starts with a world hinge and its local +Y leaf. In
+    # play the user's side selects either +102 or -102 degrees. Reserve
+    # the complete swing, including the handle, before path smoothing.
+    m=np.frombuffer(payload,'<f4',12,offset+24).reshape(3,4)
+    origin=m[[0,2,1],3].astype(float)
+    axis=m[[0,2],2].astype(float)
+    span=np.linalg.norm(axis)*1.49+.036
+    start=math.atan2(axis[1],axis[0])
+    dirs=start+np.linspace(-1.861,1.861,29)
+    xy=np.stack([np.cos(dirs),np.sin(dirs)],axis=1)*span
+    vertices=np.tile(origin+[.0,.0,.831],(len(xy)+1,1))
+    vertices[1:,:2]+=xy
+    ids=np.arange(len(xy)-1,dtype='i')
+    return vertices,np.stack([np.zeros_like(ids),ids+1,ids+2],axis=1)
+
+def rigid(folder,swings=False):
     for file in sorted(folder.glob('*.rdg')):
         if file.stem in ('Water','Roads','Terrain','Vessels','Coachwork','RoomsUnion','RoomsClassic'):continue
         raw=zlib.decompress(file.read_bytes()[12:])
@@ -99,6 +115,10 @@ def rigid(folder):
             cache.append((v,ix))
         for _ in range(nc):
             kind,px,py,flag,n=struct.unpack_from('<5i',raw,z);z+=20
+            if kind==12 and swings:
+                assert n>1,file
+                vertices,indices=door_motion(raw,z)
+                yield kind,vertices,indices
             if kind not in (10,13):z+=88*n;continue
             for j in range(n):
                 mid,mat,coll=struct.unpack_from('<iif',raw,z)
@@ -115,7 +135,7 @@ def fill(paths,fields):
     limit=max(t.n for t in fields)*STEP
     for folder in paths:
         if not any(folder.glob('Blocks_*.tsv')):continue
-        for kind,v,ix in rigid(folder):
+        for kind,v,ix in rigid(folder,swings=True):
             lo=v.min(0);hi=v.max(0);centre=(lo+hi)*.5
             dist=1.415*limit+np.linalg.norm(hi[:2]-centre[:2])
             for i in tree.query_ball_point(centre[:2],dist):

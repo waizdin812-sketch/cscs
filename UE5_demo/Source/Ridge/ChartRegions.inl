@@ -30,7 +30,7 @@ if(Expanded)
         const V At=Project(V(Ward.Pin)*100.);
         if(!Inside(At,10)||(Key==TargetDoor&&Navigating))continue;
         Disc(At,9.,Ink);Disc(At,6.,Key==Hover?Gold:Ice);Disc(At,2.5,Ink);
-        FString Name=Detail&&!MapFronts?Ward.Landmark:Ward.Name;
+        FString Name=Detail&&!MapFronts&&!WardsWithLandmarkDoors.Contains(Ward.Key)?Ward.Landmark:Ward.Name;
         if(MapFronts)Name+=WeatherTitle(Ward.Pin);
         LabelAt(At,Name,Key==Hover?Gold:Ice,true);
     }

@@ -376,7 +376,10 @@ def pass_shed(f):
     p=b.front
     signal(p,6210,'渡运咨询',-6.416,5.314,'info',variant=4)
     # A staffed return counter backs onto a secure dispatch room.
-    divide(p,-12.626,7.785,-1.884,7.785,[(6.198,1.656)],SEAL,MINT,glass=True,leaf=1)
+    # Return through the west end of the screen, away from the clerk.
+    # Both directions of the 102-degree swing leave the service lane free.
+    divide(p,-12.626,7.785,-1.884,7.785,[(3.247,1.656)],SEAL,MINT,glass=True,leaf=1)
+    p.checkpath('dispatch', [(-9.379,6.342,0.),(-9.379,9.044,0.)])
     divide(p,-1.884,7.786,-1.884,18.024,[(4.516,1.684)],CHALK,SHUT,leaf=-1)
     for x in (-10.748,-6.945,-3.451):
         rack(p,'flask',x,16.348,v=2)

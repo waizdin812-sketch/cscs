@@ -79,6 +79,9 @@ struct FVenue
     TMap<int,int> Roads;
     // The shared door belongs to the address, even after a move or loading an older save.
     int EntranceWay=INDEX_NONE,EntranceCm=0;
+    // Extent of measured beds and work positions in entrance coordinates.
+    // Reconstructed with the address, including positions on higher floors.
+    FVector2D InteriorSpan=FVector2D::ZeroVector;
     bool StreetGrid=false;
     int LunchCm=0,ArcadeCm=0,FoyerCm=0;
     bool LobbyBakery=false;
@@ -99,6 +102,7 @@ struct FOrigin
     int Begin=480, Duration=540, Weekend=5, Art=0;
     int Journey=0,Flat=-1;
     int HomeWay=-1,WorkWay=-1,FormerDoor=0;
+    int FormerRemoteHome=0;
     int HomeCm=0,WorkCm=0,FlexStart=-1;
     bool OfficeEntrance=false; // Schedule by the public door when no individual desk path exists.
     ETrade Trade=ETrade::Household;

@@ -362,12 +362,25 @@ class Terrain:
             eased=smooth((r-21.)/37.)
             cap=sill-.58+np.maximum(0.,r-10.)*.08*eased
             self.h[bank]=lerp(np.minimum(self.h[bank],cap),self.h[bank],smooth((r-48.)/21.))
+        self.miner_row()
         # Keep the underlying centre mesh untouched. Taper under the
         # existing terrain, eliminating coplanar fragments at the boundary.
         taper=np.clip((self.h-self.core+.38)/1.5,0.,1.)
         self.h=np.where((self.core>-.7)&(taper<=.05),np.minimum(self.h,self.core-.65),self.h)
         self.h=np.rint(self.h*50).astype('<i2').astype('f')/50
         self.top=np.maximum(self.h,self.core)
+    def miner_row(self):
+        # The outside fill of the adit bends back over the first cottage.
+        # Preserve its floor, front steps and original walk, with one extra
+        # terrain cell beyond the walls for both triangle interpolation orders.
+        _,u,v,sill=HAMLETS['断轨镇']
+        i,j=pixel((u,v))
+        patch=np.s_[j-16:j-5,i-17:i-4]
+        z=self.h[patch]
+        y,x=np.mgrid[-16:-5,-17:-4]*PITCH
+        distance=box_distance(x+42.,y+42.,10.,6.)
+        cut=(1.-smooth(distance/9.))*(self.road[patch]==0)
+        self.h[patch]=lerp(z,np.minimum(z,sill),cut)
     def south_headland(self):
         # On the three return bends a nearest-road filter excavates the
         # same hill three times. Interpolate between the surveyed road beds,
@@ -495,9 +508,12 @@ class Terrain:
             cv2.polylines(rgb,[p],False,(245,213,148,255),2,cv2.LINE_AA)
         cv2.imwrite(str(folder/'Outer.png'),rgb[:,:,[2,1,0,3]])
 
-def bake(dest,review,cache=None):
+def bake(dest,review,cache=None,footprints=None):
     core=np.load(cache) if cache else read_core()
     land=Terrain(core)
+    if footprints is not None:
+        from bedrock import fracture
+        fracture(land,footprints,review)
     land.write(dest,review)
     from relief import draw
     draw(vars(land),core,dest,review)

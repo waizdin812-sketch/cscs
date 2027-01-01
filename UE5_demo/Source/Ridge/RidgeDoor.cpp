@@ -81,6 +81,11 @@ void ARidgeDoor::Toggle()
     }
     SetActorTickEnabled(true);
 }
+void ARidgeDoor::ResumeOpening()
+{
+    if(Opening&&!IsActorTickEnabled()&&!FMath::IsNearlyEqual(Angle,OpenDegrees,.001f))
+        SetActorTickEnabled(true);
+}
 void ARidgeDoor::RestoreOpen(bool Positive)
 {
     // A streamed-in leaf is already open. Replaying a full sweep on top

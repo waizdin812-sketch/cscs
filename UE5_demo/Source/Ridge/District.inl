@@ -1,13 +1,14 @@
 // Count pedestrians across both schedules, including people waiting at a shop.
 // Only admission uses the density limits. Never hide a visible quest contact.
-static bool PedestrianSpace(const FLanwan& L,int Self,FVector At,const FVector* Previous=nullptr)
+static bool PedestrianSpace(const FLanwan& L,int Self,FVector At,const FVector* Previous=nullptr,
+                            double TraceGap=110.)
 {
     int Close=0,Nearby=0;
-    auto Fits=[&](FVector Other)
+    auto Fits=[&](FVector Other,double Gap=110.)
     {
         if(FMath::Abs(At.Z-Other.Z)>145)return true;
         const double D=FVector::DistSquared2D(At,Other);
-        if(Previous)return D>=110.*110.||D>=FVector::DistSquared2D(*Previous,Other);
+        if(Previous)return D>=Gap*Gap||D>=FVector::DistSquared2D(*Previous,Other);
         if(D<185.*185.)return false;
         if(D<360.*360.&&++Close>=2)return false;
         return D>=800.*800.||++Nearby<5;
@@ -18,7 +19,35 @@ static bool PedestrianSpace(const FLanwan& L,int Self,FVector At,const FVector* 
     for(int I:L.CloseWalkers)
         if(L.Travellers[I].PersonKey()!=Self&&L.Travellers[I].Figure&&!Fits(L.Travellers[I].Feet))return false;
     for(const auto& Walker:L.Traces)
-        if(Walker.Key!=Self&&Walker.Value.Figure&&!Fits(Walker.Value.Feet))return false;
+        if(Walker.Key!=Self&&Walker.Value.Figure&&!Fits(Walker.Value.Feet,TraceGap))return false;
+    return true;
+}
+
+// MeetingFeet only contains stationary guests. A door or a parking path
+// also has to make room for those still walking through it.
+template<class TWalkers>
+static bool ClearOfWalkers(const TWalkers& Walkers,int Self,const FVector& To,const FVector* Previous=nullptr,
+                           bool IncludeReserved=false)
+{
+    for(const auto& Row:Walkers)
+    {
+        if(Row.Key==Self||(!IncludeReserved&&!Row.Value.Figure))continue;
+        const FVector& Other=Row.Value.Feet;
+        const double Gap=FVector::DistSquared(Other,To);
+        if(Gap<77.*77.&&(!Previous||Gap<=FVector::DistSquared(Other,*Previous)))return false;
+    }
+    return true;
+}
+
+static bool ClearOfDrivers(const FLanwan& L,int Self,const FVector& To,const FVector* Previous=nullptr)
+{
+    for(int Index:L.CloseWalkers)
+    {
+        const auto& Owner=L.Travellers[Index];
+        if(!Owner.Figure||Owner.PersonKey()==Self)continue;
+        const double Gap=FVector::DistSquared(Owner.Feet,To);
+        if(Gap<77.*77.&&(!Previous||Gap<=FVector::DistSquared(Owner.Feet,*Previous)))return false;
+    }
     return true;
 }
 
@@ -202,7 +231,7 @@ void FLanwan::OpenStreet()
         };
         for(int I=World.Town.Num();I<Count;++I)
         {
-            Add(FString::Printf(TEXT("Q%02d"),I<Count?I:24+(I-Count)%16),Agenda(I,World.Time,Doors).Goal);
+            Add(FString::Printf(TEXT("Q%02d"),I),Agenda(I,World.Time,Doors).Goal);
         }
         TArray<FString> Pool;
         for(const auto& Candidate:World.Peers)
@@ -223,7 +252,7 @@ void FLanwan::OpenStreet()
     for(int I=0;I<Street.Num();++I)
     {
         auto& C=World.Town[I];auto& S=Street[I];
-        if(I<Count)C.Skin=FString::Printf(TEXT("Q%02d"),I<Count?I:24+(I-Count)%16);
+        if(I<Count)C.Skin=FString::Printf(TEXT("Q%02d"),I);
         const bool LocalPeer=World.PeerHomes.IsValidIndex(I-Count);
         if(C.Feet.ContainsNaN()||(!LocalPeer&&(Hub(C.Stop)<0||Hub(C.Target)<0))||(I>=Count&&!Names.Contains(C.Skin))||Used.Contains(C.Skin)){Blocked=true;return;}
         Used.Add(C.Skin);
@@ -267,10 +296,22 @@ int FLanwan::FallFrame(ARidgePawn& P,int Key,int Art,FVector Feet)
     }
     return ClipStart[ResidentPose::Dead]+FMath::Min(ClipCount[ResidentPose::Dead]-1,int(Age*30));
 }
-// StreetPose uses resident rig IDs. Keep the rig stable across slot reuse and saves.
-static FString OperatorRig(const FString& Skin)
+static FAdventurerPose OperatorPose(const FLanWorld& WorldState,const FIslandRun& Run,
+    FLanStreet& Body,double Distance,bool Talking,bool Resting,bool Aiming)
 {
-    return FString::Printf(TEXT("Q%02d"),24+int(FCrc::StrCrc32(*Skin)%16));
+    int32 Equipped=INDEX_NONE;
+    if(Run.Kit.Equipped)for(const auto& Item:Run.Kit.Bag)
+    {
+        if(Item.Id!=Run.Kit.Equipped)continue;
+        const int32 Code=Lan::Code(WorldState,Item);
+        if(Code<0&&RidgeArmory().IsValidIndex(-(Code+1)))Equipped=-(Code+1);
+        else if(Item.Kind==4)Equipped=1;
+        else if(Item.Kind==6)Equipped=0;
+        break;
+    }
+    const auto* Gun=Equipped>=0?&RidgeArmory()[Equipped]:nullptr;
+    return Body.Playback.Sample(WorldState.Time,Body.Phase,Equipped,Gun?Gun->Group:-1,
+        Gun?FRidgeHeritage::GripKey(Gun->Key):NAME_None,Distance,Body.Running,Talking,Resting,Aiming);
 }
 
 void FLanwan::TownTick(ARidgePawn& P,float Dt)
@@ -285,9 +326,9 @@ void FLanwan::TownTick(ARidgePawn& P,float Dt)
     for(auto& Space:PersonalSpace)if(Space.Value.IsValid())Query.AddIgnoredComponent(Space.Value.Get());
     UWorld* Scene=P.GetWorld();
     FocusTown=-1;
-    int SearchBudget=320;
+    int SearchBudget=AdvancePeerSearches();
     double Best=.92;
-    bool Loaded=false;
+    bool Loaded=false,LoadedOperator=false;
     auto Floor=[&](FVector& At)
     {
         FHitResult H;
@@ -299,11 +340,12 @@ void FLanwan::TownTick(ARidgePawn& P,float Dt)
     {
         auto& C=World.Town[I];auto& S=Street[I];
         const bool Regional=I>=Count;
-        if(Regional&&World.Driver==C.Skin&&World.Driver!=Id&&!Cabin.IsEmpty()&&
+        if(Regional&&World.Driver==C.Skin&&World.Driver!=Id&&
            FVector::DistSquared2D(Here,World.CarPos)<FMath::Square(11000.))
         {
             const FVector Seat=World.CarPos+FRotator(0,World.Yaw,0).RotateVector(FVector(10,-38,1));
-            Island->StreetPose(S.Performer,OperatorRig(C.Skin),Seat,World.Yaw,Cabin.GetData(),IslandActions::Samples-1,true);
+            S.Phase+=Dt;
+            Island->ShowOperator(S.Performer,C.Skin,Seat,World.Yaw,FAdventurerPose::Driver(S.Phase),true);
             continue;
         }
         if(Regional&&(World.Sortie(C.Skin).Exited||World.Sortie(C.Skin).Dead||World.Driver==C.Skin))
@@ -327,7 +369,7 @@ void FLanwan::TownTick(ARidgePawn& P,float Dt)
             if(Regional)Island->StreetPose(S.Performer,FString(),C.Feet,0,nullptr,0,false);
             else Leave(P,I,S.Performer,C.Feet,C.Facing,World.Community.Outfit(I,I),I);
         };
-        if(Guests.Contains(I)||World.Community.Away(I,Now)){Drop();continue;}
+        if(!Regional&&(Guests.Contains(I)||World.Community.Away(I,Now))){Drop();continue;}
         auto Plan=I<Count?Agenda(I,Now,Doors):FAgenda{0,0,true,true};
         if(I<Count&&World.Community.Bound)
         {
@@ -344,10 +386,10 @@ void FLanwan::TownTick(ARidgePawn& P,float Dt)
         const double D=FVector::Dist2D(Here,C.Feet);
         if(World.Injuries.FindRef(I)>=100)
         {
-            const int ModelId=I<Count?I:24+(I-Count)%16;
-            if(!Regional){Lay(P,I,S.Performer,C.Feet,C.Facing,World.Community.Outfit(I,ModelId),ModelId);continue;}
+            if(!Regional){Lay(P,I,S.Performer,C.Feet,C.Facing,World.Community.Outfit(I,I),I);continue;}
             if(D<4300&&Now-World.FatalAt.FindRef(I)<BodyDuration(I))
-                Island->StreetPose(S.Performer,World.Community.Outfit(I,ModelId),C.Feet,C.Facing,Moves.GetData(),FallFrame(P,I,ModelId,C.Feet),true);
+                Island->ShowOperator(S.Performer,C.Skin,C.Feet,C.Facing,
+                    FAdventurerPose::Fallen(FMath::Max(0.,(Now-World.FatalAt.FindRef(I))/24.)),true);
             else if(S.Performer)Island->StreetPose(S.Performer,FString(),C.Feet,0,nullptr,0,false);
             continue;
         }
@@ -417,23 +459,68 @@ void FLanwan::TownTick(ARidgePawn& P,float Dt)
             }
         }
         S.Walking=false;
+        if(!Regional&&S.WalkingTo!=C.Target)
+        {
+            S.WalkingTo=C.Target;S.ProgressAt=C.Feet;S.Jam=0.;S.PlanAt=0.;
+            S.Beat=FVector::ZeroVector;S.BeatAt=0.;
+            PassUntil.Remove(I);Passing.Remove(I);StreetDetours.Remove(I);
+        }
         if(Peer&&VisitUntil.FindRef(I)>Now&&!Danger)
         {
             if(S.Performer)Island->StreetPose(S.Performer,FString(),C.Feet,0,nullptr,0,false);
             continue;
         }
         if(!Peer&&!Plan.Away&&!S.Running&&!Talking&&C.Stop==Posts[I].Home&&C.Stop==C.Target){Drop();continue;}
-        const bool Near=D<(Regional?5500.:7700.);
-        if(!Near)C.Feet.Z=Island->Elevation(C.Feet.X*.01,C.Feet.Y*.01)*100+2;
-        if(Near&&!S.Performer&&!Floor(C.Feet)){C.Feet.Z=Island->Elevation(C.Feet.X*.01,C.Feet.Y*.01)*100+2;if(!Floor(C.Feet))continue;}
+        bool Near=D<(Regional?5500.:7700.);
+        const bool OnBridge=Regional&&!S.Performer&&PeerBridgeFloor(C.Feet);
+        if(!OnBridge&&(!Near||(Regional&&!S.Performer)))
+        {
+            const double Terrain=Island->Elevation(C.Feet.X*.01,C.Feet.Y*.01)*100.+2.;
+            // The height field is the river bed under small footbridges
+            // and piers. Hold the last bank height off screen. Resolve
+            // the deck against the loaded collision before showing anyone.
+            if(!Regional||Terrain>=0.||C.Feet.Z<0.)C.Feet.Z=Terrain;
+            if(Regional&&Near&&Terrain<120.)
+            {
+                const int X=FMath::FloorToInt(C.Feet.X*.01)+1024,Y=FMath::FloorToInt(C.Feet.Y*.01)+1024;
+                const int Cell=Y*Lan::N+X;
+                if(X>=0&&X<Lan::N&&Cost&&Cost->IsValidIndex(Cell)&&Roof.IsValidIndex(Cell)&&!Roof[Cell]&&
+                    ((*Cost)[Cell]==1||(*Cost)[Cell]==2))
+                {
+                    FHitResult Deck;
+                    if(OnTheWay::Footing(Scene,FVector(C.Feet.X,C.Feet.Y,0.),1150.,6.,Query,Deck,false))
+                        C.Feet.Z=Deck.ImpactPoint.Z+1.5;
+                }
+            }
+        }
+        if(Near&&!S.Performer&&!Floor(C.Feet))
+        {
+            if(!OnBridge)C.Feet.Z=Island->Elevation(C.Feet.X*.01,C.Feet.Y*.01)*100+2;
+            if(!Floor(C.Feet))
+            {
+                if(!Regional)continue;
+                // A bridge deck can be above the terrain and an unloaded
+                // tile can have no collision yet. Keep the grid simulation
+                // alive, and wait for a valid foot contact before drawing.
+                FHitResult Surface;
+                if(OnTheWay::Footing(Scene,C.Feet,245.,125.,Query,Surface,true)&&Surface.ImpactPoint.Z>= -6.)
+                    C.Feet.Z=Surface.ImpactPoint.Z+1.5;
+                else Near=false;
+            }
+        }
+        const FVector StartFeet=C.Feet;
         if(Regional)
         {
+            if(!S.Performer&&C.Feet.Z< -6.)Near=false;
             if(!Talking&&ChooseAction(P,I,StepSeconds,Near,Flee,Query))StepPeer(P,I,StepSeconds,Near,Flee,SearchBudget,Query);
+            const auto& CurrentRun=World.Sortie(C.Skin);
+            if(CurrentRun.Dead||CurrentRun.Exited){Drop();continue;}
+            if(!Near&&!S.Performer)continue;
         }
         else if(!Talking&&C.Target!=C.Stop&&Now>=S.PlanAt)
         {
             int K=Cell(C.Feet);
-            if(K<0||K>=Size)continue;
+            if(K<0||K>=Size||Hub(C.Target)<0)continue;
             const int Dir=StreetGrid[Hub(C.Target)*(Size+8)+8+K];
             if(Dir<=0)
             {
@@ -448,7 +535,9 @@ void FLanwan::TownTick(ARidgePawn& P,float Dt)
                 if(Open>=0)
                 {
                     FVector Next=C.Feet+(FVector(Point(Open),C.Feet.Z)-C.Feet).GetClampedToMaxSize2D(150.*FMath::Min(Dt,.05f));
-                    if(!Near||Floor(Next))
+                    if(!Near||(Floor(Next)&&FMath::Abs(Next.Z-C.Feet.Z)<38.&&
+                       PedestrianSpace(*this,I,Next,&C.Feet)&&
+                       !Scene->SweepTestByChannel(C.Feet+Lift,Next+Lift,FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(24,78),Query)))
                     {
                         C.Facing=FMath::FixedTurn(C.Facing,(Next-C.Feet).Rotation().Yaw,Dt*330);
                         C.Feet=Next;S.Walking=true;
@@ -468,7 +557,7 @@ void FLanwan::TownTick(ARidgePawn& P,float Dt)
             else if(Dir>0&&Dir<=9)
             {
                 FVector2D NextPoint=Point(K+(Dir-1)%3-1+800*((Dir-1)/3-1));
-                if(Near&&S.Jam>8.6&&!StreetDetours.Contains(I))
+                if(Near&&S.Jam>2.4&&!StreetDetours.Contains(I))
                 {
                     // Look some way down the old route and plan there on the current grid.
                     int Ahead=K;
@@ -479,17 +568,19 @@ void FLanwan::TownTick(ARidgePawn& P,float Dt)
                         Ahead+=(D8-1)%3-1+800*((D8-1)/3-1);
                     }
                     S.Jam=0.;
-                    OnTheWay::Route(*this,StreetDetours.Add(I),FVector2D(C.Feet),Point(Ahead),SearchBudget);
+                    auto& Alternative=StreetDetours.Add(I);
+                    Alternative.To=Ahead;
+                    OnTheWay::Route(*this,Alternative,FVector2D(C.Feet),Point(Ahead),SearchBudget);
                 }
                 if(auto* Bypass=StreetDetours.Find(I))
                 {
                     if(Bypass->Search.IsValid())
                     {
-                        OnTheWay::Route(*this,*Bypass,FVector2D(C.Feet),FVector2D(C.Feet),SearchBudget);
+                        OnTheWay::Route(*this,*Bypass,FVector2D(C.Feet),Point(Bypass->To),SearchBudget);
                         if(Bypass->Search.IsValid())continue;
                     }
                     while(Bypass->Laps<Bypass->Walk.Num()&&(Bypass->Walk[Bypass->Laps]-FVector2D(C.Feet)).Size()<70.)++Bypass->Laps;
-                    if(Bypass->Walk.IsValidIndex(Bypass->Laps)&&S.Jam<8.6)NextPoint=Bypass->Walk[Bypass->Laps];
+                    if(Bypass->Walk.IsValidIndex(Bypass->Laps)&&S.Jam<2.4)NextPoint=Bypass->Walk[Bypass->Laps];
                     else StreetDetours.Remove(I);
                 }
                 // Each resident aims at an individual point inside the next open square.
@@ -504,27 +595,11 @@ void FLanwan::TownTick(ARidgePawn& P,float Dt)
                 bool Can=true;
                 if(Near)
                 {
-                    // The street grid is open here. After a real try to get round,
-                    // a bollard or a planter must not hold somebody for a day.
-                    const bool Squeeze=S.Jam>4.&&S.Jam<9.;
-                    if(S.Jam>1.2&&!Squeeze)
-                    {
-                        const double Turn=(int(S.Jam/1.3)%2?1.:-1.)*(62.+34.*(int(S.Jam/2.6)%2));
-                        Next=C.Feet+Forward.RotateAngleAxis(Turn,FVector::UpVector)*Speed*FMath::Min(Dt,.05f);
-                    }
-                    if(Squeeze)
-                    {
-                        // Steps and terrace edges: come down (or up) at a walking pace.
-                        FHitResult Lower;
-                        Can=Scene->LineTraceSingleByChannel(Lower,Next+FVector(0,0,190),Next-FVector(0,0,320),ECC_Pawn,Query)&&
-                            Lower.ImpactNormal.Z>.7&&!ARidgeIsland::VehicleRoof(Lower);
-                        if(Can)Next.Z=C.Feet.Z+FMath::Clamp(Lower.ImpactPoint.Z+1.5-C.Feet.Z,-230.*FMath::Min(Dt,.05f),230.*FMath::Min(Dt,.05f));
-                    }
-                    else Can=Floor(Next)&&FMath::Abs(Next.Z-C.Feet.Z)<38&&
+                    Can=Floor(Next)&&FMath::Abs(Next.Z-C.Feet.Z)<38&&
                         (!Scene->SweepTestByChannel(C.Feet+Lift,Next+Lift,FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(24,78),Query));
                     if(FVector::Dist2D(Next,Here)<65&&FVector::Dist2D(Next,Here)<D&&FMath::Abs(Here.Z-Next.Z)<180)Can=false;
                 }
-                if(Can)
+                if(Can||(Near&&S.Jam>.24))
                 {
                     auto Clear=[&](const FVector& PointToTry)
                     {
@@ -536,7 +611,7 @@ void FLanwan::TownTick(ARidgePawn& P,float Dt)
                         }
                         return !Near||PedestrianSpace(*this,I,PointToTry,&C.Feet);
                     };
-                    if(Split||!Clear(Next))
+                    if(!Can||Split||!Clear(Next))
                     {
                         Can=false;
                         FVector Side=PassingNow?Passing.FindRef(I):FVector(-Delta.Y,Delta.X,0).GetSafeNormal();
@@ -548,10 +623,10 @@ void FLanwan::TownTick(ARidgePawn& P,float Dt)
                             if(At<0||At>=Size||!StreetGrid[Hub(C.Target)*(Size+8)+8+At]||!Clear(StepAside))continue;
                             if(Near&&(!Floor(StepAside)||FMath::Abs(StepAside.Z-C.Feet.Z)>38||FVector::Dist2D(StepAside,Here)<65||
                                 Scene->SweepTestByChannel(C.Feet+Lift,StepAside+Lift,FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(24,78),Query)))continue;
-                            if(Split&&!PassingNow)
+                            if(!PassingNow)
                             {
                                 Passing.Add(I,Side*Sign);
-                                PassUntil.Add(I,Now+11+(I*7)%7);
+                                PassUntil.Add(I,Now+11+I%7);
                             }
                             Next=StepAside;Can=true;break;
                         }
@@ -559,17 +634,24 @@ void FLanwan::TownTick(ARidgePawn& P,float Dt)
                 }
                 if(Can)
                 {
-                    C.Facing=FMath::FixedTurn(C.Facing,(Next-C.Feet).Rotation().Yaw,Dt*330);
-                    C.Feet=Next;S.Walking=true;
+                    // At a cell boundary the preferred passing side can
+                    // reverse. Turn before taking a step back across it.
+                    const double WalkHeading=(Next-C.Feet).Rotation().Yaw;
+                    C.Facing=FMath::FixedTurn(C.Facing,WalkHeading,Dt*330);
+                    if(!Near||FMath::Abs(FMath::FindDeltaAngleDegrees(double(C.Facing),WalkHeading))<75.)
+                    {
+                        S.Walking=FVector::DistSquared2D(C.Feet,Next)>.04;
+                        C.Feet=Next;
+                    }
                 }
-                if(!Can||FVector2D::Distance(FVector2D(S.Beat),FVector2D(C.Feet))<(S.Jam>4.?190.:45.))S.Jam=S.Jam>9.?0.:S.Jam+Dt;
-                else {S.Jam=0.;S.Beat=C.Feet;}
-                if(!Can&&S.Jam<=.4)S.PlanAt=Now+3+(I*31)%6;
+                if(!Can||FVector::DistSquared2D(S.ProgressAt,C.Feet)<90.*90.)S.Jam+=Dt;
+                else {S.Jam=0.;S.ProgressAt=C.Feet;}
+                if(!Can&&S.Jam<=.4)S.PlanAt=Now+1.5;
             }
         }
         // At a post outside, work the area: a few steps, a few tasks, back again.
         // Nobody stands on one spot for a twelve hour shift.
-        else if(!Regional&&Near&&!Talking&&!Flee&&!Danger&&Hail.FindRef(I)<=Now&&Hub(C.Stop)>=0&&
+        else if(!Regional&&Near&&!Talking&&!Flee&&!Danger&&Hail.FindRef(I)<=Now&&C.Stop==C.Target&&Hub(C.Stop)>=0&&
             FVector::DistSquared2D(C.Feet,Here)>210.*210.)
         {
             if(Now>=S.BeatAt)
@@ -600,15 +682,24 @@ void FLanwan::TownTick(ARidgePawn& P,float Dt)
             }
         }
         if(D>(Regional?3600.:7600.)||C.Skin==Id){Drop();continue;}
-        const FString Art=Regional?OperatorRig(C.Skin):World.Community.Outfit(I,I);
+        const FString Art=Regional?C.Skin:World.Community.Outfit(I,I);
         bool Visible=D<1950||((C.Feet-Here).GetSafeNormal2D()|Look)>.28;
         if(!S.Performer)
         {
-            if(Loaded)continue;
-            if(Regional&&(D>3000||!Visible||Scene->LineTraceTestByChannel(P.Eye->GetComponentLocation(),C.Feet+Lift,ECC_Visibility,Query)))continue;
-            // Set residents out before they come into view, not once they are.
-            if(!Regional&&!Enter(P,I,S.Performer,C.Feet,C.Facing,C.Feet,Art,I))continue;
-            Loaded=true;
+            if(Regional)
+            {
+                // The waist can be behind a bank even when the head is
+                // visible. Prepare a nearby body before the player rounds
+                // the corner, separately from the resident loading budget.
+                if(LoadedOperator||D>3000||!Visible||(D>1200&&Scene->LineTraceTestByChannel(
+                    P.Eye->GetComponentLocation(),C.Feet+Lift,ECC_Visibility,Query)))continue;
+                LoadedOperator=true;
+            }
+            else
+            {
+                if(Loaded||!Enter(P,I,S.Performer,C.Feet,C.Facing,C.Feet,Art,I))continue;
+                Loaded=true;
+            }
         }
         if(D<320&&FMath::Abs(Here.Z-C.Feet.Z)<180)
         {
@@ -622,8 +713,19 @@ void FLanwan::TownTick(ARidgePawn& P,float Dt)
         S.Phase+=Dt;S.DisplayAt-=Dt;
         bool Refresh=S.DisplayAt<=0&&Visible;
         if(Refresh)S.DisplayAt=S.Running||D<1500?.023f:D<2500?.04f:.07f;
+        if(Regional)
+        {
+            const auto& Trip=World.Sortie(C.Skin);
+            const double Walked=FVector::Dist2D(StartFeet,C.Feet);
+            const auto Pose=OperatorPose(World,Trip,S,Walked,Talking,Trip.Pause>Now&&!Flee,Cover.FindRef(I)>Now);
+            // Only the footstep sound uses the shared event clock.
+            const int Gait=Walked>.01?(S.Running?ResidentPose::Run:ResidentPose::Walk):ResidentPose::Idle;
+            StepSound(P,I,C.Feet,Gait,ClipStart[Gait]+int(FMath::Frac(S.Playback.Stride)*ClipCount[Gait]));
+            Island->ShowOperator(S.Performer,C.Skin,HitPose(I,C.Feet,C.Facing,Scene->GetTimeSeconds()),C.Facing,Pose,Refresh);
+            continue;
+        }
         int A=Talking?ResidentPose::Idle:S.Walking?(S.Running?2:1):OnSite&&C.Finished<Plan.Cycle?3:0;
-        if(!Talking&&!S.Walking&&Duty&&!Regional)
+        if(!Talking&&!S.Walking&&Duty)
         {
             int Beat=(int(S.Phase*30)+I*137)%540;
             if(I==2&&Beat<ClipCount[ResidentPose::Repair])A=ResidentPose::Repair;
@@ -637,7 +739,7 @@ void FLanwan::TownTick(ARidgePawn& P,float Dt)
             Tick=(Tick+I*137)%540;
         int Frame=ClipStart[A]+Tick%ClipCount[A];
         Frame=StrideFrame(P,I,World.Community.Index(I)>=0?World.Community.People[World.Community.Index(I)].Origin.Art:
-            (I<Count?I:24+(I-Count)%16),C.Feet,A,Frame);
+            I,C.Feet,A,Frame);
         Island->StreetPose(S.Performer,Art,HitPose(I,C.Feet,C.Facing,Scene->GetTimeSeconds()),C.Facing,Moves.GetData(),Frame,Refresh);
     }
 }
@@ -717,9 +819,10 @@ bool FLanwan::CitizenHit(ARidgePawn& P,FVector Origin,FVector Forward,double Max
 {
     int Victim=INDEX_NONE;
     float Zone=1;
-    auto Pick=[&](int Key,const FVector& Feet)
+    bool ShoreTarget=false;
+    auto Pick=[&](int Key,const FVector& Feet,bool CoastBody=false)
     {
-        if(World.Injuries.FindRef(Key)>=100)return;
+        if(!CoastBody&&World.Injuries.FindRef(Key)>=100)return;
         double Along=(Feet+FVector(0,0,86)-Origin)|Forward;
         if(Along<-100||Along>MaxRange+100)return;
         for(int Part=0;Part<8;++Part)
@@ -734,6 +837,7 @@ bool FLanwan::CitizenHit(ARidgePawn& P,FVector Origin,FVector Forward,double Max
             {
                 MaxRange=FMath::Max(0.,Edge);
                 Victim=Key;
+                ShoreTarget=CoastBody;
                 Zone=Part==7?4.f:Part>=5?1.f:Part==4?1.25f:.75f;
             }
         }
@@ -753,6 +857,20 @@ bool FLanwan::CitizenHit(ARidgePawn& P,FVector Origin,FVector Forward,double Max
     for(const auto& Person:Guests)if(Person.Value.Figure)Pick(Person.Key,Person.Value.Feet);
     for(const auto& Person:Traces)if(Person.Value.Figure)Pick(Person.Key,Person.Value.Feet);
     if(Bandit)Pick(10020,World.Suspect);
+    // Keep the closest hit across both populations. The player trace
+    // has already clipped MaxRange to the nearest solid surface.
+    if(P.Island.IsValid()&&P.Island->Shores.Active()&&CoastLife.Conflict.VisitorName==Id)
+    {
+        for(const auto& Candidate:CoastLife.Conflict.Contacts)
+        {
+            const auto* CitizenRecord=World.Chronicle.Locals.Find(Candidate.Key);
+            if(CitizenRecord&&CitizenRecord->HP>0&&CitizenRecord->ReturnAt<=World.Time)
+                Pick(Candidate.Key,Candidate.Value.Feet,true);
+        }
+    }
+    if(ShoreTarget)
+        return ShoreImpact(P,Victim,Origin+Forward*MaxRange,Forward,
+            Melee?55:P.Ballistics.Loss(Travel+MaxRange,Zone,Power),!Melee&&Zone==4);
     if(Victim==10020)
     {
         World.SuspectHP=FMath::Max(0,World.SuspectHP-(Melee?55:P.Ballistics.Loss(Travel+MaxRange,Zone,Power)));
@@ -1272,12 +1390,16 @@ void FLanwan::Commute(ARidgePawn& P,float Dt)
         FVector Direction=(R.Points[Hi]-R.Points[Lo]).GetSafeNormal2D()*(Back?-1:1);
         const FVector Across(-Direction.Y,Direction.X,0);
         const double Lane=165.*(A.Phase-.5)+23.*FMath::Sin(Along*.0015+A.Index*1.61);
+        // A visible walker catching up to a new schedule still needs its
+        // destination each frame, even when the street is closed to arrivals.
+        const FResidentTrace* IncomingBody=!R.Motor&&!A.Figure?Traces.Find(Key):nullptr;
+        const bool HandingOff=IncomingBody&&IncomingBody->Figure.IsValid();
         if(!R.Motor)
         {
             At+=Across*Lane;
             const bool Split=LanePressure(*this,At,Direction,Key)>=2||
                 (A.Figure&&LanePressure(*this,A.Feet,Direction,Key)>=2);
-            if(!A.Figure)
+            if(!A.Figure&&!HandingOff)
             {
                 // Do not admit another pedestrian from either end of a saturated corridor.
                 if(Split||LanePressure(*this,At,-Direction,Key)>=2)continue;
@@ -1322,7 +1444,7 @@ void FLanwan::Commute(ARidgePawn& P,float Dt)
             else {At=Candidate;A.Drift=Drift;A.Blocked=FMath::Max(0.,A.Blocked-Dt*.5);}
         }
         bool InView=D<2000||((At-Here).GetSafeNormal2D()|View)>.15;
-        if(!R.Motor&&(!A.Figure&&(Load<=0||Visible>=64)))continue;
+        if(!R.Motor&&!A.Figure&&!HandingOff&&(Load<=0||Visible>=64))continue;
         auto* Scene=P.GetWorld();
         FHitResult Floor;
         if(!Scene->LineTraceSingleByChannel(Floor,At+FVector(0,0,210),At-FVector(0,0,350),ECC_Pawn,RoadQuery)||Floor.ImpactNormal.Z<.76)
@@ -1482,14 +1604,15 @@ void FLanwan::Commute(ARidgePawn& P,float Dt)
             else if(A.Driver)Map->StreetPose(A.Driver,FString(),At,0,nullptr,0,false);
             continue;
         }
-        if(!A.Figure&&Scene->OverlapBlockingTestByChannel(At+Lift,FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(23,78),Query))continue;
         if(!A.Figure)
         {
-            if(!PedestrianSpace(*this,Key,At))continue;
+            if(!HandingOff&&(!PedestrianSpace(*this,Key,At)||
+               Scene->OverlapBlockingTestByChannel(At+Lift,FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(23,78),Query)))continue;
             // Never borrow a nearby office as a pedestrian's point of origin.
             if(!Enter(P,Key,A.Figure,At,A.Facing,At,World.Community.Outfit(Key,A.Art),A.Art,7400.,Back?R.End:R.Start))continue;
             A.Feet=At;
-            --Load;CloseWalkers.Add(A.Index);
+            if(!HandingOff)--Load;
+            CloseWalkers.AddUnique(A.Index);
         }
         ++Visible;
         bool Walking=!Halt&&Advance.SizeSquared2D()>=.0001;
@@ -1992,21 +2115,23 @@ void FLanwan::StartRequest(int Who,int FromPerson,int Story)
     if(Who>=0)
     {
         // Public jobs are offered near the applicant, not always downtown.
+        const int32 Region=PeerRegion(World.Town[Who].Feet);
         auto NearbyDoor=[&](FVector QueryStart,int Skip)
         {
-            double Best=MAX_dbl;int Pick=Skip==1?2:1;
+            double Best=MAX_dbl;int Pick=INDEX_NONE;
             for(int K=1;K<Doors.Num();++K)
             {
                 if(K==Skip||Doors[K].IsZero())continue;
                 double D=FVector::Dist2D(QueryStart,Doors[K]);
                 if(D<1200)continue;
                 D*=Rng.FRandRange(.5f,1.f);
-                if(D<Best){Best=D;Pick=K;}
+                if(D<Best&&PeerAccess(Region,Doors[K])){Best=D;Pick=K;}
             }
             return Pick;
         };
         Job.First=NearbyDoor(World.Town[Who].Feet,World.Town[Who].Stop);
-        Job.Last=NearbyDoor(Doors[Job.First],Job.First);
+        if(Job.First>0)Job.Last=NearbyDoor(Doors[Job.First],Job.First);
+        if(Job.First<=0||Job.Last<=0){World.Contracts.Remove(Who);return;}
     }
     else
     {
@@ -2104,6 +2229,7 @@ void FLanwan::AskResident(ARidgePawn& P,int I)
         }
         const int Story=Book(Contact);
         StartRequest(I,Contact,Story/8*8+Method(Contact,Story%8));
+        if(!World.Contracts.Contains(I))return;
         Street[Contact].ChatUntil=Hail.FindRef(Contact);
         Street[I].ChatUntil=World.Time+49;
         Task=World.Contracts.Find(I);Agent.Leave=World.Time;

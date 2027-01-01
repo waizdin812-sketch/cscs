@@ -11,6 +11,28 @@ namespace Isles
         FString Use,Title,Tags;
         FVector Door=FVector::ZeroVector;
         double Facing=0., Opens=0., Closes=24.;
+        // A hall and its outdoor court may share a sign. Keep the stored
+        // title and office number stable, including on older island data.
+        FString MapTitle(bool Repeated) const
+        {
+            if(!Repeated)return Title;
+            const TCHAR* Caption=nullptr;
+            switch(Code)
+            {
+            case 1510:Caption=TEXT("市集大厅");break;
+            case 680150:Caption=TEXT("鲜果棚");break;
+            case 1711:Caption=TEXT("山果蜂蜜");break;
+            case 1730:Caption=TEXT("制酱作坊");break;
+            case 2211:Caption=TEXT("应急");break;
+            case 2240:Caption=TEXT("住宿");break;
+            case 4910:Caption=TEXT("翼具工场");break;
+            case 680490:Caption=TEXT("试飞坪");break;
+            case 5410:Caption=TEXT("浴场");break;
+            case 5440:Caption=TEXT("酒店");break;
+            default:break;
+            }
+            return Title+TEXT(" · ")+(Caption?FString(Caption):FString::FromInt(Code));
+        }
         FVector At(double U=0.,double V=0.,double H=0.) const
         {
             return Door+FRotator(0.,Facing,0.).RotateVector(FVector(U,V,H));
@@ -81,6 +103,23 @@ namespace Isles
         double Length() const {return Nodes.IsEmpty()?0.:Nodes.Last().Along;}
         void Pose(double Along,FVector& Feet,double& Facing) const;
     };
+    struct FFootway
+    {
+        int32 From=0,To=0,Ward=0,Cellar=0;
+        FDrive Path;
+        double Threshold=0.,Hinge=0.;
+        double Outward=-1.,Inward=-1.;
+        static bool LaneDoor(int32 Code) {return Code>=611500&&Code<616500;}
+        bool SideStreet() const {return Outward>=0.||Inward>=0.;}
+        int32 NearbyDoor(double Metres,double Reach) const
+        {
+            if(Outward>=0.&&FMath::Abs(Metres-Outward)<Reach)return From;
+            if(Inward>=0.&&FMath::Abs(Metres-Inward)<Reach)return To;
+            return 0;
+        }
+        bool Interior() const {return Cellar!=0&&From==To;}
+        void At(double Along,bool Inbound,FVector& Feet,double& Heading) const;
+    };
     // Public approach points and staff places are separate. The public
     // address determines opening hours and the search result on the map.
     struct FServicePoint
@@ -106,6 +145,9 @@ namespace Isles
         TArray<FMill> Machines;
         TMap<int32,FCoach> Coaches;
         TMap<int32,FDrive> Drives;
+        TMap<int32,FFootway> Footways;
+        TMap<int32,int32> ExitsToShops;
+        bool ReadFootways(const FString& Filename);
         TArray<int32> Lodges;
         TMap<int32,FServicePoint> Services;
         TMap<int32,FDuty> Duties;

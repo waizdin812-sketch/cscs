@@ -1,7 +1,7 @@
 // The lobby and the residents use different rest axes and joint numbering.
 // Consume the very same frame, reconstructing chains about operator pivots.
 // No resident mesh is substituted for the selected operator.
-void ARidgeLobby::IslandPose(const float* Data,int Frame,FVector At,double Yaw,bool Anchor)
+void ARidgeLobby::IslandPose(const float* Data,int Frame,FVector At,double Yaw,bool Anchor,bool bOperatorFrame)
 {
     if(!Data)
     {
@@ -11,6 +11,11 @@ void ARidgeLobby::IslandPose(const float* Data,int Frame,FVector At,double Yaw,b
     if(!Ready||!Player||Frame<0)return;
     if(!Observing)Observe(true,0,INDEX_NONE);
     if(!Observing)return;
+    if(bOperatorFrame)
+    {
+        IslandSample(Data+Frame*64*12,At,Yaw,Anchor);
+        return;
+    }
     const float* In=Data+Frame*ResidentPose::Width;
     auto Rotate=[&](int Bone,FVector V)
     {
@@ -58,6 +63,10 @@ void ARidgeLobby::IslandPose(const float* Data,int Frame,FVector At,double Yaw,b
         Copy(41+11*K,0);
         for(int J=0;J<10;++J)Copy(42+11*K+J,Arm+3);
     }
+    IslandSample(Out,At,Yaw,Anchor);
+}
+void ARidgeLobby::IslandSample(const float* Out,FVector At,double Yaw,bool Anchor)
+{
     const int Limit=Points.Num();
     Turn=0;ActionPalette=Out;Pose(false);ActionPalette=nullptr;
     if(!Anchor&&Limit)

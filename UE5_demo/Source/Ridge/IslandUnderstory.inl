@@ -83,6 +83,9 @@ void ARidgeIsland::Understory(const FVector& Metres)
                 const double Sink=Rock?.29*H:.012+.055*H;
                 const double Spread=MeshId==27||MeshId==29?1.47:1.;
                 const FVector Size(H*Spread*Draw.FRandRange(.91f,1.16f),H*Spread,H*(Rock?.76:1.));
+                // Lots on the old shoreline have a separate clearance map.
+                // Consume the same draws first so nearby ground cover stays put.
+                if(Shores.OnApproach(FVector(X,Y,Z)))continue;
                 SetsByType[MeshId].Emplace(Turn,FVector(X,Y,Z-Sink)*100.,Size);
             }
         }

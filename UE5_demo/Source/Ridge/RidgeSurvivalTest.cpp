@@ -2,6 +2,8 @@
 #include "IslandClimate.h"
 #include "RidgeBallistics.h"
 #include "IslandDirectory.h"
+#include "BridgeFootway.h"
+#include "AdventurerPaths.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
@@ -9,6 +11,233 @@
 #include "Misc/Paths.h"
 #include "Serialization/MemoryReader.h"
 #include "Serialization/MemoryWriter.h"
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRidgeOperatorTest,"Ridge.Survival.AdventurerActions",
+    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FRidgeOperatorTest::RunTest(const FString&)
+{
+    FAdventurerPlayback State;
+    using EEvent=FAdventurerPlayback::EEvent;
+    auto Pose=[&](double Now,double Distance,int32 Weapon=INDEX_NONE,int32 Group=-1,FName Variant=NAME_None,
+                   bool Run=false,bool Talk=false,bool Rest=false,bool Aim=false)
+    {
+        return State.Sample(Now,Now/24.,Weapon,Group,Variant,Distance,Run,Talk,Rest,Aim);
+    };
+    TestTrue(TEXT("Blocked operator returns to idle"),Pose(0.,0.).Action==TEXT("Unarmed.Idle"));
+    const auto Walk=Pose(1.,112.);
+    TestTrue(TEXT("Three strides per walk clip"),Walk.Action==TEXT("Unarmed.Walk")&&FMath::IsNearlyEqual(Walk.Phase,1./3.));
+    const double Before=State.Stride;
+    TestTrue(TEXT("Respawn does not trigger a step"),Pose(2.,500.).Action==TEXT("Unarmed.Idle")&&State.Stride==Before);
+    TestTrue(TEXT("Conversation"),Pose(3.,0.,-1,-1,NAME_None,false,true).Action==TEXT("Unarmed.Talk"));
+    const auto Rest=Pose(4.,0.,1,0,TEXT("usp"),false,false,true);
+    TestTrue(TEXT("Rest holsters the gun"),Rest.Weapon==INDEX_NONE&&Rest.Action==TEXT("Unarmed.Crouch"));
+    const auto Sidearm=Pose(5.,0.,1,0,TEXT("usp"),false,false,false,true);
+    TestTrue(TEXT("Real sidearm"),Sidearm.Raised&&Sidearm.Action==TEXT("Pistol.Aim")&&Sidearm.Weapon==1);
+    TestTrue(TEXT("M4 uses Carbine"),Pose(6.,12.,0,3,TEXT("m4a1")).Action==TEXT("Carbine.Walk"));
+    TestTrue(TEXT("AK uses its own action"),Pose(7.,5.,11,3,TEXT("ak47"),true).Action==TEXT("Ak47.Run"));
+    State.Begin(EEvent::Shoot,8.,4.);
+    TestTrue(TEXT("Moving fire"),Pose(9.,5.,1,0).Action==TEXT("Pistol.WalkShoot"));
+    TestTrue(TEXT("Running fire"),Pose(10.,5.,1,0,NAME_None,true).Action==TEXT("Pistol.RunShoot"));
+    TestTrue(TEXT("Stationary fire"),Pose(11.,0.,1,0).Action==TEXT("Pistol.Shoot"));
+    State.Begin(EEvent::Reload,12.,2.);
+    const auto Magazine=Pose(13.,0.,0,3,TEXT("m4a1"));
+    TestTrue(TEXT("Reload follows actual interval"),Magazine.Action==TEXT("Carbine.Reload")&&Magazine.Once&&
+        Magazine.Reloading&&!Magazine.Raised&&FMath::IsNearlyEqual(Magazine.Phase,.5));
+    TestTrue(TEXT("Idle after reload"),Pose(14.,0.,1,0).Action==TEXT("Pistol.Idle"));
+    State.Begin(EEvent::Pickup,16.,4.);
+    const auto Pickup=Pose(17.,0.,1,0);
+    TestTrue(TEXT("Hands free during pickup"),State.UsingHands(17.)&&Pickup.Weapon==INDEX_NONE&&
+        Pickup.Action==TEXT("Unarmed.Pickup")&&!State.UsingHands(20.));
+    TestTrue(TEXT("Playback reset after clock rewind"),Pose(12.,0.,1,0).Weapon==1);
+    State.Begin(EEvent::Use,21.,18.);
+    const auto Supply=Pose(30.,0.,0,3,TEXT("m4a1"));
+    TestTrue(TEXT("Supplies use a bounded interaction"),Supply.Action==TEXT("Unarmed.Interact")&&
+        Supply.Weapon==INDEX_NONE&&State.UsingHands(30.)&&FMath::IsNearlyEqual(Supply.Phase,.5)&&
+        !State.UsingHands(39.)&&Pose(39.,5.,0,3,TEXT("m4a1")).Action==TEXT("Carbine.Walk"));
+    const auto Seated=FAdventurerPose::Driver(1.5);
+    TestTrue(TEXT("Seated driver keeps animating"),Seated.Action==TEXT("Unarmed.SitIdle")&&
+        Seated.InCar&&Seated.Seconds==1.5&&!Seated.Once&&Seated.Weapon==INDEX_NONE);
+    const auto Down=FAdventurerPose::Fallen(8.);
+    TestTrue(TEXT("Do not loop death"),Down.Once&&Down.Action==TEXT("Death.Default")&&Down.Weapon==INDEX_NONE);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRidgeBridgeWalkTest,"Ridge.Survival.BridgeFootway",
+    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FRidgeBridgeWalkTest::RunTest(const FString&)
+{
+    FBridgeFootway Deck;
+    FVector Ground;
+    int32 Bank=0;
+    TestFalse(TEXT("Older maps need no bridge data"),Deck.Project(FVector2D(0.,0.),Bank,Ground));
+    TArray<FBridgeFootway::FSample> Survey;
+    for(int32 K=0;K<=50;++K)
+        Survey.Add({FVector(0.,2.*K,26.+.04*K),FVector(-1.,0.,.01),8.278,2.*K});
+    Deck.Build(Survey);
+    TestFalse(TEXT("Do not extend the bridge onto land"),Deck.Project(FVector2D(0.,-50.),Bank,Ground));
+    TestFalse(TEXT("Do not pull in a nearby boat"),Deck.Project(FVector2D(1200.,5000.),Bank,Ground));
+    TestTrue(TEXT("Project an outer grid cell onto the walkway"),
+        Deck.Project(FVector2D(1100.,5000.),Bank,Ground)&&Bank==-1&&
+        FMath::IsNearlyEqual(Ground.X,951.45,.01)&&FMath::IsNearlyEqual(Ground.Z,2702.6855,.01));
+    TArray<FVector2D> Walk={{1060.,5000.},{50.,5100.},{-50.,5200.},{-650.,5300.}};
+    TArray<double> Lengths;
+    Deck.Align(Walk[0],Walk,Lengths);
+    TestTrue(TEXT("Keep one walkway when the route crosses lane markings"),
+        Lengths.Num()==4&&FMath::IsNearlyEqual(Lengths.Last(),300.,.01)&&
+        Walk[0].X>950.&&Walk[1].X>950.&&Walk[2].X>950.&&Walk[3].X>950.);
+    Deck.Align(FVector2D(-970.,5300.),Walk,Lengths);
+    TestTrue(TEXT("Keep the opposite walkway when starting on that side"),
+        Walk[0].X< -950.&&Walk.Last().X< -950.);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRidgeLongWalkTest,"Ridge.Survival.AdventurerPaths",
+    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FRidgeLongWalkTest::RunTest(const FString&)
+{
+    constexpr int32 Size=160;
+    FAdventurerPaths Routes;
+    TBitArray<> Pavement(false,Size*Size);
+    for(int32 Y=3;Y<152;++Y)for(int32 X=4;X<150;++X)
+        if(X!=80||Y<8)Pavement[Y*Size+X]=true;
+    // Diagonally adjacent cells alone cannot connect the island.
+    Pavement[152*Size+150]=true;
+    Routes.Build(Size,[&](int32 K){return bool(Pavement[K]);});
+    const int32 Start=140*Size+73,Finish=140*Size+84;
+    TestTrue(TEXT("The far side of a long wall can still be reached"),
+        Routes.Region(Start)==Routes.Main&&Routes.Region(Finish)==Routes.Main);
+    TestTrue(TEXT("No diagonal island joins or out-of-bounds destinations"),
+        Routes.Region(152*Size+150)!=Routes.Main&&Routes.At(-1)==INDEX_NONE&&
+        Routes.Nearest(FVector2D(-200.,130.),4.5)==INDEX_NONE);
+    TestEqual(TEXT("A target 4.68 metres behind a barrier is out of range"),
+        Routes.Nearest(FVector2D(149.5,156.18),4.5,Routes.Main),INDEX_NONE);
+    TestEqual(TEXT("A reachable pavement can be selected without changing the marker"),
+        Routes.Nearest(FVector2D(149.5,155.89),4.5,Routes.Main),151*Size+149);
+    TestEqual(TEXT("Never walk off a single isolated cell"),
+        Routes.Explore(152*Size+150,1),INDEX_NONE);
+    TestEqual(TEXT("An off-grid start does not create a route"),
+        Routes.Explore(INDEX_NONE,1),INDEX_NONE);
+    TSet<int32> Choices;
+    for(int32 Pass=0;Pass<10;++Pass)
+    {
+        const int32 Next=Routes.Explore(Start,Pass);
+        if(Next==Start||Routes.Region(Next)!=Routes.Main)
+        {AddError(TEXT("Exploration escaped the original land mass"));return false;}
+        Choices.Add(Next);
+    }
+    TestTrue(TEXT("A stranded traveller can explore more than one place"),Choices.Num()>1);
+    FAdventurerPaths::FSearch Active;
+    TArray<int32> Walk;
+    int32 Left=0;
+    TestFalse(TEXT("Enqueue with no allowance"),Routes.Advance(Active,Start,Finish,Left,Walk));
+    bool Complete=false;
+    for(int32 Turn=0;Turn<500&&!Complete;++Turn)
+    {
+        Left=3;
+        Complete=Routes.Advance(Active,Start,Finish,Left,Walk);
+        if(Left<0){AddError(TEXT("Overspent a search slice"));return false;}
+    }
+    if(!TestTrue(TEXT("A full detour, including a 132 metre retreat"),
+        Complete&&Walk.Num()>264&&Walk[0]==Start&&Walk.Last()==Finish))return false;
+    for(int32 J=1;J<Walk.Num();++J)
+    {
+        const int32 A=Walk[J-1],B=Walk[J];
+        const int32 DX=B%Size-A%Size,DY=B/Size-A/Size;
+        if(FMath::Abs(DX)>1||FMath::Abs(DY)>1||!Pavement[B]||!Pavement[A+DX]||!Pavement[A+DY*Size])
+        {AddError(TEXT("Path left the survey or clipped a corner"));return false;}
+    }
+    FAdventurerPaths::FSearch Direct;
+    TArray<int32> SameRow;
+    Left=1;
+    TestTrue(TEXT("A continuous horizontal street takes one expansion"),
+        Routes.Advance(Direct,Start,Start-50,Left,SameRow)&&Left==0&&SameRow.Num()==51&&SameRow.Last()==Start-50);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRidgeFootPathTest,"Ridge.Survival.FootBypass",
+    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FRidgeFootPathTest::RunTest(const FString&)
+{
+    FFootBypass Detour;
+    const FVector Start=FVector::ZeroVector,Goal(480.,0.,0.);
+    Detour.Steps={FVector(0.,36.,0.),FVector(36.,36.,0.)};
+    TestEqual(TEXT("Clear the planter corner before changing direction"),
+        Detour.Next(FVector(0.,30.,0.),Goal,1.),FVector(0.,36.,0.));
+    TestEqual(TEXT("Continue after reaching the tested turning point"),
+        Detour.Next(FVector(0.,35.7,0.),Goal,1.),FVector(36.,36.,0.));
+    auto Barrier=[](const FVector&,const FVector& Next)
+    {
+        return Next.X<95.||Next.X>225.||FMath::Abs(Next.Y)>105.;
+    };
+    TestTrue(TEXT("Walk around a blocked lane"),Detour.Plan(Start,Goal,Barrier));
+    FVector Step=Start;
+    int32 Advances=0;
+    while(Detour.Active()&&Advances++<60)
+    {
+        const FVector Then=Detour.Next(Step,Goal);
+        if(!Detour.Active())break;
+        TestTrue(TEXT("Continuous free steps"),Barrier(Step,Then)&&FVector::Dist2D(Step,Then)<69.);
+        Step=Then;
+    }
+    TestTrue(TEXT("End near the far side"),!Detour.Active()&&FVector::Dist2D(Step,Goal)<55.);
+    // Two walkers meet on the centre line with no static obstacle.
+    // A diagonal step still crowds the other walker, so start sideways.
+    const FVector Waiting(110.,0.,0.);
+    auto PassWalker=[&](const FVector& From,const FVector& Next)
+    {
+        return FMath::PointDistToSegment(Waiting,From,Next)>=110.;
+    };
+    TestTrue(TEXT("Bypass the person on a clear pavement"),Detour.Plan(Start,Goal,PassWalker));
+    Step=Start;Advances=0;
+    while(Detour.Active()&&Advances++<60)
+    {
+        const FVector Then=Detour.Next(Step,Goal);
+        if(!Detour.Active())break;
+        if(Advances==1)TestTrue(TEXT("First step leaves the queue"),Then.X<=0.&&FMath::Abs(Then.Y)>10.);
+        TestTrue(TEXT("Maintain separation between points"),PassWalker(Step,Then));
+        Step=Then;
+    }
+    TestTrue(TEXT("Rejoin the pavement"),!Detour.Active()&&FVector::Dist2D(Step,Goal)<55.);
+    // A worker heading to an interior aisle must go around reception
+    // without backing through the door or skipping a blocked segment.
+    const FVector LobbyEnd(840.,0.,0.),Reception(434.,0.,0.);
+    auto ClearDesk=[&](const FVector& Foot,const FVector& Target)
+    {
+        return Target.X>=-42.&&FMath::PointDistToSegment(Reception,Foot,Target)>=178.;
+    };
+    TestTrue(TEXT("Plan the longer indoor route"),Detour.Plan(Start,LobbyEnd,ClearDesk,84.));
+    Step=Start;
+    for(const auto& Point:Detour.Steps)
+    {
+        TestTrue(TEXT("Keep the crossing walkable"),ClearDesk(Step,Point)&&FVector::Dist2D(Step,Point)<119.);
+        Step=Point;
+    }
+    TestTrue(TEXT("Reach the aisle behind reception"),FVector::Dist2D(Step,LobbyEnd)<55.);
+    // Open on the back only. Walking towards the entrance must begin
+    // by leaving the booth, even though that increases the distance.
+    auto Booth=[](const FVector& Foot,const FVector& Target)
+    {
+        for(double Part:{.25,.5,.75,1.})
+        {
+            const FVector P=FMath::Lerp(Foot,Target,Part);
+            const double Across=FMath::Abs(P.Y);
+            if(P.X>=-75.&&P.X<72.&&Across<70.&&(P.X>27.||Across>29.))return false;
+        }
+        return true;
+    };
+    TestTrue(TEXT("Back out of a recess"),Detour.Plan(Start,Goal,Booth,36.));
+    TestTrue(TEXT("Exit is behind"),Detour.Active()&&Detour.Steps[0].X<0.);
+    Step=Start;
+    for(const auto& Point:Detour.Steps)
+    {
+        TestTrue(TEXT("Stay outside the walls"),Booth(Step,Point)&&FVector::Dist2D(Step,Point)<51.);
+        Step=Point;
+    }
+    TestTrue(TEXT("Resume travel after leaving the recess"),Step.X>300.);
+    TestFalse(TEXT("Sealed cell has no bypass"),Detour.Plan(Start,Goal,[](const FVector&,const FVector&){return false;}));
+    TestFalse(TEXT("No stale path"),Detour.Active());
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRidgeMarketShifts,"Ridge.Survival.MarketShifts",
     EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
 bool FRidgeMarketShifts::RunTest(const FString&)
@@ -28,6 +257,10 @@ bool FRidgeMarketShifts::RunTest(const FString&)
             Site(Stall,42,TEXT("market"),FString());
             Site(700000+Stall,42,TEXT("desk"),FString());
         }
+        // A later survey may number a market outside the original twelve.
+        Site(4579,45,TEXT("market"),FString());
+        Site(704579,45,TEXT("desk"),FString());
+        Site(904579,45,TEXT("shifts"),TEXT("4579"));
         if(Duplicate)Site(920001,42,TEXT("shifts"),TEXT("704270"));
         return DistrictBook;
     };
@@ -35,6 +268,9 @@ bool FRidgeMarketShifts::RunTest(const FString&)
     {
         auto Book=Roster(FullCode,false,false);
         if(!TestTrue(TEXT("Read stall or counter number"),Book.LinkCounters()))return false;
+        const auto* NewShift=Book.Duties.Find(904579);
+        TestTrue(TEXT("Resolve from the address book without a fixed range"),NewShift&&
+            NewShift->Customer==704579&&NewShift->Workplace==4579);
         for(int32 Stall=4270;Stall<=4281;++Stall)
         {
             const auto* Shift=Book.Duties.Find(900000+Stall);
@@ -45,6 +281,9 @@ bool FRidgeMarketShifts::RunTest(const FString&)
     }
     TestFalse(TEXT("A counter cannot be in another district"),Roster(false,true,false).LinkCounters());
     TestFalse(TEXT("A counter cannot have two owners"),Roster(false,false,true).LinkCounters());
+    auto Missing=Roster(false,false,false);
+    Missing.Addresses[Missing.Index.FindChecked(704579)].Use=TEXT("park");
+    TestFalse(TEXT("A market cannot serve as its own missing counter"),Missing.LinkCounters());
     return true;
 }
 

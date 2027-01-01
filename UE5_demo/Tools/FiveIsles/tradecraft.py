@@ -107,7 +107,7 @@ def crate_display(g,v,z):
 AMBER_UI=srgb('deab58')
 ALLEY_UI=srgb('363333')
 
-def build_counter(t,v,salt):
+def build_counter(t,v,salt,craft=None):
     a=Shape();trim=WOOD[(v+salt)%8];colour=PAINT[(3*v+salt)%8]
     # Every variant retains a clear gate to the staff side of the counter.
     z=1.032 if t in (3,6,7,11,12,15) else .946 if t!=4 else .892
@@ -160,7 +160,10 @@ def build_counter(t,v,salt):
             a.block(-90,GILT,s*.562,.465,.66,.24,.053,.031)
     if t not in (5,12,15):lectern(a,colour,z,v)
     else:bell(a,.0,.011,z)
-    if t in (0,1,2,10,12):instrument(a,-.638,.112,z,v)
+    if craft:
+        from counterstock import samples
+        samples(a,craft,-.623,.012,z+.007,v)
+    elif t in (0,1,2,10,12):instrument(a,-.638,.112,z,v)
     elif t in (6,13):
         for j in range(4):
             book(a,-.682,-.198,z+j*.039,.287,.039,PAINT[(salt+2*j)%8],False)
@@ -189,13 +192,21 @@ def build_counter(t,v,salt):
     return a
 
 SKY_UI=srgb('487e9f')
-def service_counter(p,service,v,house):
+def service_counter(p,service,v,house,fascia=None,craft=None):
     k=trade_id(service,p.key)
     variety=(house//100*3+house%13+v)%6
-    p.model(('visitor desk',k,v%4,variety),lambda:build_counter(k,v%4,variety),k=13,dry=True)
+    group=('visitor desk',k,v%4,variety)+(('trade',craft) if craft else ())
+    p.model(group,lambda:build_counter(k,v%4,variety,craft),k=13,dry=True)
     title,line,bg,fg=TRADE[k]
     y=-.496 if k!=4 else -.481
-    p.sign(488+k,title,line,.0,y,.598,1.638,.202,0.,bg=bg,fg=fg,motif=k,indoor=True)
+    if fascia is None:
+        p.sign(488+k,title,line,.0,y,.598,1.638,.202,0.,bg=bg,fg=fg,motif=k,indoor=True)
+    else:
+        # Reuse the exact painted board registered by this shop, without
+        # adding a second, unrelated sign to the finite atlas.
+        panel=Shape()
+        panel.sign(fascia,.0,y,.598,1.638,.252)
+        p.put(panel,k=13,dry=True)
     if k in (3,6,11,13,14):
         light(p,.0,.0,3.057,'pendant')
     else:light(p,-.18,.0,3.067,'tube')

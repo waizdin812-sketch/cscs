@@ -56,17 +56,34 @@ def shade(k):
         a.pole(-87,ASH,(0,0,2.673),x,.019,n=6)
     return a
 
-def pool(p,w,d,temperature=False):
+def pool(p,w,d,temperature=False,finish=0):
     # Finished floor below the water. Coping can be climbed from either side.
     # A ladder spanning the infinity channel is kept clear of the step lane.
     a=Shape()
     tile=srgb('6baba9') if not temperature else srgb('558789')
     water=srgb('449cb0') if not temperature else srgb('90b5ab')
+    lip=PAPER
+    if finish:
+        # Keep the threshold and all step heights at the original datum.
+        # The viewing edge, lining and coping vary independently of it.
+        tile,water,lip=map(srgb,{
+            1:('345868','357893','cec7b6'),2:('30948d','3dabaa','ece4c8'),
+            3:('a27955','849f89','c19a69'),4:('44484c','51868b','9c8b78'),
+            5:('355982','517ea4','cbc6b7'),6:('71a3af','5ea7b5','e4e1d9')
+        }[finish])
     for side in (-1.,1.):
-        for mat,col,z,h,extra in ((89,tile,.482,.958,.0),(85,PAPER,.989,.087,.081)):
+        for mat,col,z,h,extra in ((89,tile,.482,.958,.0),(85,lip,.989,.087,.081)):
             a.block(mat,col,(w*.5+.119)*side,0,z,.237+extra,d+.448+extra,h)
             if side<0:
-                a.block(mat,col,0,(d*.5+.12)*side,z,w,.239+extra,h)
+                if mat==89 and finish in (1,2):
+                    a.block(81,tile,.0,-d*.5-.127,.136,w,.267,.272)
+                    a.block(111,GLAZE,.0,-d*.5-.047,.616,w,.091,.694)
+                    n=math.ceil(w/1.816)
+                    for j in range(n+1):
+                        x=w*(j/n-.5)
+                        a.block(91,BRONZE,x,-d*.5-.171,.618,.072,.149,.712)
+                else:
+                    a.block(mat,col,0,(d*.5+.12)*side,z,w,.239+extra,h)
             else:
                 gap=1.739
                 for x in (-1.,1.):a.block(mat,col,x*(w+gap)*.25,(d*.5+.12)*side,z,(w-gap)*.5,.239+extra,h)
@@ -76,17 +93,29 @@ def pool(p,w,d,temperature=False):
             a.block(-85,GREY,side*(w*.5+.333),j*.18-d*.5,.966,.136,.057,.029)
     # Basin floor. A full-width lip would block the path to the pool.
     a.block(89,tile,0,0,.062,w,d,.112)
-    for j in range(1,6):
-        a.block(-89,tone(tile,.63),w*(j/6.-.5),0,.124,.042,d,.016)
+    if finish in (1,5):
+        for sign in (-1.,1.):
+            y=sign*d*.241
+            a.block(-89,DENIM,0.,y,.127,w-.786,.126,.024)
+            for edge in (-1.,1.):
+                a.block(-89,DENIM,edge*(w*.5-.442),y,.127,.116,.819,.024)
+                a.block(-89,lip,edge*(w*.5-.023),y,.476,.047,.129,.697)
+    elif not temperature:
+        for j in range(1,6):
+            a.block(-89,tone(tile,.63),w*(j/6.-.5),0,.124,.042,d,.016)
+    if finish:
+        from sundecks import apron
+        apron(a,w,d,finish,lip)
     # The shared water shader can change with light and snow.
     a.block(-108,water,0,.0,.869,w-.008,d-.008,.029)
     peak=d*.5+.119
-    a.block(-85,CREAM,0,peak,.5145,1.726,.371,1.029)
+    step=lip if finish else CREAM
+    a.block(-85,step,0,peak,.5145,1.726,.371,1.029)
     for direction,level,run in [(-1,.119,2.314),(1,.008,2.518)]:
         for j in range(1,7):
             z=1.029+(level-1.029)*j/7.
-            a.block(-85,CREAM,0,peak+direction*run*j/7.,z*.5,1.726,run/7.+.009,z)
-        ramp(a,85,CREAM,1.726,peak,1.029,peak+direction*run,level)
+            a.block(-85,step,0,peak+direction*run*j/7.,z*.5,1.726,run/7.+.009,z)
+        ramp(a,85,step,1.726,peak,1.029,peak+direction*run,level)
     for side in (-1.,1.):
         x=side*.756
         for y in (-2.05,2.05):
@@ -103,31 +132,8 @@ def pool(p,w,d,temperature=False):
     p.checkpath('pool.steps',[(0,d*.5+2.577,0),(0,d*.5+.142,1.01),(0,d*.5-2.044,.159)])
 
 def spa(shell,hot=False):
-    p=shell.floor(shell.levels)
-    side=min(shell.width*.27,6.1)
-    size=min(5.14,shell.depth-12.86)
-    assert size>3.65
-    pool(p.shift(0,size*.5+1.1),side*1.83,size,hot)
-    for i,sign in enumerate((-1.,1.)):
-        base=side+1.61
-        for j in range(2):
-            model=p.b.family(('sunbed',i+j),lambda:sunbed(i+j))
-            p.put(model,sign*base,2.+3.15*j,0,sign*-.092)
-        q=p.b.family(('shade',shell.code%5),lambda:shade(shell.code%5))
-        p.put(q,sign*(base+.22),3.648)
-        p.model(('palm',i),lambda:__import__('joinery').fitting('palm',i),sign*(shell.width*.5-.958),7.1,k=10)
-    for side in (-1,1):
-        x=side*shell.width*.309
-        for j in range(3):
-            make(p,'planter',x+(j-1)*1.371,shell.depth-.951,0,var=j,k=10)
-        q=p.shift(x,shell.depth-4.419)
-        if side<0:
-            make(q,'sofa',0,1.,var=2,k=10)
-            detail(q,'tea',0,-.128)
-            for i in (-1.,1.):make(q,'club',i*1.571,-.218,i*pi*.63,var=2,k=10)
-        else:dining(q,0,0,var=4)
-    p.test(shell.label+'view',0.,shell.depth-8.116)
-    p.shot(str(shell.code)+'_sky',-shell.width*.5+1.147,shell.depth-7.889,.0,-33,-10,hour=17.02)
+    from sundecks import terrace
+    terrace(shell,hot,pool,sunbed,shade)
 
 def porch(shell,reach,cover=0,back=False):
     base=shell.floor(cover)

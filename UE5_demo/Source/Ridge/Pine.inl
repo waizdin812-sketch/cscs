@@ -1,3 +1,4 @@
+#include "IslandChronicle.h"
 // Geometry is immutable. Share it across people, never share their pose or transform.
 struct FCitizenSection
 {
@@ -99,6 +100,17 @@ struct FCitizenRig : FCitizenSection
 #include "OfficeWardrobe.inl"
 struct FPineClerk
 {
+    // Set only by ShowOperator. A roster id and a resident costume
+    // are different namespaces, even if a future id looks like Q24.
+    FString OperatorId;
+    TArray<float> HandContact;
+    TArray<uint8> HandWeights;
+    int32 PosedWeapon=INDEX_NONE;
+    int32 HeldIndex=INDEX_NONE;
+    TSharedPtr<FUniView> HeldProp;
+    TWeakObjectPtr<UProceduralMeshComponent> PropMesh;
+    FQuat GunBasis=FQuat::Identity;
+    FName LastAction=NAME_None;
     TWeakObjectPtr<UProceduralMeshComponent> Body;
     TWeakObjectPtr<USkeletalMeshComponent> Sidearm;
     TWeakObjectPtr<UProceduralMeshComponent> Monitor;
@@ -136,11 +148,27 @@ struct FPineClerk
         Monitor.Reset();DisplayFrame=-1;
     }
     bool Officer=false;
+    bool Drawing=false;
+    bool Wearing=false;
+    int32 Worn[2]={INDEX_NONE,INDEX_NONE};
+    TWeakObjectPtr<UPrimitiveComponent> Carried[2];
+    FVector Anchors[2]={FVector::ZeroVector,FVector::ZeroVector};
+    void RemoveKit()
+    {
+        for(int32 Slot=0;Slot<2;++Slot)
+        {
+            if(Carried[Slot].IsValid())Carried[Slot]->DestroyComponent();
+            Carried[Slot].Reset();
+            Worn[Slot]=INDEX_NONE;
+        }
+    }
     float Elevation=0;
     FVector Grip=FVector::ZeroVector;
     void Close()
     {
-        LeavePC();PackUp();
+        LeavePC();PackUp();RemoveKit();
+        if(PropMesh.IsValid())PropMesh->DestroyComponent();
+        HeldProp.Reset();
         if(Sidearm.IsValid())Sidearm->DestroyComponent();
         if(Body.IsValid())Body->DestroyComponent();
     }
@@ -236,7 +264,14 @@ struct FPineClerk
     bool Open(ARidgeIsland* Owner,const FString& Identity,const FVector& P,float Yaw,int Detail=0,bool CacheOnly=false)
     {
         FString Id=Identity;
-        ExtraMesh=ResidentPose::MeshId(Id);
+        const bool IsOperator=!OperatorId.IsEmpty();
+        if(IsOperator)
+        {
+            if(Id!=OperatorId||Id.Contains(TEXT("/"))||Id.Contains(TEXT("\\"))||
+               Id.Contains(TEXT(".."))||Id.Contains(TEXT(":")))return false;
+            Id=TEXT("Operator/")+OperatorId;
+        }
+        ExtraMesh=IsOperator?0:ResidentPose::MeshId(Id);
         if(ExtraMesh)Id.LeftInline(3,EAllowShrinking::No);
         const bool AtRest=Id.Len()==3&&Id[0]=='H'&&Id[1]>='0'&&Id[1]<='2'&&Id[2]=='0';
         if(Id.Len()==4&&Id[0]=='W'&&Id[3]>='a'&&Id[3]<='h')
@@ -250,7 +285,7 @@ struct FPineClerk
             Id=FString::Printf(TEXT("Q%02d"),12+int(Id[1]-'0'));
         }
         Officer=Id==TEXT("Q17")||Id==TEXT("Q18")||Id==TEXT("Q19");
-        if(Id.Len()!=3||(Id[0]!='Q'&&Id[0]!='Z')||Id[1]<'0'||Id[1]>'4'||Id[2]<'0'||Id[2]>'9')return false;
+        if(!IsOperator&&(Id.Len()!=3||(Id[0]!='Q'&&Id[0]!='Z')||Id[1]<'0'||Id[1]>'4'||Id[2]<'0'||Id[2]>'9'))return false;
         Stride=Id[0]=='Z'?128:64;
         if(Id[0]=='Q')
         {
@@ -269,7 +304,9 @@ struct FPineClerk
         if(!Rig||!Finish)
         {
             TArray<uint8> File;
-            if(!FFileHelper::LoadFileToArray(File,*(FPaths::ProjectContentDir()/TEXT("RidgeData/Citizens")/(Id+TEXT(".rig")))))return false;
+            const FString FilePath=IsOperator?FPaths::ProjectContentDir()/TEXT("RidgeData/Lobby")/(OperatorId+TEXT(".rig")):
+                FPaths::ProjectContentDir()/TEXT("RidgeData/Citizens")/(Id+TEXT(".rig"));
+            if(!FFileHelper::LoadFileToArray(File,*FilePath))return false;
             FMemoryReader Stream(File);
             int32 Magic=0,N=0,Count=0;
             Stream<<Magic<<N<<Count;
@@ -295,7 +332,7 @@ struct FPineClerk
             for(int I=0;I<N;++I)
             {
                 Asset->UV[I]=FVector2D(Source[12*I+6],Source[12*I+7]);
-                for(int K=0;K<4;++K)if(Skin[N*48+4*I+K]>=Stride)return false;
+                for(int K=0;K<4;++K)if(Skin[N*48+4*I+K]>=(IsOperator?63:Stride))return false;
             }
             if(!Finish)
             {
@@ -349,7 +386,21 @@ struct FPineClerk
             }
             Rig=Asset;
             Owner->ResidentRigs.Add(Id,Asset);
-            UE_LOG(LogTemp,Display,TEXT("PINE_STAFF %s verts=%d"),*Id,N);
+            if(IsOperator){UE_LOG(LogTemp,Display,TEXT("ISLAND_OPERATOR %s verts=%d"),*OperatorId,N);}
+            else {UE_LOG(LogTemp,Display,TEXT("PINE_STAFF %s verts=%d"),*Id,N);}
+        }
+        if(IsOperator)
+        {
+            // Retain a small working set. Visible actors still own their
+            // mesh data and material if their cache entry is evicted.
+            auto& Recent=Owner->RecentOperators;
+            Recent.Remove(Id);Recent.Add(Id);
+            while(Recent.Num()>4)
+            {
+                Owner->ResidentRigs.Remove(Recent[0]);
+                Owner->ResidentMaterials.Remove(Recent[0]);
+                Recent.RemoveAt(0,1,EAllowShrinking::No);
+            }
         }
         if(CacheOnly)return true;
         Body=Coast::Surface(Owner,false);Body->SetLightingChannels(true,false,true);
@@ -374,17 +425,20 @@ struct FPineClerk
 #include "BedCover.inl"
 #include "HandBread.inl"
 
-    void Animate(const float* Loop,int32 Next)
+    void Animate(const float* Loop,int32 Next,const float* FittedPose=nullptr)
     {
-        if(Next==Frame&&LastStream==Loop&&Blend<=0&&!Officer)return;
+        if(Next==Frame&&LastStream==Loop&&Blend<=0&&!Officer&&!Drawing&&PosedWeapon==HeldIndex)return;
+        PosedWeapon=HeldIndex;
+        const bool Changed=LastStream!=Loop;
         LastStream=Loop;
         Grounding=1000.;
         const bool Init=Frame<0;
-        const float* Palette=Variant<0?Loop+Next*Stride*12:
+        const float* Palette=FittedPose?FittedPose:Variant<0?Loop+Next*Stride*12:
             Loop+Next*ResidentPose::Width+Variant*ResidentPose::Palette;
         // Slot 63 carries the clip id. Loop wrap and skipped LOD frames are not transitions.
         int Clip=Variant<0?-1:int(Palette[63*12+3]);
-        if(!Init&&(Variant<0?FMath::Abs(Frame-Next)>8:LastClip!=Clip))Blend=3;
+        if(!Init&&(!OperatorId.IsEmpty()?Changed:Variant<0?FMath::Abs(Frame-Next)>8:LastClip!=Clip))Blend=3;
+        if(FittedPose)Blend=0;
         LastClip=Clip;
         const double Alpha=Blend>0?1./(1+Blend--):1.;
         Frame=Next;
@@ -395,6 +449,23 @@ struct FPineClerk
             if(Carry&&!Sidearm.IsValid())Equip(CastChecked<ARidgeIsland>(Body->GetOwner()));
             if(Sidearm.IsValid())Sidearm->SetVisibility(Carry);
             if(Carry)
+            {
+                FMemory::Memcpy(Armed,Palette,sizeof(Armed));Aim(Armed);Palette=Armed;
+            }
+        }
+        if(Wearing&&Variant>=0)
+        {
+            // Offsets are expressed in the bind pose in centimetres. The
+            // carrier's skin transform applies the character reflection.
+            auto Attached=[Palette](int32 Joint,const FVector& BindPoint)
+            {
+                const float* M=Palette+Joint*12;
+                auto Row=[&](int32 K){return BindPoint.X*M[K]+BindPoint.Y*M[K+1]+BindPoint.Z*M[K+2]+M[K+3];};
+                return FVector(Row(0),Row(4),Row(8));
+            };
+            Anchors[0]=Attached(0,FVector(18.6,-3.1,96.2));
+            Anchors[1]=Attached(16,FVector(-3.1,-18.9,130.4));
+            if(Drawing&&!Officer)
             {
                 FMemory::Memcpy(Armed,Palette,sizeof(Armed));Aim(Armed);Palette=Armed;
             }
@@ -419,7 +490,7 @@ struct FPineClerk
             const auto& Raw=Rig->Skin;
             const int N=Raw.Num()/68;
             const float* Source=reinterpret_cast<const float*>(Raw.GetData());
-            const uint8* Joints=Raw.GetData()+48*N;
+            const uint8* Joints=FittedPose?HandWeights.GetData():Raw.GetData()+48*N;
             const float* Weights=reinterpret_cast<const float*>(Joints+4*N);
             auto& Pose=Sections[Section];
             if(Init)
@@ -482,6 +553,8 @@ struct FPineClerk
     }
 };
 
+#include "AdventurerActions.inl"
+#include "AdventurerBody.inl"
 #include "CafeScreen.inl"
 #include "WorkCase.inl"
 
@@ -675,7 +748,8 @@ bool ARidgeIsland::RecentlyVisible(const TSharedPtr<FPineClerk>& Actor)const
 // Citizens have their own skinned geometry, material maps and animation bank.
 // City clips are addressed by absolute frame in a shared matrix buffer.
 void ARidgeIsland::StreetPose(TSharedPtr<FPineClerk>& Actor,const FString& Skin,const FVector& Ground,
-                              float Heading,const float* Data,int Frame,bool Refresh,float AimPitch,float Mattress,int Linen)
+                              float Heading,const float* Data,int Frame,bool Refresh,float AimPitch,float Mattress,int Linen,
+                              const Isles::FLocalState* Kit,bool RaiseSidearm)
 {
     if(!Data)
     {
@@ -737,6 +811,21 @@ void ARidgeIsland::StreetPose(TSharedPtr<FPineClerk>& Actor,const FString& Skin,
         Fill->RegisterComponent();
         StreetBounce=Fill;
     }
+    // Duty belts belong to a named local. Never equip other people
+    // just because they happen to wear the same coat or uniform.
+    const bool WearingKit=Kit&&Kit->Crew>0&&!Actor->Officer&&Actor->Variant>=0&&
+        (Kit->Sidearm>=0||Kit->GuardArm>=0);
+    const int32 RaisedSlot=WearingKit&&Kit->GuardArm>=3&&Kit->GuardArm<=5?1:0;
+    const bool OfferingAim=WearingKit&&RaiseSidearm&&(RaisedSlot==1||Kit->Sidearm>=0);
+    const bool Refit=Actor->Wearing!=WearingKit||Actor->Drawing!=OfferingAim;
+    if(Refit)
+    {
+        Actor->LastStream=nullptr;
+        Actor->Wearing=WearingKit;
+        Actor->Drawing=OfferingAim;
+        if(!WearingKit)Actor->RemoveKit();
+        Refresh=true;
+    }
     // A fixed driving pose still needs the vehicle transform every frame.
     const bool FixedSeat=Actor->LastClip==ResidentPose::Cabin&&Actor->LastStream==Data&&
         Actor->Frame==Frame&&Actor->Blend<=0;
@@ -761,7 +850,7 @@ void ARidgeIsland::StreetPose(TSharedPtr<FPineClerk>& Actor,const FString& Skin,
         const bool Far=Remote&&VisualRange>1920.*1920.;
         const double Minimum=Hidden?(Far?.63:Remote?.46:.325):
             Far?.064:Remote&&VisualRange>1310.*1310.?.043:0.;
-        if(Actor->Frame<0||(!Hidden&&Actor->Throttled)||TimeNow<Actor->LastPoseTime||
+        if(Actor->Frame<0||Refit||(!Hidden&&Actor->Throttled)||TimeNow<Actor->LastPoseTime||
            TimeNow-Actor->LastPoseTime>=Minimum)
         {
             Actor->LastPoseTime=TimeNow;
@@ -782,6 +871,29 @@ void ARidgeIsland::StreetPose(TSharedPtr<FPineClerk>& Actor,const FString& Skin,
         Actor->Throttled=Hidden;
     }
     Actor->Body->SetWorldLocationAndRotation(Ground-FVector(0,0,Actor->Grounding),FRotator(0,Heading-90,0));
+    if(WearingKit)
+    {
+        const FTransform Carrier=Actor->Body->GetComponentTransform();
+        for(int32 Slot=0;Slot<2;++Slot)
+        {
+            const int32 Index=Slot==0?Kit->Sidearm:Kit->GuardArm;
+            auto& Attachment=Actor->Carried[Slot];
+            if(Index!=Actor->Worn[Slot])
+            {
+                if(Attachment.IsValid())Attachment->DestroyComponent();
+                Attachment.Reset();
+                Actor->Worn[Slot]=Index;
+            }
+            if(Index<0||Index>5)continue;
+            if(!Attachment.IsValid())Attachment=MovingPart(601+Index);
+            if(!Attachment.IsValid())continue;
+            const bool Raised=OfferingAim&&Slot==RaisedSlot;
+            const FVector Mount=Raised?Actor->Grip:Actor->Anchors[Slot];
+            const FRotator Tilt=Raised?FRotator(Actor->Elevation,Heading,0.):
+                Slot==0?FRotator(-81.,Heading+9.,0.):FRotator(51.,Heading+90.,-10.);
+            Attachment->SetWorldLocationAndRotation(Carrier.TransformPosition(Mount),Tilt);
+        }
+    }
     if(Actor->Sidearm.IsValid()&&Actor->Sidearm->IsVisible())
     {
         const FVector Grip=Actor->Body->GetComponentTransform().TransformPosition(Actor->Grip);

@@ -173,6 +173,10 @@ bool Isles::FDirectory::Import(const FString& Source)
     }
     for(const auto& Space:Cellars)
         if(Space.Rooms.IsEmpty()||Space.Trail.Num()<4||Space.Walls.IsEmpty())return false;
+    // Older islands have no street schedules. Loading addresses must
+    // also work if a content update is only partway through copying.
+    if(!ReadFootways(FPaths::GetPath(Source)/TEXT("Promenade.tsv")))
+        UE_LOG(LogTemp,Warning,TEXT("ISLES street survey didn't match %s. Local walks are disabled."),*Source);
     UE_LOG(LogTemp,Display,TEXT("ISLES address book %d parcels %d cellars"),Addresses.Num(),Cellars.Num());
     return true;
 }

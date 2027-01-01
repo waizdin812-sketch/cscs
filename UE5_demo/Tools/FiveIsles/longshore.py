@@ -1,6 +1,7 @@
 """Longtide from the arts shore to the freight piers."""
 from metros import *
 from summits import locomotive,dinghy
+import footlights
 
 EMERALD=srgb('315755')
 RUBY=srgb('762a38')
@@ -62,17 +63,11 @@ def opera(f):
     t=p.shift(y=26.842)
     a=Shape()
     a.block(87,NUT,.0,-.149,.391,22.241,5.11,.782)
-    a.block(97,DARK,.0,1.68,4.634,22.458,.328,7.816)
-    a.block(96,SKY,.0,1.393,4.323,12.214,.094,5.871)
-    a.pole(-123,AMBER,(2.275,1.312,5.222),(2.275,1.412,5.222),1.237,n=24)
-    for k in range(8):
-        a.strut(-96,SEAL,(k*1.712-6.,1.236,1.469),(k*1.712-5.217,1.236,3.218+.791*sin(k)),1.517,.051,(0,1,0))
-    for i in range(8):
-        y=.56*i-2.936
-        a.pole(91,GALV,(-11.938,y,9.14),(11.938,y,9.14),.052,n=8)
-        if i%2==0:
-            for j in range(6):a.pole(-91,BLACK,((j-2.5)*3.154,y,9.13),((j-2.5)*3.154,y+.271,8.361),.219,.341,n=10)
-    t.put(a)
+    t.put(footlights.sea_wall(a),dry=True)
+    footlights.wings(t)
+    footlights.boxes(b)
+    p.shot('dress35',.0,17.796,.531,90.,9.6,hour=19.19)
+    t.checkpath('footlights35',[(-10.491,-.653,.782),(10.481,-.653,.782)])
     for side in (-1,1):
         t.model('stage velvet',drape,side*8.573,-2.197,.711,k=10,dry=True)
         for j in range(5):

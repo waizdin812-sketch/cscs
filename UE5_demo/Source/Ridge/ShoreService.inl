@@ -19,18 +19,21 @@ void FLanwan::ShoreEmployees(ARidgePawn& Visitor,float StepSeconds,int32 GreetAt
         {
             Employee.ID=EmployeeId;Employee.Employment=Booth->Code;
             Employee.Feet=Booth->Door;Employee.Routine=Booth->Code%11;
-            const auto* Housing=Borough.Addresses.FindByPredicate([&](const Isles::FSite& FlatSite)
-            {
-                return FlatSite.Ward==Booth->Ward&&FlatSite.Use==TEXT("home");
-            });
-            Employee.Home=Housing?Housing->Code:0;
+            Employee.Home=Isles::ChooseLodging(Borough,*Booth);
         }
         auto& Worker=Employees.FindOrAdd(Booth->Code);
+        if(Isles::FShoreConflict::InCare(Employee))
+        {
+            if(Worker.Body)Coast->StreetPose(Worker.Body,FString(),FVector::ZeroVector,0.f,nullptr,0,false);
+            Worker.LastPose=-1.;
+            continue;
+        }
         const double Gap=FVector::DistSquared(FeetHere,Booth->Door);
         if(Gap>111.*111.&&!Worker.Body&&Employee.Clock<=World.Time&&Employee.Clock+170.>World.Time&&Employee.Clock>0.)continue;
         const bool Suspended=World.Chronicle.Closed.FindRef(Office->Code)>World.Time||Employee.ReturnAt>World.Time;
         const bool Greet=GreetAtCounter==Pair.Key;
-        const auto Job=Isles::WorkDay(Role,*Booth,*Office,Worker,Employee,World.Time,Greet,Suspended);
+        auto Job=Isles::WorkDay(Role,*Booth,*Office,Worker,Employee,World.Time,Greet,Suspended);
+        if(CoastLife.Conflict.Alerts.Contains(EmployeeId)&&Job.Here)Job.Clip=ResidentPose::Cover;
         if(!Job.Active||Gap>88.*88.||Moves.IsEmpty())
         {
             if(Worker.Body)Coast->StreetPose(Worker.Body,FString(),FVector::ZeroVector,0.f,nullptr,0,false);
@@ -49,8 +52,11 @@ void FLanwan::ShoreEmployees(ARidgePawn& Visitor,float StepSeconds,int32 GreetAt
         const int32 Offset=Job.Clip==ResidentPose::Idle?Pair.Key%Span:0;
         const int32 Posture=ClipStart[Job.Clip]+(Offset+int32(Worker.PoseSeconds*24.f))%Span;
         if(Worker.PoseSeconds>600.f)Worker.PoseSeconds=FMath::Fmod(Worker.PoseSeconds,float(Span)/24.f);
-        Coast->StreetPose(Worker.Body,Isles::WorkMesh(Pair.Key,Booth->Ward),Job.Ground*100.,
+        const auto* AssignedDesk=Borough.Services.Find(Role.Customer);
+        const FString StaffModel=Isles::WorkMesh(Pair.Key,Booth->Ward,AssignedDesk,&Coast->ResidentExtras);
+        Coast->StreetPose(Worker.Body,StaffModel,Job.Ground*100.,
                           float(Worker.Yaw),Moves.GetData(),Posture,StepSeconds>0.f);
+        if(Worker.Body)CoastLife.Conflict.Place(EmployeeId,Job.Ground*100.,StaffModel,Worker.Yaw);
     }
 }
 
@@ -93,7 +99,7 @@ void FLanwan::OfferServices(const Isles::FDirectory& Borough,int32 WindowNumber)
     }
     if(Expired)AddOption(ERequest::Decline,TEXT("注销过期委托"));
     if(Isles::CareService(Trade))AddOption(ERequest::FirstAid,TEXT("包扎并诊治不适"),28);
-    if(Trade==TEXT("repair"))
+    if(Trade==TEXT("repair")||Trade==TEXT("tool")||Trade==TEXT("salvage")||Trade==TEXT("tyre"))
     {
         const auto* GearPiece=Isles::WornItem(*Holder);
         if(GearPiece)AddOption(ERequest::ServiceGear,FString(TEXT("检修 "))+Lan::Label(GearPiece->Kind),

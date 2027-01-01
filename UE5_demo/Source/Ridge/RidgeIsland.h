@@ -10,6 +10,16 @@
 class UProceduralMeshComponent;
 class UMaterialInstanceDynamic;
 class ARidgePawn;
+namespace Isles { struct FLocalState; }
+
+namespace IslandRooms
+{
+    struct FLoadedLamps
+    {
+        TArray<FVector> Fixtures;
+        int32 Circuit=0;
+    };
+}
 
 UCLASS()
 class ARidgeIsland : public AActor
@@ -49,6 +59,11 @@ private:
     friend struct FPineClerk;
     UPROPERTY() TMap<FString,TObjectPtr<UMaterialInstanceDynamic>> ResidentMaterials;
     TMap<FString,TSharedPtr<const struct FCitizenRig>> ResidentRigs;
+    TArray<FString> RecentOperators;
+    TSharedPtr<struct FAdventurerClips> OperatorActions;
+    const float* OperatorFrame(const struct FAdventurerPose& Pose,int32& Frame);
+    void ShowOperator(TSharedPtr<struct FPineClerk>& Figure,const FString& Identity,
+        const FVector& Feet,float Yaw,const struct FAdventurerPose& Pose,bool Refresh);
     TSet<int32> ResidentExtras;
     TArray<TSharedPtr<struct FPineClerk>> Clerks;
     TWeakObjectPtr<class UPointLightComponent> StreetBounce;
@@ -58,7 +73,8 @@ private:
     float Available[3]={};
     bool RecentlyVisible(const TSharedPtr<FPineClerk>& Actor)const;
     void StreetPose(TSharedPtr<FPineClerk>& Actor,const FString& Skin,const FVector& Ground,
-                    float Heading,const float* Data,int Frame,bool Refresh,float AimPitch=0,float Mattress=142.7f,int Linen=0);
+                    float Heading,const float* Data,int Frame,bool Refresh,float AimPitch=0,float Mattress=142.7f,int Linen=0,
+                    const Isles::FLocalState* Kit=nullptr,bool RaiseSidearm=false);
     TMap<int,TWeakObjectPtr<class UProceduralMeshComponent>> TurnedBack;
     void BedLinen(const struct FIslandBedrooms& Rooms,const FVector& Here);
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> CafeAtlas;
@@ -121,6 +137,7 @@ private:
         bool FarBuilding=false,FarForest=false;
         uint8 Relief=0;
         uint8 CoastDetail=0;
+        uint16 ServiceLight=0;
         int32 Bank=INDEX_NONE,RecordOffset=0;
         TWeakObjectPtr<class ARidgeDoor> CoastDoor;
         bool WasOpen=false,RoomDoor=false,Reversed=false;
@@ -242,7 +259,7 @@ private:
     uint32 FabricChecksum=0;
     bool ClassicFittings=false;
     uint32 ClassicKit=0;
-    TMap<int32,TArray<FVector>> RoomLights;
+    TMap<int32,IslandRooms::FLoadedLamps> RoomLights;
     TMap<int32,TArray<FVector>> StreetEmitters;
     UPROPERTY() TMap<int32,TObjectPtr<UMaterialInstanceDynamic>> IslandFinishes;
     TArray<FVector> Lamps;
@@ -305,6 +322,16 @@ private:
     UPROPERTY(Transient) TObjectPtr<UStaticMesh> TreeHull;
     UPROPERTY(Transient) TMap<FName,TObjectPtr<UMaterialInstanceDynamic>> PlantLayers;
     TArray<uint8> Planting;
+    // Planted specimens use surveyed roots, even on raised beds. Index them
+    // separately from wild stands, at both rendering and collision scales.
+    struct FGardenPlant
+    {
+        FVector RootMetres;
+        double Bearing,Spread,Rise;
+        int32 Cultivar;
+    };
+    TMap<FIntPoint,TArray<FGardenPlant>> GardenCrowns,GardenBeds;
+    bool ReadGardens();
     struct FStand
     {
         TArray<TWeakObjectPtr<class UInstancedStaticMeshComponent>> Groups;

@@ -166,6 +166,33 @@ TArray<int> InGroup(int Group)
     return Result;
 }
 }
+bool RidgeWeaponContact(const FString& Identity,const FRidgeWeapon& Gun,
+    const TArray<uint8>& Skin,TArray<float>& Pose,TArray<uint8>& Weights)
+{
+    Pose.Reset();Weights.Reset();
+    if(Gun.Group<0||Gun.Group>=6||Skin.IsEmpty())return false;
+    const int32 Count=Skin.Num()/68;
+    FLobbyPoses Fitted;
+    ReadLobbyPoses(Identity,Fitted,Count,Skin.GetData(),&Weights);
+    const FName Key=FRidgeHeritage::GripKey(Gun.Key);
+    if(Gun.Group>0)
+    {
+        static const FLobbyPoses Support=[](){
+            FLobbyPoses Shared;
+            ReadLobbyPoses(TEXT("AnRen"),Shared);
+            return Shared;
+        }();
+        ShareSupportArm(Support,Fitted);
+    }
+    auto* Match=Fitted.Find(Key);
+    if(!Match&&Gun.Group==0)Match=Fitted.Find(TEXT("usp"));
+    if(!Match||Match->Num()!=64*12||Weights.Num()!=Count*20)return false;
+    const float* Wrist=Match->GetData()+16*12;
+    if(Wrist[0]==0.f&&Wrist[1]==0.f&&Wrist[2]==0.f)return false;
+    Pose=MoveTemp(*Match);
+    return true;
+}
+
 bool ARidgeLobby::Sight(FName Key,FVector& Offset,FQuat& Rotation)
 {
     if(const auto* Data=Axes(Key)){Offset=Data->Offset; Rotation=Data->Rotation;return true;}
@@ -344,6 +371,16 @@ void ARidgeLobby::Arm(int Id)
 {
     if(!RidgeArmory().IsValidIndex(Id))return;
     const auto& Gun=RidgeArmory()[Id];
+    if(!RidgeEquipModel(Gun,Item,UniMesh,Uni,Basis))return;
+    Kit->Slots[Gun.Slot]=Id;Kit->Active=Gun.Slot;Group=Gun.Group;
+    WeaponPage=InGroup(Group).Find(Id)/4;
+    UE_LOG(LogTemp,Display,TEXT("PREVIEW %s %s"),*Gun.Label,*GetNameSafe(Item->GetSkeletalMeshAsset()));
+    Pose(false);
+}
+
+bool RidgeEquipModel(const FRidgeWeapon& Gun,USkeletalMeshComponent* Item,
+    UProceduralMeshComponent* UniMesh,TSharedPtr<FUniView>& Uni,FQuat& Basis)
+{
     USkeletalMesh* Mesh=nullptr;
     UAnimSequence* Anim=nullptr;
     Uni.Reset();
@@ -360,7 +397,7 @@ void ARidgeLobby::Arm(int Id)
     else if(Old)
     {
         Uni=MakeShared<FUniView>();
-        if(!Uni->Load(UniMesh,Gun.Key,0)){Uni.Reset();return;}
+        if(!Uni->Load(UniMesh,Gun.Key,0)){Uni.Reset();return false;}
     }
     else if(Gun.Group>=6)
         Mesh=LoadObject<USkeletalMesh>(nullptr,*FString::Printf(TEXT("/Game/CSCS/Held/%s/SK_%s"),*Gun.Key.ToString(),*Gun.Key.ToString()));
@@ -369,9 +406,7 @@ void ARidgeLobby::Arm(int Id)
         Mesh=URidgeActions::WeaponMesh(Gun.Key,true,true);
         Anim=URidgeActions::WeaponAction(Gun.Key,true,true,TEXT("idle"));
     }
-    if(!Uni && (!Mesh || (!Anim && Gun.Group<6))){UE_LOG(LogTemp,Error,TEXT("Missing lobby weapon %s"),*Gun.Key.ToString());return;}
-    Kit->Slots[Gun.Slot]=Id;Kit->Active=Gun.Slot;Group=Gun.Group;
-    WeaponPage=InGroup(Group).Find(Id)/4;
+    if(!Uni && (!Mesh || (!Anim && Gun.Group<6))){UE_LOG(LogTemp,Error,TEXT("Missing equipment model %s"),*Gun.Key.ToString());return false;}
     Item->SetVisibility(!Uni);UniMesh->SetVisibility(Uni.IsValid());
     if(Item->GetSkeletalMeshAsset())
         for(FName Bone:{FName(TEXT("Bone56")),FName(TEXT("Bone54"))})
@@ -399,8 +434,7 @@ void ARidgeLobby::Arm(int Id)
     Item->SetRelativeScale3D(Anim?FVector(-1,1,1):FVector::OneVector);
     const auto* View=Axes(Gun.Key);
     Basis=View?View->Align:FQuat::Identity;
-    UE_LOG(LogTemp,Display,TEXT("PREVIEW %s %s"),*Gun.Label,*GetNameSafe(Mesh));
-    Pose(false);
+    return true;
 }
 
 #include "OperatorMotion.inl"

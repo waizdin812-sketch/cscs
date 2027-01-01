@@ -1075,6 +1075,7 @@ bool FRidgeStreetCommute::RunTest(const FString&)
     Worker.Begin=480;Worker.Duration=540;Worker.Trade=ETrade::Office;
     Worker.FixedPost=true;Worker.OfficeEntrance=true;Worker.WorkWay=4;Worker.WorkCm=1200;
     Worker.FormerDoor=Office.Id;
+    Worker.FormerRemoteHome=Other.Id;
     FCommunity Life;
     Life.Bind(517,{Worker},{Home,Office,Other},{},{});
     Life.RebuildTravel();
@@ -1086,10 +1087,10 @@ bool FRidgeStreetCommute::RunTest(const FString&)
         Trip.State==EPlaceState::Outward&&Trip.Depart==436&&Trip.Arrive==480);
     TestTrue(TEXT("Return over the same road after work"),
         Life.VisitAt(0,1020.*60.,Trip)&&Trip.State==EPlaceState::Returning&&Trip.Depart==1020&&Trip.Arrive==1064);
-    for(int Moved:{-1,2})
+    for(int Moved:{-2,-1,2})
     {
-        Life.People[0].Home=Moved<0?Office.Id:Other.Id;
-        Life.People[0].MovedDay=Moved;
+        Life.People[0].Home=Moved==-1?Office.Id:Other.Id;
+        Life.People[0].MovedDay=FMath::Max(-1,Moved);
         auto Data=Tests::Data(Life);
         FMemoryReader In(Data);
         FCommunity Reloaded;
@@ -1113,6 +1114,27 @@ bool FRidgeStreetCommute::RunTest(const FString&)
         Life.Trips[430/30].Num()==1&&Life.Trips[430/30][0]==0);
     TestTrue(TEXT("Start from the new address before reloading"),
         Life.VisitAt(0,430.*60.,Trip)&&Trip.From==Other.Id&&Trip.Depart==430&&Trip.Arrive==480);
+    TArray<FOrigin> Tenants;
+    for(int Tenant=0;Tenant<14;++Tenant)
+    {
+        FOrigin& Local=Tenants.Add_GetRef(Worker);
+        Local.Key=Local.Persistent=24000+Tenant;
+        Local.HomePost=true;Local.OfficeEntrance=false;Local.Trade=ETrade::Student;
+        Local.Home=Other.Id;Local.HomeCm=Other.EntranceCm;
+        Local.WorkWay=INDEX_NONE;Local.FlexStart=480;
+    }
+    FCommunity Block;
+    Block.Bind(517,Tenants,{Other,Office},{},{});
+    Block.RebuildTravel();
+    TSet<int> Departures;
+    for(const auto& Local:Block.People)
+    {
+        TestEqual(TEXT("Apartment and office share the same street distance"),Local.Origin.Journey,19);
+        TestEqual(TEXT("No indoor preparation at a public crossing"),Local.Preparing(),0);
+        TestTrue(TEXT("Keep the school timetable within a quarter hour"),FMath::Abs(Local.Origin.Begin-480)<=15);
+        Departures.Add(Local.Origin.Begin-Local.Origin.Journey);
+    }
+    TestEqual(TEXT("No simultaneous exits with enough open minutes"),Departures.Num(),Tenants.Num());
     return true;
 }
 

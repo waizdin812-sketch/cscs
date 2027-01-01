@@ -358,6 +358,7 @@ bool FLanwan::Take(int Who,int Slot,int Serial)
 {
     if(Who<Quay::Count||Slot>=384||World.Contracts.Contains(Who)||!Available(Slot,Serial,true))return false;
     StartRequest(Who,PostOwner(Slot),PostStory(Slot,Serial));
+    if(!World.Contracts.Contains(Who))return false;
     World.Claimed.Add(Slot,Serial);
     return true;
 }

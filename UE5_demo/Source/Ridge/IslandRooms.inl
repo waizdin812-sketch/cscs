@@ -95,7 +95,7 @@ namespace IslandRooms
     }
 
     void RoomLighting(UWorld& World,const AActor* Player,double Hour,
-        const TMap<int32,TArray<FVector>>& Loaded,TArray<TObjectPtr<UPointLightComponent>>& Pool,
+        const TMap<int32,FLoadedLamps>& Loaded,TArray<TObjectPtr<UPointLightComponent>>& Pool,
         USpotLightComponent* Focus)
     {
         // Keep the existing fourteen-light limit. Only use a pool slot while its
@@ -112,9 +112,9 @@ namespace IslandRooms
         TArray<FRoomSource,TInlineAllocator<32>> Nearby;
         for(const auto& Tile:Loaded)
         {
-            const float Power=IslandClimate::RoomPower(IslandClimate::RoomCircuit(Tile.Key),Hour);
+            const float Power=IslandClimate::RoomPower(Tile.Value.Circuit,Hour);
             if(Power<=0.f)continue;
-            for(const FVector& L:Tile.Value)
+            for(const FVector& L:Tile.Value.Fixtures)
                 if(L.Z>Here.Z+69.&&L.Z<Here.Z+266.&&(Night>.001||L.Z>Here.Z+149.)&&
                    FVector::DistSquared(Here,L)<FMath::Square(810.))
                     Nearby.Add(FRoomSource{L,Power});

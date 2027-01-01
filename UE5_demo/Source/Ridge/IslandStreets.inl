@@ -1,13 +1,10 @@
+#include "BridgeFootway.h"
 // Residents with scheduled journeys keep their own identities and routes.
 // This layer supplies the people working a given counter, passing shoppers,
 // parked cars and through traffic on the elevated road. None are save keys.
 struct FIslandStreets
 {
-    struct FSample
-    {
-        FVector Center,Side;
-        double Width,Metres;
-    };
+    using FSample=FBridgeFootway::FSample;
     struct FPost
     {
         FVector A,B;
@@ -26,6 +23,7 @@ struct FIslandStreets
     };
     TWeakObjectPtr<ARidgeIsland> City;
     TArray<FSample> Line,Bay;
+    FBridgeFootway BayWalk;
     TArray<FVector2D> Circuit;
     TArray<FVector2D> Branches[4];
     TArray<FCar> Moving,Crossing,Parking;
@@ -99,6 +97,7 @@ struct FIslandStreets
         Line=MoveTemp(Deck);
         Circuit=MoveTemp(Coast);
         Bay=MoveTemp(Sound);
+        BayWalk.Build(Bay);
         for(int32 K=0;K<4;++K)Branches[K]=MoveTemp(Approaches[K]);
         Straight=Line.Last().Metres-Lead*2.;
         Lap=2.*(Straight+Arc);
@@ -245,9 +244,8 @@ struct FIslandStreets
 };
 
 
-void FLanwan::StreetScenery(ARidgePawn& P,float Dt,FCollisionQueryParams& RoadQuery)
+void FLanwan::PrepareStreets(ARidgeIsland* District)
 {
-    ARidgeIsland* District=P.Island.Get();
     if(!District||!District->RegionCheck)return;
     if(!Streets||Streets->City.Get()!=District)
     {
@@ -265,6 +263,13 @@ void FLanwan::StreetScenery(ARidgePawn& P,float Dt,FCollisionQueryParams& RoadQu
         UE_LOG(LogTemp,Display,TEXT("ISLAND street life passers=%d parked=%d motorway=%d vehicles=%d"),
             Streets->Pedestrians.Num(),Streets->Parking.Num(),Streets->Moving.Num(),Streets->Fleet.IsValid());
     }
+}
+
+void FLanwan::StreetScenery(ARidgePawn& P,float Dt,FCollisionQueryParams& RoadQuery)
+{
+    ARidgeIsland* District=P.Island.Get();
+    if(!District||!District->RegionCheck)return;
+    PrepareStreets(District);
     auto& Scene160=*Streets;
     const FVector Viewpoint160=P.GetActorLocation();
     const double T160=World.Time/24.;

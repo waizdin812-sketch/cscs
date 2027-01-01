@@ -107,7 +107,8 @@ namespace Isles
     }
     inline bool CareService(const FString& Trade)
     {
-        return Trade==TEXT("triage")||Trade==TEXT("health")||Trade==TEXT("medical")||Trade==TEXT("pharmacy");
+        return Trade==TEXT("triage")||Trade==TEXT("health")||Trade==TEXT("medical")||
+               Trade==TEXT("pharmacy")||Trade==TEXT("pharma");
     }
     inline const FLanItem* WornItem(const FLanRunner& Buyer)
     {
@@ -215,6 +216,42 @@ namespace Isles
         case 6410:return {510,523,484,218};
         default:break;
         }
+        // Independent street shops use the same public product IDs,
+        // mass, backpack limits and restock clock as every other till.
+        // Select by craft, so moving a storefront cannot change its trade.
+        if(Trade==TEXT("bake"))return {41,50,31,34,603};
+        if(Trade==TEXT("post"))return {498,391,397,395};
+        if(Trade==TEXT("climb"))return {301,300,311,510};
+        if(Trade==TEXT("noodle"))return {73,36,56,966};
+        if(Trade==TEXT("preserve"))return {57,81,624,639};
+        if(Trade==TEXT("tea"))return {964,963,608,47};
+        if(Trade==TEXT("tool"))return {142,143,145,162};
+        if(Trade==TEXT("grill"))return {53,54,64,67};
+        if(Trade==TEXT("camera"))return {240,468,234,229};
+        if(Trade==TEXT("coffee"))return {968,613,46,49};
+        if(Trade==TEXT("salvage"))return {165,451,482,28};
+        if(Trade==TEXT("book"))return {397,384,394,395};
+        if(Trade==TEXT("provision"))return {614,39,40,61,38};
+        if(Trade==TEXT("soup"))return {37,38,39,71};
+        if(Trade==TEXT("dairy"))return {610,961,600,969};
+        if(Trade==TEXT("sew"))return {13,14,15,396};
+        if(Trade==TEXT("seed"))return {173,171,168,640};
+        if(Trade==TEXT("cellar"))return {617,621,600,362};
+        if(Trade==TEXT("scale"))return {489,139,15,141};
+        if(Trade==TEXT("pharma"))return {970,973,974,977,700};
+        if(Trade==TEXT("floral"))return {171,170,173,503};
+        if(Trade==TEXT("basket"))return {139,489,14};
+        if(Trade==TEXT("fresh"))return {65,66,610,600,617,627};
+        if(Trade==TEXT("design"))return {753,755,752,384};
+        if(Trade==TEXT("toy"))return {402,405,373,378,400};
+        if(Trade==TEXT("record"))return {474,247,462,232};
+        if(Trade==TEXT("kiln"))return {356,362,398,385};
+        if(Trade==TEXT("tyre"))return {142,478,475,477};
+        if(Trade==TEXT("fish"))return {68,72,660};
+        if(Trade==TEXT("pearl"))return {381,383,355,499};
+        if(Trade==TEXT("tackle"))return {304,305,306,140};
+        if(Trade==TEXT("sail"))return {13,14,138,503};
+        if(Trade==TEXT("smoke"))return {33,64,50,74};
         if(CareService(Trade))return {5,2,30};
         if(Trade==TEXT("crag"))return {300,301,311};
         if(Trade==TEXT("oars")||Trade==TEXT("boat"))return {315,318,483};

@@ -19,6 +19,12 @@ struct FRidgeWeapon
 
 const TArray<FRidgeWeapon>& RidgeArmory();
 
+// Shared by the lobby preview and an equipped adventurer on the island.
+bool RidgeEquipModel(const FRidgeWeapon& Gun,class USkeletalMeshComponent* Item,
+    UProceduralMeshComponent* UniMesh,TSharedPtr<struct FUniView>& Uni,FQuat& Basis);
+bool RidgeWeaponContact(const FString& Identity,const FRidgeWeapon& Gun,
+    const TArray<uint8>& Skin,TArray<float>& Pose,TArray<uint8>& Weights);
+
 UCLASS()
 class URidgeLoadout : public UGameInstanceSubsystem
 {
@@ -54,7 +60,8 @@ public:
     int ObserveGun=-1;
     bool Observing=false,EmptyPose=false;
     const float* ActionPalette=nullptr;
-    void IslandPose(const float*,int,FVector,double,bool);
+    void IslandPose(const float*,int,FVector,double,bool,bool bOperatorFrame=false);
+    void IslandSample(const float*,FVector,double,bool);
     void Observe(bool Active,float Dt,int WeaponIndex);
     void ShowLoadout(int Index);
     static bool Sight(FName Key,FVector& Offset,FQuat& Rotation);

@@ -14,7 +14,11 @@ import numpy as np
 TOOLS=Path(__file__).resolve().parents[1]
 PROJECT=TOOLS.parent
 DATA=PROJECT/'Content/RidgeData'
-sys.path.insert(1,str(TOOLS/'IslandFabric'))
+# Some survey tools also need IslandFabric's readers. Keep them *after*
+# FiveIsles even when a PYTHONPATH launcher has its own entry at index 0,
+# so that the outer coast always imports its own joinery.
+here=str(TOOLS/'FiveIsles')
+sys.path.insert(sys.path.index(here)+1 if here in sys.path else len(sys.path),str(TOOLS/'IslandFabric'))
 from mesh import Mesh,transform
 
 def store(path,buf):

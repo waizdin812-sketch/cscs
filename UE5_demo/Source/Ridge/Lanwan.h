@@ -1,6 +1,8 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "ResidentPose.h"
+#include "AdventurerPose.h"
+#include "FootBypass.h"
 #include "IslandActions.h"
 #include "IslandGear.h"
 #include "Vitals.h"
@@ -10,6 +12,7 @@
 #include "IslandChronicle.h"
 #include "ShoreCars.h"
 #include "ShoreWork.h"
+#include "ShoreLife.h"
 #include "IslandVenue.h"
 #include "RideRoads.h"
 #include "Async/Async.h"
@@ -149,12 +152,15 @@ struct FLanCitizen
 struct FLanStreet
 {
     TSharedPtr<struct FPineClerk> Performer;
+    FAdventurerPlayback Playback;
     int Peer=-1;
     float AwayAge=0;
     double PlanAt=0,ChatUntil=0;
     float Phase=0,DisplayAt=0;
     bool Walking=false,Running=false;
     FVector Beat=FVector::ZeroVector;
+    FVector ProgressAt=FVector::ZeroVector;
+    int WalkingTo=INDEX_NONE;
     double BeatAt=0;
     double Jam=0;
 };
@@ -441,6 +447,8 @@ struct FIslandTraveller
     TWeakObjectPtr<class UTextRenderComponent> Markings[2];
     bool Police=false,Parked=false,Reserved=false;
     double Blocked=0,DriftTo=0,DriftLeft=0,GoUntil=0;
+    FVector WalkAside=FVector::ZeroVector;
+    double AsideLeft=0.;
     int32 Service=-1,Identity=-1;
     IslandActions::FDoor Leaves[2];
     double DoorPhase=0.;
@@ -646,8 +654,10 @@ struct FPassageSample
 
 struct FNeighbourBody
 {
+    FFootBypass Bypass;
     int Stage=0;
     int Destination=0;
+    int LeavingDoor=0;
     FNeighbourHands Hands;
     int Kind=0;
     TSharedPtr<struct FPineClerk> Figure;
@@ -684,7 +694,7 @@ struct FResidentTrace
     FVector Feet=FVector::ZeroVector,Goal=FVector::ZeroVector,Planned=FVector(1.e8),Inward=FVector::ZeroVector;
     float Facing=0,Cadence=0;
     FString Skin;
-    int Art=0,Door=0,Leg=0,Attempts=0;
+    int Art=0,Door=0,Leg=0,Attempts=0,LobbyDoor=0;
     FNeighbourBody Route;
     double Since=0,Asked=0,Check=0,Hidden=0,Stuck=0,Replan=0;
     // Closest approach so far. Circling in front of an obstacle is no progress.
@@ -774,7 +784,7 @@ struct FLanwan
     void Rider(ARidgePawn&,FIslandTraveller&,TSharedPtr<FPineClerk>&,const FString&,const FVector&,double,double,int,const FVector&);
     void StartPose(ARidgePawn&,int,double Seconds=0,int Bed=-1);
     void ShowLife(ARidgePawn&,APlayerController&,float);
-    void PlayerFrame(ARidgePawn&,const float*,int,FVector,double,bool);
+    void PlayerFrame(ARidgePawn&,const float*,int,FVector,double,bool,bool bOperatorFrame=false);
     void LifeInput(ARidgePawn&,APlayerController&,const IslandActions::FUseTarget&);
     FRoomIndex RoomIndex,StudioIndex;
     TMap<int,FStudioPost> Studios;
@@ -896,6 +906,7 @@ struct FLanwan
     IslandTransit::FServices Transit;
     TSharedPtr<struct FStreetFleet> StreetCars;
     TSharedPtr<struct FIslandStreets> Streets;
+    void PrepareStreets(ARidgeIsland* District);
     void StreetScenery(ARidgePawn&,float,FCollisionQueryParams&);
     void StartServices(ARidgePawn&);
     void ServiceAt(int32 Index);
@@ -1001,10 +1012,17 @@ struct FLanwan
     int GaitStart[2]={INDEX_NONE,INDEX_NONE};
     void OpenStreet();
     TMap<int,FNeighbourBody> PeerWalks;
+    TSharedPtr<struct FAdventurerPaths> PeerPaths;
+    void BindPeerPaths(ARidgePawn& P);
+    int32 PeerRegion(const FVector& Feet)const;
+    bool PeerAccess(int32 Region,const FVector& SitePoint,double Range=4.5)const;
     TMap<int,FIslandRoomSearch> RoomSearches;
     bool ChooseAction(ARidgePawn&,int,float,bool,bool,const FCollisionQueryParams&);
     void PlacePeers(ARidgePawn&);
+    bool PeerBridgeFloor(FVector& Feet)const;
     void StepPeer(ARidgePawn&,int,float,bool,bool,int&,const FCollisionQueryParams&);
+    int AdvancePeerSearches();
+    int NextPeerSearch=0,NextVisibleSearch=0;
     void TownTick(ARidgePawn& P,float Dt);
     void Converse(ARidgePawn& P,FLanRunner& R,int I);
     void InitWild(ARidgePawn& P);
@@ -1023,6 +1041,13 @@ struct FLanwan
     }
     TMap<int32,Isles::FCarView> LocalCars;
     void ShoreTraffic(ARidgePawn& Pawn,float Delta);
+    Isles::FStreetScene CoastLife;
+    void StreetLocals(ARidgePawn& Visitor,APlayerController& Input,float StepSeconds);
+    bool ShoreImpact(ARidgePawn& Visitor,int32 LocalId,const FVector& Point,const FVector& Ray,
+                     int32 Injury,bool HeadStrike);
+    bool ShoreSight(ARidgePawn& Visitor,const FVector& FeetCm,const Isles::FStreetAlarm& Alarm) const;
+    void ShoreResponse(ARidgePawn& Visitor,float StepSeconds);
+    void StreetCase(ARidgePawn& Visitor,APlayerController& Input,const Isles::FDirectory& Atlas);
     TMap<int32,Isles::FWorkerView> Employees;
     Isles::FWindowView AtWindow;
     void ShoreEmployees(ARidgePawn& Visitor,float StepSeconds,int32 GreetAtCounter);
@@ -1129,6 +1154,9 @@ struct FLanwan
         int Height=0;
     };
     TArray<FMapBlock> Blocks;
+    bool LoadShoreFronts();
+    static FVector2D ChartTileOrigin(int32 TileKey);
+    void CacheChartTiles(const FVector2D& FocusCM,double RangeCM,bool UseShores,bool IncludeCore);
     struct FContourRun
     {
         FBox2D Bounds=FBox2D(ForceInit);
@@ -1151,6 +1179,7 @@ struct FLanwan
     bool LandOnly=true;
     int32 RegionalStart=INDEX_NONE;
     TMap<int32,int32> SitePin;
+    TSet<int32> WardsWithLandmarkDoors;
     TMap<int32,FString> SiteKeywords;
     TMap<int32,int32> SecretPin;
     int32 CurrentCellar=INDEX_NONE;

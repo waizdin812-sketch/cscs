@@ -81,7 +81,7 @@ inline void LifeView(UCameraComponent& Eye,const FPlayer& State,const FRotator& 
 }
 }
 
-void FLanwan::PlayerFrame(ARidgePawn& P,const float* Data,int Frame,FVector At,double Yaw,bool bAnchorPose)
+void FLanwan::PlayerFrame(ARidgePawn& P,const float* Data,int Frame,FVector At,double Yaw,bool bAnchorPose,bool bOperatorFrame)
 {
     auto& S=Motion;
     if(!Stand.IsValid())return;
@@ -99,7 +99,7 @@ void FLanwan::PlayerFrame(ARidgePawn& P,const float* Data,int Frame,FVector At,d
     if(Refresh)
     {
         S.ShowAt=Now+.026;
-        Stand->IslandPose(Data,Frame,At,Yaw,bAnchorPose);
+        Stand->IslandPose(Data,Frame,At,Yaw,bAnchorPose,bOperatorFrame);
     }
     else Stand->AddActorWorldOffset(At-S.LastFeet);
     S.LastFeet=At;
@@ -113,7 +113,9 @@ void FLanwan::ShowLife(ARidgePawn& P,APlayerController& PC,float Dt)
     {
         S.RestSeconds=0;S.Action=-1;S.Transfer=0;
         const FVector Ground=P.GetActorLocation()-FVector(0,0,P.GetSimpleCollisionHalfHeight());
-        PlayerFrame(P,Moves.GetData(),ClipStart[ResidentPose::Dead]+ClipCount[ResidentPose::Dead]-1,Ground,P.GetActorRotation().Yaw,false);
+        int32 DeadFrame=0;
+        const float* Sample=P.Island->OperatorFrame(FAdventurerPose::Fallen(60.),DeadFrame);
+        PlayerFrame(P,Sample,DeadFrame,Ground,P.GetActorRotation().Yaw,false,true);
         return;
     }
     if(!Playing||!P.Health||!P.Island.IsValid()||Moves.IsEmpty())
@@ -225,11 +227,21 @@ void FLanwan::ShowLife(ARidgePawn& P,APlayerController& PC,float Dt)
     }
     if(!S.Follow||Armed||Panel){Clear();return;}
     const FVector Feet=P.GetActorLocation()-FVector(0,0,P.GetSimpleCollisionHalfHeight());
-    const int Clip=P.bIsCrouched?(Move?ResidentPose::CrouchWalk:ResidentPose::Crouch):
-        Move?(S.Run?(P.GetVelocity().Size2D()>570?ResidentPose::Sprint:ResidentPose::Run):ResidentPose::Walk):ResidentPose::Idle;
-    const double Pace=Clip==ResidentPose::Sprint?18.:Clip==ResidentPose::Run?8.8455:Clip==ResidentPose::Walk?5.2585:3.;
-    S.Stride=FMath::Fmod(S.Stride+Dt*(Move?P.GetVelocity().Size2D()/Pace:30.),double(ClipCount[Clip]));
-    PlayerFrame(P,Moves.GetData(),ClipStart[Clip]+int(S.Stride),Feet,P.GetActorRotation().Yaw,false);
+    const double Speed=P.GetVelocity().Size2D();
+    const bool Sprinting=S.Run&&Speed>570.;
+    FAdventurerPose NativePose;
+    NativePose.Action=P.bIsCrouched?(Move?TEXT("Unarmed.CrouchWalk"):TEXT("Unarmed.Crouch")):
+        Move?(S.Run?(Sprinting?TEXT("Unarmed.Sprint"):TEXT("Unarmed.Run")):TEXT("Unarmed.Walk")):TEXT("Unarmed.Idle");
+    if(Move)
+    {
+        const double StepLength=FAdventurerPose::Travel(false,S.Run,Sprinting,P.bIsCrouched);
+        S.Stride=FMath::Fmod(S.Stride+Dt*Speed/StepLength,1.);
+        NativePose.Phase=S.Stride;
+    }
+    else NativePose.Seconds=P.GetWorld()->GetTimeSeconds();
+    int32 NativeFrame=0;
+    const float* Palette=P.Island->OperatorFrame(NativePose,NativeFrame);
+    PlayerFrame(P,Palette,NativeFrame,Feet,P.GetActorRotation().Yaw,false,true);
 }
 void FLanwan::LifeInput(ARidgePawn& P,APlayerController& PC,const IslandActions::FUseTarget& Target)
 {

@@ -13,7 +13,7 @@ namespace Isles
         TWeakObjectPtr<UBoxComponent> Hull;
         TSharedPtr<FPineClerk> Owner;
         int32 Grade=-1;
-        double Turns=0.,LightAt=0.;
+        double Turns=0.,LightAt=0.,Heading=0.;
         void DropParts();
     };
     struct FCarPose

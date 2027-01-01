@@ -27,7 +27,9 @@ namespace Isles
         bool Active=false,Here=false;
     };
     int32 WorkerKey(int32 PostId);
-    FString WorkMesh(int32 PostId,int32 WardNumber);
+    int32 UniformFor(int32 PostId,int32 WardNumber,const FServicePoint* Desk);
+    FString WorkMesh(int32 PostId,int32 WardNumber,const FServicePoint* Desk=nullptr,const TSet<int32>* AvailableModels=nullptr);
+    int32 ChooseLodging(const FDirectory& Streets,const FSite& JobSite);
     FActivityPose WorkDay(const FDuty& Role,const FSite& Post,const FSite& Unit,
         FWorkerView& Current,FLocalState& Local,double Seconds,bool Serving,bool Interrupted);
 

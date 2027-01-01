@@ -414,6 +414,13 @@ void FLanwan::StreetService(ARidgePawn& P,FIslandTraveller& A,float Dt,int& Load
     // Distant owners are evaluated once per roster update. Use a continuous
     // clock near the player, including the wait behind a stopped bus or car.
     if(!S.OwnerAbsent&&S.Stamp!=World.Time)Transit.Seek(S,World.Time,World.Seed);
+    if(!S.OwnerAbsent&&A.Figure&&S.Stage==EStage::BoardCar&&
+       FVector::DistSquared(A.Feet,FVector(Transit.Stops[S.Where].Line[0]))>62.*62.)
+    {
+        // The driver's feet, not the timetable, must reach the car door.
+        DelayClock(S.Offset-S.Legs[S.Leg].Walk+.01);
+        Transit.Seek(S,World.Time,World.Seed);
+    }
     // Apply the current swing exactly once to each fresh sample of the route.
     auto Swerve=[&]()
     {
@@ -462,7 +469,11 @@ void FLanwan::StreetService(ARidgePawn& P,FIslandTraveller& A,float Dt,int& Load
         const FString TravelSkin=World.Community.Outfit(S.Key,A.Art);
         return S.Role>=0?ResidentPose::WithMesh(Rooms[S.Role].WorkSkin(),ResidentPose::MeshId(TravelSkin)):TravelSkin;
     };
-    auto Release=[&]() {if(A.Figure)Leave(P,Key,A.Figure,A.Feet,A.Facing,Dress(),A.Art);};
+    auto Release=[&]()
+    {
+        A.AsideLeft=0.;
+        if(A.Figure)Leave(P,Key,A.Figure,A.Feet,A.Facing,Dress(),A.Art);
+    };
     const double Range=FVector::Dist(Here,Frame.At);
     const bool Detailed=Range<(A.Gear&&A.Gear->Detailed?3540.:2840.);
     const bool Wanted=Range<(S.Active()?11000.:A.Vehicle.IsValid()?10800.:9900.);
@@ -558,6 +569,7 @@ void FLanwan::StreetService(ARidgePawn& P,FIslandTraveller& A,float Dt,int& Load
     const bool Seated=(S.Active()||Transfer)&&A.Vehicle.IsValid();
     if(Seated)
     {
+        A.AsideLeft=0.;S.Hold=0.;
         if(A.Figure&&!A.Driver)Swap(A.Figure,A.Driver);
         else Release();
         const auto Turn=A.Vehicle->GetComponentRotation();
@@ -602,8 +614,10 @@ void FLanwan::StreetService(ARidgePawn& P,FIslandTraveller& A,float Dt,int& Load
         Heading=Forward.Rotation().Yaw;
     }
     const double D=FVector::DistSquared(Ground,Here);
+    const FResidentTrace* IncomingBody=!A.Figure?Traces.Find(Key):nullptr;
+    const bool HandingOff=IncomingBody&&IncomingBody->Figure.IsValid();
     if(D>FMath::Square(Walking?7600.:4270.)||FMath::Abs(Here.Z-Ground.Z)>(Walking?1300.:646.)||
-       (!A.Figure&&(Load<=0||Visible>=64))){Release();return;}
+       (!A.Figure&&!HandingOff&&(Load<=0||Visible>=64))){Release();return;}
     if(!Walking&&!Transfer)
     {
         // At a rented room the desk belongs to a housemate. Use the host's
@@ -640,12 +654,12 @@ void FLanwan::StreetService(ARidgePawn& P,FIslandTraveller& A,float Dt,int& Load
     auto Footing=[&](FVector& Point)
     {
         FHitResult Floor;
-        const bool Past=S.Hold>=6.;
-        if(!Scene->LineTraceSingleByChannel(Floor,Point+FVector(0,0,Past?190.:66.),Point-Lift*(Past?3.6:1.38),ECC_Pawn,RoadQuery)||
-           Floor.ImpactNormal.Z<.73||(!Past&&FMath::Abs(Floor.ImpactPoint.Z-Point.Z)>68.))return false;
+        // A surveyed parking path can cross the short bevel of a kerb.
+        // Require support on both sides before stepping across its face.
+        if(!OnTheWay::Footing(Scene,Point,66.,Lift.Z*1.38,RoadQuery,Floor,Walking,ECC_Pawn,.73)||
+           FMath::Abs(Floor.ImpactPoint.Z-Point.Z)>68.)return false;
         Point.Z=Floor.ImpactPoint.Z+1.5;
-        // Caught against a bumper, both would wait for the other for good.
-        return S.Hold>=6.||!Scene->OverlapBlockingTestByChannel(Point+BodyLift,FQuat::Identity,ECC_Pawn,Body,Query);
+        return !Scene->OverlapBlockingTestByChannel(Point+BodyLift,FQuat::Identity,ECC_Pawn,Body,Query);
     };
     const bool Panic=Fear.FindRef(Key)>World.Time;
     const bool Paused=Hail.FindRef(Key)>World.Time&&!Panic;
@@ -655,14 +669,19 @@ void FLanwan::StreetService(ARidgePawn& P,FIslandTraveller& A,float Dt,int& Load
     if(A.Figure&&!Following){Release();return;}
     if(!Following)
     {
-        if(!Footing(Ground)||!PedestrianSpace(*this,Key,Ground)||FVector::DistSquared(Ground,Here)<FMath::Square(97.))
+        if(Walking&&!HandingOff&&!ClearOfWalkers(Guests,Key,Ground))
+        {
+            DelayClock(FMath::Min(double(Dt),S.Offset));
+            return;
+        }
+        if(!Footing(Ground)||(!HandingOff&&!PedestrianSpace(*this,Key,Ground))||FVector::DistSquared(Ground,Here)<FMath::Square(97.))
         {Release();return;}
         A.Facing=Heading;
         // On arrival the surveyed car is the origin. Never substitute
         // a nearby doorway for it or for the driver's actual home.
         const int DepartureDoor=S.Stage==EStage::Approach&&Bay.Door>0&&Doors.IsValidIndex(Bay.Door)?Bay.Door:0;
         if(!Enter(P,Key,A.Figure,Ground,A.Facing,Ground,Dress(),A.Art,7400.,DepartureDoor))return;
-        --Load;
+        if(!HandingOff)--Load;
         CloseWalkers.AddUnique(A.Index);
     }
     else if(Walking)
@@ -674,13 +693,11 @@ void FLanwan::StreetService(ARidgePawn& P,FIslandTraveller& A,float Dt,int& Load
             FVector Near=A.Feet+(Target-A.Feet).GetClampedToMaxSize2D(Limit);
             Near.Z=A.Feet.Z;
             if(!Footing(Near))return false;
-            // Down a terrace edge at walking pace rather than waiting above it.
-            if(S.Hold>=6.)Near.Z=A.Feet.Z+FMath::Clamp(Near.Z-A.Feet.Z,-230.*FMath::Min(double(Dt),.091),230.*FMath::Min(double(Dt),.091));
             if(FMath::Abs(Near.Z-A.Feet.Z)>34.||
                 (FVector::DistSquared2D(Near,Here)<FMath::Square(84.)&&FMath::Abs(Near.Z-Here.Z)<165.&&
                  FVector::DistSquared2D(Near,Here)<FVector::DistSquared2D(A.Feet,Here))||
-                !PedestrianSpace(*this,Key,Near,&A.Feet))return false;
-            if(S.Hold<6.&&Scene->SweepTestByChannel(A.Feet+BodyLift,Near+BodyLift,FQuat::Identity,ECC_Pawn,Body,Query))
+                !PedestrianSpace(*this,Key,Near,&A.Feet)||!ClearOfWalkers(Guests,Key,Near,&A.Feet))return false;
+            if(Scene->SweepTestByChannel(A.Feet+BodyLift,Near+BodyLift,FQuat::Identity,ECC_Pawn,Body,Query))
             {
                 if(FMath::Abs(A.Feet.Z-Near.Z)<3.)return false;
                 const double Z=FMath::Max(A.Feet.Z,Near.Z)+BodyLift.Z+1.;
@@ -692,28 +709,57 @@ void FLanwan::StreetService(ARidgePawn& P,FIslandTraveller& A,float Dt,int& Load
             Ground=Near;
             return true;
         };
-        if(Paused||!Step(Intended))
+        const FVector Ahead=FRotator(0,Heading,0).Vector(),Side(-Ahead.Y,Ahead.X,0);
+        // Near a corner, the route tangent may already point down the
+        // next street. A sideways correction must not lose the route.
+        const FVector CatchUp=Intended-A.Feet;
+        const bool Behind=CatchUp.SizeSquared2D()>190.*190.;
+        if(Panic||Paused||(A.WalkAside|Ahead)<-.1||(Behind&&(A.WalkAside|CatchUp)<-35.))A.AsideLeft=0.;
+        bool Sidestepping=A.AsideLeft>0.&&Step(A.Feet+A.WalkAside*A.AsideLeft);
+        if(Sidestepping||Paused||!Step(Intended))
         {
-            const FVector Ahead=FRotator(0,Heading,0).Vector(),Side(-Ahead.Y,Ahead.X,0);
-            const double Bias=(Key%2?1.:-1.);
-            bool Aside=!Paused&&(Step(A.Feet+Ahead*32.+Side*(84.*Bias))||Step(A.Feet+Ahead*32.-Side*(84.*Bias)));
-            // Back out of a corner before trying the same gap again.
-            if(!Aside&&!Paused&&S.Hold>1.6)Aside=Step(A.Feet-Ahead*46.+Side*(76.*Bias))||Step(A.Feet-Ahead*46.-Side*(76.*Bias));
-            if(!Aside)
+            // Commit to a clear side of the obstacle. A backward step and
+            // an immediate retry used to send the owner round in circles.
+            if(!Sidestepping&&!Paused&&S.Hold>.18)
             {
-                Ground=A.Feet;
-                bStanding=true;
+                const double CrossTrack=Side|CatchUp;
+                const double Bias=FMath::Abs(CrossTrack)>70.?FMath::Sign(CrossTrack):(Key%2?1.:-1.);
+                // A diagonal step still closes on someone standing just
+                // ahead. Also try a tangent and keep that side until clear.
+                // Let a door start opening before taking a full side step.
+                for(int Pass=0;Pass<(S.Hold>.65?4:2);++Pass)
+                {
+                    const double Sign=Pass%2?-Bias:Bias;
+                    const FVector Course=(Ahead*(Pass<2?.44:0.)+Side*Sign).GetSafeNormal2D();
+                    if(Behind&&(Course|CatchUp)<-35.)continue;
+                    const FVector Look=A.Feet+Course*63.;
+                    if(!PedestrianSpace(*this,Key,Look,&A.Feet)||!ClearOfWalkers(Guests,Key,Look,&A.Feet)||
+                       Scene->SweepTestByChannel(A.Feet+BodyLift,Look+BodyLift,FQuat::Identity,ECC_Pawn,Body,Query)||
+                       !Step(Look))continue;
+                    A.WalkAside=Course;A.AsideLeft=Pass<2?88.:123.;
+                    Sidestepping=true;break;
+                }
             }
-            S.Hold+=Dt;
-            DelayClock(FMath::Min(double(Dt),S.Offset));
+            if(Sidestepping)
+            {
+                A.AsideLeft=FMath::Max(0.,A.AsideLeft-FVector::Dist2D(A.Feet,Ground));
+                S.Hold=0.;
+                DelayClock(FMath::Min(double(Dt)*.49,S.Offset));
+            }
+            else
+            {
+                Ground=A.Feet;A.AsideLeft=0.;bStanding=true;
+                S.Hold=Paused?0.:S.Hold+Dt;
+                DelayClock(FMath::Min(double(Dt),S.Offset));
+            }
         }
         else
         {
-            S.Hold=S.Hold>=6.&&S.Hold<8.5?S.Hold+Dt:S.Hold>=8.5?0.:FMath::Max(0.,S.Hold-Dt*.4);
+            S.Hold=0.;A.AsideLeft=0.;
             if(FVector::DistSquared2D(Ground,Intended)>FMath::Square(31.)&&!Panic)
                 DelayClock(FMath::Min(double(Dt)*.57,S.Offset));
         }
-        if(Panic)Heading=(Ground-A.Feet).Rotation().Yaw;
+        if(!bStanding&&FVector::DistSquared2D(Ground,A.Feet)>.25)Heading=(Ground-A.Feet).Rotation().Yaw;
     }
     else if(!Footing(Ground))Ground=A.Feet;
     if(Paused)Heading=(Here-Ground).Rotation().Yaw;

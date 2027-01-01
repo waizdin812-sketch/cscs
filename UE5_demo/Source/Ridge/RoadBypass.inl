@@ -3,6 +3,9 @@
 namespace OnTheWay
 {
 static void Route(const FLanwan& L,FNeighbourBody& Body,FVector2D From,FVector2D To,int& Budget);
+static bool Footing(UWorld* Scene,const FVector& At,double Rise,double Drop,
+                    const FCollisionQueryParams& Probe,FHitResult& Floor,bool Measured,
+                    ECollisionChannel Channel=ECC_WorldStatic,double MinNormalZ=.74);
 }
 
 struct FRoadBlock

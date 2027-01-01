@@ -47,3 +47,11 @@ all BackwaterLine.rdg
 all BackwaterSalt.rdg
 all ShortOar.rdg
 all Coachwork.rdg
+all Dwellings.rdg
+all Dwellings01.rdg
+all Sidewalks.rdg
+all Sidewalks01.rdg
+all Waysides.rdg
+all Boutiques.rdg
+all ValleyLeaves.rdg
+all Crossings.rdg

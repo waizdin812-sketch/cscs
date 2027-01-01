@@ -1,3 +1,37 @@
+namespace PeerTravel
+{
+static constexpr int32 ExploreLocal=MIN_int32+1;
+
+static FVector2D Grid(const FVector& Position)
+{
+    return FVector2D(Position)*.01+FVector2D(1024.,1024.);
+}
+}
+
+void FLanwan::BindPeerPaths(ARidgePawn& P)
+{
+    if(!Cost||Cost->Num()!=Lan::N*Lan::N||Roof.Num()!=Cost->Num())return;
+    const double Began=FPlatformTime::Seconds();
+    PrepareStreets(P.Island.Get());
+    TBitArray<> Dividers(false,Cost->Num());
+    if(Streets&&Streets->City.Get()==P.Island.Get())Streets->BayWalk.Divide(Dividers,Lan::N,1024);
+    PeerPaths=MakeShared<FAdventurerPaths>();
+    PeerPaths->Build(Lan::N,[&](int32 Cell){return (*Cost)[Cell]&&!Roof[Cell]&&!Dividers[Cell];});
+    UE_LOG(LogTemp,Display,TEXT("ISLAND pedestrian strips=%d ms=%.1f"),
+        PeerPaths->Strips.Num(),(FPlatformTime::Seconds()-Began)*1000.);
+}
+
+int32 FLanwan::PeerRegion(const FVector& Feet)const
+{
+    if(!PeerPaths||!PeerPaths->Ready())return INDEX_NONE;
+    return PeerPaths->Region(PeerPaths->Nearest(PeerTravel::Grid(Feet),13.));
+}
+
+bool FLanwan::PeerAccess(int32 Region,const FVector& SitePoint,double Range)const
+{
+    return Region==INDEX_NONE||!PeerPaths||PeerPaths->Nearest(PeerTravel::Grid(SitePoint),Range,Region)>=0;
+}
+
 // Use a separate stream: changing the roster must not reshuffle the geography.
 void FLanwan::PlacePeers(ARidgePawn& P)
 {
@@ -10,6 +44,7 @@ void FLanwan::PlacePeers(ARidgePawn& P)
         const int X=Col+Draw.RandRange(2,29),Y=Row+Draw.RandRange(2,29);
         const int Cell=Y*Lan::N+X;
         if(!(*Cost)[Cell]||Roof[Cell])continue;
+        if(PeerPaths&&PeerPaths->Ready()&&PeerPaths->Region(Cell)!=PeerPaths->Main)continue;
         bool Free=true;
         for(int J=-1;J<=1;++J)for(int K=-1;K<=1;++K)
         {
@@ -107,8 +142,111 @@ bool FLanwan::ConsiderSignal(int I,const FVector* PlayerFeet,bool Panic,double S
     const int Interest=Nerve/2+Curiosity/3+(Familiar>0?25:0)+(Kit.Equipped?8:0)
         -(Run.Goal?12:0)-(Kit.Hp<80?18:0);
     if(Metres<4.||Metres>80.||Choice.RandRange(0,99)+Metres*.4>=Interest)return false;
+    if(!PeerAccess(PeerRegion(C.Feet),Signal.Point,2.5))return false;
     Signal.VisitUntil=Seconds+FMath::Min(55.,8.+Metres*.65);
     return true;
+}
+
+bool FLanwan::PeerBridgeFloor(FVector& Feet)const
+{
+    if(!Streets)return false;
+    int32 Bank=0;
+    FVector Ground;
+    if(!Streets->BayWalk.Project(FVector2D(Feet),Bank,Ground))return false;
+    // Recover old off-camera positions recorded on the seabed. New walks
+    // already follow the surveyed footway. Never snap a visible body.
+    if(Feet.Z<0.)Feet=Ground;
+    Feet.Z=Ground.Z+1.5;
+    return true;
+}
+
+// Continue pending searches even between distant simulation steps. Each
+// request gets a turn before the first slot can spend the whole budget again.
+static void PlanPeerWalk(const FLanwan& Village,FNeighbourBody& Leg,FVector2D From,int& Budget)
+{
+    const auto* Paths=Village.PeerPaths.Get();
+    if(Paths&&Paths->Ready()&&!Leg.Search&&Leg.Date==0&&!Leg.Fleeing)
+    {
+        const int32 Start=Paths->Nearest(PeerTravel::Grid(FVector(From,0.)),13.);
+        const double Range=Leg.To==MIN_int32?2.5:Leg.To<0?6.:4.5;
+        int32 End=Leg.To==PeerTravel::ExploreLocal?INDEX_NONE:
+            Paths->Nearest(PeerTravel::Grid(Leg.Feet),Range,Paths->Region(Start));
+        if(Start>=0&&End<0&&Leg.To!=MIN_int32)
+        {
+            End=Paths->Explore(Start,++Leg.Laps);
+            if(End<0){Leg.Walk.Reset();Leg.Arc.Reset();return;}
+        }
+        if(Start>=0&&End>=0)
+        {
+            Leg.Walk.Reset();Leg.Arc.Reset();
+            Leg.Search=MakeShared<FNeighbourSearch>();
+            Leg.Search->Start=Start;Leg.Search->End=End;
+            Leg.Search->Crossing=MakeUnique<FAdventurerPaths::FSearch>();
+        }
+    }
+    if(Paths&&Leg.Search&&Leg.Search->Crossing)
+    {
+        // A necessary detour may start by walking away from the goal
+        // for well over 65 metres. Keep the whole route across frames.
+        TArray<int32> Cells;
+        auto& Trip=*Leg.Search;
+        if(!Paths->Advance(*Trip.Crossing,Trip.Start,Trip.End,Budget,Cells))return;
+        Leg.Search.Reset();
+        if(Cells.IsEmpty())return;
+        Leg.Walk.Reserve(Cells.Num()+1);
+        Leg.Walk.Add(From);
+        for(int32 J=1;J<Cells.Num();++J)Leg.Walk.Add(Lan::Point(Cells[J]));
+        const FVector2D Destination(Leg.Feet);
+        if(FVector2D::Distance(Leg.Walk.Last(),Destination)<72.)Leg.Walk.Add(Destination);
+        Leg.Arc.Add(0.);
+        for(int32 J=1;J<Leg.Walk.Num();++J)
+            Leg.Arc.Add(Leg.Arc.Last()+FVector2D::Distance(Leg.Walk[J],Leg.Walk[J-1]));
+    }
+    else
+    {
+        // Local avoidance, panic, and targets off the measured paths
+        // still use the short grid search and real obstacle sweeps.
+        const FVector2D Aim=From+(FVector2D(Leg.Feet)-From).GetClampedToMaxSize(6500.);
+        OnTheWay::Route(Village,Leg,From,Aim,Budget,Leg.Date>0?680:1650,true);
+    }
+    if(!Leg.Search&&Village.Streets)Village.Streets->BayWalk.Align(From,Leg.Walk,Leg.Arc);
+}
+
+int FLanwan::AdvancePeerSearches()
+{
+    int Remaining=480;
+    const int Count=Street.Num()-Quay::Count;
+    if(Count<=0)return Remaining;
+    // Spend at most one slice on an on-screen character first. The other
+    // four (or all five if nobody nearby is waiting) stay in roster order.
+    auto Serve=[&](int& NextSlot,bool VisibleOnly)
+    {
+        for(int Checked=0;Checked<Count&&Remaining>0;++Checked)
+        {
+            NextSlot%=Count;
+            const int Slot=Quay::Count+NextSlot++;
+            if(VisibleOnly&&!Street[Slot].Performer)continue;
+            auto* Way=PeerWalks.Find(Slot);
+            if(!Way||!Way->Search)continue;
+            int Part=FMath::Min(Remaining,96);
+            Remaining-=Part;
+            PlanPeerWalk(*this,*Way,FVector2D(World.Town[Slot].Feet),Part);
+            Remaining+=Part;
+            if(!Way->Search)
+            {
+                if(Way->Walk.Num()>=2)Way->Leg=1;
+                else
+                {
+                    ++Way->Date;Way->Leg=-1;
+                    Street[Slot].PlanAt=World.Time+4.;
+                }
+            }
+            if(VisibleOnly)break;
+        }
+    };
+    Serve(NextVisibleSearch,true);
+    Serve(NextPeerSearch,false);
+    return Remaining;
 }
 
 // Newly distributed peers are outside the 800 x 600 city flow field.
@@ -131,15 +269,24 @@ void FLanwan::StepPeer(ARidgePawn& P,int I,float Dt,bool Near,bool Panic,int& Bu
     const bool Detour=ConsiderSignal(I,P.Health>0?&PlayerFeet:nullptr,Panic,FPlatformTime::Seconds());
     int TargetAddress=Run.Goal;
     if(!Run.Leaving)if(auto* Job=World.Contracts.Find(I))TargetAddress=Job->Stage==1?Job->Last:Job->First;
-    if(!Detour&&(!TargetAddress||(!Doors.IsValidIndex(TargetAddress)&&!(Run.Leaving&&World.Exits.Contains(TargetAddress))))){Run.Goal=0;return;}
+    const bool WithoutAddress=!Detour&&(!TargetAddress||
+        !(Run.Leaving?World.Exits.Contains(TargetAddress):Doors.IsValidIndex(TargetAddress)));
+    if(WithoutAddress)
+    {
+        Run.Goal=0;
+        if(!PeerPaths||!PeerPaths->Ready())return;
+    }
     const bool EscapeNow=Panic&&Threat.Contains(I);
-    const int RouteKey=Detour?MIN_int32:TargetAddress;
+    const bool Explore=WithoutAddress&&!Run.Seen&&!EscapeNow;
+    const int RouteKey=Detour?MIN_int32:Explore?PeerTravel::ExploreLocal:TargetAddress;
     if(Walk.To!=RouteKey||Walk.Fleeing!=EscapeNow)
     {
-        Walk=FNeighbourBody{};Walk.To=RouteKey;Walk.Fleeing=EscapeNow;S.PlanAt=0;
+        Walk=FNeighbourBody{};Walk.To=RouteKey;Walk.Date=0;Walk.Fleeing=EscapeNow;S.PlanAt=0;
+        S.Jam=0.;S.ProgressAt=C.Feet;
     }
     if(Now<S.PlanAt)return;
-    FVector2D Here(C.Feet),Destination(Detour?PeerSignals.FindChecked(C.Skin).Point:Marker(TargetAddress));
+    FVector2D Here(C.Feet),Destination(Detour?PeerSignals.FindChecked(C.Skin).Point:
+        WithoutAddress?C.Feet:Marker(TargetAddress));
     if(auto* Sweep=RoomSearches.Find(I))
     {
         if(!Near||Panic||Run.Leaving||World.Contracts.Contains(I)||Now>=Sweep->Until)
@@ -179,7 +326,7 @@ void FLanwan::StepPeer(ARidgePawn& P,int I,float Dt,bool Near,bool Panic,int& Bu
             return;
         }
     }
-    if(!Detour&&Near&&!Panic&&!Run.Seen&&World.Driver.IsEmpty()&&World.Fuel>0&&Peer.Cash>=20&&
+    if(!Detour&&!WithoutAddress&&Near&&!Panic&&!Run.Seen&&World.Driver.IsEmpty()&&World.Fuel>0&&Peer.Cash>=20&&
        CarModel.IsValid()&&FVector::Dist(World.CarPos,C.Feet)<365&&
        FVector::Dist2D(P.GetActorLocation(),World.CarPos)>600&&(Destination-Here).Size()>6000&&
        (FRotator(0,World.Yaw,0).Vector()|(Marker(TargetAddress)-World.CarPos).GetSafeNormal2D())>.8)
@@ -203,7 +350,7 @@ void FLanwan::StepPeer(ARidgePawn& P,int I,float Dt,bool Near,bool Panic,int& Bu
             return;
         }
     }
-    else if(!EscapeNow&&(Destination-Here).Size()<(Run.Seen&&!Run.Leaving?95:Run.Leaving?120:450))
+    else if(!EscapeNow&&!Explore&&(Destination-Here).Size()<(Run.Seen&&!Run.Leaving?95:Run.Leaving?120:450))
     {
         if(Run.Seen&&!Run.Leaving)return;
         C.Stop=C.Target=TargetAddress;Peer.From=TargetAddress;Peer.To=0;
@@ -214,55 +361,99 @@ void FLanwan::StepPeer(ARidgePawn& P,int I,float Dt,bool Near,bool Panic,int& Bu
             RoomSearches.FindOrAdd(I).Until=Now+156;
             C.Until=Now+156;return;
         }
-        if(!Run.Leaving&&Now>=C.Until)
+        if(!Run.Leaving)
         {
-            AskResident(P,I);
+            // Until staggers enquiries, including at the start of a run.
+            // A free explorer can keep looking elsewhere during that time.
+            // A job, in contrast, may need a wait at the current stop.
+            if(Now>=C.Until)AskResident(P,I);
             if(!World.Contracts.Contains(I))Run.Goal=0;
         }
         return;
     }
-    if(!Detour){C.Target=TargetAddress;Peer.To=TargetAddress;}
-    if(Walk.Leg<0||Walk.Leg>=Walk.Walk.Num()||
-        (Here-Walk.Walk[Walk.Leg]).SizeSquared()>240.*240.)
+    if(!Detour&&!WithoutAddress){C.Target=TargetAddress;Peer.To=TargetAddress;}
+    if(!Near)Walk.Bypass.Clear();
+    if(!Walk.Bypass.Active()&&(!Walk.Walk.IsValidIndex(Walk.Leg)||
+        (Walk.Leg>1&&(Here-Walk.Walk[Walk.Leg]).SizeSquared()>240.*240.)))
     {
-        if(Budget<=0)return;
-        if(!Walk.Search)
+        if(Walk.Search)return;
+        FVector2D Aim=Destination-Here;
+        if(Explore)Walk.Date=0;
+        if(Walk.Date>0)
         {
-            FVector2D Aim=(Destination-Here).GetClampedToMaxSize(6500.);
-            if(Walk.Date>0)Aim=Aim.GetRotated((Walk.Date%2?1:-1)*FMath::Min(115,30+Walk.Date*11))*.55;
-            Walk.Feet=FVector(Here+Aim,0);
+            // Give a cul-de-sac a real way out, including a retreat.
+            static constexpr double Turns[]={50.,-50.,92.,-92.,135.,-135.,180.};
+            const double Turn=Turns[(Walk.Date-1)%UE_ARRAY_COUNT(Turns)];
+            Aim=Aim.GetRotated(I%2?Turn:-Turn).GetClampedToMaxSize(2300.);
         }
-        OnTheWay::Route(*this,Walk,Here,FVector2D(Walk.Feet),Budget);
+        Walk.Feet=FVector(Here+Aim,0);
+        // A zero allowance still queues the request. A single complex
+        // path cannot prevent later slots from registering their origins.
+        int Share=FMath::Min(Budget,Near?160:64);
+        Budget-=Share;
+        PlanPeerWalk(*this,Walk,Here,Share);
+        Budget+=Share;
         if(Walk.Search)return;
         if(Walk.Walk.Num()<2)
         {
-            ++Walk.Date;Walk.Leg=-1;S.PlanAt=Now+24;return;
+            ++Walk.Date;Walk.Leg=-1;S.PlanAt=Now+4;return;
         }
         Walk.Leg=1;
     }
     double Left=(S.Running?335.:172.)*IslandVitals::Pace(Run.Kit.Rest)*Dt;
-    while(Left>0&&Walk.Leg<Walk.Walk.Num())
+    while(Left>0&&Walk.Walk.IsValidIndex(Walk.Leg))
     {
-        const FVector2D Delta=Walk.Walk[Walk.Leg]-FVector2D(C.Feet);
+        const bool PassingNow=Walk.Bypass.Active();
+        const FVector Target=Walk.Bypass.Next(C.Feet,FVector(Walk.Walk[Walk.Leg],C.Feet.Z));
+        if(PassingNow&&!Walk.Bypass.Active())
+        {
+            // Rejoin on the far side, never turn around to touch the
+            // cell now occupied by the obstruction.
+            Walk.Leg=-1;Walk.Date=0;return;
+        }
+        const FVector2D Delta=FVector2D(Target-C.Feet);
         const double Dist=Delta.Size();
         if(Dist<1){++Walk.Leg;continue;}
         const FVector2D XY=FVector2D(C.Feet)+Delta*(FMath::Min(Left,Dist)/Dist);
         FVector Next(XY,C.Feet.Z);
         if(Near)
         {
-            const FVector Lift(0,0,90);
+            const FVector Lift(0,0,98);
             FHitResult Hit;
             UWorld* Scene=P.GetWorld();
-            if(!Scene->LineTraceSingleByChannel(Hit,Next+Lift,Next-Lift,ECC_Pawn,Query)||
-                Hit.ImpactNormal.Z<.72||FMath::Abs(Hit.ImpactPoint.Z-C.Feet.Z)>38||
-                Scene->SweepTestByChannel(C.Feet+Lift,Next+Lift,FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(24,78),Query))
-            {Walk.Leg=-1;++Walk.Date;S.PlanAt=Now+9;return;}
-            Next.Z=Hit.ImpactPoint.Z+1.5;
-            if(!PedestrianSpace(*this,I,Next,&C.Feet)||FVector::Dist2D(Next,P.GetActorLocation())<65)return;
+            const bool Ground=OnTheWay::Footing(Scene,Next,76.,110.,Query,Hit,true)&&
+                Hit.ImpactPoint.Z>= -6.&&FMath::Abs(Hit.ImpactPoint.Z-C.Feet.Z)<=34.;
+            if(Ground)Next.Z=Hit.ImpactPoint.Z+1.5;
+            const bool Solid=!Ground||Scene->SweepTestByChannel(C.Feet+Lift,Next+Lift,FQuat::Identity,
+                ECC_Pawn,FCollisionShape::MakeCapsule(24,74),Query);
+            const FVector Visitor=P.GetActorLocation();
+            if(Solid||!PedestrianSpace(*this,I,Next,&C.Feet)||
+               (FMath::Abs(Visitor.Z-Next.Z)<170.&&FVector::DistSquared2D(Visitor,Next)<65.*65.&&
+                FVector::DistSquared2D(Visitor,Next)<FVector::DistSquared2D(Visitor,C.Feet)))
+            {
+                S.Jam+=Dt;
+                if(!Solid&&S.Jam<.48)return;
+                const FVector Forward(Walk.Walk[FMath::Min(Walk.Leg+3,Walk.Walk.Num()-1)],C.Feet.Z);
+                if(Solid&&OnTheWay::WalkAround(Walk.Bypass,Scene,Query,C.Feet,Forward,Now))
+                {S.Jam=0.;return;}
+                if(!Solid)
+                {
+                    const FVector Dir=FVector(Delta,0.).GetSafeNormal();
+                    for(const double Sign:{1.,-1.})
+                    {
+                        const FVector Side=C.Feet+FVector(-Dir.Y,Dir.X,0.)*(Sign*145.);
+                        if(!PedestrianSpace(*this,I,Side,&C.Feet)||FVector::Dist2D(Side,Visitor)<85.)continue;
+                        if(OnTheWay::WalkAround(Walk.Bypass,Scene,Query,C.Feet,Side+Dir*125.,Now))
+                        {S.Jam=0.;return;}
+                    }
+                }
+                Walk.Bypass.Clear();Walk.Leg=-1;++Walk.Date;S.PlanAt=Now+9;return;
+            }
         }
         C.Facing=FMath::FixedTurn(C.Facing,(Next-C.Feet).Rotation().Yaw,Dt*330);
         C.Feet=Next;S.Walking=true;
-        if(Dist<=Left)++Walk.Leg;
+        if(Dist<=Left&&!PassingNow)++Walk.Leg;
+        if(FVector::DistSquared2D(S.ProgressAt,C.Feet)>40.*40.){S.Jam=0.;S.ProgressAt=C.Feet;}
         Left-=Dist;
     }
     if(Walk.Leg>=Walk.Walk.Num())Walk.Date=0;

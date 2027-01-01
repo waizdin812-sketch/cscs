@@ -1,6 +1,11 @@
 // Convert the island's actual addresses, shifts and appearance keys to one
 // roster. There is deliberately no dependency on loaded actors or camera range.
-namespace OnTheWay { static void ConnectShifts(FLanwan& L,const ARidgeIsland& Map,TConstArrayView<int> Commuters); }
+namespace OnTheWay
+{
+static void ConnectShifts(FLanwan& L,const ARidgeIsland& Map,TConstArrayView<int> Commuters);
+static void ReachableHomes(const FLanwan& L,const Neighbours::FVenue& Work,
+    TConstArrayView<Neighbours::FVenue> Sites,TArray<FIntPoint>& Homes);
+}
 namespace IslandRoster
 {
 static Neighbours::ESpot Use(const FString& Label)
@@ -132,6 +137,18 @@ static void SharePavement(const FLanwan& L,TArray<Neighbours::FVenue>& Places,
             if(U>=0&&V>=0&&U<Lan::N&&V<Lan::N)Taken[U+V*Lan::N]=true;
         }
     };
+    // A pair standing just outside the door can block the entire shift.
+    // Reserve the surveyed threshold and the first step onto the pavement
+    // before allocating meeting points and outdoor relief posts.
+    for(const auto& Place:Places)if(L.EntryWays.Legs.IsValidIndex(Place.EntranceWay))
+    {
+        const auto& Passage=L.EntryWays.Legs[Place.EntranceWay];
+        if(Passage.Use!=FEntryWays::Foyer||Passage.Count<2)continue;
+        const FVector Sill=L.EntryWays.Point(Passage,Passage.Count-2);
+        const FVector Outward=(Sill-Passage.Anchor).GetSafeNormal2D();
+        Claim(Cell(Sill),GroupGapSq);
+        Claim(Cell(Sill+Outward*165.),SingleGapSq);
+    }
     auto Find=[&](const FVector& Origin,int Range,FVector& Out)
     {
         const FIntPoint Mid=Cell(Origin);
@@ -545,26 +562,44 @@ void FLanwan::OpenCommunity(ARidgePawn& P)
         if(FVector::DistSquared(Mid,Doors[D])>300.*300.||Outside.Size2D()<25.||Inside.Size2D()<25.||
            (Outside|Inside)>=0.||FMath::Abs(Inside.Z)>45.||FMath::Abs(Outside.Z)>65.)continue;
         const FVector EndPoint=Mid+Inside.GetClampedToMaxSize(280.);
-        // Join the first clear part of the approach. Following the
-        // parking path out to the kerb first makes arrivals double back.
+        // Parking walks can span an entire block in one line segment.
+        // Join the first walkable spot outside the door, including points
+        // between samples, instead of following the line to the parked car.
         int FirstPoint=N-1;
-        while(FirstPoint>1&&Stop.Walk[N]-Stop.Walk[FirstPoint-1]<3200.f)
+        FVector3f JoinPoint=Stop.Line[FirstPoint];
+        float JoinArc=Stop.Walk[FirstPoint];
+        const float ApproachLimit=FMath::Min(3200.f,Stop.Walk[N]);
+        int Segment=N-1;
+        for(float Back=200.f;Back<=ApproachLimit;Back+=36.f)
         {
-            const auto& Node=Stop.Line[FirstPoint];
+            const float Along=Stop.Walk[N]-Back;
+            while(Segment>0&&Stop.Walk[Segment]>Along)--Segment;
+            const float SpanCm=Stop.Walk[Segment+1]-Stop.Walk[Segment];
+            if(SpanCm<=.01f)continue;
+            const float Ratio=FMath::Clamp((Along-Stop.Walk[Segment])/SpanCm,0.f,1.f);
+            const FVector3f Node=FMath::Lerp(Stop.Line[Segment],Stop.Line[Segment+1],Ratio);
             const int Col=FMath::FloorToInt(Node.X*.01)+1024,Row=FMath::FloorToInt(Node.Y*.01)+1024;
             const int Cell=Col+Row*Lan::N;
-            if(Stop.Walk[N]-Stop.Walk[FirstPoint]>=370.f&&Col>=0&&Col<Lan::N&&
-               Cost&&Cost->IsValidIndex(Cell)&&Roof.IsValidIndex(Cell)&&(*Cost)[Cell]&&!Roof[Cell])break;
-            --FirstPoint;
+            if(Col<0||Col>=Lan::N||!Cost||!Cost->IsValidIndex(Cell)||!Roof.IsValidIndex(Cell)||
+               !(*Cost)[Cell]||Roof[Cell])continue;
+            FirstPoint=Segment;
+            JoinPoint=Node;JoinArc=Along;
+            if(FirstPoint+1<N&&Stop.Walk[FirstPoint+1]-JoinArc<5.f)
+            {
+                ++FirstPoint;
+                JoinPoint=Stop.Line[FirstPoint];JoinArc=Stop.Walk[FirstPoint];
+            }
+            break;
         }
         const int FoyerIndex=EntryWays.Legs.AddDefaulted();
         auto& FoyerLeg=EntryWays.Legs[FoyerIndex];
         FoyerLeg.Door=D;FoyerLeg.Use=FEntryWays::Foyer;FoyerLeg.First=EntryWays.Nodes.Num();FoyerLeg.Count=N-FirstPoint+2;
         FoyerLeg.Anchor=EndPoint;
-        const float Approach=Stop.Walk[N]-Stop.Walk[FirstPoint];
+        const float Approach=Stop.Walk[N]-JoinArc;
         FoyerLeg.Length=Approach+float(FVector::Dist(Mid,EndPoint));
-        for(int K=FirstPoint;K<=N;++K)
-            EntryWays.Nodes.Add({Stop.Line[K],Stop.Walk[K]-Stop.Walk[FirstPoint]});
+        EntryWays.Nodes.Add({JoinPoint,0.f});
+        for(int K=FirstPoint+1;K<=N;++K)
+            EntryWays.Nodes.Add({Stop.Line[K],Stop.Walk[K]-JoinArc});
         EntryWays.Nodes.Add({FVector3f(EndPoint),FoyerLeg.Length});
         Foyers.Add(D,FoyerIndex);
         if(const int* PlaceIndex=Lookup.Find(D))
@@ -574,6 +609,7 @@ void FLanwan::OpenCommunity(ARidgePawn& P)
         }
     }
     TMap<int,int> LotResidents,OfficeHouseholds;
+    TMap<int,TArray<FIntPoint>> RemoteHomes;
     for(int J=0;J<Rooms.Num();++J)
     {
         const auto& R=Rooms[J];
@@ -633,7 +669,8 @@ void FLanwan::OpenCommunity(ARidgePawn& P)
         const bool OfficeDay=Trade==ETrade::Office&&R.Role==1&&!R.Village&&!R.OnGuard&&
             R.Service<0&&(R.Rota==0||(R.Rota==2&&R.WorkOrder>=0));
         const bool Staff=!House&&!R.Village&&R.Service<0&&!Map->ClassicFittings;
-        int PreviousHome=0;
+        const bool FromFlat=House&&!R.Village&&R.Service<0&&!Map->ClassicFittings&&Work!=Home;
+        int PreviousHome=0,RemoteChoice=0;
         if(Staff&&Lookup.Contains(Work))
         {
             // Some outlying districts have no city flats. Their village
@@ -656,6 +693,20 @@ void FLanwan::OpenCommunity(ARidgePawn& P)
                     OfficeHouseholds.FindRef(Flat.Id)*140.+double(Draw%11000u)+(Foyers.Contains(Flat.Id)?0.:6000.);
                 if(Score<BestScore){Home=Flat.Id;BestScore=Score;}
             }
+            if(!Local&&Lookup.Contains(Home)&&
+               FVector::DistSquared2D(BasePoint,Sites[Lookup.FindChecked(Home)].Point)>31000.*31000.)
+            {
+                if(!RemoteHomes.Contains(Work))
+                    OnTheWay::ReachableHomes(*this,Sites[Lookup.FindChecked(Work)],Sites,RemoteHomes.Add(Work));
+                int TravelScore=MAX_int32;
+                const int FirstChoice=Home;
+                for(const FIntPoint& Choice:RemoteHomes.FindChecked(Work))
+                {
+                    const int WalkCost=Choice.Y+180*OfficeHouseholds.FindRef(Choice.X);
+                    if(WalkCost<TravelScore){TravelScore=WalkCost;Home=Choice.X;}
+                }
+                if(FirstChoice!=Home&&FirstChoice!=Work)RemoteChoice=FirstChoice;
+            }
             ++OfficeHouseholds.FindOrAdd(Home);
         }
         auto& O=Person(Key,Persistent,Home,Work,Trade,Job,Start*60,Length*60,Art);
@@ -666,7 +717,7 @@ void FLanwan::OpenCommunity(ARidgePawn& P)
             R.Appearance<0&&(R.Role==0||R.Role==1);
         // Imported office work orders also commute. Keep shift coverage for
         // shops, guards and the round-the-clock rota, and leave cars on their timetable.
-        if(Flexible||OfficeDay)
+        if(Flexible||OfficeDay||FromFlat)
         {
             O.FlexStart=O.Begin;
             O.Begin+=((Persistent%31)*7+(Door%31)*5)%31-15;
@@ -674,9 +725,34 @@ void FLanwan::OpenCommunity(ARidgePawn& P)
         if(R.Village)O.Name=Resident(Persistent);
         O.Flat=Map->ClassicFittings&&R.Role==0?J:R.FlatOrder;
         O.FixedPost=true;O.Station=R.A;O.HomePost=House;
+        if(const int* SiteIndex=Lookup.Find(Door))
+        {
+            auto& Address=Sites[*SiteIndex];
+            if(EntryWays.Legs.IsValidIndex(Address.EntranceWay))
+            {
+                const auto& LobbyLeg=EntryWays.Legs[Address.EntranceWay];
+                const FVector EntrancePoint=EntryWays.Point(LobbyLeg,LobbyLeg.Count-2);
+                const FVector Inward=(LobbyLeg.Anchor-EntrancePoint).GetSafeNormal2D();
+                const FVector Rel=R.A-EntrancePoint;
+                if((Rel|Inward)>0.&&Rel.SizeSquared2D()<6000.*6000.)
+                {
+                    auto& Span=Address.InteriorSpan;
+                    Span.X=FMath::Max(Span.X,Rel|Inward);
+                    Span.Y=FMath::Max(Span.Y,FMath::Abs(Rel|FVector(-Inward.Y,Inward.X,0.)));
+                }
+            }
+        }
+        if(FromFlat)
+        {
+            // Use the shared lobby, without assigning a furnished flat's
+            // breakfast animation or a desk to this public threshold.
+            if(const int* Approach=Foyers.Find(Home))O.HomeCm=EntryWays.Effort(*Approach);
+            if(const int* Approach=Foyers.Find(Work))O.WorkCm=EntryWays.Effort(*Approach);
+        }
         if(OfficeDay||Staff)
         {
             O.FormerDoor=PreviousHome;
+            O.FormerRemoteHome=RemoteChoice;
             O.WorkWay=EntryWays.Target(R.A,Work,FEntryWays::Office);
             O.OfficeEntrance=OfficeDay&&O.WorkWay<0&&!Map->ClassicFittings;
             if(const int* Approach=Foyers.Find(Work))O.WorkWay=*Approach;

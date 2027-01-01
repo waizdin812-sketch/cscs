@@ -146,7 +146,9 @@ def measure(paths,buildings):
     tree=cKDTree([t.origin for t in items])
     rad=max(math.hypot(t.width,t.depth) for t in items)*.5+3.623
     for folder in paths:
-        if not any(folder.glob('Plots_*.tsv')):continue
+        # Fit-out banks add furniture to registered premises. They
+        # intentionally contain no additional parcel or address of their own.
+        if not any(folder.glob('Plots_*.tsv')) and not (folder/'Shopfitting.rdg').exists():continue
         for file in sorted(folder.glob('*.rdg')):
             if file.stem in ('Water','Roads','Terrain','Vessels','Coachwork'):continue
             for kind,z,top,poly,tag in objects(file):

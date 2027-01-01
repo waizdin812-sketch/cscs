@@ -15,6 +15,13 @@ public:
     virtual void Tick(float DeltaSeconds) override;
     static ARidgeDoor* Focus(APlayerController* Player,bool bIncludeOpenFrame=true);
     UFUNCTION(BlueprintCallable, Category="Door") void Toggle();
+    // A pedestrian may still need passage after another pawn stopped
+    // the swing. Resume the usual contact checks at the current angle.
+    void ResumeOpening();
+    bool AwaitingClearance() const
+    {
+        return Opening&&FMath::Abs(Angle)+.01f<FMath::Min(82.f,FMath::Abs(OpenDegrees));
+    }
     void ToggleByHand(float ReachSeconds);
     void RestoreOpen(bool Positive);
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Door") TObjectPtr<class UStaticMeshComponent> Leaf;

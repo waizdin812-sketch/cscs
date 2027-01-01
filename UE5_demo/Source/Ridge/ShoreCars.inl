@@ -31,6 +31,8 @@ void FLanwan::ShoreTraffic(ARidgePawn& Pawn,float Delta)
         const double Elapsed=World.Time-AutoState.Updated;
         if(Elapsed<0.||Elapsed>900.)Resident.NextMove=0.;
         const bool Away=Resident.HP<=0||Resident.ReturnAt>World.Time;
+        const auto* LocalAlarm=CoastLife.Conflict.Alerts.Find(OwnerId);
+        if(LocalAlarm&&!Away&&!AutoState.Driver&&Elapsed>0.&&Elapsed<12.)Resident.NextMove+=Elapsed;
         auto Now=Isles::Journey(Gazetteer,Number,World.Time-Resident.NextMove);
         // Yield to the player, including when backing into a tight garage.
         if(!Away&&Now.Driving&&Now.Park==0&&Elapsed>0.&&Elapsed<12.&&AutoState.Driver==OwnerId)
@@ -131,14 +133,25 @@ void FLanwan::ShoreTraffic(ARidgePawn& Pawn,float Delta)
         }
         if(!Away&&Distance<104.*104.&&!Cabin.IsEmpty()&&!Moves.IsEmpty())
         {
-            constexpr int StreetOutfits[]={4,6,13,15,20,3,1,16,14,2,5,19,17,18};
-            const int Costume=StreetOutfits[(Number%100+Resident.Crew*3)%UE_ARRAY_COUNT(StreetOutfits)];
-            const FString Nameplate=ResidentPose::WithMesh(TEXT("Q12"),Costume);
-            const int Resting=ResidentPose::Idle;
-            const int IdleFrame=ClipStart[Resting]+int32(World.Time*.88+Number)%FMath::Max(1,ClipCount[Resting]);
+            constexpr int32 StreetOutfits[]={18,4,20,3,19};
+            const uint32 WardrobeSeed=uint32(Number)*0x814769dbu+uint32(Resident.Crew)*227u;
+            const int32 Costume=StreetOutfits[(WardrobeSeed^(WardrobeSeed>>16))%uint32(UE_ARRAY_COUNT(StreetOutfits))];
+            const FString Nameplate=ResidentPose::WithMesh(TEXT("Q12"),Land->ResidentExtras.Contains(Costume)?Costume:0);
             const bool Mount=Now.Driving&&Now.Transfer>.001;
-            Land->StreetPose(Seen.Owner,Nameplate,Occupant,float(Now.Yaw+89.*(1.-Slide.Turn)),
-                Mount?Cabin.GetData():Moves.GetData(),Mount?Slide.Frame:IdleFrame,Delta>0.);
+            const bool FacingThreat=LocalAlarm&&!Mount&&!Now.Driving;
+            const bool ReturningFire=FacingThreat&&ShoreSight(Pawn,Occupant,*LocalAlarm);
+            const int Resting=FacingThreat&&!ReturningFire?ResidentPose::Cover:ResidentPose::Idle;
+            const int IdleFrame=ClipStart[Resting]+int32(World.Time*.88+Number)%FMath::Max(1,ClipCount[Resting]);
+            const FRotator TurnTo=ReturningFire?(Pawn.GetPawnViewLocation()-Occupant-FVector(0.,0.,143.)).Rotation():
+                FRotator(0.,FacingThreat?Seen.Heading:Now.Yaw+89.*(1.-Slide.Turn),0.);
+            const double OldYaw=Seen.Heading;
+            const double Arc=FMath::Max(0.,double(Delta))*319.;
+            Seen.Heading=FacingThreat?OldYaw+FMath::Clamp(FMath::FindDeltaAngleDegrees(OldYaw,TurnTo.Yaw),-Arc,Arc):TurnTo.Yaw;
+            Land->StreetPose(Seen.Owner,Nameplate,Occupant,float(Seen.Heading),
+                Mount?Cabin.GetData():Moves.GetData(),Mount?Slide.Frame:IdleFrame,Delta>0.,
+                float(TurnTo.Pitch),142.7f,0,Mount?nullptr:&Resident,ReturningFire);
+            if(Seen.Owner&&!Mount&&!Now.Driving)
+                CoastLife.Conflict.Place(OwnerId,Occupant,Nameplate,Seen.Heading);
         }
         else if(Seen.Owner)Land->StreetPose(Seen.Owner,FString(),FVector::ZeroVector,0.f,nullptr,0,false);
     }

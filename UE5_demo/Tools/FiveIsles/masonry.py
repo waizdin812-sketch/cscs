@@ -326,6 +326,11 @@ class Shell:
     base:bool=True
     mezzanine:tuple=()
     deck_entry:bool=False
+    gable:bool=False
+    awnings:bool=True
+    gallery:tuple=()
+    service:tuple=None
+    service_above:bool=False
     @property
     def s(self):return COATS[self.jacket]
     @property
@@ -333,9 +338,17 @@ class Shell:
     @property
     def label(self):return 'p'+str(self.code)+'.'
     @property
-    def front(self):return self.node.shift(0,0,self.elevation)
-    def floor(self,n=0):return self.front.shift(z=n*RISE)
+    def front(self):return self.node.shift(0,0,self.elevation).lit(self.service)
+    def floor(self,n=0):
+        p=self.front.shift(z=n*RISE)
+        # Sleeping accommodation over a shop retains a residential circuit.
+        return p if n==0 or self.service_above else p.lit(None)
     def build(self,kind,name,serial=None,caption='',extra='-',hours=(0,24),samples=True):
+        if kind in ('shop','market','cafe','hotel','inn','restaurant','clinic','hospital',
+                    'school','finance','station','stage','expo','library','museum','airport',
+                    'terminal','gallery','mall','sport','store','police','range','factory'):
+            self.service=hours
+            self.service_above=kind not in ('shop','market','cafe','hotel','inn','store')
         p=self.front;w=self.width;d=self.depth;s=self.s;dx=self.entry
         label=self.label
         assert 6.1<=w<=78 and 5.8<=d<=64 and 1<=self.levels<=40,(self.code,w,d)
@@ -362,10 +375,10 @@ class Shell:
         for j in range(self.levels):
             q=self.floor(j)
             back=self.yard and not j
-            transom=self.terrace==j
+            transom=self.terrace==j or j in self.gallery
             shop=self.shop and j==0
             front_doors=(dx,) if not j or transom else ()
-            promo=shop and s.style in ('hatch','historic','shutter','loft','screen','lintel')
+            promo=self.awnings and shop and s.style in ('hatch','historic','shutter','loft','screen','lintel')
             length_of_wall(q,s,w,RISE,front_doors,shop,promo)
             length_of_wall(q.shift(0,d,0,pi),s,w,RISE,(0.,) if back else (),False)
             for side in (-1,1):
@@ -400,9 +413,12 @@ class Shell:
                         if j==0:posts.block(81,tone(s.field,.68),x,y,.24,.411,.541,.48)
             q.put(posts)
         roof=self.floor(self.levels)
+        # A gable over the entry rotates the complete close and distant roof
+        # together, including its ridge, barge boards and end panels.
+        cw,cd=(d,w) if self.gable else (w,d)
         for far in (True,False):
-            roof.model(('cap',s,w,d,self.roof,far),lambda:canopy(s,w,d,self.roof,far),
-                0,d*.5,0,0,11 if far else 10,hard=not far,flag=1 if far else 0)
+            roof.model(('cap',s,cw,cd,self.roof,far),lambda:canopy(s,cw,cd,self.roof,far),
+                0,d*.5,0,pi*.5 if self.gable else 0.,11 if far else 10,hard=not far,flag=1 if far else 0)
         p.checkpath(label+'in',[(dx,-1.64,.0),(dx,1.399,.0)])
         if self.yard:p.checkpath(label+'out',[(0,d-1.4,0.),(0,d+1.47,0.)])
         if samples and lift:

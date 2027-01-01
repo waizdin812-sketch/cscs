@@ -5,6 +5,7 @@ from parcels import *
 from joinery import make,dining,light
 from airplanes import navigator,transport,PLATE,DEEP,SKY,DRAB,OLEO,GOLD,VERMILION,TIRE,GLASS
 from northarc import airxy,AXIS
+import airside
 
 RUN=srgb('404548')
 EDGE=srgb('757b79')
@@ -103,7 +104,7 @@ def runway(f):
         for y in (78.,98.):
             if min(abs(u-r) for r in (-812.,-450.,0.,430.,812.))>12 and (y<90 or u>396 or u<-552):
                 f.model('taxi',lambda:edge_light(srgb('4493e2')),u,y,.0,k=10,hard=False)
-    for u in (-812.,-450.,0.,430.,812.):
+    for u in airside.EXITS:
         p=Shape()
         p.block(106,EDGE,0,0,-.212,17.,65.,.5)
         for x in (-7.68,.0,7.68):
@@ -199,9 +200,7 @@ def wheeled_cargo():
     return a
 
 def shelter(f,index,wide=False):
-    w=64. if wide else 38.
-    d=52. if wide else 31.
-    h=15.3 if wide else 8.1
+    w,d,h=airside.dimensions(wide)
     margin=7.42 if wide else 5.186
     h0=d/2.
     e=w*.5
@@ -345,7 +344,7 @@ def watch(f):
 def marks(f):
     # Chevron and segment rings on a short landing pad, service vehicles
     # and a framed wind sleeve with alternating gores.
-    for p,(x,y) in enumerate(((329.,164.),(340.,260.))):
+    for p,(x,y) in enumerate(airside.HELIPADS):
         a=Shape()
         a.drum(106,DEEP,0,0,.046,23.33,.024,64)
         for j in range(44):
@@ -396,9 +395,7 @@ def depot(f,index):
     wall=(81,80,99,89,92,91)[index]
     color=(APRON,BRONZE,SKY,PAPER,SHED,DRAB)[index]
     trim=(DEEP,CREAM,DRAB,VERMILION,DEEP,POST)[index]
-    width=(12.,20.,26.,23.,18.,31.)[index]
-    depth=(10.,12.,14.,17.,16.,22.)[index]
-    h=(3.8,4.25,3.96,4.52,4.28,7.11)[index]
+    width,depth,h=airside.HALLS[index][3:]
     e=width*.5;d=depth*.5
     a=Shape();b=Shape()
     a.block(82,APRON,0,0,-.087,width+.63,depth+.59,.354)
@@ -491,8 +488,7 @@ def depot(f,index):
     f.shot('room_'+str(index),0,-d+1.16,.11,68. if index!=4 else 90.,-6.)
 
 def headquarters(t):
-    for j,(x,y,angle) in enumerate([(-29.,77.,math.pi/2),(41.,83.,-math.pi/2),
-                 (74.,37.,-.104),(-58.,-49.,math.pi*.67),(53.,-33.,math.pi),(-84.,48.,.14)]):
+    for j,(x,y,angle,*_) in enumerate(airside.HALLS):
         depot(t.shift(x,y,0.,angle),j)
     a=Shape()
     for i in (-1.,1.):
@@ -546,9 +542,9 @@ def main(plans):
     f=Plot(plans,65,(*airxy(0.,0.),11.),AXIS)
     runway(f)
     marks(f)
-    for j,x in enumerate((-468.,-342.,-241.,-153.,-63.,36.)):
+    for j,x in enumerate(airside.HANGARS):
         shelter(f.shift(x,263.,0.),j,j<2)
-    watch(f.shift(156.,256.,.049))
+    watch(f.shift(*airside.TOWER,.049))
     headquarters(island_plots(plans,65))
     plans.end()
 if __name__=='__main__':main(Plans(*sys.argv[1:3],'Falcon'))

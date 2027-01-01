@@ -52,13 +52,41 @@ def runner(v):
     a.block(-96,tone(fiber,.74),0.,0.,.008,.949,.997,.013)
     a.block(-96,ASH,0.,0.,.014,.863,.968,.005)
     a.block(-96,fiber,0.,0.,.018,.796,.94,.005)
-    for i in range(11):
-        y=-.4+.08*i
-        a.block(-96,ASH if i%2 else CREAM,0.,y,.023,.093,.023,.004,pi*.21)
-        for s in (-1,1):
-            a.block(-96,tone(ASH,.89),.307*s,y,.023,.031,.019,.004,pi*.44)
-    for j in range(17):
-        for sign in (-1.,1.):a.block(-96,CREAM,(j-8)*.054,sign*.505,.009,.016,.021,.008)
+    if v==0:
+        for i in range(11):
+            y=-.4+.08*i
+            a.block(-96,ASH if i%2 else CREAM,0.,y,.023,.093,.023,.004,pi*.21)
+            for s in (-1,1):
+                a.block(-96,tone(ASH,.89),.307*s,y,.023,.031,.019,.004,pi*.44)
+    elif v==1:
+        for i in range(-4,5):
+            for s in (-1.,1.):
+                a.block(-96,tone(fiber,1.44),.173*s,i*.097,.023,.282,.041,.004,-s*.183)
+                a.block(-96,ASH,.173*s,i*.097+.014,.025,.282,.006,.002,-s*.183)
+    elif v==2:
+        for s in (-1.,1.):
+            a.block(-96,tone(ASH,.79),.326*s,.0,.023,.018,.925,.003)
+            for i in range(14):a.block(-96,CREAM,.209*s,-.414+i*.063,.023,.176,.008,.004)
+    elif v==3:
+        for i in range(-2,3):
+            y=i*.171
+            # Approximate the outline of a leaf in the stretched floor frame.
+            for j in range(-3,4):
+                a.block(-96,tone(ASH,1.-.05*j),.0,y+.017*j,.024,.096+.152*(3-abs(j)),.014,.003)
+            a.block(-96,GRASS,.0,y,.026,.034,.13,.003)
+    elif v==4:
+        for i in range(-4,5):
+            for j in range(-2,3):
+                if (i+j)%3==0:
+                    a.block(-96,tone(ASH,.866),j*.141,i*.096,.023,.089,.045,.004)
+                    a.block(-96,DENIM,j*.141,i*.096,.026,.059,.025,.003)
+    else:
+        for side in (-1.,1.):
+            for j in range(4):
+                a.block(-96,(ASH,NUT,NUT,CREAM)[j],.0,side*(.379+j*.026),.023,.73,.011,.004)
+    if v in (0,2,5):
+        for j in range(17):
+            for sign in (-1.,1.):a.block(-96,CREAM,(j-8)*.054,sign*.505,.009,.016,.021,.008)
     return a
 
 def traveller(coast,v):
@@ -134,7 +162,7 @@ def corner(p,w,d,k,focus,coast,luxe):
     if focus=='bookcase' and mode in (0,3):mode=2
     if mode==0:
         lounge(p,w,d,k,focus)
-        if d>6.45:wardrobe(p,coast,k,left+.01,1.51,-pi*.5)
+        if d>6.45:wardrobe(p,coast,k,left+.01,1.51,pi*.5)
     elif mode==1:
         # The media cabinet is placed against a long side, with a bay of
         # two armchairs behind the sofa looking out through the windows.
@@ -142,32 +170,32 @@ def corner(p,w,d,k,focus,coast,luxe):
         p0=p.shift(-w*.5+.056,y,0.,-pi*.5)
         lounge(p0,2.*y-.366,w-.112,k,focus,True)
         if d>6.82:
-            for s in (-1.,1.):make(p,'club',s*1.11,d-.973,s*.43,var=v)
+            for s in (-1.,1.):make(p,'club',s*1.11,d-.973,-s*.43,var=v)
             detail(p,'tea',0.,d-1.552,pi*.5,v,size=(.58,.76,1.))
     elif mode==2:
         for s in (-1.,1.):
-            make(p,'bookcase',s*(w*.5-.537),d-1.531,s*pi*.5,var=v)
-            if d>6.28:make(p,'case',s*(w*.5-.62),d-3.631,s*pi*.5,var=v+1)
-        pieces(p,[('club',-.851,d-1.705,-.23,k+1),('club',.851,d-1.787,.39,k),
+            make(p,'bookcase',s*(w*.5-.537),d-1.531,-s*pi*.5,var=v)
+            if d>6.28:make(p,'case',s*(w*.5-.62),d-3.631,-s*pi*.5,var=v+1)
+        pieces(p,[('club',-.851,d-1.705,.23,k+1),('club',.851,d-1.787,-.39,k),
                   ('.tea',0,d-3.14,0,k),('.rug',0,d-2.512,0,k)])
         if d>6.86:make(p,'bench',0.,1.391,pi,var=v)
     elif mode==3:
         dining(p,-w*.099,d-2.551,seat='dine',people=4,var=v)
-        make(p,'bookcase',right,d-1.716,pi*.5,var=v)
-        make(p,'shelf',left,d-1.263,-pi*.5,var=(v+3)%5)
+        make(p,'bookcase',right,d-1.716,-pi*.5,var=v)
+        make(p,'shelf',left,d-1.263,pi*.5,var=(v+3)%5)
         if d>5.95:
             make(p,'settee',.39,1.22,pi,var=v)
             detail(p,'tea',0.,2.28,.11,v)
     elif mode==4:
-        p.model(('upright',v),lambda:upright(v),right,d-1.762,0,pi*.5,13,dry=True)
+        p.model(('upright',v),lambda:upright(v),right,d-1.762,0,-pi*.5,13,dry=True)
         make(p,'bench',right-1.062,d-1.862,pi*.5,var=v)
-        make(p,'sofa',left+.242,d-2.386,-pi*.5,var=v)
-        make(p,'shelf',left,1.159,-pi*.5,var=v)
+        make(p,'sofa',left+.242,d-2.386,pi*.5,var=v)
+        make(p,'shelf',left,1.159,pi*.5,var=v)
         detail(p,'rug',0,d-2.472,.322,v,size=(.857,.857,1.))
-        if d>6.67:make(p,'club',right-.814,1.896,pi*.763,var=v+1)
+        if d>6.67:make(p,'club',right-.814,1.896,-pi*.763,var=v+1)
     else:
         # Two sofas at right angles around a stepped central coffee table.
-        pieces(p,[('sofa',-.311,d-.873,0,k),('settee',c*(w*.5-.827),d-2.651,c,k+1),
+        pieces(p,[('sofa',-.311,d-.873,0,k),('settee',c*(w*.5-.827),d-2.651,-c,k+1),
                   ('.rug',.025,d-2.429,0,k),('.tea',.019,d-2.268,0,k)])
         if d>5.53:pieces(p,[('.hearth' if coast=='N' else '.screen',-.28,1.013,2,k)])
         make(p,'palm' if coast=='S' else 'planter',-c*(w*.5-.832),d-1.933,var=v)
@@ -177,8 +205,8 @@ def corner(p,w,d,k,focus,coast,luxe):
     if d>=9.23 and mode in (0,1,4,5):
         # Reading nook or card room fills deep plans.
         s=-1 if mode in (1,4) else 1
-        if mode in (0,5):make(p,'archive',s*(w*.5-.697),2.55,pi*.5*s,var=v)
-        if mode==4:make(p,'desk',left+.029,d-5.478,-pi*.5,var=3)
+        if mode in (0,5):make(p,'archive',s*(w*.5-.697),2.55,-pi*.5*s,var=v)
+        if mode==4:make(p,'desk',left+.029,d-5.478,pi*.5,var=3)
     return mode
 
 
@@ -189,30 +217,35 @@ def hearthside(p,w,d,seed,coast,rich):
     if mode==0:
         galley(p,w,d,seed)
         if d>7.58:
-            wardrobe(p,coast,seed,-w*.5+.47,1.747,-pi*.5)
-            make(p,'store',w*.5-.527,1.362,pi*.5,var=v)
+            wardrobe(p,coast,seed,-w*.5+.47,1.747,pi*.5)
+            make(p,'store',w*.5-.527,1.362,-pi*.5,var=v)
         return
     if mode==1:
         # Two adjacent walls of cabinetry, with a free-standing return.
         galley(p,w,d,seed,False)
-        for i in range(2):make(p,'kitchen',-w*.5+.542,d-2.245-1.663*i,-pi*.5,var=v)
+        for i in range(2):make(p,'kitchen',-w*.5+.542,d-2.245-1.663*i,pi*.5,var=(v+2*i)%5)
         dining(p,.641,d-3.73,pi*.5,'dine',v,4)
-        if d>8.32:pieces(p,[('case',w*.5-.614,1.381,1,v),('basket',-w*.5+.796,1.481,0,v)])
+        if d>8.32:pieces(p,[('case',w*.5-.614,1.381,-1,v),('basket',-w*.5+.796,1.481,0,v)])
     elif mode==2:
         # A breakfast bar separates the stove and dining booth.
         galley(p,w,d,seed,False)
         for s in (-1.,1.):
-            make(p,'kitchen',s*.807,d-2.629,pi,var=v)
-            make(p,'stool',s*.778,d-3.458,pi,var=v)
-            if d>7.424:
-                make(p,'bench',s*1.014,1.671,s*pi*.5,var=v)
-        if d>7.424:make(p,'meal',0.,1.651,pi*.5,var=v)
+            detail(p,'breakfast',s*.604,d-2.629,v=(v+int(s>0))%5)
+            make(p,'stool',s*.618,d-3.382,pi,var=v)
+        if d>7.424:
+            # The first metre at the centre is the doorway into this
+            # room. Set the booth against the window and let both ends
+            # open towards the aisle and the breakfast bar.
+            center=w*.5-1.371
+            for side in (-1.,1.):
+                make(p,'bench',center+side*.893,1.813,side*pi*.5,var=v)
+            make(p,'meal',center,1.813,pi*.5,var=v)
     else:
         length=min(6.2,d-.47)
         q=p.shift(w*.5-.081,d-length*.5-.176,0.,pi*.5)
         galley(q,length,w-.154,seed,False)
         dining(p,.41,d-2.231,.05,'bent',v,4)
-        if d>7.153:pieces(p,[('club',.557,1.793,2,v),('shelf',w*.5-.58,1.564,1,v)])
+        if d>7.153:pieces(p,[('club',.557,1.793,2,v),('shelf',w*.5-.58,1.564,-1,v)])
     light(p,.317,d-3.18,3.04,'pendant' if rich else 'lamp')
 
 def workroom(p,w,d,k,role,coast):
@@ -221,7 +254,11 @@ def workroom(p,w,d,k,role,coast):
         deskwork(p,w,d,k,role)
         return
     if k%3==0:
-        deskwork(p.shift(w*.5,d*.5,0,pi*.5),d,w,k,role)
+        # Allow the full width of the entry recess before turning the
+        # layout. The short cabinet at the left of the drafting table
+        # would otherwise end up on the doorway centre line.
+        setback=1.559
+        deskwork(p.shift(w*.5,(d+setback)*.5,0,pi*.5),d-setback,w,k,role)
         if w>7.323:
             q=p.shift(.711,d-1.372)
             pieces(q,[('bench',0.,0.,0,v),('flowers',1.624,-.182,0,v)])
@@ -230,22 +267,27 @@ def workroom(p,w,d,k,role,coast):
         for s in (-1.,1.):
             make(p,role,s*.329,d*.582+s*.495,0 if s<0 else pi,var=(v+int(s>0))%5)
             make(p,'chair',s*.374,d*.582+s*1.578,pi if s<0 else 0,var=v)
-            make(p,'supply' if role=='repair' else 'bookcase',s*(w*.5-.582),d-1.891,s*pi*.5,var=v)
+            make(p,'supply' if role=='repair' else 'bookcase',s*(w*.5-.582),d-1.891,-s*pi*.5,var=v)
         light(p,.062,d*.582,3.05,'tube')
-        wardrobe(p,coast,k,w*.5-.497,1.239,pi*.5)
+        wardrobe(p,coast,k,w*.5-.497,1.239,-pi*.5)
     else:
-        deskwork(p,w,d,k,role)
+        deskwork(p,w,d,k,role,corner=d<=7.04)
         if d>7.04:
             pieces(p,[('repair' if role=='repair' else 'drawing',.181,d*.433,0,v),('stool',.231,d*.433-.936,2,v)])
-            wardrobe(p,coast,k,-w*.5+.544,d*.54,-pi*.5)
+            wardrobe(p,coast,k,-w*.5+.544,d*.54,pi*.5)
     if d>8.44:light(p,.118,2.199,3.052,'lamp')
 
 def livingfloor(shell,level,node,w,d,seed):
     coast=DIST[node.key].coast
     if d>6.14:
-        floorstyle=seed%6
-        node.model(('runner',floorstyle),lambda:runner(floorstyle),0.,d*.518,0.,0.,13,
-                   size=(1.42 if level else 1.63,d-2.355,1.),dry=True)
+        floorstyle=(seed+shell.code+level*5)%6
+        run=(shell.code*3+seed+level)%7
+        if run<3:
+            node.model(('runner',floorstyle),lambda:runner(floorstyle),0.,d*.518,0.,0.,13,
+                       size=(1.32 if level else 1.671,d-2.355,1.),dry=True)
+        elif run<6:
+            node.model(('runner',floorstyle),lambda:runner(floorstyle),0.,1.372 if not level else d-.93,.0,pi*.5,13,
+                       size=(1.031,1.876,1.),dry=True)
     for side in (-1,1):
         # A stair lobby can carry a bench or trade goods in the thickness
         # of the rear wall. Keep more than two metres clear along the run.

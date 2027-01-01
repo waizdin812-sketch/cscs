@@ -100,14 +100,14 @@ def room(p,width,depth,style,grade,store,number,public=True):
         q=p.shift(-hw+span*.5)
         # Put the shower against the inner wall, away from the door sweep.
         washroom(q,span,3.979,False)
-        pieces(p,[('coat',hw-.534,1.972,1,seed),('.mirror',hw-.317,3.212,1)])
+        pieces(p,[('coat',hw-.534,1.972,-1,seed),('.mirror',hw-.317,3.212,-1)])
         p.test(label+'wash',wall-.633,1.356)
         light(p,dx,2.22,3.047,'tube')
     if grade<=1 and style!='pod':p.model(('wall_fan',),wall_fan,0,depth-.238,2.32,dry=True)
     if style=='pod':
         for j in range(max(2,int((width-.438)//1.474))):
             p.model(('capsules',),capsules,-hw+1.046+1.474*j,depth-1.542,dry=True)
-        make(p,'locker',hw-.584,2.179,pi*.5,var=seed%4)
+        make(p,'locker',hw-.584,2.179,-pi*.5,var=seed%4)
         make(p,'bench',-hw+.567,2.48,-pi*.5,var=seed%3)
         light(p,.0,depth-3.712,3.047,'tube')
     elif wet:
@@ -118,12 +118,12 @@ def room(p,width,depth,style,grade,store,number,public=True):
                       ('.nightstand',-1.564,depth-.611),('.nightstand',1.197,depth-.614),
                       ('.rug',-.171,depth-2.566,0,seed)])
             if style=='grand' and width>=7.651:
-                pieces(p,[('club',hw-1.171,depth-1.779,.433,seed),('.tea',hw-1.414,depth-3.083),
+                pieces(p,[('club',hw-1.171,depth-1.779,-.237,seed),('.tea',hw-1.414,depth-3.083),
                           ('planter',-hw+.694,depth-1.146)])
             if width>=6.68 or depth>9.49:
-                pieces(p,[('desk',-hw+.612,5.139,-1,seed),('bent',-hw+1.449,5.112,1)])
+                pieces(p,[('desk',-hw+.612,5.139,1,seed),('bent',-hw+1.449,5.112,-1)])
             if grade>=4:
-                pieces(p,[('.screen',-hw+1.632,4.468,2),('.clock',hw-.271,4.744,1)])
+                pieces(p,[('.screen',-hw+1.632,4.468,2),('.clock',hw-.271,4.744,-1)])
         else:
             variant='single' if style=='twin' else 'queen'
             pieces(p,[(variant,-1.242,depth-1.443,0,seed),('single',1.232,depth-1.462,0,seed+1),
@@ -132,7 +132,7 @@ def room(p,width,depth,style,grade,store,number,public=True):
     else:
         bedding(p,width,depth,style,seed)
         if depth>=8.051:
-            pieces(p,[('desk',-hw+.598,3.948,-1),('chair',-hw+1.361,4.065,1),('basket',hw-.679,4.123)])
+            pieces(p,[('desk',-hw+.598,3.948,1),('chair',-hw+1.434,4.065,-1),('basket',hw-.679,4.123)])
     if grade>=3:
         for j in (-1,1):
             # Leave the rail inside the partition and the cloth clear of
@@ -190,7 +190,7 @@ def rooms(b,i,mix,grade,theme):
             if side==-1 and j==0 and grade<=1:
                 divide(q,-wide*.5,0.,wide*.5,0.,[(wide*.5,1.639)],colour=MIST,leaf=1)
                 washroom(q,wide,d-c)
-                pieces(q,[('locker',-wide*.5+.591,2.34,-1),('.mirror',wide*.5-.371,1.728,1)])
+                pieces(q,[('locker',-wide*.5+.591,2.34,1),('.mirror',wide*.5-.371,1.728,-1)])
                 q.checkpath('communal',[(0,-.869,0),(0,2.96,0)])
                 continue
             number=index+n+j+1+(count if side==1 else 0)
@@ -263,7 +263,7 @@ def leisure(p,span,d,theme,v):
             make(p,'locker',-span*.5+1.267+j*1.538,d-.736,var=j%3)
         for j in (-1.,1.):
             make(p,'bench',j*1.594,d-3.025,var=1)
-            make(p,'supply',j*(span*.5-.766),1.744,pi*.5*j,var=v)
+            make(p,'supply',j*(span*.5-.766),1.744,-pi*.5*j,var=v)
         if theme in ('boots','ski'):
             a=Shape()
             for j in range(6):
@@ -276,12 +276,12 @@ def leisure(p,span,d,theme,v):
     elif theme in ('thermal','springs','resort'):
         washroom(p,span,d,True)
         for side in (-1.,1.):
-            for j in range(3):make(p,'locker',side*(span*.5-.654),1.217+j*1.553,side*pi*.5,var=(j+2)%5)
+            for j in range(3):make(p,'locker',side*(span*.5-.654),1.217+j*1.553,-side*pi*.5,var=(j+2)%5)
             make(p,'bench',side*1.523,3.53,pi*.5,var=v)
             make(p,'palm',side*(span*.5-1.606),d-2.37,var=v)
     elif theme=='refuge':
         pieces(p,[('.hearth',0.,d-.77),('bench',.0,d-2.322,2),('bench',-1.988,d-3.625,-1),('basket',1.925,d-2.657)])
-        make(p,'supply',span*.5-.724,1.635,pi*.5)
+        make(p,'supply',span*.5-.724,1.635,-pi*.5)
     elif theme=='atrium':
         for j in range(2):
             for s in (-1.,1.):showtable(p,'lounge',s*3.37,2.413+j*3.971,pi*s*.5,j)
@@ -290,7 +290,7 @@ def leisure(p,span,d,theme,v):
     else:
         for i in range(max(2,int(span/1.28)-1)):detail(p,'washer',-span*.5+1.212+1.289*i,d-.977)
         pieces(p,[('bench',.0,d-3.141),('supply',-span*.5+.623,2.661,-1),('wash',span*.5-.622,2.44,1)])
-        dispenser(p,span*.5-.822,4.511,pi*.5,v)
+        dispenser(p,span*.5-.822,4.511,-pi*.5,v)
     light(p,0.,d*.39,3.061,'lamp')
 
 
@@ -299,34 +299,10 @@ def lobby(b,grade,theme,serial):
     mid=2.22;wing=w*.5-mid;center=mid+wing*.5
     split=d-8.642
     c=b.s.trim;luxury=grade>3
-    # Registration, baggage office and a bench for arriving guests.
-    dx=4.413 if not luxury else 6.317
-    from tradecraft import service_counter
-    service_counter(p.shift(dx,4.954),'hotel',serial,b.code)
-    reception(b,dx,4.954,grade)
-    for i in range(1+(grade>=4)):
-        p.model(('luggage',i),lambda:cart(i),dx+2.352+i*1.386,4.63,0.,.094,dry=True)
-    if grade>2:
-        p.sign(399,'入住登记','礼宾服务',dx,7.168,2.176,3.014,.37,0.,indoor=True)
-        divide(p,dx-2.113,7.382,dx+2.113,7.382,colour=CREAM,trim=c)
-    if luxury:
-        canopy_at_drive(b)
-        for i in (1,2,3):
-            x=-w*.5+2.181+i*2.76
-            make(p,'pendant',x,3.61,z=3.115)
-        showtable(p,'lounge',-center,4.392,.0,serial)
-        showtable(p,'green',-4.27,2.263,pi,serial+1)
-        make(p,'palm',w*.5-1.35,1.363,var=2)
-        make(p,'palm',-w*.5+1.275,1.196,var=3)
-        if b.width>32:showtable(p,'lounge',-center,9.632,pi*.5,serial)
-    else:
-        dispenser(p,-w*.5+.901,2.213,-pi*.5,v=grade)
-        pieces(p,[('bench',-4.677,2.176,2),('planter',-2.983,1.068),('supply',w*.5-.628,7.035,1)])
-        if theme in ('refuge','watch'):detail(p,'hearth',-w*.5+.871,5.735,-pi*.5)
-        if theme in ('laundry','seafarer'):rack(p,'flask',-w*.5+.846,5.922,-pi*.5,2)
-        if theme=='boat':porch(b,2.136)
-        dining(p,-4.688,6.241,var=serial%5)
-    p.checkpath(b.label+'reception',[(.0,1.598,0),(.0,3.213,0),(dx,3.213,0)])
+    from innkeepers import arrival
+    dx,cy=arrival(b,grade,theme,serial,cart)
+    reception(b,dx,cy,grade)
+    if luxury:canopy_at_drive(b)
     p.checkpath(b.label+'access',[(.0,1.48,0),(.0,d-6.377,0.)])
     # Rear lounge or functional service wing. Both sides of the stairs
     # have an indoor destination, not identical locked utility doors.
@@ -342,42 +318,32 @@ def lobby(b,grade,theme,serial):
             if theme in ('laundry','capsule','refuge','hostel','watch','seafarer'):
                 divide(p,x,split,w*.5*sign,split,[(wing*.5,1.69)],colour=MIST,trim=c,leaf=1)
                 washroom(lead,wing,8.642)
-                make(lead,'locker',wing*.5-.716,2.496,pi*.5,var=grade)
-                make(lead,'supply',-wing*.5+.886,2.541,-pi*.5,var=2)
+                make(lead,'locker',wing*.5-.716,2.496,-pi*.5,var=grade)
+                make(lead,'supply',-wing*.5+.886,2.541,pi*.5,var=2)
             else:
-                if wing>10.:
-                    for j in (-1.,1.):
-                        dining(lead,j*2.719,2.993,seat='dine' if luxury else 'bent',var=serial%5,people=6)
-                    for j in (-1,0,1):rack(lead,('bread','fruit','milk')[j+1],j*2.828,7.632,0,grade)
-                else:
-                    dining(lead,0,3.61,var=serial%5,people=6)
-                    rack(lead,'bread',-.916,7.413,0,grade)
-                    detail(lead,'ice',2.,7.442)
-                light(lead,.0,3.676,3.056,'pendant' if luxury else 'lamp')
+                from breakfast import meal_room
+                meal_room(lead,wing,grade,theme,serial)
     light(p,0,5.474,3.067,'lamp')
     for sign in (-1.,1.):light(p,sign*3.977,split-1.536,3.061,'lamp')
-    p.shot(b.label[:-1]+'_arrival',.219,1.244,0.,48,-6,hour=14.325)
-    p.shot(b.label[:-1]+'_buffet',.443,split-1.304,0.,32,-6,hour=9.25)
+    p.shot(b.label[:-1]+'_arrival',.219,1.244,0.,math.degrees(atan2(cy-1.244,dx-.219)),-6,hour=14.325)
+    # The rear wing may be a wash house, instead of a restaurant. Photograph
+    # the actual room clear of the stairs, with a floor check at the lens.
+    crossing=theme in ('laundry','capsule','refuge','hostel','watch','seafarer')
+    if crossing:
+        u=-center
+        p.shot(b.label[:-1]+'_facility',u,split+1.45,0.,78,-9,hour=9.25)
+    else:
+        u=center
+        p.shot(b.label[:-1]+'_dining',u,split+.69,0.,68,-9,hour=9.25)
+    p.test(b.label+'visitor',u,split+(1.45 if crossing else .69))
     if luxury:p.shot(b.label[:-1]+'_drive',-w*.537,-15.427,1.558,49,14,hour=15.718)
 
 def skybar(b,i):
+    from innkeepers import sky_dining
     a=b.floor(i)
-    for side in (-1.,1.):
-        x=b.width*.304*side
-        y=b.depth*.5
-        for j in (5.136,11.109,17.365):
-            showtable(a,'lounge' if j<6 else 'dine',x,j,pi*.5*side,i)
-            for z in (-2.265,2.265):light(a,x+z,j,3.033,'pendant')
-            make(a,'palm',side*(b.width*.5-.972),j-1.31,var=i%4)
-        divide(a,side*2.251,b.depth-7.58,side*2.251,b.depth,glass=True)
-        if side<0:galley(a.shift(x,b.depth-7.51),9.3,7.51,i)
-        else:
-            checkout(a,x,b.depth-5.32,v=3)
-            for j in range(3):rack(a,'spirits',x+(j-1)*2.633,b.depth-.76,0.,j)
+    sky_dining(b,i)
     a.site(b.code+1,'restaurant','云台空中大堂' if i==4 else '帆港行政酒廊',0.,b.depth-8.252,0.,-90,
         extra='酒廊 餐厅 商务 宴会 '+str(i+1)+'层',opens=7,closes=23,floor=i+1)
-    a.checkpath('executive',[(.0,b.depth-6.544,0.),(0,2.,0),(b.width*.295,2.,0.)])
-    a.shot('sky'+str(b.code),0.,b.depth-8.881,.0,-42,-5,hour=16.825)
 
 def suite(b,grade,v):
     # The top apartment faces the roof stair, with a second wet room
@@ -391,7 +357,9 @@ def suite(b,grade,v):
         divide(a,side*2.632,0,side*2.632,d,[(d-9.165,1.64)],colour=CREAM,trim=NAVY,leaf=-side)
         q=a.shift(center,d,0.,pi)
         room(q.shift(0.,11.705),span,d-11.705,'grand',grade,b.code,(i+1)*100+(1 if side<0 else 2))
-        showtable(q,'lounge',0.,5.662,0.,v)
+        from parlours import grouping
+        grouping(q,-1.221,5.68,.231 if side>0 else pi,'lagoon' if b.code==4440 else 'club',v+int(side))
+        q.shot('suite'+str(b.code)+str(int(side)),0.,9.144,0.,-106,-9,hour=13.34)
         showtable(q,'tub',4.227,2.614,pi,v)
         divide(q,2.167,0,2.167,4.907,glass=True)
         make(q,'palm',-4.096,2.43,0.,var=v)
@@ -421,7 +389,9 @@ def court_hotel(f,j,row):
         plot=frontage(f,k,0,81.-(j%3)*2.718,setback)
         reach=setback-(9.316 if DIST[k].coast=='E' else 6.191)
     roof_pool=theme in ('atrium','resort','springs','thermal')
-    b=Shell(plot,code,style,w,d,levels,shop=True,inner=85 if grade>=3 else 112,roof=roof_pool)
+    surfaces={'ski':88,'refuge':87,'resort':112,'executive':89,'hostel':112,
+              'conference':89,'laundry':82,'seafarer':88,'thermal':103,'springs':85,'boots':88}
+    b=Shell(plot,code,style,w,d,levels,shop=True,inner=surfaces.get(theme,85 if grade>=3 else 112),roof=roof_pool)
     tags=('一星级酒店','二星级酒店','三星级酒店','四星级酒店','五星级酒店')[grade-1] if grade else '特色住宿'
     b.build('hotel',name,300+j,str(levels)+' 层 · 客房',extra=tags+' 住宿 旅馆 酒店 入住 行李 前台'+(' 屋顶泳池' if roof_pool else ''))
     walk(plot,reach,4.485 if grade>=3 else 3.283,c=CREAM)

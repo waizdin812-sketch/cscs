@@ -5,6 +5,8 @@
 #include "Camera/CameraComponent.h"
 #include "Ridge.h"
 #include "RidgeActions.h"
+#include "RidgeLobby.h"
+#include "Animation/Skeleton.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/Texture2D.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -833,8 +835,13 @@ void ARidgeIsland::Load(FTile& Page,bool Collision)
                 ((Batch.Key==-13&&(Page.Kind==IslandRooms::Close||Page.Kind==13))||
                  Batch.Key==-1-IslandSurfaces::RoomLamp))||
                (Page.Bank!=INDEX_NONE&&Batch.Key==-111&&(Page.Kind==13||Page.Kind==IslandRooms::Close));
+            const int32 SupplyCircuit=Page.ServiceLight!=0?int32(Page.ServiceLight):IslandClimate::RoomCircuit(Page.Offset);
             if(InteriorLamp)
-                IslandRooms::Diffusers(Batch.Value,RoomLights.FindOrAdd(Page.Offset));
+            {
+                auto& TrackedLamps=RoomLights.FindOrAdd(Page.Offset);
+                TrackedLamps.Circuit=SupplyCircuit;
+                IslandRooms::Diffusers(Batch.Value,TrackedLamps.Fixtures);
+            }
             if(Physical)
             {
                 auto& Ids=Batch.Value.ProcIndexBuffer;
@@ -869,7 +876,7 @@ void ARidgeIsland::Load(FTile& Page,bool Collision)
             if(FinishForPage&&(InteriorLamp||(Slot==11&&FabricVersion==IslandRooms::Version)))
             {
                 // The original material is shared with street lamps and vehicles.
-                const int32 CircuitKey=Slot*16+IslandClimate::RoomCircuit(Page.Offset);
+                const int32 CircuitKey=Slot*IslandClimate::CircuitSlots+SupplyCircuit;
                 auto& CircuitMaterial=RoomCircuits.FindOrAdd(CircuitKey);
                 if(!CircuitMaterial)
                 {
@@ -1548,8 +1555,8 @@ void ARidgeIsland::Climate(float Delta)
     Surfaces[12]->SetScalarParameterValue(TEXT("Glow"),1.25f+(1-Day)*3.3);
     for(const auto& CircuitEntry:RoomCircuits)
     {
-        const float Supply=IslandClimate::RoomPower(CircuitEntry.Key%16,Hour);
-        const int32 CircuitSlot=CircuitEntry.Key/16;
+        const float Supply=IslandClimate::RoomPower(CircuitEntry.Key%IslandClimate::CircuitSlots,Hour);
+        const int32 CircuitSlot=CircuitEntry.Key/IslandClimate::CircuitSlots;
         const float Bright=CircuitSlot==11?.091f+(1-Day)*.155f:1.25f+(1-Day)*1.45f;
         CircuitEntry.Value->SetScalarParameterValue(TEXT("Glow"),Supply*Bright);
         // Lantern material emits Base * (.16 + 3.7 * Light).

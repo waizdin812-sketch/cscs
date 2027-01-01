@@ -20,15 +20,27 @@ def grove_surface(label):
     prefix='T_Wild_Isles'+label
     film=tex(prefix+('_A' if leaf else '_C'),uv,10)
     grain=None if distant else tex(prefix+'_N',uv,306)
-    if leaf:
-        fade=node('PerInstanceFadeAmount',-1500,871)
-        mask=custom('return saturate(A*F);',dict(A=(film,'A'),F=fade),1,-497,1023)
-        send(mask,'OPACITY_MASK')
     field=custom('return saturate((float2(P.xy)*.01+5120.)/12288.);',dict(P=origin),2,-1974,1244)
     blanket=node('TextureSampleParameter2D',-1312,1231,
         sampler_type=u.MaterialSamplerType.SAMPLERTYPE_MASKS,texture=texture('T_Wild_IslesRime_M'),
         sampler_source=u.SamplerSourceMode.SSM_CLAMP_WORLD_GROUP_SETTINGS,parameter_name='Coverage')
     wire(field,blanket,'UVs')
+    if leaf:
+        fade=node('PerInstanceFadeAmount',-1500,871)
+        if grass:
+            # The two reed beds stay above the drifts. A shorter clump
+            # bends under load and disappears as a whole so the cut
+            # tips can never be suspended over a buried stem.
+            mask=custom("""
+int bladeIndex=(int)floor(UV.x*4.);
+bool longGrass=UV.y<.5&&(bladeIndex==1||bladeIndex==2);
+float depth=40.*lerp(Storm.b,Storm.r,.24+.54*V);
+float soft=(UV.y>.5&&bladeIndex>0) ? .73 : 1.;
+float cover=smoothstep((5.4+V*9.7)*soft,(16.4+V*21.6)*soft,depth);
+return saturate(A*F*(longGrass?1.:1.-cover));
+""",dict(A=(film,'A'),F=fade,UV=uv,Storm=blanket,V=var),1,-502,966)
+        else:mask=custom('return saturate(A*F);',dict(A=(film,'A'),F=fade),1,-497,1023)
+        send(mask,'OPACITY_MASK')
     # Storm.r and .b are the sunlit and sheltered snow depths, in 40 cm units.
     # Coarse crowns use albedo and branch height as the brush for silhouettes.
     dust='saturate(.19+abs(N.z)*.81)' if leaf else 'smoothstep(.52,.93,N.z)'
@@ -51,11 +63,29 @@ float up="""+dust+""";
 float wet=saturate(Storm.g*1.38);
 float depth=lerp(Storm.b,Storm.r,.24+.54*grain)*40.;
 float brush=smoothstep(.19,5.6,depth*(.58+.84*grain))*smoothstep(.22,.81,up+.54*(grain-.512))*.946;
+"""
+    if grass:
+        body+="""
+float tip=1.-frac(UV.y*2.);
+float loaded=smoothstep(.89,14.7,depth)*smoothstep(.07,.78,tip+.258*grain);
+brush=max(brush,loaded*(.64+.343*grain));
+c=lerp(c,float3(.168,.145,.109)*(.737+grain*.51),smoothstep(1.,11.,depth)*.765);
+"""
+    elif leaf:
+        body+="""
+float branch=smoothstep(.015,.22,luma);
+float salt=sin(4.721*p.z+.633*p.x)*sin(p.y*3.381+p.z*.83);
+float hold=smoothstep(.47,21.,depth)*smoothstep(.18,.77,up+.33*grain+.169*salt);
+brush=max(brush,hold*.93)*(.686+.29*branch);
+"""
+    body+="""
 c*=1.-.232*wet;
 float3 snow=lerp(float3(.496,.562,.663),float3(.864,.908,.964),grain);
 return float4(saturate(lerp(c,snow,brush)),lerp(.764-.36*wet,.829,brush));
 """
-    color=custom(body,dict(P=origin,V=var,Base=film,Storm=blanket,N=axis),4,-601,-114)
+    inputs=dict(P=origin,V=var,Base=film,Storm=blanket,N=axis)
+    if grass:inputs['UV']=uv
+    color=custom(body,inputs,4,-601,-114)
     if leaf:send(custom('return saturate(float3(Col.rgb)*float3(.39,.461,.246));',dict(Col=color),3,106,493),'SUBSURFACE_COLOR')
     if distant:
         nrm=custom('return normalize(float3(N.xy*.23,abs(N.z)*.26+.851));',dict(N=axis),3,-456,221)
@@ -73,14 +103,28 @@ return normalize("""+('float3(sum.xy*.66,.53+.53*abs(sum.z))' if leaf else 'sum'
         depth=node('ScalarParameter',-1774,1965,parameter_name='SnowHeight',default_value=0.)
         power='2.' if grass else '4.13'
         tip='1.-frac(UV.y*2.)' if grass else '1.-frac(UV.y*4.)'
-        sway=custom("""
+        movement="""
 float3 p=float3(P)*.01;
 float degree=saturate("""+tip+""");
 float lag=sin(T*1.52+p.x*.238+p.y*.394)+.442*sin(T*2.019+p.y*1.178+p.z*.735)+.217*sin(T*3.55+p.z*2.04+p.x);
 float3 q=float3(.876,.456,-.26)*lag*(.82+.392*V)*"""+power+""";
+"""
+        if grass:
+            motion="""
+float fold=smoothstep(.04,18.,Depth);
+int strand=(int)floor(UV.x*4.);
+bool reed=UV.y<.5&&(strand==1||strand==2);
+float arc=fold*(reed?5.6:3.3)*(.5+.5*V);
+q.xy=q.xy*(1.-fold*.72)+float2(.369,.94)*arc;
+q.z-=min(reed?13.:20.,Depth*(reed?.497:.935))*(.83+.29*V);
+return q*degree*(.69+.31*degree);
+"""
+        else:
+            motion="""
 q.z-=min(13.,Depth*.42);
 return q*degree*degree;
-""",dict(P=origin,Depth=depth,T=moment,UV=uv,V=var),3,-609,1887)
+"""
+        sway=custom(movement+motion,dict(P=origin,Depth=depth,T=moment,UV=uv,V=var),3,-609,1887)
         send(sway,'WORLD_POSITION_OFFSET')
     emit(color,nrm)
     return mat

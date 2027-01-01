@@ -72,15 +72,28 @@ class Plans:
         print(Counter(row[0] for row in self.rows))
 
 class Plot:
-    def __init__(self,plans,key,point,theta=0.):
+    def __init__(self,plans,key,point,theta=0.,service=None):
         self.plans=plans;self.key=key;self.p=np.asarray(point,float);self.a=theta
+        self.service=service
     @property
     def b(self):return self.plans.b
     def at(self,x=0,y=0,z=0):
         return local(self.p,self.a,(x,y,z))
     def shift(self,x=0,y=0,z=0,theta=0):
-        return Plot(self.plans,self.key,self.at(x,y,z),self.a+theta)
+        return Plot(self.plans,self.key,self.at(x,y,z),self.a+theta,self.service)
+    def lit(self,hours):
+        return Plot(self.plans,self.key,self.p,self.a,hours)
     def put(self,m,x=0,y=0,z=0,a=0,k=10,*,size=(1.,1.,1.),hard=True,dry=False,tint=(1,1,1),flag=0,center=None):
+        if self.service is not None and k in (13,17):
+            # Only diffuser pages need a programme. Keep their low bits,
+            # sort them separately and retain door and vehicle metadata.
+            slots=m.parts if isinstance(m,Mesh) else (material for _,material in m)
+            if any(abs(slot)==110 for slot in slots):
+                opens,closes=self.service
+                assert .0<=opens<24 and .0<=closes<=24 and flag<256
+                start,stop=math.floor(opens),math.ceil(closes)
+                if start==stop:start,stop=0,24
+                flag|=(1<<23)|(start<<8)|(stop<<13)
         self.b.put(m,self.at(x,y,z),self.a+a,k,scale=size,flag=flag,solid=hard,exposure=0. if dry else 1.,tint=tint,centre=center)
     def pair(self,near,far,x=0,y=0,z=0,a=0,**kw):
         self.put(near,x,y,z,a,**kw)

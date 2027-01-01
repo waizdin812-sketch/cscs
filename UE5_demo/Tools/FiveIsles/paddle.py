@@ -1,26 +1,13 @@
 """Pearl nursery and the open lanes of the short-oar bazaar."""
 import sys
 from waterside import *
+from lagoonware import goods_counter
 
 BLUSH=srgb('c68163')
-VELVET=srgb('254047')
-ALGAE=srgb('185645')
+
 CORNFLOWER=srgb('456a89')
 LAGOON=srgb('39816f')
 
-def oyster(a,v,x,y,z,opened=True):
-    shell=Shape()
-    # Two irregular, scalloped valves with nacre and a raised lip.
-    for lid in range(1+int(opened)):
-        for j in range(9):
-            u=(j-4)*.232
-            base=(0,.0,.026)
-            tip=(.116*sin(u),-.119*cos(u),.048 if not lid else .158+.012*cos(u*7))
-            shade=(ASH,HEMP,MIST,BLUSH)[(v+j//3)%4]
-            shell.strut(-94,shade,base,tip,.034,.011)
-            shell.strut(-89,CREAM,(0,0,.038),(tip[0],tip[1]-.009*lid,tip[2]+.006),.021,.013)
-    if opened:shell.globe(-89,WHITE,(0,-.052,.062),.026,n=8,rows=4)
-    a.extend(shell,(x,y,z),v*.324)
 
 def awning(v):
     a=Shape()
@@ -42,7 +29,7 @@ def awning(v):
                 pts=[cover(left,l),cover(right,l),cover(right,r),cover(left,r)]
                 a.face(-96,colour,pts)
                 a.face(-96,colour,pts[::-1])
-            a.block(-96,colour,x,2.232*s,2.672,.441,.072,.305)
+            a.block(-96,colour,x,2.232*s,2.672,.437,.072,.305)
             a.block(-96,colour,x,2.232*s,2.514,.357,.077,.108)
         if j%3==0:
             a.pole(-96,HEMP,(x,-1.788,2.966),(x,-1.781,2.298),.014,n=5)
@@ -53,25 +40,17 @@ def awning(v):
 
 def artisan(p,v,key):
     goods=('珍珠','贝苗','鱼干','香料','椰子','海味','编织','面包','旧书','海钓','藤篮','杂货')[v]
-    theme=('jewel','flask','fish','bread','fruit','fish','garment','bread','books','optic','shoes','milk')[v]
     p.model(('tarp',v%6),lambda:awning(v),k=10)
     p.parcel(0.,0.,5.612,4.62,1)
-    rack(p,theme,-.517,-.769,v=v%4)
-    if v in (0,1,2,5,9):
-        g=Shape()
-        g.block(88,ASH,0.,0.,.496,1.82,.93,.947)
-        g.block(91,VELVET,0.,0.,1.011,1.889,.982,.093)
-        for j in range(4):
-            for i in range(6):oyster(g,j+i+v,(i-2.5)*.268,(j-1.5)*.22,1.064,(j+i)%3==0)
-        p.put(g,1.259,-.651,k=13)
-    else:
-        for j in range(2):make(p,'basket' if v%3 else 'crate',1.66,-1.19+j*.947,var=j,k=13)
+    goods_counter(p,v)
     make(p,'stool',-.641,.728,pi,var=v%5)
     p.site(key,'market','短桨'+goods+'摊',0.,-2.419,.066,90,extra='集市 海货 采购 '+goods,opens=5,closes=19)
     p.site(700000+key,'desk','短桨'+goods+'摊',0.,-1.967,.059,90,extra=str(key))
     p.site(900000+key,'shifts','摊主',.487,.503,.061,-90,extra=str(key))
     p.test('stall'+str(v),0.,-1.954)
-    if v in (0,1,5,9):p.shot('stall'+str(v),.973,-2.52,.0,91,-16,hour=8.47)
+    p.test('mark'+str(v),.487,.503,.036)
+    p.shot('stall'+str(v),.973 if v==0 else -.267,-2.52 if v==0 else -3.823,.033,91,-16,hour=8.47)
+    p.shot('outer'+str(v),-3.711,-5.48,.039,59,-5,hour=11.521)
 
 def nursery(q):
     # Above-ground raceways, supply valves, feed trays, and two rows of
@@ -102,8 +81,71 @@ def nursery(q):
     q.site(4292,'industry','南珠贝苗场',18.905,-29.269,.021,0,extra='珍珠 养殖 贝苗')
     q.shot('raceways',19.123,-41.32,.0,46,-6,hour=16.114)
 
+def public_deck(q):
+    # The road ditch crosses the pearl stalls. Keep their old addresses,
+    # the till positions and the awnings. The floor is supported to the
+    # bottom of the swale, with crossings to the road and the pearl shop.
+    from walklinks import top
+    start,end=-30.61,-8.52
+    a,b=-43.61,35.88
+    level=.036
+    panel=Shape()
+    panel.block(88,CEDAR,0.,0.,level-.102,(end-start)/4.,(b-a)/16.,.204)
+    for j in range(5):
+        x=(j-2)*1.105
+        panel.block(87,NUT,x,.0,-.252,.182,4.973,.22)
+    letters=Shape()
+    for j in range(24):
+        y=(j-11.5)*.207
+        letters.block(-88,tone(ASH,.601+.053*((j*7)%5)),.0,y,level+.006,5.519,.201,.012)
+        for s in (-1.,1.):
+            letters.drum(-91,BRONZE,s*2.647,y,level+.012,.014,.007,6)
+    deck=q.b.family('pearl.walk',lambda:panel)
+    boards=q.b.family('pearl.trim',lambda:letters)
+    for i in range(4):
+        x=start+(i+.5)*(end-start)/4.
+        for j in range(16):
+            y=a+(j+.5)*(b-a)/16.
+            q.put(deck,x,y)
+            q.put(boards,x,y,k=13,hard=False,tint=(.93+.055*((j+i)%3),)*3)
+            q.put(deck,x,y,k=11,flag=1,hard=False)
+    q.parcel((start+end)*.5,(a+b)*.5,end-start,b-a,4)
+    post=Shape()
+    post.drum(87,NUT,.0,.0,-1.37,.156,1.347,9)
+    post.drum(-91,BRONZE,.0,.0,-.413,.177,.152,9)
+    pile=q.b.family('pearl.pier',lambda:post)
+    for i in np.linspace(start+.28,end-.28,5):
+        for j in np.linspace(a+.2,b-.2,17):q.put(pile,i,j,k=10,hard=False)
+    for i,y in enumerate((-37.43,-18.56,1.92,25.83)):
+        u=q.shift(end,y,0.,-pi*.5)
+        u.put(top(87,ASH,3.681,[(-.12,.04),(.62,.039),(4.731,.006)]))
+        u.parcel(.0,2.311,3.68,4.827,1)
+        u.checkpath('paddle'+str(i),[(.0,-1.,level),(.0,4.531,.01)],step=.292)
+        for sign in (-1.,1.):
+            x=1.766*sign
+            stick=Shape()
+            for j in range(4):
+                v=.09+j*1.441
+                stick.drum(87,NUT,x,v,-.959,.074,1.994-v*.008,9)
+                stick.drum(-96,HEMP,x,v,.816,.086,.167,9)
+            for z in (.451,.929):
+                stick.strut(88,CEDAR,(x,.061,z),(x,4.479,z-.038),.093,.083)
+            u.put(stick)
+    # A rope guard along the open edge stops short of each approach.
+    for left,right in ((a+.13,-39.391),(-35.455,-20.511),(-16.63,-.036),(3.931,23.846),(27.81,b-.14)):
+        m=Shape()
+        n=max(2,math.ceil((right-left)/2.213))
+        for v in np.linspace(left,right,n+1):
+            m.drum(87,NUT,end-.245,v,-.431,.101,1.479,9)
+            m.drum(-91,BLUE,end-.245,v,1.027,.112,.056,9)
+        for z in (.484,.934):m.pole(87,HEMP,(end-.245,left,z),(end-.245,right,z),.036,n=7)
+        q.put(m)
+    q.shot('market_entrance',-3.749,-36.498,.097,183.,-8,hour=9.22)
+    q.shot('market_bay',-20.41,-37.518,.061,61.,-7,hour=9.26)
+
 def main(f):
     q=hamlet(f,'短桨市集',pi*.5)
+    public_deck(q)
     for j in range(2):
         for i in range(6):
             p=q.shift(-12.64-13.81*j,-33.741+10.81*i,theta=(.5-j)*pi+.025*sin(i*5.344))

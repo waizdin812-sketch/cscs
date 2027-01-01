@@ -28,6 +28,8 @@ bool ARidgeIsland::ReadCoastObjects(const FString& Asset)
         Page.FarBuilding=(Flags&1)!=0;
         Page.CoastDetail=uint8((Flags>>1)&7);
         Page.ParkedHull=(Flags&16)!=0;
+        if(Page.Kind==13||Page.Kind==IslandRooms::Close)
+            Page.ServiceLight=IslandClimate::ServiceCircuit(Flags);
         Page.Count=Scan.Next();Page.Offset=-1-Tiles.Num();
         Page.Bank=Bank;Page.RecordOffset=Scan.At;
         if(Page.Kind<0||Page.Kind>20||Page.Kind==9||Page.Kind==19||Page.Count<1||Page.Count>250000||

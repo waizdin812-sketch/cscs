@@ -136,9 +136,9 @@ int FLanwan::StrideFrame(ARidgePawn& P,int Key,int Art,FVector Feet,int Clip,int
     {
         const double PoseSeconds=P.GetWorld()->GetTimeSeconds();
         if(S.StrideProgress.Stationary(Feet,PoseSeconds)&&
-           (Clip==ResidentPose::Walk||Clip==ResidentPose::Run))
+           (Clip==ResidentPose::Walk||Clip==ResidentPose::Run||Clip==ResidentPose::Sprint||Clip==ResidentPose::CrouchWalk))
         {
-            Clip=ResidentPose::Idle;
+            Clip=Clip==ResidentPose::CrouchWalk&&ClipCount[ResidentPose::Crouch]>0?ResidentPose::Crouch:ResidentPose::Idle;
             Frame=ClipStart[Clip]+int(PoseSeconds*30.)%ClipCount[Clip];
         }
     }

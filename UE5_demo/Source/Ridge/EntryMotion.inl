@@ -79,7 +79,31 @@ static void Open(FLanwan& L,ARidgeDoor* Door,int Id)
         Door->Toggle();
         if(Door->Opening)L.Transit.AutoClose.Add(Id,L.World.Time+38.);
     }
-    else if(auto* Close=L.Transit.AutoClose.Find(Id))*Close=FMath::Max(*Close,L.World.Time+38.);
+    else
+    {
+        Door->ResumeOpening();
+        if(auto* Close=L.Transit.AutoClose.Find(Id))*Close=FMath::Max(*Close,L.World.Time+38.);
+    }
+}
+
+// An open request can take most of a second. Stay outside the swept
+// area of the panel while it turns. A late arrival that is already
+// up against the leaf takes ordinary collision-tested steps back.
+static bool StandClear(const FLanwan& L,const FEntryWays::FLeg& Passage,
+                       bool Arriving,const FVector& Feet,FVector& Aim)
+{
+    const auto* Gate=L.Transit.Gates.FindRef(Passage.Door).Get();
+    if(!Gate||!Gate->AwaitingClearance()||Passage.Count<2)return false;
+    const FVector Sill=L.EntryWays.Point(Passage,Passage.Count-2);
+    const FVector Back=(Passage.Anchor-Sill).GetSafeNormal2D()*(Arriving?-1.:1.);
+    const FVector Delta=Feet-Sill;
+    const double Depth=Delta|Back;
+    if(Depth<0.||FMath::Abs(Delta.Z)>75.||FMath::Abs(Delta|FVector(-Back.Y,Back.X,0.))>128.)return false;
+    const bool InSwing=(Gate->ClosedRotation().Vector()|Back)*Gate->OpenDegrees<0.;
+    const double StandOff=InSwing?148.*Gate->GetActorScale3D().Y+38.:58.;
+    if(Depth>StandOff+18.)return false;
+    Aim=Feet+Back*FMath::Max(0.,StandOff-Depth);
+    return true;
 }
 
 static void Pass(FLanwan& L,int Key,const FPassageSample& Step,const FVector& At)

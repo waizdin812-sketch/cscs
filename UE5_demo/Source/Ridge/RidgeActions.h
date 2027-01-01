@@ -15,6 +15,9 @@ public:
     UFUNCTION(BlueprintCallable, Category="Ridge|Actions")
     static UAnimSequence* BodyAction(USkeletalMesh* CharacterMesh, FName Action, FName Variant);
 
+    // Procedural operator rigs validate the sequence skeleton by joint name.
+    static UAnimSequence* BodyClip(FName Action);
+
     UFUNCTION(BlueprintCallable, Category="Ridge|Actions")
     static USkeletalMesh* WeaponMesh(FName Weapon, bool Female, bool Detailed);
 

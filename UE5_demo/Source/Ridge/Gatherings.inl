@@ -7,30 +7,94 @@ struct FNeighbourSearch
     TArray<FCell> Open;
     TMap<int,FIntPoint> Via;
     int Start=-1,End=-1;
+    int Closest=INDEX_NONE,Remaining=MAX_int32;
+    TUniquePtr<FAdventurerPaths::FSearch> Crossing;
 };
 
 namespace OnTheWay
 {
+static int StreetCell(const FLanwan& L,FVector2D Point)
+{
+    const int X=FMath::FloorToInt(Point.X*.01)+1024,Y=FMath::FloorToInt(Point.Y*.01)+1024;
+    int Best=-1,Range=13*13;
+    for(int J=-12;J<=12;++J)for(int I=-12;I<=12;++I)
+    {
+        const int K=X+I+(Y+J)*Lan::N;
+        if(X+I<1||X+I>=Lan::N-1||Y+J<1||Y+J>=Lan::N-1||!L.Roof.IsValidIndex(K)||I*I+J*J>=Range)continue;
+        if((*L.Cost)[K]&&!L.Roof[K]){Range=I*I+J*J;Best=K;}
+    }
+    return Best;
+}
+
+static bool OpenStep(const FLanwan& L,int Cell,int I,int J,bool Measure)
+{
+    const int K=Cell+I+J*Lan::N;
+    if(!(*L.Cost)[K]||L.Roof[K])return false;
+    return !I||!J||((*L.Cost)[Cell+I]&&(*L.Cost)[Cell+J*Lan::N]&&
+        (!Measure||(!L.Roof[Cell+I]&&!L.Roof[Cell+J*Lan::N])));
+}
+
+// The closest village by straight-line distance can be on the wrong
+// side of a ridge. Search once per isolated workplace, using the same
+// legal steps as its commuters. Costs are in decimetres.
+static void ReachableHomes(const FLanwan& L,const Neighbours::FVenue& Work,
+    TConstArrayView<Neighbours::FVenue> Sites,TArray<FIntPoint>& Homes)
+{
+    if(!L.Cost||L.Cost->Num()!=Lan::N*Lan::N||L.Roof.Num()!=L.Cost->Num())return;
+    auto AddressCell=[&](const Neighbours::FVenue& Site)
+    {
+        return StreetCell(L,FVector2D(Site.EntranceWay<0?Site.Point:L.EntryWays.Point(L.EntryWays.Legs[Site.EntranceWay])));
+    };
+    const int Start=AddressCell(Work);
+    if(Start<0)return;
+    TMap<int,int> Housing;
+    for(const auto& Site:Sites)if(Site.Type==Neighbours::ESpot::Housing&&Site.Id!=Work.Id)
+    {
+        const int Cell=AddressCell(Site);
+        if(Cell>=0)Housing.FindOrAdd(Cell,Site.Id);
+    }
+    if(Housing.IsEmpty())return;
+    TArray<FIntPoint> Open;
+    TMap<int,int> Best;
+    auto Less=[](const FIntPoint& A,const FIntPoint& B){return A.Y==B.Y?A.X<B.X:A.Y<B.Y;};
+    Open.Add(FIntPoint(Start,0));Best.Add(Start,0);
+    while(!Open.IsEmpty()&&Best.Num()<360000)
+    {
+        FIntPoint Current;
+        Open.HeapPop(Current,Less,EAllowShrinking::No);
+        if(!Homes.IsEmpty()&&Current.Y>Homes[0].Y+250)break;
+        if(Best.FindChecked(Current.X)!=Current.Y)continue;
+        if(const int* Id=Housing.Find(Current.X))Homes.Add(FIntPoint(*Id,Current.Y));
+        const int X=Current.X%Lan::N,Y=Current.X/Lan::N;
+        if(X<1||Y<1||X>=Lan::N-1||Y>=Lan::N-1)continue;
+        for(int J=-1;J<=1;++J)for(int I=-1;I<=1;++I)
+        {
+            if((!I&&!J)||!OpenStep(L,Current.X,I,J,true))continue;
+            const int K=Current.X+I+J*Lan::N;
+            const int Score=Current.Y+(I&&J?14:10);
+            if(const auto* Value=Best.Find(K);Value&&*Value<=Score)continue;
+            Best.Add(K,Score);Open.HeapPush(FIntPoint(K,Score),Less);
+        }
+    }
+}
+
 // One island-wide expansion limit for pedestrians. The open list only
 // exists while a local search is unfinished, never in a resident save.
-static void Route(const FLanwan& L,FNeighbourBody& Body,FVector2D From,FVector2D To,int& Budget,int Limit)
+static void Route(const FLanwan& L,FNeighbourBody& Body,FVector2D From,FVector2D To,int& Budget,int Limit,bool AllowPartial=false)
 {
-    auto Snap=[&](FVector2D Point)
-    {
-        int X=FMath::FloorToInt(Point.X*.01)+1024,Y=FMath::FloorToInt(Point.Y*.01)+1024;
-        int Best=-1,Range=13*13;
-        for(int J=-12;J<=12;++J)for(int I=-12;I<=12;++I)
-        {
-            int K=X+I+(Y+J)*Lan::N;
-            if(X+I<1||X+I>=Lan::N-1||!L.Roof.IsValidIndex(K)||I*I+J*J>=Range)continue;
-            if((*L.Cost)[K]&&!L.Roof[K]){Range=I*I+J*J;Best=K;}
-        }
-        return Best;
-    };
     if(!Body.Search.IsValid())
     {
         Body.Walk.Reset();Body.Arc.Reset();
-        const int A=Snap(From),B=Snap(To);
+        const int A=StreetCell(L,From);
+        int B=StreetCell(L,To);
+        // A short intermediate target can land in the sea or on a roof.
+        // It still supplies a bearing. Only reachable open cells get queued.
+        if(AllowPartial&&B<0)
+        {
+            const int TX=FMath::Clamp(FMath::FloorToInt(To.X*.01)+1024,1,Lan::N-2);
+            const int TY=FMath::Clamp(FMath::FloorToInt(To.Y*.01)+1024,1,Lan::N-2);
+            B=TY*Lan::N+TX;
+        }
         if(A<0||B<0)return;
         if(A==B)Body.Walk.Add(From);
         else
@@ -45,7 +109,11 @@ static void Route(const FLanwan& L,FNeighbourBody& Body,FVector2D From,FVector2D
     if(Body.Search.IsValid())
     {
         using FPoint=FNeighbourSearch::FCell;
-        auto Less=[](const FPoint& U,const FPoint& V){return U.F<V.F;};
+        const bool Measure=Limit>4700;
+        auto Less=[Measure](const FPoint& U,const FPoint& V)
+        {
+            return Measure&&U.F==V.F?U.G>V.G:U.F<V.F;
+        };
         auto& Open=Body.Search->Open;
         auto& Via=Body.Search->Via;
         const int A=Body.Search->Start,B=Body.Search->End;
@@ -56,30 +124,52 @@ static void Route(const FLanwan& L,FNeighbourBody& Body,FVector2D From,FVector2D
             FPoint Current;
             Open.HeapPop(Current,Less,EAllowShrinking::No);
             if(Current.Cell==B)break;
-            if(Via.FindChecked(Current.Cell).Y<Current.G)continue;
+            auto& Best=Via.FindChecked(Current.Cell);
+            if(Best.Y<Current.G)continue;
+            // With the exact octile lower bound a settled grid cell cannot
+            // improve. Keep its predecessor but never reopen it on a detour.
+            if(Measure)Best.Y=INDEX_NONE;
             const int X=Current.Cell%Lan::N,Y=Current.Cell/Lan::N;
             if(X<1||Y<1||X>=Lan::N-1||Y>=Lan::N-1)continue;
+            if(AllowPartial)
+            {
+                const int DX=X-B%Lan::N,DY=Y-B/Lan::N;
+                const int Distance=DX*DX+DY*DY;
+                if(Distance<Body.Search->Remaining)
+                {
+                    Body.Search->Closest=Current.Cell;
+                    Body.Search->Remaining=Distance;
+                }
+            }
             for(int J=-1;J<=1;++J)for(int I=-1;I<=1;++I)
             {
                 if(!I&&!J)continue;
                 const int K=Current.Cell+I+J*Lan::N;
-                if(!(*L.Cost)[K]||L.Roof[K])continue;
-                if(I&&J&&(!(*L.Cost)[Current.Cell+I]||!(*L.Cost)[Current.Cell+J*Lan::N]||
-                   (Limit>4700&&(L.Roof[Current.Cell+I]||L.Roof[Current.Cell+J*Lan::N]))))continue;
+                if(!OpenStep(L,Current.Cell,I,J,Measure||AllowPartial))continue;
                 int Score=Current.G+(I&&J?14:10);
                 if(const auto* Previous=Via.Find(K);Previous&&Previous->Y<=Score)continue;
                 const int DX=FMath::Abs(K%Lan::N-B%Lan::N),DY=FMath::Abs(K/Lan::N-B/Lan::N);
                 Via.Add(K,FIntPoint(Current.Cell,Score));
-                Open.HeapPush(FPoint{K,Score,Score+12*FMath::Max(DX,DY)+4*FMath::Min(DX,DY)},Less);
+                Open.HeapPush(FPoint{K,Score,Score+(Measure?10:12)*FMath::Max(DX,DY)+4*FMath::Min(DX,DY)},Less);
             }
         }
-        if(!Via.Contains(B)){Body.Search.Reset();return;}
-        for(int At=B;At!=A;At=Via.FindChecked(At).X)Body.Walk.Add(Lan::Point(At));
+        int Finish=B;
+        if(!Via.Contains(B))
+        {
+            Finish=Body.Search->Closest;
+            // Don't make a tiny step to the same dead end every replan.
+            if(!AllowPartial||Finish==INDEX_NONE||Finish==A||
+                FVector2D::Distance(Lan::Point(Finish),To)+260.>=FVector2D::Distance(From,To))
+            {
+                Body.Search.Reset();return;
+            }
+        }
+        for(int At=Finish;At!=A;At=Via.FindChecked(At).X)Body.Walk.Add(Lan::Point(At));
         Body.Walk.Add(Lan::Point(A));
         Algo::Reverse(Body.Walk);
         Body.Search.Reset();
     }
-    if((Body.Walk.Last()-To).Size()<170.)Body.Walk.Add(To);
+    if((Body.Walk.Last()-To).Size()<170.&&(!AllowPartial||StreetCell(L,To)==StreetCell(L,Body.Walk.Last())))Body.Walk.Add(To);
     Body.Arc.Add(0.);
     for(int J=1;J<Body.Walk.Num();++J)
         Body.Arc.Add(Body.Arc.Last()+(Body.Walk[J]-Body.Walk[J-1]).Size());
@@ -103,7 +193,7 @@ static void ConnectShifts(FLanwan& L,const ARidgeIsland& Map,TConstArrayView<int
     {
         const auto& C=Life.People[I];
         const auto& O=C.Origin;
-        if(!O.FixedPost||O.Transit||O.HomePost)continue;
+        if(!O.FixedPost||O.Transit)continue;
         for(int Home:{C.Home,O.Home})
         {
             const FIntPoint Pair=IndoorWays::Pair(Home,C.Work);
@@ -117,9 +207,9 @@ static void ConnectShifts(FLanwan& L,const ARidgeIsland& Map,TConstArrayView<int
             const FVector Start=A->EntranceWay>=0?Library.Point(Library.Legs[A->EntranceWay]):A->Point;
             const FVector End=B->EntranceWay>=0?Library.Point(Library.Legs[B->EntranceWay]):B->Point;
             const bool Distant=FVector::DistSquared2D(Start,End)>31000.*31000.;
-            int Budget=Distant?180000:70000;
+            int Budget=Distant?900000:260000;
             FNeighbourBody Body;
-            Route(L,Body,FVector2D(Start),FVector2D(End),Budget,Distant?120000:48000);
+            Route(L,Body,FVector2D(Start),FVector2D(End),Budget,Distant?460000:130000);
             if(Body.Arc.IsEmpty())continue;
             FEntryWays::FLeg Street;
             Street.Use=FEntryWays::Street;Street.Door=A->Id;Street.End=B->Id;
@@ -140,6 +230,10 @@ static void ConnectShifts(FLanwan& L,const ARidgeIsland& Map,TConstArrayView<int
             {
                 const double Part=Body.Arc[J]/FMath::Max(1.,Body.Arc.Last());
                 const FVector2D XY=Body.Walk[J];
+                // A doorway on a cell corner touches up to four cell
+                // centres. Skip the whole half-diagonal, in either direction.
+                if((J<4&&FVector2D::DistSquared(XY,FVector2D(Start))<=71.*71.)||
+                   (J>=Body.Walk.Num()-5&&FVector2D::DistSquared(XY,FVector2D(End))<=71.*71.))continue;
                 const double Height=Map.LandHeight(XY.X*.01,XY.Y*.01)*100.;
                 const double Ground=FMath::Lerp(Start.Z,End.Z,Part);
                 const double Edge=FMath::Min(Body.Arc[J],Body.Arc.Last()-Body.Arc[J]);
@@ -167,14 +261,16 @@ static void ConnectShifts(FLanwan& L,const ARidgeIsland& Map,TConstArrayView<int
 // triangles. Ask under both sides of a foot, not over a gap or a ledge.
 // Only measured street paths can use the fallback.
 static bool Footing(UWorld* Scene,const FVector& At,double Rise,double Drop,
-                    const FCollisionQueryParams& Probe,FHitResult& Floor,bool Measured)
+                    const FCollisionQueryParams& Probe,FHitResult& Floor,bool Measured,
+                    ECollisionChannel Channel,double MinNormalZ)
 {
     auto Trace=[&](FVector From,FHitResult& Hit)
     {
-        return Scene->LineTraceSingleByChannel(Hit,From+FVector(0,0,Rise),From-FVector(0,0,Drop),ECC_WorldStatic,Probe)&&
-            Hit.ImpactNormal.Z>.74&&!ARidgeIsland::VehicleRoof(Hit);
+        return Scene->LineTraceSingleByChannel(Hit,From+FVector(0,0,Rise),From-FVector(0,0,Drop),Channel,Probe)&&
+            Hit.ImpactNormal.Z>=MinNormalZ&&!ARidgeIsland::VehicleRoof(Hit);
     };
     if(Trace(At,Floor))return true;
+    if(Floor.bBlockingHit&&ARidgeIsland::VehicleRoof(Floor))return false;
     if(Measured)for(FVector Edge:{FVector(4.,2.,0),FVector(-2.,4.,0),
         FVector(12.,0.,0),FVector(0.,12.,0),FVector(9.,9.,0),FVector(-9.,9.,0)})
     {
@@ -187,6 +283,29 @@ static bool Footing(UWorld* Scene,const FVector& At,double Rise,double Drop,
         }
     }
     return false;
+}
+
+template<class FClear>
+static bool WalkAround(FFootBypass& Path,UWorld* Scene,const FCollisionQueryParams& Probe,
+    const FVector& Feet,const FVector& Aim,double Now,FClear&& Clear,double Pitch=48.)
+{
+    if(Now<Path.Retry)return false;
+    Path.Retry=Now+22.;
+    const FVector Lift(0,0,98);
+    const FCollisionShape Body=FCollisionShape::MakeCapsule(24,74);
+    return Path.Plan(Feet,Aim,[&](const FVector& From,FVector& To)
+    {
+        FHitResult Floor;
+        if(!Footing(Scene,To,76.,110.,Probe,Floor,true)||FMath::Abs(Floor.ImpactPoint.Z-From.Z)>34.)return false;
+        To.Z=Floor.ImpactPoint.Z+1.5;
+        return Clear(From,To)&&!Scene->SweepTestByChannel(From+Lift,To+Lift,FQuat::Identity,ECC_Pawn,Body,Probe);
+    },Pitch);
+}
+
+static bool WalkAround(FFootBypass& Path,UWorld* Scene,const FCollisionQueryParams& Probe,
+    const FVector& Feet,const FVector& Aim,double Now)
+{
+    return WalkAround(Path,Scene,Probe,Feet,Aim,Now,[](const FVector&,const FVector&){return true;});
 }
 
 // Sample one of the shared access paths in either direction. The same
@@ -331,7 +450,7 @@ struct FWalk
             if(V.What==EActivity::Duty)
             {
                 Last=Desk;
-                if(!O.HomePost&&!O.Transit)
+                if(!O.Transit)
                 {
                     if(First<0)First=Origin->EntranceWay;
                     if(Last<0)if(const auto* Work=Life.Site(V.Place))Last=Work->EntranceWay;
@@ -349,7 +468,7 @@ struct FWalk
             else if(Library.Effort(First)>(End-Began)*384.)First=-1;
             if(First>=0)A=Library.Point(Library.Legs[First]);
             if(Last>=0)B=Library.Point(Library.Legs[Last]);
-            if((First>=0&&Last>=0)||(V.What==EActivity::Duty&&Origin->StreetGrid&&!O.Transit&&!O.HomePost))
+            if((First>=0&&Last>=0)||(V.What==EActivity::Duty&&Origin->StreetGrid&&!O.Transit))
                 Road=Library.Link(V.From,V.Place);
         }
         if(V.State==EPlaceState::Returning){Swap(First,Last);Swap(A,B);}
@@ -493,6 +612,82 @@ static bool Walk(const FLanwan& L,const Neighbours::FVisit& V,FNeighbourBody& Bo
     Goal=FVector(XY,FMath::Lerp(A.Z,B.Z,Alpha));
     return true;
 }
+}
+
+// A door has just one clear walking lane. Keep the landing free for the
+// person coming out. The person arriving uses normal swept steps to yield,
+// including across the hand-off from a timed walk to the final approach.
+static bool YieldAtEntrance(const FLanwan& L,const FEntryWays::FLeg& Passage,int Key,
+                            const FVector& Feet,FVector& Goal)
+{
+    const FVector Sill=L.EntryWays.Point(Passage,Passage.Count-2);
+    const FVector Forward=(Passage.Anchor-Sill).GetSafeNormal2D();
+    const FVector Side(-Forward.Y,Forward.X,0.);
+    const FVector Here=Feet-Sill;
+    const double Depth=Here|Forward,Offset=Here|Side;
+    if(Depth>0.||Depth< -365.||FMath::Abs(Offset)>265.||FMath::Abs(Here.Z)>70.)return false;
+    auto Exiting=[&](const FVector& Other)
+    {
+        const FVector Delta=Other-Sill;
+        const double Ahead=Delta|Forward;
+        return Ahead>=-136.&&Ahead<=275.&&FMath::Abs(Delta|Side)<135.&&FMath::Abs(Delta.Z)<70.;
+    };
+    bool Busy=false;
+    for(const auto& Row:L.Guests)
+        if(Row.Value.Figure&&Row.Value.LeavingDoor==Passage.Door&&Exiting(Row.Value.Feet))
+        {Busy=true;break;}
+    if(!Busy)for(const auto& Row:L.Traces)
+    {
+        const auto& T=Row.Value;
+        if(T.Figure&&T.Door==Passage.Door&&T.Through&&T.Asked>0.&&L.World.Time-T.Asked<36.&&
+           ((T.Goal-Sill)|Forward)<0.&&Exiting(T.Feet)){Busy=true;break;}
+    }
+    if(!Busy)
+    {
+        // Two arrivals from opposite sides of the pavement must not
+        // both try to centre themselves in the opening at the same time.
+        // Prefer the walker already closest to the sill. Break exact
+        // ties by identity, independently of controller iteration order.
+        if(Here.SizeSquared2D()>215.*215.)return false;
+        auto Ahead=[&](int OtherKey,const FVector& Other)
+        {
+            const FVector Relative=Other-Sill;
+            const double Front=Relative|Forward;
+            if(OtherKey==Key||Front< -159.||Front>48.||FMath::Abs(Relative|Side)>118.||
+               FMath::Abs(Relative.Z)>70.)return false;
+            if(Front>0.)return true;
+            const double Difference=Relative.SizeSquared2D()-Here.SizeSquared2D();
+            return Difference<0.||(Difference==0.&&OtherKey<Key);
+        };
+        for(const auto& Row:L.Traces)
+        {
+            const auto& T=Row.Value;
+            if(T.Figure&&T.Door==Passage.Door&&(!T.Asked||L.World.Time-T.Asked>=36.)&&
+               Ahead(Row.Key,T.Feet)){Busy=true;break;}
+        }
+        if(!Busy)for(const auto& Row:L.Guests)
+        {
+            const auto& B=Row.Value;
+            if(B.Figure&&B.Destination==Passage.Door&&!B.LeavingDoor&&Ahead(Row.Key,B.Feet))
+            {Busy=true;break;}
+        }
+        if(!Busy)return false;
+        Goal=Feet;
+        // Somebody who has already approached alongside the leader
+        // makes space on their own side. Those behind simply wait.
+        if(Depth> -140.&&FMath::Abs(Offset)>23.&&FMath::Abs(Offset)<96.)
+            Goal+=Side*((Offset<0.?-112.:112.)-Offset);
+        return true;
+    }
+    // Far enough from the sill, simply stop. Reversing a stride here
+    // would send an arrival back along the pavement they just walked.
+    if(Depth<=-180.){Goal=Feet;return true;}
+    // Back away from the jamb first. Keep the side we approached on,
+    // and wait clear of the opening until the pavement is free.
+    const double Sign=Offset< -1.?-1.:1.;
+    Goal=Sill-Forward*FMath::Max(98.,-Depth)+Side*(Depth> -48.?Offset:Sign*168.);
+    if(FMath::Abs(Offset)>147.&&Depth<=-48.)Goal=Feet;
+    return true;
 }
 
 void FLanwan::Gatherings(ARidgePawn& P,float Dt)
@@ -652,6 +847,7 @@ void FLanwan::Gatherings(ARidgePawn& P,float Dt)
     }
     else Talking=-1;
     int NewBodies=3,Visible=0,RouteBudget=560;
+    int Bypasses=2;
     for(int I:Around)
     {
         if(!Life.People.IsValidIndex(I))continue;
@@ -765,11 +961,41 @@ void FLanwan::Gatherings(ARidgePawn& P,float Dt)
             At=B.LapRest?B.Feet:FVector(B.Lap.X,B.Lap.Y,B.Feet.Z);
         }
         else B.Lap=FVector::ZeroVector;
-        const bool Inside=Step.Stage>0;
         const bool Commuting=Walking&&!Panic&&V.What==EActivity::Duty;
+        int ExitPriorityDoor=0;
+        if(B.Figure&&Walking&&!Panic&&Step.Stage==0&&(Commuting||B.LeavingDoor>0))
+        {
+            // A queue may keep this walker indoors after the timetable
+            // reaches the street. Exit through the measured opening first.
+            const auto* OriginSite=Life.Site(V.State==EPlaceState::Returning?V.Place:V.From);
+            if(OriginSite&&EntryWays.Legs.IsValidIndex(OriginSite->EntranceWay))
+            {
+                const auto& ExitLeg=EntryWays.Legs[OriginSite->EntranceWay];
+                if(ExitLeg.Use==FEntryWays::Foyer&&ExitLeg.Count>=2)
+                {
+                    const FVector Sill=EntryWays.Point(ExitLeg,ExitLeg.Count-2);
+                    const FVector Out=(Sill-ExitLeg.Anchor).GetSafeNormal2D();
+                    const FVector Relative=B.Feet-Sill;
+                    const double Outside=Relative|Out;
+                    const double Lateral=FMath::Abs(Relative|FVector(-Out.Y,Out.X,0.));
+                    // Turning onto the pavement does not mean the person
+                    // behind the threshold already has a clear way in.
+                    if(Relative.SizeSquared()<360.*360.&&Outside<136.&&Lateral<135.)ExitPriorityDoor=ExitLeg.Door;
+                    if(ExitPriorityDoor&&Outside<53.&&Lateral<122.)
+                    {
+                        Step.Stage=1;Step.Direction=Out;Step.Leg=OriginSite->EntranceWay;
+                        Step.Door=ExitLeg.Door;Step.Entering=false;At=Sill+Out*130.;
+                    }
+                }
+            }
+        }
+        const bool Inside=Step.Stage>0;
         B.Destination=Commuting?(V.State==EPlaceState::Returning?V.From:V.Place):0;
-        const bool Foyer=Commuting&&EntryWays.Legs.IsValidIndex(Step.Leg)&&
+        // A walk to a meeting or a shop uses the same narrow opening as
+        // a commute. Do not let the timetable carry it through a queue.
+        const bool Foyer=Walking&&!Panic&&EntryWays.Legs.IsValidIndex(Step.Leg)&&
             EntryWays.Legs[Step.Leg].Use==FEntryWays::Foyer;
+        B.LeavingDoor=Foyer&&Inside&&!Step.Entering?EntryWays.Legs[Step.Leg].Door:ExitPriorityDoor;
         // A hidden pedestrian already inside the destination is handed
         // straight to the room. Opening the door just to draw the final
         // two steps produced a brief flash of a person in the doorway.
@@ -788,7 +1014,7 @@ void FLanwan::Gatherings(ARidgePawn& P,float Dt)
             if(Commuting)
             {
                 const auto* Source=Life.Site(V.State==EPlaceState::Returning?V.Place:V.From);
-                SourceDoor=Source&&Walking&&!Inside?Source->Door:0;
+                SourceDoor=Source&&(!Inside||(Foyer&&!Step.Entering))?Source->Door:0;
             }
             if(!Enter(P,Key,B.Figure,B.Feet,B.Facing,At,C.Origin.Skin,C.Origin.Art,
                 SourceDoor==INDEX_NONE?(Inside||Indoor?3000.:7400.):7600.,SourceDoor))continue;
@@ -797,9 +1023,37 @@ void FLanwan::Gatherings(ARidgePawn& P,float Dt)
         const FVector Last=B.Feet;
         const bool Entered=B.Sitting!=Indoor;
         const bool Fresh=!B.Figure||Now-B.Stamp>=75.||B.Stamp>Now;
-        const bool CanContinue=!Fresh&&!Indoor&&!B.Sitting&&(Commuting||FVector::Dist2D(At,Last)<1850.);
+        // A long delay can leave the schedule a block ahead. Keep taking
+        // physical steps even when the next point has just come into view.
+        const bool CanContinue=!Fresh&&!Indoor&&!B.Sitting;
         const bool MovingFromHere=CanContinue&&(!Inside||Foyer);
+        const FEntryWays::FLeg* Landing=Foyer&&Inside?&EntryWays.Legs[Step.Leg]:nullptr;
+        // A short errand can finish on the street leg with no final
+        // indoor sample. Reach for the door before the handoff, while
+        // there is still room for the leaf to swing.
+        if(MovingFromHere&&Walking&&!Panic&&!Inside&&!B.LeavingDoor&&
+           (Commuting||V.State==EPlaceState::Returning))
+        {
+            const auto* Arrival=Life.Site(V.State==EPlaceState::Returning?V.From:V.Place);
+            if(Arrival&&EntryWays.Legs.IsValidIndex(Arrival->EntranceWay))
+            {
+                const auto& Passage=EntryWays.Legs[Arrival->EntranceWay];
+                if(Passage.Use==FEntryWays::Foyer&&Passage.Count>=2&&
+                   FVector::DistSquared(Last,EntryWays.Point(Passage,Passage.Count-2))<270.*270.)
+                {
+                    Landing=&Passage;
+                    Step.Door=Passage.Door;
+                }
+            }
+        }
         if(Step.Door||Inside)IndoorWays::Pass(*this,Key,Step,At);
+        if(Landing&&(!Inside||Step.Entering))B.Destination=Landing->Door;
+        if(MovingFromHere&&Landing&&(((!Inside||Step.Entering)&&YieldAtEntrance(*this,*Landing,Key,Last,At))||
+            IndoorWays::StandClear(*this,*Landing,!Inside||Step.Entering,Last,At)))
+        {
+            B.Bypass.Clear();
+            Step.Direction=At.Equals(Last,1.)?FRotator(0.,B.Facing,0.).Vector():(At-Last).GetSafeNormal2D();
+        }
         B.Sitting=Indoor;
         if(Fresh||Entered||B.Stage!=Step.Stage||(Walking&&Step.Stage!=4)){B.LastBite=-1;B.EffectTime=Now;}
         // Recover a little time after giving way, using the actual stride.
@@ -825,21 +1079,53 @@ void FLanwan::Gatherings(ARidgePawn& P,float Dt)
                 At+=Side*(Dir<0?-1.:1.)*(112.-Distance);
             }
         }
+        if(!MovingFromHere||!Walking||Panic||Inside)B.Bypass.Clear();
+        const FVector ScheduledPoint=At;
+        if(B.Bypass.Active())At=B.Bypass.Next(Last,ScheduledPoint);
         if(MovingFromHere)
         {
             At=Last+(At-Last).GetClampedToMaxSize2D(Speed*FMath::Min(.08f,Dt));
             // A late traveller on a hill still stands on this step.
-            if(Commuting)At.Z=Last.Z;
+            At.Z=Last.Z;
         }
         else if(CanContinue&&Step.Stage==1&&Step.Entering)
             At=Last+(At-Last).GetClampedToMaxSize2D(237.*FMath::Min(.08f,Dt));
         B.Stamp=Now;
-        auto Safe=[&](FVector& Candidate)
+        // Use the same personal space both for the next stride and for
+        // every link of a short detour. A clear wall trace alone misses
+        // an oncoming pedestrian or a group standing on the pavement.
+        auto RoomForStep=[&](const FVector& StepOrigin,const FVector& Candidate)
         {
             const double Clearance=Walking&&!Panic?91.:68.;
             if(P.GetActorEnableCollision()&&FMath::Abs(Candidate.Z+88.-Here.Z)<166.&&
                FVector::DistSquared2D(Candidate,Here)<Clearance*Clearance&&
-               (!MovingFromHere||FVector::DistSquared2D(Candidate,Here)<=FVector::DistSquared2D(Last,Here)))return false;
+               (!MovingFromHere||FVector::DistSquared2D(Candidate,Here)<=FVector::DistSquared2D(StepOrigin,Here)))return false;
+            for(const auto& Other:Guests)if(Other.Key!=Key&&Other.Value.Figure)
+            {
+                const double Gap=FVector::DistSquared(Other.Value.Feet,Candidate);
+                const double Need=Walking&&!Panic&&Other.Value.Leg==0&&
+                    Other.Key!=Life.Key(V.Partner)?(MovingFromHere?115.:143.):86.;
+                if(Gap<Need*Need&&(!MovingFromHere||Gap<=FVector::DistSquared(Other.Value.Feet,StepOrigin)))return false;
+            }
+            // Both sides of a handoff use the same clearance at the door.
+            // Otherwise a walker can approach to 77 cm and permanently
+            // block the other's first step, which needs 110 cm on a street.
+            if(Commuting&&MovingFromHere&&!PedestrianSpace(*this,Key,Candidate,&StepOrigin,
+                Foyer||B.LeavingDoor?77.:110.))return false;
+            // Someone crossing the plaza for an errand also shares the
+            // pavement with bodies between a room and a street controller.
+            if(!Commuting||!MovingFromHere)
+            {
+                const FVector* OriginFeet=MovingFromHere?&StepOrigin:nullptr;
+                // A hidden departure requested earlier in the frame
+                // already owns its start, before FollowThrough draws it.
+                if(!ClearOfDrivers(*this,Key,Candidate,OriginFeet)||
+                   !ClearOfWalkers(Traces,Key,Candidate,OriginFeet,!B.Figure))return false;
+            }
+            return true;
+        };
+        auto Safe=[&](FVector& Candidate)
+        {
             if(PassBy&&!MovingFromHere&&FMath::PointDistToSegment(
                 FVector(Candidate.X,Candidate.Y,Here.Z),Here,Line)<82.)return false;
             FHitResult Ground;
@@ -859,23 +1145,30 @@ void FLanwan::Gatherings(ARidgePawn& P,float Dt)
                FCollisionShape::MakeCapsule(24,Paved?74:77),Probe))return false;
             if(!MovingFromHere&&Scene->OverlapBlockingTestByChannel(Candidate+Torso,FQuat::Identity,ECC_Pawn,
                FCollisionShape::MakeCapsule(ByDoor?37:25,ByDoor?85:Paved?74:78),Probe))return false;
-            // Several shifts can end at the same doorway. Once inside
-            // another person's space accept only a step that separates.
-            for(const auto& Other:Guests)if(Other.Key!=Key&&Other.Value.Figure)
-            {
-                const double Gap=FVector::DistSquared(Other.Value.Feet,Candidate);
-                const double Need=Walking&&!Panic&&Other.Value.Leg==0&&
-                    Other.Key!=Life.Key(V.Partner)?(MovingFromHere?115.:143.):86.;
-                if(Gap<Need*Need&&(!MovingFromHere||Gap<=FVector::DistSquared(Other.Value.Feet,Last)))return false;
-            }
-            if(Commuting&&MovingFromHere&&!PedestrianSpace(*this,Key,Candidate,&Last))return false;
-            return true;
+            return RoomForStep(Last,Candidate);
         };
+        // The timetable continues during avoidance. A detour around another
+        // walker may now finish behind us. Rejoin only when the next stretch
+        // is clear, including both the floor and a sweep towards the route.
+        const FVector ToSchedule=ScheduledPoint-Last;
+        if(MovingFromHere&&B.Bypass.Active()&&B.Bypass.Index>0&&ToSchedule.SizeSquared2D()>105.*105.&&
+           ((At-Last)|ToSchedule)<0.&&((B.Bypass.Steps.Last()-Last)|ToSchedule)<0.)
+        {
+            FVector Stretch=Last+ToSchedule.GetClampedToMaxSize2D(140.);
+            Stretch.Z=Last.Z;
+            if(Safe(Stretch))
+            {
+                B.Bypass.Clear();
+                At=Last+ToSchedule.GetClampedToMaxSize2D(Speed*FMath::Min(.08f,Dt));
+                At.Z=Last.Z;
+            }
+        }
         // The stool and counter are permanent colliders. Their floor heights
         // were measured when the room was fitted, not on the top of a stool.
         if(Indoor&&!B.Figure&&FVector::DistSquared(Here,At+Lift)<52.*52.)continue;
         if(!Indoor&&(!Inside||Foyer)&&!Safe(At))
         {
+            if(Foyer&&!B.Figure)continue;
             if(MovingFromHere)
             {
                 const FVector Forward=(At-Last).GetSafeNormal2D();
@@ -884,9 +1177,20 @@ void FLanwan::Gatherings(ARidgePawn& P,float Dt)
                 // Near a narrow door, wait behind the preceding pedestrian.
                 // A failed short step must never become a full-speed sidestep.
                 const bool Queue=Foyer&&Inside&&!Panic;
+                if(!Queue&&Bypasses>0&&Walking&&!Panic&&Now>=B.Bypass.Retry&&
+                   FVector::DistSquared2D(Last,ScheduledPoint)>105.*105.)
+                {
+                    --Bypasses;
+                    OnTheWay::WalkAround(B.Bypass,Scene,Probe,Last,ScheduledPoint,Now,
+                        [&](const FVector& StepOrigin,const FVector& To)
+                        {
+                            const FVector First=FMath::Lerp(StepOrigin,To,.1);
+                            return RoomForStep(StepOrigin,First)&&RoomForStep(First,To);
+                        });
+                }
                 const bool ChosenSide=Now<B.PassUntil;
                 if(!ChosenSide)B.PassingSide=1;
-                if(!Queue&&StepCm>.5)for(double Angle:{51.,-51.,77.,-77.})
+                if(!Queue&&!B.Bypass.Active()&&StepCm>.5)for(double Angle:{51.,-51.,77.,-77.})
                 {
                     if(ChosenSide&&Angle<0.)continue;
                     FVector Try=Last+Forward.RotateAngleAxis(Angle*B.PassingSide,FVector::UpVector)*StepCm;
@@ -915,12 +1219,18 @@ void FLanwan::Gatherings(ARidgePawn& P,float Dt)
                 }
             }
         }
+        // A sudden change of course starts with a turn, not a backward
+        // walking cycle while the torso is still facing the previous point.
+        const FVector StrideDirection=At-Last;
+        const bool PivotFirst=Commuting&&MovingFromHere&&!Inside&&StrideDirection.SizeSquared2D()>.25&&
+            FMath::Abs(FMath::FindDeltaAngleDegrees(double(B.Facing),StrideDirection.Rotation().Yaw))>75.+Dt*310.;
+        if(PivotFirst)At=Last;
         const bool Moving=CanContinue&&FVector::DistSquared2D(Last,At)>.25;
         const bool Interacting=Hail.FindRef(Key)>Now&&!Panic;
         const auto* Call=Life.CallFor(Id);
         const bool Greeting=Call&&Call->Person==I&&!Walking&&
             FVector::DistSquared(At,Here)<600.*600.;
-        FVector Face=Inside?Step.Direction:Moving?(At-Last):(Interacting||Greeting)?Here-At:
+        FVector Face=Inside?Step.Direction:(Moving||PivotFirst)?StrideDirection:(Interacting||Greeting)?Here-At:
             Walking&&CanContinue?FRotator(0,B.Facing,0).Vector():V.Facing;
         const int FriendKey=Life.Key(V.Partner);
         const auto* FriendBody=Guests.Find(FriendKey);

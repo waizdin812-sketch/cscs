@@ -526,7 +526,8 @@ void FCommunity::Bind(int WorldSeed,TArray<FOrigin> Origins,TArray<FVenue> Sites
             if(!Places.Contains(C.Home)||(C.Origin.FormerDoor>0&&C.Home==C.Origin.FormerDoor&&C.Origin.HomePost)||
                (C.MovedDay<0&&!C.Origin.HomePost&&!C.Origin.Transit&&C.Origin.FixedPost&&C.Origin.Home!=C.Work&&
                 ((C.Home==C.Work&&Places.FindChecked(C.Home).Type!=ESpot::Housing)||
-                 (C.Home==C.Origin.FormerDoor&&C.Origin.FormerDoor>0))))
+                 (C.Home==C.Origin.FormerDoor&&C.Origin.FormerDoor>0)||
+                 (C.Home==C.Origin.FormerRemoteHome&&C.Origin.FormerRemoteHome>0))))
                 C.Home=C.Origin.Home;
             if(!Places.Contains(C.Work))C.Work=C.Origin.Work;
             if(!Places.Contains(C.NextHome))C.NextHome=0;
@@ -1174,25 +1175,28 @@ static void StaggerShifts(FCommunity& L)
         const double Office=FMath::Min(1710.,O.WorkCm*.66)*Scale;
         // On a shared approach the threshold is about two metres from
         // the interior end. The rest of the leg is outside on the pavement.
-        const double HomePart=Trip-(O.OfficeEntrance?FMath::Min(206,O.HomeCm):O.HomeCm)*Scale;
-        const double WorkPart=(O.OfficeEntrance?FMath::Min(206,O.WorkCm):O.WorkCm)*Scale;
+        const bool PublicDoor=O.OfficeEntrance||(O.HomePost&&(A->EntranceWay>=0||B->EntranceWay>=0));
+        const double HomePart=Trip-(PublicDoor?FMath::Min(206,O.HomeCm):O.HomeCm)*Scale;
+        const double WorkPart=(PublicDoor?FMath::Min(206,O.WorkCm):O.WorkCm)*Scale;
         const FPair Home={{Late+HomePart,Late+HomePart+House},{Early-HomePart,Early-HomePart-House}};
         const FPair Work={{Early-WorkPart,Early-WorkPart+Office},{Late+WorkPart,Late+WorkPart-Office}};
         // Large towers have more than 250 staff. Book both directions
         // together, with a constant-time lookup for each candidate minute.
-        if(O.OfficeEntrance)
+        if(PublicDoor)
         {
-            const int WantOffice=O.Duration==720&&(Early==0||Early==720)?
+            const int Window=O.HomePost?15:120;
+            const int WantOffice=O.HomePost?int((uint32(O.Persistent)*2654435761u>>8)%31u)-15:
+                O.Duration==720&&(Early==0||Early==720)?
                 int((uint32(O.Persistent)*2654435761u>>8)%30u):
                 int((uint32(O.Persistent)*2654435761u>>8)%121u)-60;
             auto Slot=[](int Id,double MinuteAt){return FIntPoint(Id,(FMath::RoundToInt(MinuteAt)+Day)%Day);};
             int BestCost=MAX_int32,Selected=0;
-            for(int Trial=0;Trial<=360;++Trial)
+            for(int Trial=0;Trial<=2*(Window+FMath::Abs(WantOffice));++Trial)
             {
                 const int Delta=(Trial+1)/2;
                 if(Delta>=BestCost)break;
                 const int Shift=WantOffice+(Trial%2?-Delta:Delta);
-                if(FMath::Abs(Shift)>120||Early+Shift<0||Early+Shift>=Day)continue;
+                if(FMath::Abs(Shift)>Window||Early+Shift<0||Early+Shift>=Day)continue;
                 const int Cost=Delta+
                     10000*(OfficeTraffic.FindRef(Slot(O.Work,Work.In.Door+Shift))+
                            OfficeTraffic.FindRef(Slot(O.Work,Work.Out.Door+Shift)))+

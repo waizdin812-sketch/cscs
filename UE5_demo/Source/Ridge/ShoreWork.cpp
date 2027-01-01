@@ -5,13 +5,58 @@ int32 Isles::WorkerKey(int32 PostId)
     return 10000000+PostId;
 }
 
-FString Isles::WorkMesh(int32 PostId,int32 WardNumber)
+int32 Isles::UniformFor(int32 PostId,int32 WardNumber,const FServicePoint* Desk)
 {
-    // Keep the civilian racks apart from the tactical and patrol outfits.
-    static constexpr int32 Wardrobe[]={4,17,2,13,14,5,20,6,15,1,18,3,16,19};
+    // Original clothing of the resident bodies in the task 158 register.
+    // The beach and patrol sets have their own contexts and animation rigs.
     const uint32 Mix=uint32(PostId)*2280176349u+uint32(WardNumber)*163491113u;
-    const uint32 Look=(Mix^(Mix>>16))%uint32(UE_ARRAY_COUNT(Wardrobe));
-    return ResidentPose::WithMesh(TEXT("Q12"),Wardrobe[Look]);
+    const uint32 Look=Mix^(Mix>>16);
+    if(Desk)
+    {
+        const FString& Trade=Desk->Trade;
+        if(Trade==TEXT("triage")||Trade==TEXT("health")||Trade==TEXT("medical")||
+           Trade==TEXT("pharmacy")||Trade==TEXT("pharma"))return 1+int32(Look%2u);
+        if(Trade==TEXT("repair")||Trade==TEXT("machine")||Trade==TEXT("forge")||
+           Trade==TEXT("weld")||Trade==TEXT("motor")||Trade==TEXT("tyre"))return 5+int32(Look%2u);
+        if(Trade==TEXT("ranger")||Trade==TEXT("field")||Trade==TEXT("farm")||Trade==TEXT("grain")||
+           Trade==TEXT("seed")||Trade==TEXT("fruit")||Trade==TEXT("dairy")||Trade==TEXT("orchard")||
+           Trade==TEXT("harvest")||Trade==TEXT("mill"))return 16+int32(Look%2u);
+        if(Trade==TEXT("hotel")||Trade==TEXT("guest")||Trade==TEXT("ticket")||
+           Trade==TEXT("finance")||Trade==TEXT("bank")||Trade==TEXT("lounge")||
+           Trade==TEXT("concert")||Trade==TEXT("study")||Trade==TEXT("report")||
+           Trade==TEXT("jewel")||Trade==TEXT("pearl")||Trade==TEXT("theatre"))return 3+int32(Look%2u);
+        if(Trade==TEXT("responder")||Trade==TEXT("rescue"))return 15;
+    }
+    if(PostId>=740000&&PostId<750000)return 3+int32(Look%2u);
+    return 18+int32(Look%3u);
+}
+
+FString Isles::WorkMesh(int32 PostId,int32 WardNumber,const FServicePoint* Desk,const TSet<int32>* AvailableModels)
+{
+    const int32 Outfit=UniformFor(PostId,WardNumber,Desk);
+    return ResidentPose::WithMesh(TEXT("Q12"),!AvailableModels||AvailableModels->Contains(Outfit)?Outfit:0);
+}
+
+int32 Isles::ChooseLodging(const FDirectory& Streets,const FSite& JobSite)
+{
+    // Pick a local home independently of the order of the address files.
+    // Existing leases on older saves are retained by the caller.
+    uint32 BestScore=0;
+    int32 Selected=0;
+    for(const auto& Address:Streets.Addresses)
+    {
+        if(Address.Ward!=JobSite.Ward||Address.Use!=TEXT("home"))continue;
+        uint32 Score=uint32(Address.Code)*0x91e10da5u^uint32(JobSite.Code)*0xa24baed5u;
+        Score=(Score^(Score>>16))*0x7feb352du;
+        Score=(Score^(Score>>15))*0x846ca68bu;
+        Score^=Score>>16;
+        if(!Selected||Score>BestScore||(Score==BestScore&&Address.Code<Selected))
+        {
+            Selected=Address.Code;
+            BestScore=Score;
+        }
+    }
+    return Selected;
 }
 
 Isles::FActivityPose Isles::WorkDay(const FDuty& Role,const FSite& Post,const FSite& Unit,

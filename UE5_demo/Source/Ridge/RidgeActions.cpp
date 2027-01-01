@@ -2,6 +2,7 @@
 #include "Animation/AnimSequence.h"
 #include "Engine/SkeletalMesh.h"
 #include "Misc/FileHelper.h"
+#include "Misc/PackageName.h"
 #include "Misc/Paths.h"
 
 namespace
@@ -31,28 +32,37 @@ const FString* ActionPath(const FString& Id)
 const FString* ViewPath(FName Weapon, bool Female, bool Detailed, const FString& Action)
 {
     const FString Prefix = Weapon.ToString() + (Female ? TEXT(".1.") : TEXT(".0."));
-    if (Detailed && ActionPath(Prefix + TEXT("HD.Mesh")))
-        return ActionPath(Prefix + TEXT("HD.") + Action);
+    // Some entries advertise a Surface63 mesh that was never shipped.
+    // Resolve the same detail tier for both the model and its animations.
+    // Package lookup works with loose assets and cooked containers.
+    if (Detailed)
+    {
+        const FString* DetailMesh = ActionPath(Prefix + TEXT("HD.Mesh"));
+        if (DetailMesh && FPackageName::DoesPackageExist(FPackageName::ObjectPathToPackageName(*DetailMesh)))
+            if (const FString* DetailPath = ActionPath(Prefix + TEXT("HD.") + Action))
+                return DetailPath;
+    }
     return ActionPath(Prefix + Action);
 }
+}
+
+UAnimSequence* URidgeActions::BodyClip(FName Action)
+{
+    const FString* Path = ActionPath(TEXT("Body.") + Action.ToString());
+    return Path ? LoadObject<UAnimSequence>(nullptr, **Path) : nullptr;
 }
 
 UAnimSequence* URidgeActions::BodyAction(USkeletalMesh* CharacterMesh, FName Action, FName Variant)
 {
     if (!CharacterMesh) return nullptr;
-    const FString Id = TEXT("Body.") + Action.ToString();
-    auto Try = [CharacterMesh](const FString& Key) -> UAnimSequence*
+    auto Try = [CharacterMesh](FName Key) -> UAnimSequence*
     {
-        if (const FString* Path = ActionPath(Key))
-        {
-            UAnimSequence* Clip = LoadObject<UAnimSequence>(nullptr, **Path);
-            if (Clip && Clip->GetSkeleton()==CharacterMesh->GetSkeleton()) return Clip;
-        }
-        return nullptr;
+        UAnimSequence* Clip = URidgeActions::BodyClip(Key);
+        return Clip && Clip->GetSkeleton()==CharacterMesh->GetSkeleton() ? Clip : nullptr;
     };
     if (!Variant.IsNone())
-        if (UAnimSequence* Clip = Try(Id + TEXT(".") + Variant.ToString())) return Clip;
-    return Try(Id);
+        if (UAnimSequence* Clip = Try(FName(*(Action.ToString() + TEXT(".") + Variant.ToString())))) return Clip;
+    return Try(Action);
 }
 
 USkeletalMesh* URidgeActions::WeaponMesh(FName Weapon, bool Female, bool Detailed)

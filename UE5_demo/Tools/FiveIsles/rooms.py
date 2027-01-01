@@ -4,6 +4,7 @@ a circulation cell. All fixture positions and tests use a common floor frame.
 """
 from masonry import *
 from joinery import PAINT,WOOD,FABRIC,drink,book,loft,make,dining,light
+from hearth import bread,icebox,jar,pitcher,return_bar
 
 def kit(what,k):
     a=Shape()
@@ -36,14 +37,22 @@ def kit(what,k):
                     a.drum(-91,GREY,x,y,.938,.073,.004,12)
             a.lathe(91,colour,(-.283,.082,.94),[(0,0),(.096,0),(.132,.111),(.139,.117),(.128,.12),(.111,.04),(.0,.016)],14)
             a.block(-91,RUBBER,-.45,.082,1.019,.201,.042,.049)
-            a.block(91,BRONZE,0,0,1.871,1.02,.582,.153)
-            a.block(91,BRONZE,0,.119,2.473,.486,.316,1.094)
-            a.block(-123,LAMP,0,0,1.787,.589,.209,.023)
+            # Downdraft intake between the two pairs of burners.
+            a.block(-91,GREY,.0,.0,.933,.187,.418,.013)
+            for j in range(9):a.block(-91,BLACK,.0,(j-4)*.045,.942,.159,.022,.009)
         if what=='larder':
-            for i in range(4):drink(a,-.412+i*.24,.088,.889,(k+i)%4)
-            a.block(-112,timber,0,0,1.632,1.222,.384,.067)
-            for i in range(3):
-                a.lathe(-91,colour,(i*.285-.28,0,1.667),[(0,0),(.084,0),(.096,.238),(.06,.259),(.06,.297),(0,.299)],10)
+            if k%2:bread(a,-.297,-.072,.889,k)
+            else:pitcher(a,-.303,-.062,.889,colour)
+            for i in range(3):jar(a,.137+i*.173,.052,.889,(i+k)%5,i==1)
+    elif what=='breakfast':
+        return_bar(a,timber,colour,k)
+    elif what=='chiller':
+        icebox(a,colour)
+        if k%3==1:bread(a,.0,-.021,.889,k)
+        elif k%3==2:
+            a.block(-87,ASH,.0,-.016,.907,.449,.38,.043)
+            drink(a,-.104,-.033,.93,0)
+            drink(a,.108,-.047,.93,3)
     elif what=='ice':
         a.block(91,CREAM,0,0,.973,.722,.663,1.94)
         for z,h in ((.327,.583),(1.285,1.241)):
@@ -240,16 +249,16 @@ def bedding(p,w,d,style,seed,private=True,side_entry=0.):
         pieces(p,[(alternative,-gap,d-1.357,0,v),(alternative,gap,d-1.357,0,v+1),('.nightstand',0,d-.627)])
         if style=='bunks':
             for sign in (-1,1):
-                pieces(p,[('locker',sign*(w*.5-.461),1.111,sign,v)])
+                pieces(p,[('locker',sign*(w*.5-.461),1.111,-sign,v)])
         elif style=='studio':
-            pieces(p,[('drawing',left,1.464,-1,v),('stool',left+1.,1.446,1),('shelf',right,1.367,1)])
+            pieces(p,[('drawing',left,1.464,1,v),('stool',left+1.,1.446,-1),('shelf',right,1.367,-1)])
         elif side_entry:
             # This room has a side entrance on the corridor wall.
             # Keep the full arc of the leaf and the two approach points clear.
-            pieces(p,[('coat',-side_entry*right,1.186,-side_entry,v),
+            pieces(p,[('coat',-side_entry*right,1.186,side_entry,v),
                       ('bench',.0,.626,2,v)])
         else:
-            pieces(p,[('coat',left,1.371,-1,v),('bench',right,1.509,1)])
+            pieces(p,[('coat',left,1.371,1,v),('bench',right,1.509,1)])
     else:
         offset=.28*(-1 if seed%2 else 1) if w>=4.61 else 0.
         wide=style in ('grand','queen')
@@ -263,16 +272,16 @@ def bedding(p,w,d,style,seed,private=True,side_entry=0.):
         if side_entry:
             # Put the dressing glass on the perpendicular wall. Glass
             # faces the room and never covers the door handle or latch.
-            pieces(p,[('coat',-side_entry*right,1.166,-side_entry,v),
+            pieces(p,[('coat',-side_entry*right,1.166,side_entry,v),
                       ('.mirror',-side_entry*.368,.186,2,v)])
             if d>=6.28:
-                pieces(p,[('club',-side_entry*(right-.231),2.699,-side_entry*.621,v)])
+                pieces(p,[('club',-side_entry*(right-.231),2.699,side_entry*1.31,v)])
         elif seed%3==0 and d>5.1:
-            pieces(p,[('desk',left,1.554,-1,v),('chair',left+.741,1.554,1,v),('case',right,1.408,1)])
+            pieces(p,[('desk',left,1.554,1,v),('chair',left+.845,1.554,-1,v),('case',right,1.408,-1)])
         elif seed%3==1 or not private:
-            pieces(p,[('club',right-.126,1.256,.632,v),('coat',left,1.355,-1,v),('.mirror',right+.344,1.956,1)])
+            pieces(p,[('club',right-.126,1.256,-1.345,v),('coat',left,1.355,1,v),('.mirror',right+.344,1.956,-1)])
         else:
-            pieces(p,[('coat',right,1.45,1,v),('wash',left,1.519,-1,v)])
+            pieces(p,[('coat',right,1.45,-1,v),('wash',left,1.519,1,v)])
         if private and w>5.14:
             pieces(p,[('planter',left,d-.833,0,v)])
     if d>5.1:
@@ -286,29 +295,35 @@ def washroom(p,w,d,upmarket=False):
     x=w*.5-.676
     pieces(p,[('.vanity',-x,d-.584),('.wc',x,d-.651)])
     if d>3.72:
-        pieces(p,[('.tub' if upmarket else '.shower',-x,d-2.334,-1)])
-        if w>=3.67:pieces(p,[('.washer',x+.135,1.514,1)])
+        pieces(p,[('.tub' if upmarket else '.shower',-x,d-2.334,1)])
+        if w>=3.67:pieces(p,[('.washer',x+.135,1.514,-1)])
     light(p,.0,d*.54,3.075,'tube')
 
 def galley(p,w,d,seed,full=True):
     assert w>=3.79 and d>=3.22
-    backing=plank(89,tone(CREAM,.87),w-.299,.119,1.08)
-    p.put(backing,0,d-.275,1.364,k=13,dry=True)
-    names=['.range','.sink','.ice']
-    if w>4.949:names.insert(0,'.larder')
+    names=['.range','.sink','.chiller']
+    if w>4.949:
+        names.insert((seed//3)%3,'.larder')
+        if seed%3==1:names[0],names[1]=names[1],names[0]
+    if seed%2:names.reverse()
     total=1.386*(len(names)-1)+.843
-    u=-total*.5
+    offset=(((seed*7+p.key)%3)-1)*min(.611,max(.0,(w-total)*.5-.26))
+    # Just the wall return at worktop height. No opaque board, wall cabinet
+    # or extractor may span the bedroom-wing or kitchen glazing.
+    backing=plank(89,tone(CREAM,.87),total,.218,.094)
+    p.put(backing,offset,d-.258,.871,k=13,dry=True)
+    u=-total*.5+offset
     for j,n in enumerate(names):
-        size=.843 if n=='.ice' else 1.386
+        size=.843 if n=='.chiller' else 1.386
         pieces(p,[(n,u+size*.5,d-.681,0,seed)])
         u+=size
     if d>=4.674 and full:
         if w>=5.41:
             dining(p,0,d-3.172,seat=('dine','chair','bent')[seed%3],people=4,var=seed%5)
-            pieces(p,[('kitchen',w*.5-.516,d-3.642,1,seed),('basket',-w*.5+.822,d-2.288,1)])
+            pieces(p,[('kitchen',w*.5-.516,d-3.642,-1,seed),('basket',-w*.5+.822,d-2.288,1)])
         else:
-            pieces(p,[('meal',-w*.5+1.212,d-2.965,1),('chair',-w*.5+1.981,d-3.46,1),
-                      ('chair',-w*.5+1.981,d-2.51,1),('kitchen',w*.5-.516,d-2.988,1,seed)])
+            pieces(p,[('meal',-w*.5+1.212,d-2.965,1),('chair',-w*.5+1.981,d-3.46,-1),
+                      ('chair',-w*.5+1.981,d-2.51,-1),('kitchen',w*.5-.516,d-2.988,-1,seed)])
     light(p,0,d-1.66,3.079,'tube')
 
 def lounge(p,w,d,seed,focus='screen',open_side=False):
@@ -319,16 +334,32 @@ def lounge(p,w,d,seed,focus='screen',open_side=False):
     if d>4.55:
         pieces(p,[('.'+focus if focus in ('hearth','screen') else focus,0,.784 if focus=='hearth' else .567,2,seed)])
     if not open_side and w>5.17:
-        pieces(p,[('club',side*(w*.5-.901),d-2.342,side*1.24,seed+2)])
+        pieces(p,[('club',side*(w*.5-.901),d-2.342,-side*1.24,seed+2)])
     if w>4.54:pieces(p,[('planter',-side*(w*.5-.762),d-.792,0,seed)])
     light(p,0,d-1.938,3.07,'pendant' if seed%2 else 'lamp')
 
-def deskwork(p,w,d,k,craft='desk'):
+def deskwork(p,w,d,k,craft='desk',corner=True):
     assert w>=3.54 and d>=3.811
     v=k%5
+    mode=(p.key*3+k*7+int(w*3.77))%5
+    if corner and mode<3 and d>=5.732 and w>=4.235:
+        side=-1. if mode==1 else 1.
+        y=(.504 if mode!=1 else .539)*d
+        x=(w*.5-.746)*side
+        pieces(p,[(craft,x,y,-side,v),('chair' if mode==0 else 'bent',x-side*1.013,y+.116,side,v)])
+        if mode==2:
+            pieces(p,[('bench',.309,d-.798,0,v),('bookcase',-w*.5+.517,d-1.091,1,v),
+                      ('locker',-w*.5+.616,1.492,1,v),('flowers',w*.5-.816,1.119,0,v)])
+        else:
+            r=-side*(w*.5-.534)
+            pieces(p,[('case' if mode==0 else 'archive',r,d-1.275,side,v),
+                      ('shelf' if craft=='desk' else 'supply',r,1.262,side,v),
+                      ('drawing' if mode==0 else 'desk',.0,d-.775,0,v),('stool',.0,d-1.657,0,v)])
+        light(p,x-side*.811,y,3.076,'tube' if mode else 'lamp')
+        return
     pieces(p,[(craft,-.306,d-.693,0,v),('bent',-.071,d-1.528,2,v),
-              ('bookcase' if craft=='desk' else 'supply',w*.5-.557,d-2.966,1,v),
-              ('case',-w*.5+.593,d-2.624,-1,v)])
+              ('bookcase' if craft=='desk' else 'supply',w*.5-.557,d-2.966,-1,v),
+              ('case',-w*.5+.593,d-2.624,1,v)])
     if d>5.72:pieces(p,[('bench',-w*.5+.66,1.296,-1),('planter',w*.5-.826,1.601,0,v)])
     light(p,0,d-1.61,3.076,'tube')
 

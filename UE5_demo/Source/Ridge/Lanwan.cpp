@@ -2401,6 +2401,7 @@ FString FLanwan::DestinationText(int Key)const
 #include "Cockpit.inl"
 #include "PlayerLife.inl"
 #include "RoadBypass.inl"
+#include "AdventurerPaths.h"
 #include "District.inl"
 #include "VillageLife.inl"
 #include "IslandTransit.inl"
@@ -3094,6 +3095,7 @@ void FLanwan::Enter(ARidgePawn& P)
     P.ChangeMap(true);
     if(!P.Island.IsValid()){Blocked=true;return;}
     LoadIssue=ELoadIssue::Other;
+    PeerPaths.Reset();
     ChooseExits(P);if(Blocked)return;
     Percent->Store(72);
     if(R.Spawn<0)
@@ -3167,7 +3169,6 @@ void FLanwan::Enter(ARidgePawn& P)
     OpenHomes(P);
     OpenVillages(P);
     LoadCommuters(P);
-    if(Fresh)PlacePeers(P);
     for(int I=Quay::Count;I<Street.Num();++I)
     {
         auto& B=World.Peers[Street[I].Peer];
@@ -3258,6 +3259,8 @@ void FLanwan::Enter(ARidgePawn& P)
     if(P.Island->Shores.Active()&&P.Island->FiveRelief)
     {
         AtlasRadius=Isles::Extent*50.;
+        if(!LoadShoreFronts())
+            UE_LOG(LogTemp,Verbose,TEXT("Using the survey without the optional island building outlines"));
         const FString FinePath=Isles::Root()/TEXT("LotsFine.bin");
         if(FPaths::FileExists(FinePath))
         {
@@ -3286,7 +3289,13 @@ void FLanwan::Enter(ARidgePawn& P)
             Addresses.Add(FString(Port.Title)+TEXT(" 轮渡 码头")+(Port.Vehicle?TEXT(" 车客渡"):TEXT(" 客渡")));
         }
         RegionalStart=Doors.Num();
-        SitePin.Reset();SiteKeywords.Reset();SecretPin.Reset();
+        SitePin.Reset();SiteKeywords.Reset();SecretPin.Reset();WardsWithLandmarkDoors.Reset();
+        TMap<FString,int32> PublicTitleCounts;
+        for(const auto& ChartSite:P.Island->Shores.Directory.Addresses)
+        {
+            if(ChartSite.Use!=TEXT("cellar")&&Isles::FDirectory::Listed(ChartSite.Use))
+                ++PublicTitleCounts.FindOrAdd(ChartSite.Title);
+        }
         for(const auto& Address:P.Island->Shores.Directory.Addresses)
         {
             if(!Isles::FDirectory::Listed(Address.Use))continue;
@@ -3295,13 +3304,28 @@ void FLanwan::Enter(ARidgePawn& P)
             const auto& Regions=P.Island->Shores.Wards;
             const FString Area=Regions.IsValidIndex(Address.Ward-15)?Regions[Address.Ward-15].Name:FString(TEXT("北铸区"));
             Doors.Add(Address.Door*100.);
-            Addresses.Add(Area+TEXT(" ")+Address.Title);
+            const bool SharedTitle=Address.Use!=TEXT("cellar")&&PublicTitleCounts.FindRef(Address.Title)>1;
+            Addresses.Add(Area+TEXT(" ")+Address.MapTitle(SharedTitle));
+            // The old ward pin is still a valid destination. Once the
+            // landmark has an actual front door, let only that door
+            // answer a search for its name. Keep undiscovered hideouts
+            // private and preserve the flight and boat advice for 65.
+            if(Address.Ward!=65&&Address.Use!=TEXT("cellar")&&Regions.IsValidIndex(Address.Ward-15)&&
+               Regions[Address.Ward-15].Landmark==Address.Title)
+            {
+                WardsWithLandmarkDoors.Add(Address.Ward);
+                Addresses[DistrictStart+Address.Ward-15]=FString(Isles::Province(Address.Ward))+TEXT(" ")+Area;
+            }
             SiteKeywords.Add(Number,FString(Isles::Province(Address.Ward))+TEXT(" ")+Address.Tags);
             if(Address.Use==TEXT("cellar"))SecretPin.Add(Number,Address.Code-8000);
         }
         Search();
         UE_LOG(LogTemp,Display,TEXT("ISLES map radius=%.2f first=%d glyphs=%d"),AtlasRadius,DistrictStart,IslesLetters.Num());
     }
+    // The transit and fine parcel overlays can join or cut a route.
+    // Settle the pedestrian survey before selecting the first positions.
+    BindPeerPaths(P);
+    if(Fresh)PlacePeers(P);
     if(World.OutbreakAt<=0)World.ScheduleOutbreak();
     if(Fresh)
     {
@@ -3785,6 +3809,8 @@ bool FLanwan::Recover(FLanRunner& R,int Index)
 #include "IslandLodging.inl"
 #include "IslandAlarm.inl"
 #include "ShoreCars.inl"
+#include "ShoreLife.inl"
+#include "ShoreConflict.inl"
 #include "ShoreMarkets.inl"
 #include "ShoreService.inl"
 
@@ -3940,18 +3966,11 @@ void FLanwan::Update(ARidgePawn& P,APlayerController& PC,float Dt)
         HeadingSet=true;
         if(!Panel&&!P.Island->BelowStreet()&&!P.Island->OnBus()&&!P.Island->OnScenicRide())
         {
-            const FVector2D Pos=FVector2D(P.GetActorLocation())+FVector2D(102400,102400);
-            TSet<int> Visible;
-            for(int TileY=FMath::Max(0,FMath::FloorToInt((Pos.Y-12300)/51200));TileY<=FMath::Min(7,FMath::FloorToInt((Pos.Y+12300)/51200));++TileY)
-            for(int TileX=FMath::Max(0,FMath::FloorToInt((Pos.X-12300)/51200));TileX<=FMath::Min(7,FMath::FloorToInt((Pos.X+12300)/51200));++TileX)
-            {
-                int KeyId=8*TileY+TileX;Visible.Add(KeyId);
-                if(Tiles.Contains(KeyId))continue;
-                TArray<uint8> Bytes;
-                if(FFileHelper::LoadFileToArray(Bytes,*(FPaths::ProjectContentDir()/FString::Printf(TEXT("RidgeData/Lanwan/Relief/%d.png"),KeyId))))
-                    if(auto* Tex=FImageUtils::ImportBufferAsTexture2D(Bytes))Tiles.Add(KeyId,TStrongObjectPtr<UTexture2D>(Tex));
-            }
-            for(auto It=Tiles.CreateIterator();It;++It)if(!Visible.Contains(It.Key()))It.RemoveCurrent();
+            CacheChartTiles(FVector2D(P.GetActorLocation()),12300.,AtlasRadius>204800.,true);
+        }
+        else if(Panel==2&&AtlasRadius>204800.&&MapRadius<=32000.)
+        {
+            CacheChartTiles(Center,MapRadius*1.2,true,false);
         }
         UpdateIssuer();
         if(RideNow<0&&!P.Island->BelowStreet()&&!P.Island->OnBus()&&!P.Island->OnScenicRide())Guide(P);
@@ -4052,8 +4071,11 @@ void FLanwan::Update(ARidgePawn& P,APlayerController& PC,float Dt)
         Sports(P,PC,Dt);
         LodgeTick(P,PC);
         YardTick(P,PC);
+        CoastLife.Conflict.Begin(World.Chronicle,World.Time,Id);
         ShoreTraffic(P,Dt);
+        StreetLocals(P,PC,Dt);
         ShoreFront(P,PC,Dt);
+        ShoreResponse(P,Dt);
     }
     const bool RailInput=!Panel&&!R.Return&&!R.Down&&!Motion.Busy()&&P.Health>0&&!Training.Active();
     const bool UsePressed=RailInput&&Key(EKeys::F);
@@ -4609,6 +4631,15 @@ void FLanwan::Paint(ARidgePawn& P,UCanvas* C)
     #include "VenueHud.inl"
     #include "LodgingHud.inl"
     #include "ShoreWindow.inl"
+    if(Playing&&!Panel&&!InCar()&&!Inspect&&P.Health>0&&!CoastLife.Hint.IsEmpty()&&
+       !AtWindow.Current&&!Training.Shop&&!Training.AtLine&&!Reception.Desk&&!YardContact)
+    {
+        const Color AccentHere=CoastLife.Action?Color(.96f,.68f,.24f):Color(.35f,.82f,.89f);
+        Box(1312,312,542,97,Color(.01f,.021f,.026f,.933f));
+        Box(1312,312,5,97,AccentHere);
+        Text(CoastLife.Title,1337,326,23,AccentHere,498);
+        Text(CoastLife.Hint,1337,365,19,White,493);
+    }
     if(Playing&&!Panel&&!InCar()&&!Inspect&&P.Health>0&&!YardHint.IsEmpty())
     {
         Box(624,808,672,51,Color(.019f,.028f,.031f,.87f));
@@ -5196,7 +5227,7 @@ void FLanwan::Paint(ARidgePawn& P,UCanvas* C)
         // Clip in screen space before computing UVs. Rotating the chart never changes the frame.
         TArray<FCanvasUVTri> Solids;
         Solids.Reserve(900);
-        auto Poly=[&](TArray<V> Q,Color Ink,UTexture2D* Image=nullptr,V Tile=V::ZeroVector)
+        auto Poly=[&](TArray<V> Q,Color Ink,UTexture2D* Image=nullptr,V Tile=V::ZeroVector,double TileSpan=51200.)
         {
             for(int Edge=0;Edge<4&&Q.Num()>=3;++Edge)
             {
@@ -5215,7 +5246,7 @@ void FLanwan::Paint(ARidgePawn& P,UCanvas* C)
                 Q=MoveTemp(Next);
             }
             if(Q.Num()<3)return;
-            auto UV=[&](V X){return Image?(Inverse(X)-Tile)/51200.:V(1910.,1910.)/1920.;};
+            auto UV=[&](V X){return Image?(Inverse(X)-Tile)/TileSpan:V(1910.,1910.)/1920.;};
             TArray<FCanvasUVTri> Tris;
             for(int I=2;I<Q.Num();++I)
             {
@@ -5230,9 +5261,19 @@ void FLanwan::Paint(ARidgePawn& P,UCanvas* C)
                 Solids.Append(Tris);
             }
         };
-        for(auto& Pair:Tiles)
+        // Keep the centre survey in front of the relief. Only the approach
+        // ramps and newly raised land are opaque in the overlap sheets.
+        if(AtlasRadius>204800.&&P.Island->FiveRelief)
         {
-            V Start=V(Pair.Key%8,Pair.Key/8)*51200.-V(102400,102400);
+            const V SurveyStart(Isles::Origin*100.,Isles::Origin*100.);
+            constexpr double AtlasSpan=Isles::Extent*100.;
+            Poly({A,V(B.X,A.Y),B,V(A.X,B.Y)},Color(.28,.39,.51),P.Island->FiveRelief.Get(),SurveyStart,AtlasSpan);
+        }
+        for(int32 LayerId=0;LayerId<2;++LayerId)
+        for(const auto& Pair:Tiles)
+        {
+            if(!Pair.Value.Get()||(Pair.Key>=64)!=(LayerId==1))continue;
+            const V Start=ChartTileOrigin(Pair.Key);
             Poly({Project(Start),Project(Start+V(51200,0)),Project(Start+V(51200,51200)),Project(Start+V(0,51200))},
                 Color::White,Pair.Value.Get(),Start);
         }

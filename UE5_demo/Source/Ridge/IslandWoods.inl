@@ -17,8 +17,50 @@ namespace Isles
     static_assert(UE_ARRAY_COUNT(Cultivars)==FloraCount&&UE_ARRAY_COUNT(Radius)==CanopyCount&&UE_ARRAY_COUNT(Trunk)==CanopyCount);
 }
 
+bool ARidgeIsland::ReadGardens()
+{
+    // Optional sidecar. An older island pack has only the terrain forest.
+    const FString SurveyFile=Isles::Root()/TEXT("Gardens.bin");
+    if(!FPaths::FileExists(SurveyFile))return true;
+    static constexpr int32 RecordBytes=28,MaxRecords=65535;
+    TArray<uint8> PackedGarden;
+    if(!Isles::Inflate(SurveyFile,PackedGarden,8+MaxRecords*RecordBytes)||PackedGarden.Num()<8)return false;
+    int32 GardenHeader[2];
+    FMemory::Memcpy(GardenHeader,PackedGarden.GetData(),8);
+    const int32 PlantCount=GardenHeader[1];
+    if(GardenHeader[0]!=1||PlantCount<1||PlantCount>MaxRecords||PackedGarden.Num()!=8+PlantCount*RecordBytes)
+        return false;
+    auto PlantCell=[](const FVector& RootAt,int32 BandSize)
+    {
+        const double CellWidth=Isles::Pitch*BandSize;
+        return FIntPoint(FMath::FloorToInt32((RootAt.X-Isles::Origin)/CellWidth),
+                         FMath::FloorToInt32((RootAt.Y-Isles::Origin)/CellWidth));
+    };
+    for(int32 PlantNumber=0;PlantNumber<PlantCount;++PlantNumber)
+    {
+        const uint8* RowStart=PackedGarden.GetData()+8+PlantNumber*RecordBytes;
+        int32 CultivarIndex;
+        float Values[6];
+        FMemory::Memcpy(&CultivarIndex,RowStart,4);
+        FMemory::Memcpy(Values,RowStart+4,24);
+        if(CultivarIndex<0||CultivarIndex>=Isles::FloraCount)return false;
+        for(const float Sample:Values)if(!FMath::IsFinite(Sample))return false;
+        const FGardenPlant Planted{FVector(Values[0],Values[1],Values[2]),Values[3],Values[4],Values[5],CultivarIndex};
+        if(!Isles::FWorld::Inside(Planted.RootMetres.X,Planted.RootMetres.Y)||
+            FMath::Abs(Planted.RootMetres.Z)>1600.||FMath::Abs(Planted.Bearing)>2.*UE_PI+.001||
+            Planted.Spread<.14||Planted.Spread>2.1||Planted.Rise<.14||Planted.Rise>2.1)return false;
+        const bool Woody=CultivarIndex<Isles::CanopyCount;
+        if(Woody)GardenCrowns.FindOrAdd(PlantCell(Planted.RootMetres,Isles::TreeBand)).Add(Planted);
+        if(!Woody||CultivarIndex!=14)GardenBeds.FindOrAdd(PlantCell(Planted.RootMetres,Isles::HerbBand)).Add(Planted);
+    }
+    UE_LOG(LogTemp,Display,TEXT("ISLES planted gardens=%d canopies=%d beds=%d"),PlantCount,GardenCrowns.Num(),GardenBeds.Num());
+    return true;
+}
+
 void ARidgeIsland::ReadForest()
 {
+    GardenCrowns.Reset();
+    GardenBeds.Reset();
     const auto Survey=Isles::Root()/TEXT("Forest.bin");
     if(!FPaths::FileExists(Survey))return;
     constexpr int32 Size=2*Isles::ForestEdge*Isles::ForestEdge;
@@ -52,6 +94,12 @@ void ARidgeIsland::ReadForest()
         UE_LOG(LogTemp,Error,TEXT("ISLES incomplete vegetation collection"));
         return;
     }
+    if(!ReadGardens())
+    {
+        GardenCrowns.Reset();
+        GardenBeds.Reset();
+        UE_LOG(LogTemp,Warning,TEXT("ISLES ignoring invalid planted garden survey"));
+    }
     UE_LOG(LogTemp,Display,TEXT("ISLES woodland species=%d weather layers=%d survey=%d"),Forms,PlantLayers.Num(),Planting.Num());
 }
 
@@ -61,6 +109,23 @@ void ARidgeIsland::GrowPatch(FStand& Group,FIntPoint Grid,bool Ground)
     TArray<FTransform> Instances[Collider+1];
     const int32 Span=Ground?Isles::HerbBand:Isles::TreeBand;
     const bool VisibleWorld=FApp::CanEverRender();
+    // Cultivated trees reuse the forest meshes, winter materials, LODs and
+    // close-range trunk collision. A planter is never moved by cell jitter.
+    const auto* GardenSection=(Ground?GardenBeds:GardenCrowns).Find(Grid);
+    if(GardenSection)
+    for(const FGardenPlant& Plant:*GardenSection)
+    {
+        if(Ground&&Plant.Cultivar<Isles::CanopyCount)
+        {
+            const double WidthMetres=Isles::Radius[Plant.Cultivar]*Plant.Spread*2.1;
+            const double BoleMetres=Isles::Trunk[Plant.Cultivar]*Plant.Rise;
+            Instances[Collider].Emplace(FQuat::Identity,(Plant.RootMetres+FVector(0.,0.,BoleMetres*.5-.32))*100.,
+                FVector(WidthMetres,WidthMetres,BoleMetres+.64));
+        }
+        else if(VisibleWorld)
+            Instances[Plant.Cultivar].Emplace(FQuat(FVector::UpVector,Plant.Bearing),
+                (Plant.RootMetres-FVector(0.,0.,.028))*100.,FVector(Plant.Spread,Plant.Spread,Plant.Rise));
+    }
     for(int32 J=Grid.Y*Span;J<(Grid.Y+1)*Span;++J)
     for(int32 I=Grid.X*Span;I<(Grid.X+1)*Span;++I)
     {

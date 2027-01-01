@@ -19,6 +19,22 @@ if(Expanded&&H.X>L.X&&H.Y>L.Y)
     if(L!=A||H!=B)
         C->K2_DrawTexture(Paper,O+A*S,(B-A)*S,V(.001,.001),V(.0001,.0001),PaperTint);
     C->K2_DrawTexture(Paper,O+L*S,(H-L)*S,(L-TL)/(BR-TL),(H-L)/(BR-TL),PaperTint);
+    if(MapRadius<=32000.)
+    {
+        // Keep road geometry in exactly the same datum as the M cursor.
+        const float ZoomAlpha=float(FMath::Clamp((32000.-MapRadius)/9000.,0.,1.));
+        for(const auto& Sheet:Tiles)
+        {
+            if(Sheet.Key<64||!Sheet.Value.Get())continue;
+            const V WorldCorner=ChartTileOrigin(Sheet.Key);
+            const V SheetMin=Project(WorldCorner),SheetMax=Project(WorldCorner+V(51200.,51200.));
+            const V FromUV(FMath::Max(A.X,SheetMin.X),FMath::Max(A.Y,SheetMin.Y));
+            const V ToUV(FMath::Min(B.X,SheetMax.X),FMath::Min(B.Y,SheetMax.Y));
+            if(FromUV.X>=ToUV.X||FromUV.Y>=ToUV.Y)continue;
+            C->K2_DrawTexture(Sheet.Value.Get(),O+FromUV*S,(ToUV-FromUV)*S,
+                (FromUV-SheetMin)/(SheetMax-SheetMin),(ToUV-FromUV)/(SheetMax-SheetMin),Color(.84,.92,1.,ZoomAlpha),BLEND_Translucent);
+        }
+    }
 }
 else if(P.LanChart&&H.X>L.X&&H.Y>L.Y)
 {

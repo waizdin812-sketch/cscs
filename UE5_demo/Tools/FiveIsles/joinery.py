@@ -3,6 +3,7 @@ Centres on the floor, fronts face -Y. Soft goods, crockery and hardware
 are decorative. Frames and carcasses are solid and testable in the game.
 """
 from parcels import *
+from hearth import hutch
 
 PAINT=(DENIM,TEAL,COPPER,PLUM,LEAF,srgb('8d4e41'),srgb('527970'),srgb('475261'),srgb('dbb678'))
 WOOD=(NUT,ASH,CEDAR,srgb('634835'),srgb('a36b44'),srgb('af9172'),srgb('aa865d'),srgb('694438'))
@@ -106,7 +107,29 @@ def fitting(style,var=0):
             a.block(-89,hue,-.4,.12,h+.017,.144,.086,.033)
             a.block(-96,cloth,.462,0,h+.011,.217,.56,.022)
             a.block(-96,cloth,.462,-.287,h-.185,.217,.024,.42)
-        if style=='desk':
+        if style=='desk' and var%5 in (0,3):
+            a.block(-96,cloth,.066,.0,h+.009,.813,.423,.016)
+            a.block(-96,PAPER,.059,-.051,h+.019,.283,.207,.007,-.071)
+            for i in range(6):
+                a.block(-96,DENIM,.036,-.013-.021*i,h+.024,.119+.031*cos(i),.006,.003,-.071)
+            a.pole(-87,NUT,(.237,-.13,h+.027),(.298,.037,h+.027),.006,n=6)
+            for i in range(3):
+                book(a,-.592,.076,h+.052*i,.322,.047,PAINT[(var+i*3)%9],False)
+            a.drum(-91,BRONZE,.524,.107,h,.148,.046,14)
+            a.pole(-91,BRASS,(.523,.107,h+.046),(.598,.153,h+.391),.019)
+            a.pole(-91,BRASS,(.598,.153,h+.391),(.389,.041,h+.533),.022)
+            a.drum(-91,hue,.388,.04,h+.404,.136,.132,12,top=.079)
+            a.drum(-123,LAMP,.388,.04,h+.399,.104,.015,10)
+        elif style=='desk' and var%5==2:
+            a.block(91,GREY,-.032,-.024,h+.012,.464,.302,.024)
+            a.block(-91,DARK,-.032,-.013,h+.026,.413,.109,.007)
+            a.block(-91,MIST,-.032,-.116,h+.026,.123,.065,.006)
+            a.strut(91,DARK,(-.032,.113,h+.025),(-.032,.185,h+.307),.464,.021)
+            a.strut(-118,DENIM,(-.032,.102,h+.044),(-.032,.167,h+.287),.439,.012)
+            for j in range(3):
+                book(a,.523,.069,h+.036*j,.282,.034,PAINT[4-j],False)
+            drink(a,-.536,-.118,h,2)
+        elif style=='desk':
             a.block(91,DARK,.002,.131,h+.017,.358,.217,.028)
             a.block(91,GREY,.002,.171,h+.12,.066,.071,.205)
             a.block(91,DARK,0,.124,h+.339,.612,.045,.357)
@@ -179,7 +202,7 @@ def fitting(style,var=0):
                 for k in range(int(rng.integers(6,14))):
                     book(a,-.466+k*.073,rng.uniform(-.052,-.023),z,rng.uniform(.194,.286),.064,PAINT[int(rng.integers(9))])
             elif style=='kitchen':
-                for j in range(3):drink(a,-.395+j*.273,-.073,z,j+i)
+                hutch(a,i,z,var)
             else:
                 for k in range(3):
                     col=(ASH,BRONZE,GREY,TEAL)[(k+i+var)%4]
@@ -236,23 +259,8 @@ def fitting(style,var=0):
             a.drum(-110,LAMP,0,0,-.125,.201,.062,14)
             for i in (-1,0,1):a.block(-91,GREY,.114*i,0,-.126,.016,.413,.013)
     elif style in ('planter','palm','flowers'):
-        size=.29 if style=='flowers' else 1.
-        a.lathe(83,hue,(0,0,0),[(x*size,z*size) for x,z in ((.146,0),(.232,.384),(.254,.39),(.246,.43),(.209,.437),(.207,.361))],n=14)
-        a.drum(-105,NUT,0,0,.366*size,.214*size,.035*size)
-        for i in range(11):
-            t=i*2.4;v=np.array((cos(t),sin(t),0));right=np.array((-v[1],v[0],0))
-            col=tone(LEAF,rng.uniform(.63,1.35))
-            p=np.array((0,0,.393))+v*.091
-            q=v*rng.uniform(.263,.49)+[0,0,rng.uniform(.732,1.337)]
-            if style=='palm':q[2]+=.556
-            a.pole(-109,col,p*size,q*size,.012*size,top=.005*size,n=5,cap=False)
-            base=q*.47+p*.53
-            tip=q+.1*v
-            middle=(base+tip)*.5+np.array((0,0,.153))
-            for sign in (-1,1):
-                ring=np.array([base,middle+.116*sign*right,tip,middle])*size
-                a.face(-109,col,ring);a.face(-109,tone(col,.76),ring[::-1])
-            if style=='flowers':a.globe(-113,PAINT[(var+i)%9],tip*size,.038,n=7,rows=4)
+        from interiorplants import nursery
+        nursery(a,style,var,hue)
     elif style in ('box','crate','basket'):
         if style=='crate':
             a.block(87,grain,0,0,.285,.782,.626,.57)
@@ -279,6 +287,8 @@ def fitting(style,var=0):
 def make(plot,style,x,y,a=0,z=0,var=None,k=13,**kw):
     key=plot.key if var is None else var
     if style in ('lamp','pendant','tube'):key=0
+    if style in ('palm','flowers'):key%=3
+    if style=='planter':key%=6
     # Small fittings and trim are hidden beyond the windows. Keep the
     # furniture and all of the blocking geometry at the room distance.
     plot.model(('fit',style,key),lambda:fitting(style,key),x,y,z,a,k,dry=True,**kw)

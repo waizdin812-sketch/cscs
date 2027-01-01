@@ -23,7 +23,13 @@ bool FLanwan::ChooseAction(ARidgePawn& P,int I,float Dt,bool Near,bool Panic,con
     {
         Run.Think=Now+12+I%9;
         if(!Panic&&!Run.Leaving&&R.Rest<25&&!Rest){Run.Pause=Now+5400;Sound(TEXT("SleepAir"));}
-        if(Run.Eat())Sound(TEXT("Bite"));
+        auto UseSupply=[&](const TCHAR* Cue)
+        {
+            Sound(Cue);
+            if(!Panic&&!Rest&&!S.Playback.UsingHands(Now))
+                S.Playback.Begin(FAdventurerPlayback::EEvent::Use,Now,18.);
+        };
+        if(Run.Eat())UseSupply(TEXT("Bite"));
         for(int J=R.Bag.Num()-1;J>=0;--J)
         {
             auto& Item=R.Bag[J];int K=Item.Kind;
@@ -31,12 +37,12 @@ bool FLanwan::ChooseAction(ARidgePawn& P,int I,float Dt,bool Near,bool Panic,con
             if(IslandGear::Aid(K)&&R.Hp<70)
             {
                 Lan::ApplyAid(R,R.Hp,K);
-                World.Injuries.Add(I,100-R.Hp);Sound(TEXT("ZipBag"));
+                World.Injuries.Add(I,100-R.Hp);UseSupply(TEXT("ZipBag"));
             }
             else if((K==2||K==30)&&R.Hp<70)
             {
                 R.Hp=FMath::Min(100,R.Hp+(K==2?45:30));World.Injuries.Add(I,100-R.Hp);
-                R.Illness=0;Sound(TEXT("ZipBag"));
+                R.Illness=0;UseSupply(TEXT("ZipBag"));
             }
             else if(IslandGear::Ammo(K))
             {
@@ -83,11 +89,18 @@ bool FLanwan::ChooseAction(ARidgePawn& P,int I,float Dt,bool Near,bool Panic,con
         {
             if(Run.Seen)PeerWalks.Remove(I);
             Run.Seen=0;Run.Pause=0;
-            double Best=MAX_dbl;
-            for(int Door:World.Exits)
+            const int32 Ground=PeerRegion(C.Feet);
+            // Keep a reachable exit when a route bends away from it.
+            // ChooseExits resets the goal at the daily changeover.
+            if(!World.Exits.Contains(Run.Goal)||!PeerAccess(Ground,Marker(Run.Goal),6.))
             {
-                double D=FVector::DistSquared2D(C.Feet,Marker(Door));
-                if(D<Best){Best=D;Run.Goal=Door;}
+                Run.Goal=0;
+                double Best=MAX_dbl;
+                for(int Door:World.Exits)
+                {
+                    const double D=FVector::DistSquared2D(C.Feet,Marker(Door));
+                    if(D<Best&&PeerAccess(Ground,Marker(Door),6.)){Best=D;Run.Goal=Door;}
+                }
             }
         }
         else if(!World.Contracts.Contains(I)&&(!Run.Goal||Now-Run.Since>300+Run.Search*600||Now>=C.Until))
@@ -97,12 +110,13 @@ bool FLanwan::ChooseAction(ARidgePawn& P,int I,float Dt,bool Near,bool Panic,con
             {
                 // Pick a public building without consulting its contents.
                 double Best=MAX_dbl;
+                const int32 Ground=PeerRegion(C.Feet);
                 for(int J=1;J<Doors.Num();++J)
                 {
                     double D=FVector::DistSquared2D(C.Feet,Doors[J]);
                     if(D<900.*900.||J==Run.Goal||Doors[J].IsZero())continue;
                     D*=1.+(HashCombineFast(J+I,Run.Search)%300)*.01;
-                    if(D<Best){Best=D;Run.Goal=J;}
+                    if(D<Best&&PeerAccess(Ground,Doors[J])){Best=D;Run.Goal=J;}
                 }
                 ++Run.Search;
             }
@@ -128,7 +142,14 @@ bool FLanwan::ChooseAction(ARidgePawn& P,int I,float Dt,bool Near,bool Panic,con
             if(Choice!=INDEX_NONE)
             {
                 const auto& D=World.Drops[Choice];
-                if(FVector::Dist(D.Pos,C.Feet)<175){if(Recover(R,Choice))Sound(TEXT("ZipBag"));}
+                if(FVector::Dist(D.Pos,C.Feet)<175)
+                {
+                    if(Recover(R,Choice))
+                    {
+                        Sound(TEXT("ZipBag"));
+                        S.Playback.Begin(FAdventurerPlayback::EEvent::Pickup,Now,22.);
+                    }
+                }
                 else {Run.Seen=D.Item.Id;Run.Last=D.Pos;}
             }
             if(OldSeen!=Run.Seen)PeerWalks.Remove(I);
@@ -162,11 +183,13 @@ bool FLanwan::ChooseAction(ARidgePawn& P,int I,float Dt,bool Near,bool Panic,con
                 {
                     Gun.Loaded=FMath::Min(Gun.Spare,Lan::MagazineRounds(Code));
                     Gun.Spare-=Gun.Loaded;Run.Fire=Now+48;
+                    S.Playback.Begin(FAdventurerPlayback::EEvent::Reload,Now,48.);
                     PeerGunSound(P,A,Code,Gun.Kind==4,true);return false;
                 }
                 const auto Profile=Code<0?FRidgeBallistics::For(RidgeArmory()[-1-Code].Key,RidgeArmory()[-1-Code].Group):
                     FRidgeBallistics::For(Gun.Kind==4?TEXT("usp"):TEXT("ak47"),0);
                 --Gun.Loaded;Run.Fire=Now+(Gun.Kind==4?9:5);
+                S.Playback.Begin(FAdventurerPlayback::EEvent::Shoot,Now,Run.Fire-Now);
                 PeerGunSound(P,A,Code,Gun.Kind==4,false);
                 const int Damage=Profile.Loss(FVector::Dist(A,B),1.f,1.f);
                 if(J>=0)HitInfected(P,J,B-A,Profile,Damage,I);
@@ -181,6 +204,8 @@ bool FLanwan::ChooseAction(ARidgePawn& P,int I,float Dt,bool Near,bool Panic,con
             }
         }
     }
-    return Panic||(!Rest&&S.ChatUntil<=Now);
+    // Let short, stationary interactions finish before the next stride.
+    // Danger takes priority, including a new shot or an escape.
+    return Panic||(!Rest&&S.ChatUntil<=Now&&!S.Playback.UsingHands(Now));
 }
 
