@@ -219,13 +219,17 @@ FFrame FServices::Sample(const FSchedule& S,double Clock)const
         if(S.Boarding())Result.Lamps=2;
         return Result;
     }
-    const auto& Path=Links[S.Legs[S.Leg].Drive].Curve;
-    Clock=FMath::Clamp(Clock,0.,double(Path.Last().At));
-    const int32 I=Prior(Path,Clock,[](const FPoint& K){return K.At;});
-    const auto& A=Path[I];
-    const auto& B=Path[I+1];
-    const double Dt=FMath::Max(.00001,double(B.At-A.At));
-    const double F=(Clock-A.At)/Dt;
+    const auto& Link=Links[S.Legs[S.Leg].Drive];
+    Clock=FMath::Clamp(Clock,0.,double(Link.Duration()));
+    const bool Regional=!Link.Course.IsEmpty();
+    const int32 I=Regional?Prior(Link.Course,Clock,[](const FTimedPose& K){return K.At;}):
+        Prior(Link.Curve,Clock,[](const FPoint& K){return K.At;});
+    const auto& A=Regional?Highway[Link.Course[I].Point]:Link.Curve[I];
+    const auto& B=Regional?Highway[Link.Course[I+1].Point]:Link.Curve[I+1];
+    const double From=Regional?Link.Course[I].At:A.At;
+    const double Until=Regional?Link.Course[I+1].At:B.At;
+    const double Dt=FMath::Max(.00001,Until-From);
+    const double F=(Clock-From)/Dt;
     Result.At=FMath::Lerp(FVector(A.Position),FVector(B.Position),F);
     Result.Yaw=FMath::Lerp(FRotator(A.Pitch,A.Yaw,A.Roll),FRotator(B.Pitch,B.Yaw,B.Roll),F);
     const FVector Delta=FVector(B.Position-A.Position);

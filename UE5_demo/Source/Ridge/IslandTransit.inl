@@ -78,12 +78,17 @@ void FLanwan::StartServices(ARidgePawn& P)
         Cost=MoveTemp(Road);
         UE_LOG(LogTemp,Display,TEXT("TRANSIT drivable deck cells=%d/%d"),Marked,New.Deck.Num());
     }
+    TArray<FLink> HighwayLanes;
+    if(P.Island->Shores.Active()&&!IslandLayout::Survey()&&
+        FPaths::FileExists(Isles::Root()/TEXT("Highways.bin"))&&
+        !New.Extend(Root,P.Island->Shores.Directory,HighwayLanes))
+        UE_LOG(LogTemp,Warning,TEXT("TRANSIT incompatible island roads, retaining original services"));
     Transit=MoveTemp(New);
     Rides.Reset();RideNow=INDEX_NONE;
     {
         const double Began=FPlatformTime::Seconds();
         auto Net=MakeShared<RideRoads::FNetwork,ESPMode::ThreadSafe>();
-        Net->Build(Transit.Links);
+        Net->Build(Transit.Links,HighwayLanes);
         RideNet=Net;
         UE_LOG(LogTemp,Display,TEXT("RIDE192 roads nodes=%d edges=%d ms=%.0f"),Net->Nodes.Num(),Net->Edges.Num(),1000.*(FPlatformTime::Seconds()-Began));
     }
@@ -230,7 +235,8 @@ FString FLanwan::JourneyName(int32 Key)const
         TEXT("装货"),TEXT("回车站"),TEXT("入库"),TEXT("接人"),TEXT("市场出摊"),
         TEXT("回店"),TEXT("送站"),TEXT("交班"),TEXT("买早餐")};
     FString Target;
-    if(Addresses.IsValidIndex(Stop.Door))Target=Addresses[Stop.Door];
+    if(Stop.Shore)Target=Stop.Caption;
+    else if(Addresses.IsValidIndex(Stop.Door))Target=Addresses[Stop.Door];
     else for(const auto& R:Rooms)if(R.Village&&R.FarmLot==Stop.Lot()&&R.RuralTrade!=8&&R.RuralTrade!=9)
     {
         Target=VillageLife::Places[R.Village-1].Title;
@@ -476,7 +482,7 @@ void FLanwan::StreetService(ARidgePawn& P,FIslandTraveller& A,float Dt,int& Load
     };
     const double Range=FVector::Dist(Here,Frame.At);
     const bool Detailed=Range<(A.Gear&&A.Gear->Detailed?3540.:2840.);
-    const bool Wanted=Range<(S.Active()?11000.:A.Vehicle.IsValid()?10800.:9900.);
+    const bool Wanted=Range<Transit.ViewRange(S,A.Vehicle.IsValid());
     if(!Wanted&&(!A.Vehicle.IsValid()||(!A.Vehicle->WasRecentlyRendered(.5f)&&
        !Observed(P,A.Vehicle->GetComponentLocation(),12500.))))
     {
@@ -610,7 +616,7 @@ void FLanwan::StreetService(ARidgePawn& P,FIslandTraveller& A,float Dt,int& Load
         // beside the door, in the cross aisle behind the seated audience.
         const FVector Across=FVector(-Forward.Y,Forward.X,0.)*(Key%2==0?1.:-1.);
         if(Bay.Auditorium)Ground=Bay.Threshold()+Forward*98.+Across*246.;
-        else Ground+=Forward*52.+Across*92.;
+        else if(!Bay.Shore)Ground+=Forward*52.+Across*92.;
         Heading=Forward.Rotation().Yaw;
     }
     const double D=FVector::DistSquared(Ground,Here);
@@ -643,6 +649,23 @@ void FLanwan::StreetService(ARidgePawn& P,FIslandTraveller& A,float Dt,int& Load
                 else if(auto* Deadline=Transit.AutoClose.Find(Slot))*Deadline=World.Time+89.;
             }
         };
+        if(Bay.Shore&&FVector::DistSquared(Ground,Bay.Threshold())<FMath::Square(313.)&&
+           !Transit.Gates.FindRef(Bay.Door).IsValid())
+        {
+            // Shore doors stream with the block, including when a remote
+            // driver arrives long after this district was last visible.
+            const auto* Frontage=Map->Shores.Directory.Find(Bay.Shore);
+            const FVector HingePoint=Frontage?Frontage->At(-.912)*100.:Bay.Threshold();
+            double NearestHinge=FMath::Square(111.);
+            for(TActorIterator<ARidgeDoor> It(Scene);It;++It)
+            {
+                if(It->GetOwner()!=Map)continue;
+                const double Gap=FVector::DistSquared(It->GetActorLocation(),HingePoint);
+                if(Gap>=NearestHinge)continue;
+                NearestHinge=Gap;
+                Transit.Gates.Add(Bay.Door,*It);
+            }
+        }
         OpenNear(Bay.Threshold(),Bay.Door,Transit.Gates.FindRef(Bay.Door).Get());
         if(S.Where==S.Start&&S.Apartment>=0&&Bay.Landing>=0)
             OpenNear(FVector(Bay.Line[Bay.Landing]),-1-S.Apartment,Flats.FindRef(S.Apartment).Get());

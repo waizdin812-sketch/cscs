@@ -806,6 +806,25 @@ void FLanwan::OpenCommunity(ARidgePawn& P)
     IslandRoster::SharePavement(*this,Sites,Origins);
     UE_LOG(LogTemp,Display,TEXT("ISLAND layout=%d passage=%d motion=%d"),Map->FabricVersion,EntryWays.Legs.Num(),EntryWays.Motion.Num());
     EntryWays.Connect(Sites,Lookup);
+    // Only the centre uses the one-metre pavement and legacy room roster.
+    // The island timetable already contains a path from car to actual door.
+    // Register these places after the city has allocated its meeting points.
+    for(const auto& Stop:Transit.Stops)if(Stop.Shore)
+    {
+        const auto* LocalSite=Map->Shores.Directory.Find(Stop.Shore);
+        if(!LocalSite)continue;
+        auto& Venue=Sites.AddDefaulted_GetRef();
+        Venue.Id=10000+Stop.Lot();
+        Venue.Point=FVector(Stop.Line.Last());
+        Venue.Name=Stop.Caption;
+        Venue.DistrictName=Isles::Province(LocalSite->Ward);
+        const int32 WardSlot=LocalSite->Ward-15;
+        if(Map->Shores.Wards.IsValidIndex(WardSlot))
+            Venue.DistrictName+=TEXT(" · ")+Map->Shores.Wards[WardSlot].Name;
+        Venue.District=Areas.AddUnique(Venue.DistrictName);
+        Venue.Type=(LocalSite->Use==TEXT("home")||LocalSite->Use==TEXT("cabin")||
+            LocalSite->Use==TEXT("family"))?ESpot::Housing:ESpot::Work;
+    }
     const int Expect=Origins.Num();
     Life.Bind(World.Seed,MoveTemp(Origins),MoveTemp(Sites),World.Injuries,World.Converted);
     for(auto& A:Travellers)if(!A.Police&&!A.Parked)

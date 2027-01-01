@@ -3,6 +3,7 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 class ARidgeDoor;
+namespace Isles { struct FDirectory; }
 namespace IslandLayout
 {
     constexpr int Classic=8132,Coast=13253,Roads=13254;
@@ -33,6 +34,10 @@ struct FStop
     bool Surveyed=false,Interior=false;
     // Derived from the room roster when linking services, outside the file format.
     bool Auditorium=false;
+    // A shoreline business keeps its real directory code. It never indexes
+    // the city door or village tables, which can have overlapping numbers.
+    int32 Shore=0;
+    FString Caption;
     FVector At=FVector::ZeroVector;
     float Heading=0;
     TArray<FVector3f> Line;
@@ -47,12 +52,20 @@ struct FPoint
     float At,Yaw,Pitch,Roll,Flags;
 };
 static_assert(sizeof(FPoint)==32);
+// The same lane can carry many journeys with different acceleration ramps.
+struct FTimedPose
+{
+    int32 Point;
+    float At;
+};
+static_assert(sizeof(FTimedPose)==8);
 struct FLink
 {
     int32 Start=0,End=0;
     TArray<FPoint> Curve;
     FBox Bounds=FBox(ForceInit);
-    float Duration()const{return Curve.Last().At;}
+    TArray<FTimedPose> Course;
+    float Duration()const{return Course.IsEmpty()?Curve.Last().At:Course.Last().At;}
 };
 struct FAppointment
 {
@@ -101,7 +114,21 @@ struct FServices
     TMap<int32,TWeakObjectPtr<ARidgeDoor>> Gates;
     TMap<int32,double> AutoClose;
     int32 Regular=0,Linked=0;
+    TArray<FPoint> Highway;
     bool Load(const FString& Root,int Buildings,int Lots);
+    bool Extend(const FString& Root,const Isles::FDirectory& Directory,TArray<FLink>& PublicLanes);
+    // Allow moving traffic to approach a long sight line from outside
+    // the no-pop-in observation radius. Parked city cars retain their range.
+    double ViewRange(const FSchedule& S,bool Loaded)const
+    {
+        if(S.Active())
+        {
+            const auto& L=Links[S.Legs[S.Leg].Drive];
+            return L.Course.IsEmpty()?11000.:(Loaded?32100.:29100.);
+        }
+        if(Stops[S.Where].Shore)return Loaded?16400.:14800.;
+        return Loaded?10800.:9900.;
+    }
     void Seek(FSchedule& S,double When,int32 Seed)const;
     FFrame Sample(const FSchedule& S,double Clock)const;
     bool Assigned(int32 Plan,int32 Car,int32 Owner)const

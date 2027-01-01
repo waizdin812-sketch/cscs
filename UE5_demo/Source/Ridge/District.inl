@@ -1203,7 +1203,7 @@ void FLanwan::Commute(ARidgePawn& P,float Dt)
                 const auto& Schedule=Transit.Plans[A.Service];
                 const auto& Stop=Transit.Stops[Schedule.Where];
                 if(A.Figure||A.Driver||A.Vehicle.IsValid()||
-                   FVector::DistSquared2D(Schedule.Now.At,Here)<12900.*12900.||
+                   FVector::DistSquared2D(Schedule.Now.At,Here)<FMath::Square(FMath::Max(12900.,Transit.ViewRange(Schedule,false)+1900.))||
                    (!Schedule.Active()&&!Schedule.AtWork()&&
                       (FVector::DistSquared2D(FVector(Stop.Line.Last()),Here)<9200.*9200.||
                        (Schedule.Outside()&&FVector::DistSquared2D(Stop.At,Here)<24100.*24100.))))

@@ -82,7 +82,7 @@ void FTrack::Build(const TArray<FVector>& Raw)
         Limit[I]=FMath::Min(Limit[I],float(FMath::Sqrt(FMath::Square(double(Limit[I+1]))+2.*Brake*Step)));
 }
 
-void FNetwork::Build(const TArray<IslandTransit::FLink>& Links)
+void FNetwork::Build(const TArray<IslandTransit::FLink>& Links,TConstArrayView<IslandTransit::FLink> Highways)
 {
     Nodes.Reset();Edges.Reset();First.Reset();Cells.Reset();
     TMap<FKey,int32> Known;
@@ -93,8 +93,13 @@ void FNetwork::Build(const TArray<IslandTransit::FLink>& Links)
         for(auto& E:Next[A])if(E.To==B){E.Cost=FMath::Min(E.Cost,float(Cost));return;}
         Next[A].Add({B,float(Cost)});
     };
-    for(const auto& Link:Links)
+    // The island survey has explicit junction arcs. Use the exact ends to
+    // meet at forks even where adjacent headings straddle a 22.5 degree bin.
+    TMap<FIntVector,int32> Ends;
+    for(int32 L=0;L<Links.Num()+Highways.Num();++L)
     {
+        const bool Regional=L>=Links.Num();
+        const auto& Link=Regional?Highways[L-Links.Num()]:Links[L];
         int32 Last=INDEX_NONE;
         for(int I=0;I+1<Link.Curve.Num();++I)
         {
@@ -106,18 +111,28 @@ void FNetwork::Build(const TArray<IslandTransit::FLink>& Links)
             const double Yaw=(B-A).Rotation().Yaw;
             const int H=((FMath::RoundToInt(Yaw/22.5)%16)+16)%16;
             const int Count=FMath::Max(1,FMath::CeilToInt(Span/Spacing));
-            for(int K=0;K<Count;++K)
+            const bool EndPoint=Regional&&I+2==Link.Curve.Num();
+            for(int K=0;K<Count+int(EndPoint);++K)
             {
                 const FVector P=FMath::Lerp(A,B,double(K)/Count);
                 const FKey Key{FMath::FloorToInt32(P.X/Merge),FMath::FloorToInt32(P.Y/Merge),FMath::FloorToInt32(P.Z/300.),H};
                 int32* Found=Known.Find(Key);
                 int32 Node=Found?*Found:INDEX_NONE;
+                const bool Terminal=Regional&&((!I&&!K)||K==Count);
+                const FIntVector Joint(FMath::RoundToInt32(P.X),FMath::RoundToInt32(P.Y),FMath::RoundToInt32(P.Z));
+                if(Terminal)
+                {
+                    const int32* Exact=Ends.Find(Joint);
+                    if(Exact&&Turned(Yaw,Nodes[*Exact].Yaw)<51.)Node=*Exact;
+                }
                 if(Node<0)
                 {
-                    Node=Nodes.Add({P,float(Yaw)});
+                    Node=Nodes.Add({P,float(Yaw),Regional});
                     Known.Add(Key,Node);Next.AddDefaulted();
                     Cells.FindOrAdd(Bucket(P)).Add(Node);
                 }
+                if(Regional)Nodes[Node].Surveyed=true;
+                if(Terminal)Ends.Add(Joint,Node);
                 if(Last>=0)Join(Last,Node,FVector::Dist(Nodes[Last].At,Nodes[Node].At));
                 Last=Node;
             }
@@ -143,7 +158,7 @@ void FNetwork::Build(const TArray<IslandTransit::FLink>& Links)
                 if(Angle<23.&&Along>60.&&D.SizeSquared2D()<290.*290.&&FMath::Abs(Side)<Along*.62)
                     Join(I,J,D.Size()*1.3+60.);
                 // Traffic keeps right, so the opposite lane is on the left.
-                if(Angle>157.&&FMath::Abs(Along)<190.&&Side<-280.&&Side>-900.)
+                if(!Nodes[I].Surveyed&&!Nodes[J].Surveyed&&Angle>157.&&FMath::Abs(Along)<190.&&Side<-280.&&Side>-900.)
                 {
                     const double Score=FMath::Abs(Along)+FMath::Abs(-Side-520.)*.6;
                     if(Score<Best){Best=Score;Back=J;}
@@ -198,8 +213,9 @@ FRoute FNetwork::Plan(const FVector& At,double Yaw,const FVector2D& Goal)const
         FOpen Now;Open.HeapPop(Now,Less,EAllowShrinking::No);
         if(Now.Cost>Cost[Now.Node])continue;
         const double Gap=(FVector2D(Nodes[Now.Node].At)-Goal).Size();
-        // Twenty metres nearer is worth half a kilometre of driving, no more.
-        const double S=Gap+Now.Cost*.04;
+        // Do not prefer an inaccessible shore to a destination across
+        // the strait just because the detour to a real bridge is long.
+        const double S=Gap+FMath::Min(double(Now.Cost)*.04,3400.);
         if(S<Score){Score=S;Best=Now.Node;}
         for(int32 E=First[Now.Node];E<First[Now.Node+1];++E)
         {

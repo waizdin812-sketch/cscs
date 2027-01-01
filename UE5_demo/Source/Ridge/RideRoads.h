@@ -10,6 +10,7 @@ struct FNode
 {
     FVector At;
     float Yaw=0;
+    bool Surveyed=false;
 };
 struct FEdge
 {
@@ -44,7 +45,7 @@ struct FNetwork
     TArray<int32> First;
     TArray<FEdge> Edges;
     TMap<FIntPoint,TArray<int32>> Cells;
-    void Build(const TArray<IslandTransit::FLink>& Links);
+    void Build(const TArray<IslandTransit::FLink>& Links,TConstArrayView<IslandTransit::FLink> Highways={});
     int32 Nearest(const FVector& At,double Yaw,double Range,double Turn)const;
     // Drives to the reachable point of the road closest to Goal.
     FRoute Plan(const FVector& At,double Yaw,const FVector2D& Goal)const;

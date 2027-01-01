@@ -605,7 +605,7 @@ def fish_hall(landing,sign):
     g.checkpath('dried',[(-.0,-4.533,.0),(.0,-1.249,.0),(-1.517,-1.249,.0)])
     for j in range(2):
         p.model('rack fish',clothesline,4.792,f+5.123+2.347*j,.0,-.104+.187*j,10)
-    for j,(dx,dy) in enumerate(((3.149,2.58),(4.185,2.539),(3.327,3.633),(6.783,3.461),(6.531,2.312))):
+    for j,(dx,dy) in enumerate(((3.149,2.58),(3.327,3.633),(6.783,3.461),(6.531,2.312))):
         p.model(('pot',j%3),lambda:eelpot(j%3),dx,f+dy,.0,.329*j,10)
     p.checkpath('washline',[(4.91,f+1.173,.0),(4.97,f+4.011,.0)])
     p.checkpath('inspect',[(1.964,f+1.191,.0),(1.971,f+8.961,.0),(6.807,f+8.986,.0)])

@@ -46,7 +46,7 @@ struct FIslandStreets
     {
         return V.X>-1024.&&V.X<3072.&&V.Y>-1024.&&V.Y<3072.&&V.Z>0.&&V.Z<288.;
     }
-    bool ReadStreet(const FString& Base,uint32 Check,double Seconds)
+    bool ReadStreet(const FString& Base,uint32 Check,double Seconds,bool Scheduled)
     {
         TArray<uint8> Bytes;
         const int32 Routes=Load(Base/TEXT("Weathered/Express.rdg"),Check,Bytes);
@@ -101,6 +101,10 @@ struct FIslandStreets
         for(int32 K=0;K<4;++K)Branches[K]=MoveTemp(Approaches[K]);
         Straight=Line.Last().Metres-Lead*2.;
         Lap=2.*(Straight+Arc);
+        // The joined service roster covers these lanes, including tyre
+        // noise, collisions and passengers. Keep the chart and footways on
+        // both editions. Only an old map without the timetable needs props.
+        if(Scheduled)return true;
         // A single through lane per direction leaves a clear overtaking lane.
         constexpr int32 Number=38;
         for(int32 K=0;K<Number;++K)
@@ -252,7 +256,7 @@ void FLanwan::PrepareStreets(ARidgeIsland* District)
         Streets=MakeShared<FIslandStreets>();
         Streets->City=District;
         const auto BaseDir=FPaths::ProjectContentDir()/TEXT("RidgeData");
-        Streets->ReadStreet(BaseDir,District->RegionCheck,World.Time/24.);
+        Streets->ReadStreet(BaseDir,District->RegionCheck,World.Time/24.,!Transit.Highway.IsEmpty());
         Streets->ReadPeople(BaseDir,District->RegionCheck);
         Streets->Fleet=StreetCars;
         if(!Streets->Fleet&&(!Streets->Moving.IsEmpty()||!Streets->Parking.IsEmpty()))
@@ -327,6 +331,14 @@ void FLanwan::StreetScenery(ARidgePawn& P,float Dt,FCollisionQueryParams& RoadQu
         }
         else Drop160(Unit.Driver);
     };
+    // The map can be opened before the first resident service tick.
+    if(!Transit.Highway.IsEmpty()&&(!Scene160.Moving.IsEmpty()||!Scene160.Crossing.IsEmpty()))
+    {
+        for(auto& C:Scene160.Moving)HideCar(P,C.Unit);
+        for(auto& C:Scene160.Crossing)HideCar(P,C.Unit);
+        Scene160.Moving.Reset();
+        Scene160.Crossing.Reset();
+    }
     Scene160.Run(Dt,Viewpoint160,World.CarPos,FRotator(0,World.Yaw,0));
     for(auto& C:Scene160.Moving)Show160(C,true);
     for(auto& C:Scene160.Crossing)Show160(C,true);

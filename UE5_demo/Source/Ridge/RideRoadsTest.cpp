@@ -68,4 +68,41 @@ bool FRidgeRideRoads::RunTest(const FString&)
     TestTrue(TEXT("Fare grows with distance"),Fare(0.)==4&&Fare(230000.)==14&&Fare(460000.)==24);
     return true;
 }
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRidgeIntercity,"Ridge.Neighbours.Intercity",
+    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FRidgeIntercity::RunTest(const FString&)
+{
+    using namespace RideRoads;
+    TArray<IslandTransit::FLink> Streets,Islands;
+    auto Strip=[](TArray<IslandTransit::FLink>& Groups,std::initializer_list<FVector2D> Bends)
+    {
+        auto& Line=Groups.AddDefaulted_GetRef().Curve;
+        for(const auto& P:Bends)
+        {
+            auto& K=Line.AddDefaulted_GetRef();
+            K.Position=FVector3f(float(P.X),float(P.Y),800.f);
+            K.At=K.Pitch=K.Yaw=K.Roll=K.Flags=0.f;
+        }
+    };
+    Strip(Streets,{{-22000,0},{3100,0}});
+    Strip(Streets,{{3100,-560},{-22000,-560}});
+    Strip(Islands,{{0,0},{185000,0}});
+    Strip(Islands,{{185000,0},{225000,0}});
+    Strip(Islands,{{225000,-560},{0,-560}});
+    FNetwork Net;
+    Net.Build(Streets,Islands);
+    const auto Town=Net.Plan(FVector(-10000,0,800),0.,FVector2D(221000,0));
+    TestTrue(TEXT("The bridge leads through to the next street"),Town.Short<420.&&Town.Length>229000.);
+    const auto City=Net.Plan(FVector(204000,-560,800),180.,FVector2D(-14000,-560));
+    TestTrue(TEXT("The returning lane enters the city"),City.Short<420.&&City.Length>216000.);
+    const auto Back=Net.Plan(FVector(119000,0,800),0.,FVector2D(72000,-560));
+    TestTrue(TEXT("Cannot jump the median on an open span"),Back.Short>46000.);
+    // The only legal turn is inside the town beyond the end of the bridge.
+    Strip(Islands,{{225000,0},{225140,-38},{225243,-140},{225280,-280},
+                   {225243,-420},{225140,-522},{225000,-560}});
+    Net.Build(Streets,Islands);
+    const auto Around=Net.Plan(FVector(119000,0,800),0.,FVector2D(72000,-560));
+    TestTrue(TEXT("Return by the surveyed town turn"),Around.Short<420.&&Around.Length>258000.);
+    return true;
+}
 #endif
