@@ -236,6 +236,62 @@ class Surface:
         dirs=np.arange(10)*math.pi*.2
         self.line(num,np.column_stack((np.cos(dirs),np.sin(dirs)))*r+pos,c)
 
+    def laybys(self,selection,buildings):
+        # The ground belongs to the landscape survey. Narrow access
+        # drives and front walks are visible on the close approach tiles.
+        from caravan import lots
+        from verges import app_width
+        total=0
+        for site in lots(selection):
+            lot=site.lot
+            origin=lot.xy(.0,lot.start)
+            u=lot.axes[1]
+            w,d=lot.size
+            top=PORT if lot.elevated or site.coast in ('W','S') else ROAD
+            self.line(18,rectangle(origin,lot.yaw,w,d),BANK,local=True)
+            self.line(19,rectangle(origin+.4*u,lot.yaw,w-.8,d-.8),top)
+            throat=np.array([lot.xy(.0,lot.edge-.36),origin+.336*u])
+            width=app_width(lot)*2.
+            self.line(20,throat,BORDER,width+.75)
+            self.line(21,throat,PORT if lot.elevated else ALLEY,width)
+            for house in site.doors:
+                actual=buildings[house.key][0]
+                expected=house.box()@lot.axes+origin
+                # Each measured corner must agree irrespective of winding.
+                diff=expected[:,None,:]-actual[None,:,:]
+                assert np.linalg.norm(diff,axis=2).min(axis=1).max()<.033,house.key
+                points=np.array([(.0,.0),*site.approach(house),house.at(house.entry,-.14)])
+                self.line(23,points@lot.axes+origin,LINE,1.187)
+                total+=1
+        print('approach paths',total)
+
+    def stops(self,folder):
+        # Open galleries and pavilions don't have an indoor floor to
+        # select. Trace their accessible decks and the path to the kerb.
+        from headlands import PLAN
+        from roadbook import arms,read_rows
+        sites={int(row[1]):row for row in read_rows(folder/'Directory.tsv') if row[0]=='site'}
+        if not any(q.address in sites for q in PLAN):return
+        links=arms(folder)
+        for q in PLAN:
+            row=sites[q.address]
+            assert row[4]==q.title
+            r=links[q.key]
+            along=r.cross(q.chain)*q.side
+            a=math.atan2(-along[0],along[1])
+            start=r.at(q.chain)[:2]+along*r.edge
+            first=start+along*q.ramp
+            self.line(19,rectangle(first,a,q.width+.4,q.depth+.4),BORDER,local=True)
+            self.line(20,rectangle(first+along*.37,a,q.width-.55,q.depth-.65),
+                      PORT if q.piled else ALLEY)
+            self.line(21,[start-.154*along,first+along*.43],LINE,5.196)
+            point=np.asarray(row[5:7],float)
+            offset=vec(a)@(point-first)
+            assert abs(offset[0])<q.width*.5 and .0<=offset[1]<q.depth,(q,offset)
+            self.line(22,[first,first+along*1.173,point],LIGHT,1.032)
+            self.dot(40,point,1.76,ENTRANCE)
+        print('public stops',len(PLAN))
+
     def branches(self,park,streetbook,houses):
         from urbanlots import sections
         if park:
@@ -394,7 +450,7 @@ class Surface:
         print('tiles',len(counts),'high',len(self.detailed),'bytes',sum(row[-1] for row in counts))
         assert len(counts)>=EDGE*EDGE-64
 
-def build(folder,plans,floors,target,review,park=None,streetbook=None):
+def build(folder,plans,floors,target,review,park=None,streetbook=None,selection=None):
     cv2.setNumThreads(2)
     target.mkdir(exist_ok=True,parents=True);review.mkdir(exist_ok=True,parents=True)
     blocks=houses(floors,target,streetbook)
@@ -403,6 +459,9 @@ def build(folder,plans,floors,target,review,park=None,streetbook=None):
     s.roads(folder)
     s.towns(plans,blocks,folder)
     s.branches(park,streetbook,blocks)
+    if selection:
+        s.laybys(selection,blocks)
+        s.stops(folder)
     s.save(target,review)
 if __name__=='__main__':build(*map(Path,sys.argv[1:]))
 

@@ -30,7 +30,16 @@ def validate_pages(data,path,moving):
         elif kind==12:assert count>1,(path,key)
         pos+=20+88*count
     assert pos==len(data),(path,pos,len(data))
-def assemble(dest,sources):
+def budget(counts):
+    common=counts.get('all',0)
+    for edition in ('default','classic'):
+        size=common+counts.get(edition,0)
+        if size>840*1024*1024:
+            raise ValueError(('resident coast data',edition,size))
+
+def assemble(dest,sources,*,packed=None,report=None):
+    if packed is not None and (report is None or packed==dest or packed.exists()):
+        raise ValueError('use a fresh output and a verification folder')
     dest.mkdir(exist_ok=False,parents=True)
     files=[]
     counts={}
@@ -55,7 +64,7 @@ def assemble(dest,sources):
             shutil.copyfile(p,target)
             assert p.read_bytes()==target.read_bytes()
     for name in ('Terrain.rdg','Roads.rdg','Water.rdg','Districts.tsv','Outer.png','Roads.tsv'):assert (dest/name).is_file()
-    assert counts['all']+max(counts.get('default',0),counts.get('classic',0))<=840*1024*1024
+    if packed is None:budget(counts)
     catalog(dest,files)
     from register import consolidate
     consolidate(dest)
@@ -65,8 +74,20 @@ def assemble(dest,sources):
             if record.startswith('rotor\t'):
                 key=int(record.split('\t',2)[1])
                 assert key in moving,('unresolved rotor',key,record)
+    if packed is not None:
+        # The work directory holds every builder's local model table.
+        # The game receives only the verified and budgeted packed tables.
+        from coastpack import pack
+        print('source tables',counts,flush=True)
+        counts=pack(dest,packed,report)
+        budget(counts)
+        dest=packed
     print('moving models',len(moving))
     print('data budget',counts)
     for f in sorted(dest.glob('*')):
         print(f.name,f.stat().st_size,hashlib.sha256(f.read_bytes()).hexdigest())
-if __name__=='__main__':assemble(Path(sys.argv[1]),[Path(p) for p in sys.argv[2:]])
+if __name__=='__main__':
+    if sys.argv[1]=='--pack':
+        assemble(Path(sys.argv[2]),[Path(p) for p in sys.argv[5:]],
+                 packed=Path(sys.argv[3]),report=Path(sys.argv[4]))
+    else:assemble(Path(sys.argv[1]),[Path(p) for p in sys.argv[2:]])

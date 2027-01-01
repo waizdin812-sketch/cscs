@@ -71,3 +71,85 @@ def casting(k,coast):
             (.709,-.058,.338),(-.709,-.058,.338)],[(a,d),(b,d),(b,c),(a,c)])
     return m
 
+
+# Twelve thousand metres of map width but only fourteen long empty
+# sign cells. Set a printer's case in each of these spaces, then compose
+# each business name on its own physical fascia. The renderer still
+# receives the same single sheet and the old UVs need no migration.
+CASE=1830891
+from forms import LAMP,MIST
+def sort_type(words):
+    actual=''.join(sorted(set(''.join(words)+'0123456789')))
+    assert len(actual)<=len(SLOTS)*32,('sign capacity',len(actual))
+    return {g:i for i,g in enumerate(actual)}
+
+def issue(book,letters):
+    line=''.join(letters)
+    for i in range(0,len(line),32):
+        book.tag(SLOTS[i//32],line[i:i+32],'字盘','fff2d5','182026',CASE)
+
+def paint_case(ink,word,x,y,text,fg,bg):
+    assert .0<len(text)<=32
+    ink.rectangle((x,y,x+511,y+63),bg)
+    for i,char in enumerate(text):
+        # The whole cell is flipped after typesetting, once.
+        u=x+512-16-32*(i%16)
+        v=y+16+32*(i//16)
+        word(char,u,v,26,26,fg)
+
+def letter(g,i):
+    a=Shape()
+    cell=SLOTS[i//32]
+    left=512*(cell%8)+32*(i%16)
+    top=64*(cell//8)+32*((i%32)//16)
+    u,x=(left+1.1)/4096.,(left+30.9)/4096.
+    v,y=(top+1.1)/4096.,(top+30.9)/4096.
+    a.face(-125,(1,1,1),[(-.5,0,-.5),(.5,0,-.5),(.5,0,.5),(-.5,0,.5)],
+           [(u,y),(x,y),(x,v),(u,v)])
+    return a
+
+def type_line(plot,cases,text,size,x,y,z,tint=(1.,1.,1.),inside=False):
+    for j,g in enumerate(text):
+        index=cases[g]
+        plot.model(('case',index),lambda:letter(g,index),x+((len(text)-1)*.5-j)*size,
+                   y,z,.0,13 if inside else 10,size=(size,1.,size),tint=tint,hard=False,dry=inside)
+
+SIGN_COATS=('863b29','b06c34','347172','38a0b5','b59348','71605a','964c2b','2d604e','523a33','704559')
+
+def backing(n,shade,style):
+    a=Shape()
+    accent=srgb(SIGN_COATS[shade])
+    w=n*.442+.398
+    a.block(87 if style!=2 else 92,accent,.0,-.358,2.894,w,.498,.59)
+    a.block(-91,srgb('182026'),.0,-.617,2.894,w-.115,.039,.502)
+    for sign in (-1,1):
+        t=(w*.5-.136)*sign
+        a.block(-90,BRASS,t,-.636,2.899,.041,.066,.403)
+        for z in (2.748,3.048):
+            a.drum(-90,BRONZE,t,-.661,z,.032,.042,6)
+        a.block(-91,BLACK,t,-.55,3.177,.107,.41,.043)
+    if style==0:
+        a.block(91,accent,.0,-.513,3.193,w+.234,.841,.063)
+        for x in (-.351*w,.351*w):
+            a.block(-91,BRONZE,x,-.809,3.135,.181,.186,.118)
+            a.block(-123,LAMP,x,-.812,3.067,.131,.162,.029)
+    elif style==1:
+        for j in range(3):
+            a.block(-87,accent,.0,-.451-.098*j,3.16+.035*(2-j),w+.209,.324,.072)
+    elif style==2:
+        a.block(-123,LAMP,.0,-.633,2.624,w-.034,.065,.024)
+        a.block(-91,accent,.0,-.641,2.583,w+.073,.083,.067)
+    else:
+        a.block(87,BRONZE,.0,-.582,3.187,w+.077,.167,.074)
+        a.block(-90,BRASS,.0,-.672,3.166,w-.075,.044,.052)
+    return a
+
+def nameplate(p,cases,house):
+    name=house.sign
+    if not name:return
+    q=p.shift(house.entry)
+    style=house.plan%4
+    shade=house.theme%len(SIGN_COATS)
+    q.model(('road.type',len(name),shade,style),lambda:backing(len(name),shade,style),k=10)
+    type_line(q,cases,name,.441,.0,-.649,2.895,[(1.,1.,1.),(1.,.947,.713),(.81,1.,1.)][style%3])
+

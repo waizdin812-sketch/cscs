@@ -53,10 +53,13 @@ void Isles::FFootway::At(double Along,bool Inbound,FVector& Feet,double& Heading
     else if(Inbound)Heading=FRotator::NormalizeAxis(Heading+180.);
 }
 
-bool Isles::FDirectory::ReadFootways(const FString& Filename)
+bool Isles::FDirectory::ReadFootways(const FString& Filename,bool Roadside)
 {
-    Footways.Reset();
-    ExitsToShops.Reset();
+    if(!Roadside)
+    {
+        Footways.Reset();
+        ExitsToShops.Reset();
+    }
     if(!FPaths::FileExists(Filename))return true;
     TArray<FString> Rows;
     if(!FFileHelper::LoadFileToStringArray(Rows,*Filename)||Rows.Num()>240000||Rows.IsEmpty())return false;
@@ -81,6 +84,13 @@ bool Isles::FDirectory::ReadFootways(const FString& Filename)
             const FSite* A=Find(Origin);
             const FSite* B=Find(End);
             if(!A||!B||A->Ward!=B->Ward||A->Ward!=RouteId/1000)return false;
+            if(Roadside)
+            {
+                if(Footways.Contains(RouteId)||RouteId%1000<800||A->Use!=TEXT("home")||
+                    !FFootway::RoadsideDoor(Origin)||!FFootway::RoadsideDoor(End)||Origin/10!=End/10)return false;
+                const FServicePoint* ShopCounter=Services.Find(2000000+End*10);
+                if(!ShopCounter||ShopCounter->Office!=End||ShopCounter->Staff==0)return false;
+            }
             if(A==B)
             {
                 if(A->Use!=TEXT("cellar")||RouteId%1000<401||RouteId%1000>403)return false;
@@ -104,7 +114,7 @@ bool Isles::FDirectory::ReadFootways(const FString& Filename)
         }
         if(Way.From!=Origin||Way.To!=End||!AppendWalk(Way.Path,Step))return false;
     }
-    if(Entries.Num()>1600)return false;
+    if(Entries.Num()>(Roadside?448:1600))return false;
     for(auto& Pair:Entries)
     {
         FFootway& Walk=Pair.Value;
@@ -137,9 +147,20 @@ bool Isles::FDirectory::ReadFootways(const FString& Filename)
                 }
             }
         }
+        if(Roadside&&(Walk.Outward<0.||Walk.Inward<=Walk.Outward))return false;
     }
-    Footways=MoveTemp(Entries);
-    ExitsToShops=MoveTemp(Passage);
+    if(Roadside)
+    {
+        // Only attach after every route, counter and sill has been checked.
+        // An interrupted content transfer must leave the old walks intact.
+        UE_LOG(LogTemp,Display,TEXT("ISLES roadside errands=%d"),Entries.Num());
+        Footways.Append(MoveTemp(Entries));
+    }
+    else
+    {
+        Footways=MoveTemp(Entries);
+        ExitsToShops=MoveTemp(Passage);
+    }
     UE_LOG(LogTemp,Display,TEXT("ISLES footways=%d departures=%d"),Footways.Num(),ExitsToShops.Num());
     return true;
 }

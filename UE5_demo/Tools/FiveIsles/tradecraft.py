@@ -192,14 +192,29 @@ def build_counter(t,v,salt,craft=None):
     return a
 
 SKY_UI=srgb('487e9f')
-def service_counter(p,service,v,house,fascia=None,craft=None):
+def service_counter(p,service,v,house,fascia=None,craft=None,lettering=None):
     k=trade_id(service,p.key)
     variety=(house//100*3+house%13+v)%6
     group=('visitor desk',k,v%4,variety)+(('trade',craft) if craft else ())
     p.model(group,lambda:build_counter(k,v%4,variety,craft),k=13,dry=True)
     title,line,bg,fg=TRADE[k]
     y=-.496 if k!=4 else -.481
-    if fascia is None:
+    if lettering is not None:
+        # A small shop has its own identity on the counter. Its type
+        # case is shared with the blade at the entrance and the fascia.
+        from placards import type_line
+        cases,name=lettering
+        def badge():
+            a=Shape()
+            a.block(91,srgb(bg),.0,.0,.0,1.793,.106,.383)
+            a.block(-91,srgb('182026'),.0,-.059,.0,1.694,.028,.303)
+            for s in (-1.,1.):
+                a.block(-90,BRASS,.806*s,-.083,.0,.037,.025,.241)
+                a.block(-90,BRASS,.0,-.076,.139*s,1.612,.022,.014)
+            return a
+        p.model(('visitor.title',bg),badge,.0,y,.598,k=13,dry=True)
+        type_line(p,cases,name,min(.258,1.538/len(name)),.0,y-.094,.598,inside=True)
+    elif fascia is None:
         p.sign(488+k,title,line,.0,y,.598,1.638,.202,0.,bg=bg,fg=fg,motif=k,indoor=True)
     else:
         # Reuse the exact painted board registered by this shop, without

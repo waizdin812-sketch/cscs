@@ -12,6 +12,7 @@ def lines(files):
         for row in p.read_text(encoding='utf-8').splitlines():
             if row:yield row.split('\t')
 def textimage(rows,dest):
+    from placards import CASE,CLUSTERS,paint_case,impress
     sheet=Image.new('RGB',(4096,4096),(38,43,45))
     ink=ImageDraw.Draw(sheet)
     font=PROJECT.parent/'assets/ui/NotoSansSC.ttf'
@@ -35,6 +36,12 @@ def textimage(rows,dest):
         assert 0<=j<512
         fg='#'+fg;bg='#'+bg
         x=(j%8)*512;y=(j//8)*64
+        if int(motif) in (CASE,CLUSTERS):
+            if int(motif)==CASE:paint_case(ink,word,x,y,title,fg,bg)
+            else:impress(ink,word,x,y,title,sub)
+            tile=sheet.crop((x,y,x+512,y+64))
+            sheet.paste(tile.transpose(Image.Transpose.FLIP_LEFT_RIGHT),(x,y))
+            continue
         ink.rectangle((x,y,x+511,y+63),bg)
         if variant in (0,3,5):
             ink.rounded_rectangle((x+4,y+3,x+507,y+60),radius=10 if variant==3 else 2,outline=fg,width=1)
@@ -58,7 +65,31 @@ def textimage(rows,dest):
     sheet.save(dest/'Signs.png')
     print('addresses painted',len(registered))
 
+def append_planting(path,beds):
+    # Retain every existing tree in its original order. A half-finished
+    # placement pass must never install an empty or truncated canopy.
+    import zlib,struct
+    data=path.read_bytes()
+    tag,n,crc=struct.unpack_from('<iiI',data)
+    raw=bytearray(zlib.decompress(data[12:]))
+    ver,count=struct.unpack_from('<ii',raw)
+    assert tag==18305 and n==len(raw)==8+28*count and zlib.crc32(raw)==crc and ver==1
+    old=count
+    for kind,*values in lines(beds):
+        sample=int(kind)
+        x,y,z,yaw,w,h=map(float,values)
+        assert 0<=sample<24 and -5120.<x<7168. and -5120.<y<7168.
+        assert .145<w<2.05 and .145<h<2.05 and np.isfinite([x,y,z,yaw,w,h]).all()
+        raw.extend(struct.pack('<i6f',sample,x,y,z,yaw,w,h))
+        count+=1
+    assert old<count<65536,(old,count)
+    struct.pack_into('<i',raw,4,count)
+    store(path,raw)
+    print('roadside planting',old,'+',count-old,'=',count)
+
 def consolidate(dest):
+    beds=sorted(dest.glob('Plants_*.tsv'))
+    if beds:append_planting(dest/'Gardens.bin',beds)
     files=sorted(dest.glob('Blocks_*.tsv'))
     if files:
         names=set()
@@ -115,5 +146,5 @@ def consolidate(dest):
         print('exclusions',total,np.sum(overrides!=255))
     # Intermediate ledgers remain next to the producing tool's QA output.
     # The install manifest includes only the consolidated, loadable data.
-    for path in files+signs+plots:
+    for path in files+signs+plots+beds:
         path.unlink()  # Only generated copies inside the newly-created staging folder.

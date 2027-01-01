@@ -135,6 +135,28 @@ def readings(proof,world):
 
 FLARES=(23.126,69.233)
 GRADE=[(6.847,.126),(7.514,.126),(8.61,.006)]
+PANEL=1.5315
+FAN=1.243
+
+def wedge(t):
+    # Each wing flares back to the uninterrupted pavement, with a flush
+    # landing on the apron. The exposed lip on the centre section must
+    # not extend across the north-south walk.
+    return [(6.847,.126),(7.514-.196*t,.126),
+            (8.61-.872*t,.006)]
+
+def shoulder(g):
+    for s in (-1,1):
+        for j in range(8):
+            u=j/8
+            v=(j+1)/8
+            x=s*(PANEL+FAN*u)
+            xx=s*(PANEL+FAN*v)
+            a=wedge(u)
+            b=wedge(v)
+            for n in (0,1):
+                p=[(x,*a[n]),(xx,*b[n]),(xx,*b[n+1]),(x,*a[n+1])]
+                g.face(82,srgb('928875' if j%2 else 'a2977f'),p[::s])
 
 def flare(zone):
     # The last full-height paving block ends at x=-7.37 on the west.
@@ -144,8 +166,11 @@ def flare(zone):
     length=-axis[None,:]
     for u in FLARES:
         along=np.abs(axis[:,None]-u)
-        mask=(along<=1.461)&(length>GRADE[0][0])&(length<GRADE[-1][0])
-        np.copyto(zone.level,np.interp(length,*zip(*GRADE)),where=mask,casting='unsafe')
+        t=np.clip((along-PANEL)/FAN,0.,1.)
+        start,end=7.514-.196*t,8.61-.872*t
+        mask=(along<=PANEL+FAN)&(length>GRADE[0][0])&(length<end)
+        height=.126-.12*np.clip((length-start)/(end-start),0.,1.)
+        np.copyto(zone.level,height,where=mask,casting='unsafe')
         # Stay clear of both cut ends and the untreated side of the kerb.
         avoid=(along>1.017)&(along<3.33)&(length>7.054)&(length<7.656)
         zone.cost[avoid]=4.389
@@ -153,6 +178,7 @@ def flare(zone):
 def granite(zone,dest):
     bank=Batch()
     floor=top(82,srgb('958873'),3.063,GRADE,False)
+    shoulder(floor)
     for i in range(20):
         x=-1.34+i*.141
         floor.block(-82,AMBER,x,7.299,.131,.131,.254,.013)

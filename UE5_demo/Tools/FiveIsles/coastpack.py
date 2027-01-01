@@ -12,7 +12,7 @@ import struct
 import sys
 import zlib
 
-from assemble import validate_pages
+from assemble import validate_pages,budget
 from atlas import catalog
 
 PAIR=struct.Struct('<ii')
@@ -181,6 +181,12 @@ def pack(source,dest,log):
     a=witness(source,before)
     b=witness(dest,after)
     if a[:4]!=b[:4] or a[-2]<b[-2]:raise ValueError((a,b))
+    counts={}
+    for mode,name in after:
+        with (dest/name).open('rb') as source_file:
+            n=HEADER.unpack(source_file.read(HEADER.size))[1]
+        counts[mode]=counts.get(mode,0)+n
+    budget(counts)
     with (log/'pairs.tsv').open('w') as f:
         for row in mapping:print(*row,sep='\t',file=f)
     with (log/'counts.tsv').open('w') as f:
@@ -188,5 +194,6 @@ def pack(source,dest,log):
         for paths,sums in ((before,a),(after,b)):
             print(len(paths),*sums,sep='\t',file=f)
             print(len(paths),*sums)
+    return counts
 
 if __name__=='__main__':pack(*map(Path,sys.argv[1:4]))

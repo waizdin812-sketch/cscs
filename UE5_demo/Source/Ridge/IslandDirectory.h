@@ -109,7 +109,8 @@ namespace Isles
         FDrive Path;
         double Threshold=0.,Hinge=0.;
         double Outward=-1.,Inward=-1.;
-        static bool LaneDoor(int32 Code) {return Code>=611500&&Code<616500;}
+        static bool RoadsideDoor(int32 Code) {return Code>=11000&&Code<18400;}
+        static bool LaneDoor(int32 Code) {return (Code>=611500&&Code<616500)||RoadsideDoor(Code);}
         bool SideStreet() const {return Outward>=0.||Inward>=0.;}
         int32 NearbyDoor(double Metres,double Reach) const
         {
@@ -147,7 +148,7 @@ namespace Isles
         TMap<int32,FDrive> Drives;
         TMap<int32,FFootway> Footways;
         TMap<int32,int32> ExitsToShops;
-        bool ReadFootways(const FString& Filename);
+        bool ReadFootways(const FString& Filename,bool Roadside=false);
         TArray<int32> Lodges;
         TMap<int32,FServicePoint> Services;
         TMap<int32,FDuty> Duties;
