@@ -752,9 +752,9 @@ void FLanwan::Gatherings(ARidgePawn& P,float Dt)
         StudioIndex.Nearby(Here,[&](int I)
         {
             const FVector& Seat=Studios.FindChecked(I).Feet;
-            if(FVector::DistSquared2D(Here,Seat)<3430.*3430.&&FMath::Abs(Here.Z-Seat.Z-88.)<365.)
+            if(FVector::DistSquared2D(Here,Seat)<FMath::Square(CharacterRange::Guest.Cm(true)+750.)&&FMath::Abs(Here.Z-Seat.Z-88.)<365.)
                 Departures.AddUnique(I);
-        });
+        },3);
         for(int I:Departures)
         {
             const auto& C=Life.People[I];
@@ -766,7 +766,8 @@ void FLanwan::Gatherings(ARidgePawn& P,float Dt)
             if(V.State==EPlaceState::Working&&(C.Origin.HasStation()||!V.Indoor))continue;
             if(V.Enclosed&&(V.State==EPlaceState::Waiting||V.State==EPlaceState::Together))continue;
             FVector Target=V.Seat;
-            bool Close=FVector::DistSquared2D(Target,Here)<8600.*8600.;
+            const double SearchRadius=CharacterRange::Commuter.Cm(true)+1000.;
+            bool Close=FVector::DistSquared2D(Target,Here)<FMath::Square(SearchRadius);
             if(V.State==EPlaceState::Outward||V.State==EPlaceState::Returning)
             {
                 OnTheWay::FWalk GuestWalk;
@@ -776,7 +777,7 @@ void FLanwan::Gatherings(ARidgePawn& P,float Dt)
                 {
                     // A street can detour around a whole block. Admit by the
                     // actual path, including its floor, never the door chord.
-                    Close=FVector::DistSquared2D(Target,Here)<8600.*8600.&&
+                    Close=FVector::DistSquared2D(Target,Here)<FMath::Square(SearchRadius)&&
                         (!Sample.Stage||FMath::Abs(Target.Z+88.-Here.Z)<704.);
                 }
                 else
@@ -785,8 +786,8 @@ void FLanwan::Gatherings(ARidgePawn& P,float Dt)
                     if(!Close)
                     {
                         if(V.What!=EActivity::Duty&&FVector::DistSquared2D(A,B)>25000.*25000.)
-                            Close=FVector::DistSquared2D(A,Here)<9600.*9600.||FVector::DistSquared2D(B,Here)<9600.*9600.;
-                        else Close=FMath::PointDistToSegment(FVector(Here.X,Here.Y,A.Z),A,B)<9600.;
+                            Close=FVector::DistSquared2D(A,Here)<FMath::Square(SearchRadius)||FVector::DistSquared2D(B,Here)<FMath::Square(SearchRadius);
+                        else Close=FMath::PointDistToSegment(FVector(Here.X,Here.Y,A.Z),A,B)<SearchRadius;
                     }
                     const double Part=FMath::Clamp((Now/60.-GuestWalk.Began)/FMath::Max(1.,GuestWalk.End-GuestWalk.Began),0.,1.);
                     Target=FMath::Lerp(A,B,Part);
@@ -1000,9 +1001,10 @@ void FLanwan::Gatherings(ARidgePawn& P,float Dt)
         // straight to the room. Opening the door just to draw the final
         // two steps produced a brief flash of a person in the doorway.
         if(Foyer&&Step.Entering&&!B.Figure&&!Traces.Contains(Key))continue;
+        const auto& GuestBand=Inside||Indoor?CharacterRange::Guest:Commuting?CharacterRange::Commuter:CharacterRange::Street;
         if((Inside&&FMath::Abs(Here.Z-At.Z-88.)>430.)||
            (Indoor&&FMath::Abs(Here.Z-At.Z-88.)>224.)||
-           FVector::DistSquared2D(B.Figure?B.Feet:At,Here)>FMath::Square(Inside||Indoor?4300.:Commuting?8550.:7600.)||FMath::Abs(Here.Z-At.Z)>1300.)
+           FVector::DistSquared2D(B.Figure?B.Feet:At,Here)>FMath::Square(GuestBand.Cm(B.Figure.IsValid()))||FMath::Abs(Here.Z-At.Z)>1300.)
         {Hide();continue;}
         if(!B.Figure&&(NewBodies<=0||Visible>=56))continue;
         // One continuous walk: no jumps to where the timetable expects them.
@@ -1017,7 +1019,7 @@ void FLanwan::Gatherings(ARidgePawn& P,float Dt)
                 SourceDoor=Source&&(!Inside||(Foyer&&!Step.Entering))?Source->Door:0;
             }
             if(!Enter(P,Key,B.Figure,B.Feet,B.Facing,At,C.Origin.Skin,C.Origin.Art,
-                SourceDoor==INDEX_NONE?(Inside||Indoor?3000.:7400.):7600.,SourceDoor))continue;
+                GuestBand.Protected()*100.,SourceDoor))continue;
             if(B.Figure){B.Stamp=Now;B.Sitting=false;--NewBodies;}
         }
         const FVector Last=B.Feet;
@@ -1259,7 +1261,7 @@ void FLanwan::Gatherings(ARidgePawn& P,float Dt)
         else if(Pair&&V.What==EActivity::Repair)Clip=ResidentPose::Repair;
         else if(Pair&&V.What==EActivity::Move)Clip=ResidentPose::Pickup;
         // The spare spot next to a blocked one may be in plain view.
-        if(!B.Figure&&!Panic&&Observed(P,At,Inside||Indoor?3000.:7400.))continue;
+        if(!B.Figure&&!Panic&&Observed(P,At,GuestBand.Protected()*100.))continue;
         if(!B.Figure)
         {
             --NewBodies;B.Facing=Face.Rotation().Yaw;
@@ -1357,7 +1359,7 @@ void FLanwan::Gatherings(ARidgePawn& P,float Dt)
         Island->StreetPose(B.Figure,Wear,HitPose(Key,At,B.Facing,Scene->GetTimeSeconds()),B.Facing,
                            Anim,Pose,B.Cadence<=0||Entered||B.Stage!=Step.Stage);
         B.Stage=Step.Stage;
-        if(B.Cadence<=0)B.Cadence=FVector::DistSquared(Here,At)<1480.*1480.?.025f:.057f;
+        if(B.Cadence<=0)B.Cadence=FVector::DistSquared(Here,At)<1480.*1480.?.025f:FVector::DistSquared(Here,At)>7600.*7600.?.125f:.057f;
         ++Visible;
         if(!B.Figure)continue;
         if(!Walking&&!Indoor&&!Panic)MeetingFeet.Add(B.Feet);

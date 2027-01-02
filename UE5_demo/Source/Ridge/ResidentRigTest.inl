@@ -40,6 +40,34 @@ bool FRidgeResidentRigLoad::RunTest(const FString&)
             Figure.Close();
         }
     }
+    // Compare the CPU work of a single turn into a crowd using the same
+    // skinned meshes in both paths. This is not a rendered frame timing.
+    TArray<TSharedPtr<FPineClerk>> Walkers;
+    for(int I=0;I<64;++I)
+    {
+        auto WalkerBody=MakeShared<FPineClerk>();
+        if(!WalkerBody->Open(TestIsland,FString::Printf(TEXT("Q%02d"),12+I%3),FVector(I*140.,0.,0.),0,1))break;
+        WalkerBody->Animate(Bank.GetData(),Starts[ResidentPose::Walk]);
+        Walkers.Add(WalkerBody);
+    }
+    TestEqual(TEXT("Crowd mesh count"),Walkers.Num(),64);
+    double FullCost=0.,LimitedCost=0.;
+    FCrowdPoseBudget PoseBudget;
+    for(int Pass=0;Pass<8;++Pass)
+    {
+        const double Begin=FPlatformTime::Seconds();
+        for(auto& Figure:Walkers)Figure->Animate(Bank.GetData(),Starts[ResidentPose::Walk]+1+Pass%2);
+        const double Middle=FPlatformTime::Seconds();
+        for(auto& Figure:Walkers)
+            if(PoseBudget.Allow(Pass+1,Figure->PoseDelay,false))
+                Figure->Animate(Bank.GetData(),Starts[ResidentPose::Walk]+3+Pass%2);
+        const double End=FPlatformTime::Seconds();
+        FullCost+=Middle-Begin;
+        LimitedCost+=End-Middle;
+    }
+    AddInfo(FString::Printf(TEXT("Crowd CPU mesh update only, mean over 8 passes, full %.3f ms, scheduled %.3f ms"),
+        FullCost*125.,LimitedCost*125.));
+    for(auto& Figure:Walkers)Figure->Close();
     TestWorld->DestroyWorld(false);
     return true;
 }

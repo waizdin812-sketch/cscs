@@ -29,12 +29,13 @@ void FLanwan::ShoreEmployees(ARidgePawn& Visitor,float StepSeconds,int32 GreetAt
             continue;
         }
         const double Gap=FVector::DistSquared(FeetHere,Booth->Door);
-        if(Gap>111.*111.&&!Worker.Body&&Employee.Clock<=World.Time&&Employee.Clock+170.>World.Time&&Employee.Clock>0.)continue;
+        if(Gap>FMath::Square(CharacterRange::Counter.Radius(true,true))&&!Worker.Body&&Employee.Clock<=World.Time&&Employee.Clock+170.>World.Time&&Employee.Clock>0.)continue;
         const bool Suspended=World.Chronicle.Closed.FindRef(Office->Code)>World.Time||Employee.ReturnAt>World.Time;
         const bool Greet=GreetAtCounter==Pair.Key;
         auto Job=Isles::WorkDay(Role,*Booth,*Office,Worker,Employee,World.Time,Greet,Suspended);
         if(CoastLife.Conflict.Alerts.Contains(EmployeeId)&&Job.Here)Job.Clip=ResidentPose::Cover;
-        if(!Job.Active||Gap>88.*88.||Moves.IsEmpty())
+        if(!Job.Active||FVector::DistSquared(FeetHere,Job.Ground)>FMath::Square(CharacterRange::Counter.Radius(
+            Worker.Body.IsValid(),Coast->RecentlyVisible(Worker.Body)))||Moves.IsEmpty())
         {
             if(Worker.Body)Coast->StreetPose(Worker.Body,FString(),FVector::ZeroVector,0.f,nullptr,0,false);
             continue;

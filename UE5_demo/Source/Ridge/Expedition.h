@@ -72,20 +72,20 @@ struct FIslandRun
         if(Kit.Size)Issued.Add(Kit.PackId);
         for(const auto& Item:Kit.Bag)Issued.Add(Item.Id);
     }
-    void Settle(FLanPeer& Peer,TArray<FLanDrop>& Drops,FVector Feet,bool Success)
+    void Settle(FLanPeer& Peer,TArray<FLanDrop>& Drops,FVector Feet,bool Success,int64& WorldSerial)
     {
         if(Exited||Dead)return;
         Exited=Success;Dead=!Success;
         if(!Success)Peer.Cash=0;
         if(Kit.Size)Kit.Bag.Add({Kit.PackId,Kit.Size+18});
-        for(auto Item:Kit.Bag)
+        if(Success)Peer.Collection.Append(Kit.Bag);
+        else if(!Kit.Bag.IsEmpty())
         {
-            if(Success)Peer.Collection.Add(Item);
-            else
-            {
-                auto& D=Drops.AddDefaulted_GetRef();
-                D.Item=Item;D.Pos=Feet+FRotator(0,Drops.Num()*137.,0).Vector()*38.;
-            }
+            auto& D=Drops.AddDefaulted_GetRef();
+            // A display-only bag has its own ID. The actual pack can be taken independently.
+            D.Item={++WorldSerial,18};
+            D.Pos=Feet+FRotator(0,Drops.Num()*137.,0).Vector()*38.;
+            D.Contents=MoveTemp(Kit.Bag);
         }
         Kit=FLanRunner{};
     }

@@ -49,18 +49,13 @@ bool FLanwan::ShoreImpact(ARidgePawn& Visitor,int32 LocalId,const FVector& Point
     }
     if(Incident)
     {
-        if(!Ongoing||Serious)Say(Serious?TEXT("持枪者已倒下，警方已接警"):TEXT("已报告持枪威胁，请远离交火地点"));
+        if(!Ongoing||Serious)Say(Serious?TEXT("持枪者已倒下"):TEXT("发现持枪威胁，请远离交火地点"));
         return true;
     }
-    // Resistance to an earlier assault never clears the original charge.
-    // Record the incident on the same dispatcher used by the old streets.
-    World.LastCrime=Visitor.GetActorLocation();
-    World.WantedUntil=FMath::Max(World.WantedUntil,Now+(Serious?7200.:3600.));
-    if(!World.CallAt||World.CallAt<Now-7200.)World.CallAt=Now+100.;
     if(!Ongoing||Serious)
     {
         if(auto* Profile=World.People.Find(Id))Profile->Trust=FMath::Max(0,Profile->Trust-(Serious?10:1));
-        Say(Serious?TEXT("有人重伤，警方已接警"):TEXT("伤人警报，巡警正在赶来"));
+        Say(Serious?TEXT("有人重伤"):TEXT("有人受伤"));
     }
     return true;
 }

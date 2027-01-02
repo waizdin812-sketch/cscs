@@ -60,7 +60,7 @@ void FLanwan::Resort48(ARidgePawn& P)
         const bool Row48=J48>=22;
         const bool Bath48=!Row48&&Sun48&&!Seller48&&!Bedrooms.Poses.IsEmpty()&&(J48==1||(Mix48%5)<3);
         const bool Stroll48=!Seller48&&!Bath48&&(Row48||Mix48%3==0);
-        if(!State48||(!Bath48&&!Stroll48&&!Seller48)||FVector::DistSquared2D(Site48,At48)>FMath::Square(6600.)||
+        if(!State48||(!Bath48&&!Stroll48&&!Seller48)||FVector::DistSquared2D(Site48,At48)>FMath::Square(CharacterRange::Beach.Cm(Visitor48.IsValid()))||
            Moves.IsEmpty()||ClipCount[ResidentPose::Idle]<=0)
         {
             if(Visitor48)Island48->StreetPose(Visitor48,FString(),Site48,0,nullptr,0,false);

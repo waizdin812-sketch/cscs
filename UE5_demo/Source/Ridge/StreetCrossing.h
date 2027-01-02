@@ -194,16 +194,16 @@ struct FStreetPath
             const auto& Knot=Shared?City.Highway[Route.Course[I].Point]:Route.Curve[I];
             const FVector Next(Knot.Position);
             const double Span=FVector::Dist2D(Prior,Next);
-            const double Turn=FMath::FindDeltaAngleDegrees(Heading,double(Knot.Yaw));
+            const double HeadingDelta=FMath::FindDeltaAngleDegrees(Heading,double(Knot.Yaw));
             const double Until=double(TimeAt(I))-Driver.Travel;
-            if(Span<54.&&FMath::Abs(Turn)<4.&&Until<PreviewTime&&I+1<Count)continue;
-            const int32 Steps=FMath::Max(1,FMath::CeilToInt(FMath::Max(Span/86.,FMath::Abs(Turn)/5.)));
+            if(Span<54.&&FMath::Abs(HeadingDelta)<4.&&Until<PreviewTime&&I+1<Count)continue;
+            const int32 Steps=FMath::Max(1,FMath::CeilToInt(FMath::Max(Span/86.,FMath::Abs(HeadingDelta)/5.)));
             for(int32 J=1;J<=Steps&&Trace.Num()<PreviewLimit;++J)
             {
                 const double Alpha=double(J)/Steps;
                 const double At=Run+Alpha*Span;
                 const double Seconds=FMath::Lerp(Elapsed,Until,Alpha);
-                Point(FMath::Lerp(Prior,Next,Alpha),FRotator(0.,Heading+Alpha*Turn,0.).Vector(),Shift,At,Seconds);
+                Point(FMath::Lerp(Prior,Next,Alpha),FRotator(0.,Heading+Alpha*HeadingDelta,0.).Vector(),Shift,At,Seconds);
                 if(At>=Horizon||Seconds>=PreviewTime)return;
             }
             Prior=Next;

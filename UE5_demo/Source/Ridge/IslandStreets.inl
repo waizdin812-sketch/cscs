@@ -351,7 +351,7 @@ void FLanwan::StreetScenery(ARidgePawn& P,float Dt,FCollisionQueryParams& RoadQu
         const bool OnDuty160=Surface160&&Hour160>=Post.Begin&&Hour160<Post.End;
         // The schedule can change while the player is facing a queue or
         // a cafe. Keep that group in view until the sight line breaks.
-        const double Reach160=Post.Body?8400.:5900.;
+        const double Reach160=CharacterRange::IslandPost.Cm(Post.Body.IsValid(),District->RecentlyVisible(Post.Body));
         if((!Post.Body&&!OnDuty160)||
            !FBox(Post.A.ComponentMin(Post.B),Post.A.ComponentMax(Post.B)).ExpandBy(Reach160).IsInside(Viewpoint160))
         {
@@ -388,7 +388,7 @@ void FLanwan::StreetScenery(ARidgePawn& P,float Dt,FCollisionQueryParams& RoadQu
         if(!Post.Body)
         {
             if(New160>=2||Post.CheckAt>District->Age)continue;
-            if(Observed(P,At160))
+            if(Observed(P,At160,CharacterRange::IslandPost.Protected()*100.))
             {
                 Post.CheckAt=District->Age+.20+.013*(J%9);
                 continue;
@@ -396,7 +396,7 @@ void FLanwan::StreetScenery(ARidgePawn& P,float Dt,FCollisionQueryParams& RoadQu
             ++New160;
             Post.CheckAt=0.;
         }
-        else if((!OnDuty160||Dist160>FMath::Square(6680.))&&District->Age>=Post.CheckAt)
+        else if((!OnDuty160||Dist160>FMath::Square(CharacterRange::IslandPost.Cm(false)))&&District->Age>=Post.CheckAt)
         {
             if(!District->RecentlyVisible(Post.Body)&&!Observed(P,At160))
             {

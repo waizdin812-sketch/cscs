@@ -110,7 +110,7 @@ void FLanwan::Standby(ARidgePawn& P)
     {
         auto& A=MotorPool[I];
         const FVector Park=PrecinctYard::Stall(*Station,I);
-        const bool Ready=!Units.ContainsByPredicate([I](const FPoliceUnit& U){return U.Bay==I;});
+        const bool Ready=Pursuit.Bay!=I&&!Units.ContainsByPredicate([I](const FPoliceUnit& U){return U.Bay==I;});
         if(!Ready||(FVector::DistSquared2D(Park,P.GetActorLocation())>14000.*14000.&&
            (!A.Vehicle.IsValid()||!A.Vehicle->WasRecentlyRendered(.5f))))
         {

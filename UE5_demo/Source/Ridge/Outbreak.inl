@@ -156,7 +156,7 @@ void FLanwan::WildTick(ARidgePawn& P,float Dt)
         double D=FVector::Dist2D(Here,Z.Position);
         auto Pose=[&](int A)
         {
-            if(!B.Figure&&(!Load||D>7200))return;
+            if(!B.Figure&&(!Load||D>CharacterRange::Infected.Cm(false)))return;
             if(!B.Figure)--Load;
             const int Period=ZombieLength[Z.Kind][A]-1;
             if(B.Pose!=A){B.Pose=A;B.Start=Now;}
@@ -164,8 +164,9 @@ void FLanwan::WildTick(ARidgePawn& P,float Dt)
             int Frame=ZombieStart[Z.Kind][A]+(A>=3?FMath::Min(Period,N):N%Period);
             Map->StreetPose(B.Figure,FString::Printf(TEXT("Z%02d"),Z.Kind),HitPose(100000+I,Z.Position,Z.Heading,Scene->GetTimeSeconds()),Z.Heading,ZombieMoves[Z.Kind].GetData(),Frame,true);
         };
-        if(D>8400&&B.Figure)Map->StreetPose(B.Figure,FString(),Z.Position,0,nullptr,0,false);
-        if(!Z.HP){if(D<=8400)Pose(4);continue;}
+        if(B.Figure&&D>CharacterRange::Infected.Cm(true,Map->RecentlyVisible(B.Figure)))
+            Map->StreetPose(B.Figure,FString(),Z.Position,0,nullptr,0,false);
+        if(!Z.HP){Pose(4);continue;}
         if(Now>=Z.Decide)
         {
             Z.Decide=Now+FMath::RandRange(105,240);
@@ -192,12 +193,20 @@ void FLanwan::WildTick(ARidgePawn& P,float Dt)
         if(Now<Z.Alert)Z.Resting=false;
         if(D>8400)
         {
+            // Keep the distant simulation independent from close combat and perception.
+            const bool ShowFar=B.Figure||D<=CharacterRange::Infected.Cm(false);
+            if(ShowFar)
+            {
+                const bool Travelling=!Z.Resting&&Z.DispatchRoute>=INDEX_NONE&&FVector::DistSquared2D(Z.Position,Z.Goal)>=134.*134.;
+                if(Travelling)Z.Heading=float((Z.Goal-Z.Position).Rotation().Yaw);
+                Pose(Travelling?1:0);
+            }
             if(Z.DispatchRoute<INDEX_NONE)continue;
             if(Z.Resting||Now<B.NextMove||FVector::DistSquared2D(Z.Position,Z.Goal)<134.*134.)continue;
-            B.NextMove=Now+9.6;
+            B.NextMove=Now+(ShowFar?1.2:9.6);
             for(int Angle:{0,36,-36,77,-77})
             {
-                FVector V=Z.Position+(Z.Goal-Z.Position).GetSafeNormal2D().RotateAngleAxis(Angle,FVector::UpVector)*134;
+                FVector V=Z.Position+(Z.Goal-Z.Position).GetSafeNormal2D().RotateAngleAxis(Angle,FVector::UpVector)*(ShowFar?16.75:134.);
                 V.Z=Map->Elevation(V.X*.01,V.Y*.01)*100+3;
                 const int X=FMath::FloorToInt(V.X*.01)+1024,Y=FMath::FloorToInt(V.Y*.01)+1024;
                 if(V.Z<110||FMath::Abs(V.Z-Z.Position.Z)>105||X<0||Y<0||X>=Lan::N||Y>=Lan::N||

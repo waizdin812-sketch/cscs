@@ -259,7 +259,7 @@ void FLanwan::StepPeer(ARidgePawn& P,int I,float Dt,bool Near,bool Panic,int& Bu
     auto& Run=World.Sortie(C.Skin);
     if(Run.Leaving&&ExitAtPosition(C.Feet))
     {
-        World.Contracts.Remove(I);Run.Settle(Peer,World.Drops,C.Feet,true);
+        World.Contracts.Remove(I);Run.Settle(Peer,World.Drops,C.Feet,true,World.Serial);
         ReportOperator(I,false);
         World.ShopAI(Peer);Peer.To=0;Peer.From=0;
         if(Near)CueAt(P,TEXT("ZipBag"),C.Feet,.4f);

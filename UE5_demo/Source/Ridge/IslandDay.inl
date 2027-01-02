@@ -89,7 +89,7 @@ void FLanwan::OperatorTick(ARidgePawn& P)
         const double Age=FMath::Max(0.,World.Time+FLanWorld::Recovery-Body.Until);
         if(!CheckRoster&&Age>24.*4.)continue;
         const bool Expired=World.Time>=Body.Until;
-        if(Expired||FVector::DistSquared2D(Here,Body.Feet)>4300.*4300.)
+        if(Expired||FVector::DistSquared2D(Here,Body.Feet)>FMath::Square(CharacterRange::Fallen.Cm(FallenMeshes.Contains(It.Key()))))
         {
             if(auto* Mesh=FallenMeshes.Find(It.Key()))
             {
@@ -137,7 +137,7 @@ void FLanwan::OperatorTick(ARidgePawn& P)
             const int Pick=Draw.RandRange(0,Pool.Num()-1);
             const FVector Candidate=Pool[Pick];Pool.RemoveAtSwap(Pick);
             if(PeerPaths&&PeerPaths->Ready()&&PeerRegion(Candidate)!=PeerPaths->Main)continue;
-            if(FVector::DistSquared2D(Candidate,Here)<6000.*6000.)continue;
+            if(FVector::DistSquared2D(Candidate,Here)<FMath::Square(CharacterRange::Adventurer.Cm(true)))continue;
             if(World.Town.ContainsByPredicate([&](const auto& C){return FVector::DistSquared2D(C.Feet,Candidate)<2000.*2000.;}))continue;
             Spawn=Candidate;break;
         }

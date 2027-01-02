@@ -244,7 +244,7 @@ void FLanwan::Dispatch(ARidgePawn* ListenerPawn)
         {
             for(int Bay:{Call.Crew==2?1:0,2,Call.Crew==2?0:1})
             {
-                if(Units.ContainsByPredicate([Bay](const auto& Other){return Other.Bay==Bay;}))continue;
+                if(Pursuit.Bay==Bay||Units.ContainsByPredicate([Bay](const auto& Other){return Other.Bay==Bay;}))continue;
                 U.Bay=Bay;
                 U.Car=MoveTemp(MotorPool[Bay]);MotorPool[Bay]=FIslandTraveller();
                 U.Car.Police=true;U.Car.Parked=false;U.Car.Index=11000+Bay*2;
@@ -297,10 +297,107 @@ void FLanwan::Dispatch(ARidgePawn* ListenerPawn)
         }
     }
 }
+void FLanwan::SendPatrol(const FVector& Destination)
+{
+    int Selected=INDEX_NONE;
+    double BestScore=DBL_MAX,StopAt=0.;
+    for(int I=0;I<PoliceRoads.Num();++I)
+    {
+        const auto& Road=PoliceRoads[I];
+        if(Road.Points.Num()<2||Road.Points.Num()!=Road.Arc.Num())continue;
+        for(int J=1;J<Road.Points.Num();++J)
+        {
+            const double Score=FVector::Dist2D(Destination,Road.Points[J])+Road.Arc[J]*.05;
+            if(Score<BestScore){BestScore=Score;Selected=I;StopAt=Road.Arc[J];}
+        }
+    }
+    if(Selected<0)return;
+    const auto& Road=PoliceRoads[Selected];
+    Pursuit=FPoliceUnit();
+    auto& U=Pursuit;
+    U.Route=Selected;U.FirstKey=10010;U.Depart=FMath::Max(World.CallAt,World.Time+24.*IslandActions::Seconds);
+    U.ReportStop=FMath::Max(FMath::Min(StopAt,150.),StopAt-520.);
+    if(const auto* S=MotorStation();S&&S->Door==Road.Start)
+    {
+        for(int Bay:{0,2,1})
+        {
+            if(Units.ContainsByPredicate([Bay](const auto& Other){return Other.Bay==Bay;}))continue;
+            U.Bay=Bay;
+            U.Car=MoveTemp(MotorPool[Bay]);MotorPool[Bay]=FIslandTraveller();
+            LeaveYard(*S,U,Road);
+            break;
+        }
+        if(U.Bay==INDEX_NONE){U.Route=INDEX_NONE;return;}
+    }
+    U.Car.Index=U.FirstKey;U.Car.Police=true;U.Car.Parked=false;
+    World.CallAt=U.Depart;
+    World.Injuries.Remove(U.FirstKey);World.FatalAt.Remove(U.FirstKey);
+    ChasePlan=TFuture<TArray<FVector2D>>();
+}
+
+void FLanwan::Apprehend(ARidgePawn& P,FIslandResponse& Officer,float Dt)
+{
+    const FVector Here=P.GetActorLocation(),Lift(0,0,90);
+    auto* Scene=P.GetWorld();
+    FCollisionQueryParams Query(NAME_None,false,&P);
+    for(const auto& Space:PersonalSpace)if(Space.Value.IsValid())Query.AddIgnoredComponent(Space.Value.Get());
+    const bool Clear=!Scene->LineTraceTestByChannel(Officer.Feet+Lift,Here,ECC_Visibility,Query);
+    const double Range=FVector::Dist(Officer.Feet+Lift,Here);
+    const bool InTransport=InCar()||P.Island->OnBus()||P.Island->OnTrain()||P.Island->OnScenicRide();
+    const FVector Previous=Officer.Feet;
+    if(Clear&&Range<185.&&!InTransport&&P.Health>0)
+    {
+        World.Warrants.Remove(Id);
+        World.WantedUntil=World.CallAt=0.;
+        DetainedUntil=World.Time+120.;
+        P.GetCharacterMovement()->StopMovementImmediately();
+        Say(TEXT("已被巡警抓获    暂时限制行动"));
+    }
+    else
+    {
+        if(ChasePlan.IsValid()&&ChasePlan.IsReady())
+        {
+            Officer.Route=ChasePlan.Get();Officer.Next=0;
+        }
+        if((!Clear||Range>1800.)&&Cost&&!ChasePlan.IsValid()&&World.Time>=Officer.Strike)
+        {
+            Officer.Strike=World.Time+72.;
+            ChasePlan=Async(EAsyncExecution::ThreadPool,[Grid=Cost,Net=Itinerary,StartCm=FVector2D(Officer.Feet),
+                To=FVector2D(Here),When=World.Time,Dry=LandOnly](){
+                return Net?Net->Plan(*Grid,StartCm,To,When,false,Lan::Solve,Dry):Lan::Solve(*Grid,StartCm,To);
+            });
+        }
+        while(Officer.Route.IsValidIndex(Officer.Next)&&
+              FVector2D::Distance(FVector2D(Officer.Feet),Officer.Route[Officer.Next])<115.)++Officer.Next;
+        FVector GoalPoint=Here;
+        if((!Clear||Range>1800.)&&Officer.Route.IsValidIndex(Officer.Next))
+            GoalPoint=FVector(Officer.Route[Officer.Next],Officer.Feet.Z);
+        const double Bearing=(GoalPoint-Officer.Feet).Rotation().Yaw;
+        for(double Angle:{0.,35.,-35.,75.,-75.,105.,-105.})
+        {
+            FVector Next=Previous+FRotator(0,Bearing+Angle,0).Vector()*FMath::Min(Dt,.08f)*450.;
+            FHitResult Floor;
+            if(!Scene->LineTraceSingleByChannel(Floor,Next+Lift,Next-FVector(0,0,100),ECC_Pawn,Query)||
+               Floor.ImpactNormal.Z<.72||ARidgeIsland::VehicleRoof(Floor))continue;
+            Next.Z=Floor.ImpactPoint.Z+1.;
+            if(FMath::Abs(Next.Z-Previous.Z)>36.||Scene->SweepTestByChannel(Previous+Lift,Next+Lift,
+               FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(25,78),Query))continue;
+            Officer.Feet=Next;break;
+        }
+    }
+    const bool Moving=!Previous.Equals(Officer.Feet);
+    if(Moving&&(Officer.Backtrack.IsEmpty()||FVector::DistSquared(Officer.Backtrack.Last(),Previous)>32.*32.))
+        Officer.Backtrack.Add(Previous);
+    Officer.Heading=(Moving?Officer.Feet-Previous:Here-Previous).Rotation().Yaw;
+    const int Clip=Moving?ResidentPose::Run:ResidentPose::Idle;
+    P.Island->StreetPose(Officer.Figure,TEXT("Q17"),Officer.Feet,Officer.Heading,Moves.GetData(),
+        StrideFrame(P,10010,17,Officer.Feet,Clip,ClipStart[Clip]+int(World.Time*1.25)%ClipCount[Clip]),true,-36.f);
+}
+
 void FLanwan::Reinforce(ARidgePawn& P,float Dt)
 {
     Standby(P);
-    if(Units.IsEmpty())return;
+    if(Units.IsEmpty()&&Pursuit.Route<0)return;
     static const FRidgeBallistics USP=FRidgeBallistics::For(TEXT("usp"),0);
     auto* Map=P.Island.Get();auto* Scene=P.GetWorld();
     const FVector Here=P.GetActorLocation(),Lift(0,0,90);
@@ -308,8 +405,10 @@ void FLanwan::Reinforce(ARidgePawn& P,float Dt)
     for(const auto& It:PersonalSpace)if(It.Value.IsValid())Q.AddIgnoredComponent(It.Value.Get());
     const double Now=World.Time;
     bool Resend=false;
-    for(auto& U:Units)
+    for(int PatrolIndex=Pursuit.Route>=0?-1:0;PatrolIndex<Units.Num();++PatrolIndex)
     {
+        const bool IsChase=PatrolIndex<0;
+        auto& U=IsChase?Pursuit:Units[PatrolIndex];
         auto& A=U.Car;
         const auto& PathToSite=PoliceRoads[U.Route];
         if(PathToSite.Points.Num()<2||PathToSite.Points.Num()!=PathToSite.Arc.Num())continue;
@@ -321,7 +420,7 @@ void FLanwan::Reinforce(ARidgePawn& P,float Dt)
         if(U.Released||Now<U.Depart-24.*IslandActions::Seconds)continue;
         int Target=INDEX_NONE;
         double Best=DBL_MAX;
-        for(int I=0;I<World.Wild.Num();++I)
+        if(!IsChase)for(int I=0;I<World.Wild.Num();++I)
         {
             const auto& Z=World.Wild[I];
             if(!Z.HP||Z.DispatchRoute!=U.Route)continue;
@@ -336,9 +435,17 @@ void FLanwan::Reinforce(ARidgePawn& P,float Dt)
             U.Released=true;U.Bay=INDEX_NONE;U.Obstructed=false;
             Resend|=Target>=0;
         };
-        if(Target<0||U.Returning)
+        if(IsChase&&World.Injuries.FindRef(U.FirstKey)>=100)
         {
-            if(U.CanRetire(A.Vehicle.IsValid(),Seen,FVector::Dist2D(A.Feet,Here)))
+            auto& Officer=U.Officers[0];
+            Lay(P,U.FirstKey,Officer.Figure,Officer.Feet,Officer.Heading,TEXT("Q17"),17);
+            if(!Seen&&FVector::Dist2D(A.Feet,Here)>18000.){Release();World.CallAt=0.;}
+            continue;
+        }
+        if((IsChase?World.WantedUntil<=Now||P.Health<=0:Target<0)||U.Returning)
+        {
+            if((!IsChase||!U.Officers[0].Figure||FVector::Dist2D(U.Officers[0].Feet,Here)>18000.)&&
+               U.CanRetire(A.Vehicle.IsValid(),Seen,FVector::Dist2D(A.Feet,Here)))
             {Release();continue;}
             if(A.Beacon.IsValid())A.Beacon->SetVisibility(false);
             if(U.Arrived&&!U.Returning)
@@ -401,6 +508,24 @@ void FLanwan::Reinforce(ARidgePawn& P,float Dt)
                 continue;
             }
         }
+        if(IsChase&&!U.Arrived&&!U.Returning&&Now>=U.NextShot)
+        {
+            // Re-evaluate only the road ahead. Never jump backwards to a
+            // new route origin when the suspect turns or changes vehicles.
+            U.NextShot=Now+12.;
+            const double RoadProgress=FMath::Max(0.,U.Along-Lead);
+            double Shortest=DBL_MAX;
+            for(int J=1;J<PathToSite.Arc.Num();++J)
+            {
+                if(PathToSite.Arc[J]<RoadProgress)continue;
+                const double Gap=FVector::DistSquared2D(Here,PathToSite.Points[J]);
+                if(Gap>=Shortest)continue;
+                Shortest=Gap;
+                U.ReportStop=FMath::Max(RoadProgress,FMath::Max(150.,PathToSite.Arc[J]-520.));
+            }
+            if(U.Obstructed&&A.Blocked>2.&&FVector::Dist2D(A.Feet,Here)<800.)
+                U.ReportStop=RoadProgress;
+        }
         const double Stop=Lead+FMath::Max(0.,U.ReportStop-U.Order*740.);
         const double Elapsed=(Now-U.Depart)/24.;
         const double Speed=1450.;
@@ -434,7 +559,7 @@ void FLanwan::Reinforce(ARidgePawn& P,float Dt)
         const bool WasAtScene=U.Arrived;
         U.Arrived=!U.Returning&&Along>=Stop;
         U.Obstructed=false;
-        if(!U.Returning&&!Seen&&FVector::Dist2D(At,Here)>10000&&
+        if(!IsChase&&!U.Returning&&!Seen&&FVector::Dist2D(At,Here)>10000&&
            (!U.Arrived||FVector::Dist2D(World.Wild[Target].Position,Here)>8400))
         {
             auto& Z=World.Wild[Target];
@@ -484,7 +609,7 @@ void FLanwan::Reinforce(ARidgePawn& P,float Dt)
                 if(!U.Returning)
                 {
                     U.Depart+=24.*Dt;
-                    World.Calls[(U.FirstKey-11000)/2].Depart=U.Depart;
+                    if(!IsChase)World.Calls[(U.FirstKey-11000)/2].Depart=U.Depart;
                 }
                 A.Blocked+=Dt;
                 if(!Turning&&A.Blocked>StreetYield::Patience&&Now>=A.Replan)
@@ -554,7 +679,6 @@ void FLanwan::Reinforce(ARidgePawn& P,float Dt)
             if(U.Crew>1&&(!U.Returning||U.Officers[1].Figure))Rider(P,A,U.Officers[1].Figure,TEXT("Q17"),At,A.Facing,Progress,1,At+Turn.RotateVector(FVector(10,158,0)));
             continue;
         }
-        auto& Z=World.Wild[Target];
         if(U.DismountAt<0.)U.DismountAt=PullingIn?Now:Now-24.*IslandActions::Seconds;
         if(A.Driver)Swap(A.Driver,U.Officers[0].Figure);
         if(A.Driver)Map->StreetPose(A.Driver,FString(),At,0,nullptr,0,false);
@@ -596,6 +720,8 @@ void FLanwan::Reinforce(ARidgePawn& P,float Dt)
                 continue;
             }
             if(A.Leaves[J].Last>0)Swing(P,A.Vehicle.Get(),A.Leaves[J],Side,0.);
+            if(IsChase){Apprehend(P,O,Dt);continue;}
+            auto& Z=World.Wild[Target];
             // When the threat closes in, aim high on alternate shots.
             const bool High=FVector::DistSquared2D(Z.Position,O.Feet)<1150.*1150.&&O.Ammo%2==1;
             FVector Aim=Z.Position+FVector(0,0,High?152:128);

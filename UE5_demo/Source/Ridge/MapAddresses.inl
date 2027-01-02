@@ -36,9 +36,10 @@ for(int J=FirstAddress;J<FirstAddress+Lan::PageRows&&Results.IsValidIndex(J);++J
         Box(1310,RowY,572,Lan::RowHeight-4,Hot||Cursor==J||Selected?High:Card);
         Box(1310,RowY,4,Lan::RowHeight-4,Gold);
         Text(Num(J+1),1325,RowY+20,28,Gold,33);
-        Text(IssuerLabel(RewardPin.Issuer)+TEXT("  /  ")+Row.Caption,1374,RowY+8,22,White,390);
+        Text(IssuerLabel(RewardPin),1374,RowY+8,23,White,390);
         Text(Num(FMath::RoundToInt(RewardPin.Range/100.))+TEXT(" m"),1770,RowY+10,19,Ice,100);
-        Text(Lan::Label(RewardPin.Item)+TEXT(" x1    /    当面按 F 接任务"),1374,RowY+41,19,Selected?Gold:Cyan,490);
+        const int RewardDoor=IssuerDoor(RewardPin);
+        Text(Lan::Label(RewardPin.Item)+TEXT(" x1  /  ")+(RewardDoor?MarkerName(RewardDoor):Row.Caption),1374,RowY+41,19,Selected?Gold:Cyan,490);
         continue;
     }
     const bool Active=Navigating&&(Row.Door?Row.Door==TargetDoor:Row.Contract==-1&&JobRoute==Generation);

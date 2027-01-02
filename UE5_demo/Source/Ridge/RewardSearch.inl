@@ -95,16 +95,52 @@ void FLanwan::FollowReward(int RowIndex)
         Say(TEXT("任务已变化，请重新选择"));return;
     }
     Cursor=RowIndex;
-    Navigate(FVector2D(Pin.Feet),0);
-    FollowIssuer=Pin;IssuerRoute=Generation;NextIssuerCheck=World.Time+12.;
-    Say(TEXT("前往 ")+IssuerLabel(Pin.Issuer)+TEXT("   面向居民按 F 接任务"));
+    FollowIssuer=Pin;
+    RouteToIssuer(Pin);
+    NextIssuerCheck=World.Time+12.;
+    Say(TEXT("前往 ")+IssuerLabel(Pin)+TEXT("   面向居民按 F 接任务"));
 }
-FString FLanwan::IssuerLabel(int Key)const
+int FLanwan::IssuerDoor(const FRewardPin& Pin)const
 {
-    FString Name=Resident(Key);
-    if(!Guests.Contains(Key)&&Rooms.IsValidIndex(Key-20000)&&Rooms[Key-20000].UnitNumber)
-        Name+=TEXT(" ")+Rooms[Key-20000].UnitLabel();
-    return Name;
+    if(const auto* Walker=Guests.Find(Pin.Issuer);Walker&&Walker->Figure)return 0;
+    if(!Rooms.IsValidIndex(Pin.Issuer-20000))return 0;
+    const auto& Station=Rooms[Pin.Issuer-20000];
+    return !Station.Village&&Station.Door>0&&Doors.IsValidIndex(Station.Door)?Station.Door:0;
+}
+void FLanwan::RouteToIssuer(const FRewardPin& Pin)
+{
+    const int EntryDoor=IssuerDoor(Pin);
+    Navigate(FVector2D(EntryDoor?Doors[EntryDoor]:Pin.Feet),EntryDoor);
+    IssuerRoute=Generation;
+}
+FString FLanwan::IssuerFloor(const FRewardPin& Pin)const
+{
+    if(const auto* Walker=Guests.Find(Pin.Issuer);Walker&&Walker->Figure)return TEXT("当前位置");
+    if(!Rooms.IsValidIndex(Pin.Issuer-20000))return TEXT("街区");
+    const auto& Station=Rooms[Pin.Issuer-20000];
+    if(Station.UnitNumber&&FMath::Abs(Pin.Feet.Z-Station.Landing.Z)<150.)return Station.UnitLabel();
+    const int EntryDoor=IssuerDoor(Pin);
+    if(!EntryDoor&&!Station.Village)return TEXT("楼层未知");
+    const double HeightCm=Pin.Feet.Z-(EntryDoor?Doors[EntryDoor].Z:Station.Landing.Z);
+    const int Levels=FMath::RoundToInt(HeightCm/380.);
+    if(FMath::Abs(HeightCm-Levels*380.)>85.||(!EntryDoor&&Levels))
+        return FString::Printf(TEXT("入口高度差 %+.1f 米"),HeightCm*.01);
+    return Levels<0?FString::Printf(TEXT("地下 %d 层"),-Levels):FString::Printf(TEXT("%d层"),Levels+1);
+}
+FString FLanwan::IssuerLabel(const FRewardPin& Pin)const
+{
+    return Resident(Pin.Issuer)+TEXT("  /  ")+IssuerFloor(Pin);
+}
+FString FLanwan::IssuerDirection(const FRewardPin& Pin,const FVector& PlayerFeet,float HeadingDegrees)const
+{
+    const FVector Offset=Pin.Feet-PlayerFeet;
+    if(FMath::Abs(Offset.Z)>170.)
+        return FString::Printf(TEXT("%s   高度差 %.1f 米"),Offset.Z>0?TEXT("上楼"):TEXT("下楼"),FMath::Abs(Offset.Z)*.01);
+    if(Listener==Pin.Issuer&&Offset.Size2D()<250.)return TEXT("面向居民按 F 接任务");
+    const FVector Relative=FRotator(0,HeadingDegrees,0).UnrotateVector(Offset);
+    const TCHAR* Bearing=Relative.X<-.7*FMath::Abs(Relative.Y)?TEXT("身后"):
+        FMath::Abs(Relative.Y)<=.4*Relative.X?TEXT("前方"):Relative.Y>0?TEXT("右侧"):TEXT("左侧");
+    return FString::Printf(TEXT("%s   %.1f 米"),Bearing,Offset.Size2D()*.01);
 }
 void FLanwan::UpdateIssuer()
 {
@@ -119,9 +155,9 @@ void FLanwan::UpdateIssuer()
         IssuerRoute=-1;Navigating=false;++Generation;Path.Reset();
         Say(TEXT("任务已变化，请重新搜索"));return;
     }
-    const FVector2D Destination(FollowIssuer.Feet);
-    if((Destination-Goal).Size()>220.)
-    {Navigate(Destination,0);IssuerRoute=Generation;}
+    const int EntryDoor=IssuerDoor(FollowIssuer);
+    const FVector2D Destination(EntryDoor?Doors[EntryDoor]:FollowIssuer.Feet);
+    if(EntryDoor!=TargetDoor||(Destination-Goal).Size()>220.)RouteToIssuer(FollowIssuer);
 }
 
 // Use one placement pass for painting and hit testing. Fan out co-located

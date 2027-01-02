@@ -4,12 +4,12 @@ if(R.OnGuard&&!Dead&&!Fright&&!Hold)
 {
     if(!R.Figure)
     {
-        if(!Loading||Dist<68.||(Dist>1600&&Scene->LineTraceTestByChannel(P.Eye->GetComponentLocation(),R.A+Lift,ECC_Visibility,Q)))continue;
+        if(!Loading||Dist<68.)continue;
         FHitResult Landing;
         if(!Scene->LineTraceSingleByChannel(Landing,R.A+Lift,R.A-Lift,ECC_Pawn,Q)||
            Landing.ImpactNormal.Z<.72||FMath::Abs(Landing.ImpactPoint.Z-R.A.Z)>39)continue;
         R.Feet=Landing.ImpactPoint+FVector(0,0,1.2);
-        if(Who>=0&&!Enter(P,Key,R.Figure,R.Feet,R.Heading,R.A,World.Community.Outfit(Key,17),17,3500.,0))continue;
+        if(Who>=0&&!Enter(P,Key,R.Figure,R.Feet,R.Heading,R.A,World.Community.Outfit(Key,17),17,6800.,0))continue;
         --Loading;
     }
     const double Seconds=Scene->GetTimeSeconds();
@@ -30,12 +30,11 @@ if(R.Activity>=0&&!OfficeMoves.IsEmpty())
     {
         if(!R.Figure)
         {
-            if(Loading<=0||Dist<51.||(Dist>1550&&Scene->LineTraceTestByChannel(
-                P.Eye->GetComponentLocation(),R.A+FVector(0,0,129),ECC_Visibility,Q)))continue;
+            if(Loading<=0||Dist<51.)continue;
             // A walker may still be crossing the lobby when the shift starts.
             // Adopt the same figure at the seat before showing the desk pose.
             if(Who>=0&&
-               !Enter(P,Key,R.Figure,R.Feet,R.Heading,R.A,World.Community.Outfit(Key,12+J%3),12+J%3,3500.,0))continue;
+               !Enter(P,Key,R.Figure,R.Feet,R.Heading,R.A,World.Community.Outfit(Key,12+J%3),12+J%3,6800.,0))continue;
             --Loading;
         }
         R.Feet=R.A;

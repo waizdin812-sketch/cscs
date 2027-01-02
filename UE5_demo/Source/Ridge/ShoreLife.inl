@@ -15,6 +15,13 @@ void FLanwan::StreetLocals(ARidgePawn& Visitor,APlayerController& Input,float St
     {
         Views.NextDraw=Now+.75;
         Isles::StreetDay(CoastAddresses,Journal,Now,World.Seed,Eye,Views.Visible);
+        for(auto It=Views.Visible.CreateIterator();It;++It)
+        {
+            const auto* ExistingView=Views.Images.Find(It.Key());
+            const bool HasFigure=ExistingView&&ExistingView->Body.IsValid();
+            const double ReachMetres=CharacterRange::Shore.Radius(HasFigure,HasFigure&&Land->RecentlyVisible(ExistingView->Body));
+            if(FVector::DistSquared(Eye,It.Value().Feet)>FMath::Square(ReachMetres))It.RemoveCurrent();
+        }
         for(auto It=Views.Images.CreateIterator();It;++It)
         {
             if(Views.Visible.Contains(It.Key()))continue;
@@ -134,8 +141,11 @@ void FLanwan::StreetLocals(ARidgePawn& Visitor,APlayerController& Input,float St
         const int32 Mesh=Land->ResidentExtras.Contains(Outfit)?Outfit:0;
         const FString Face=Mesh?ResidentPose::WithMesh(TEXT("Q12"),Mesh):
             FString::Printf(TEXT("Q%02d"),12+Entry.Key%4);
+        const bool RefreshWalker=!Figure.Body||Walker.Armed||FVector::DistSquared(Eye,Figure.Ground)<91.*91.||
+            Land->Age>=Figure.NextPoseAt;
+        if(RefreshWalker)Figure.NextPoseAt=Land->Age+.125;
         Land->StreetPose(Figure.Body,Face,Figure.Ground*100.,float(Figure.Angle),Moves.GetData(),Frame,
-                         Elapsed>0.,ArmPitch,142.7f,0,Citizen->Crew>0?Citizen:nullptr,Walker.Armed&&!Detained);
+                         RefreshWalker&&Elapsed>0.,ArmPitch,142.7f,0,Citizen->Crew>0?Citizen:nullptr,Walker.Armed&&!Detained);
         if(Figure.Body)Views.Conflict.Place(Entry.Key,Figure.Ground*100.,Face,Figure.Angle,Detained,Incident);
     }
     for(auto& PassageView:Views.Gates)

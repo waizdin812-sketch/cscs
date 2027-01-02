@@ -71,9 +71,9 @@ bool Isles::FDirectory::ReadFootways(const FString& Filename,bool Roadside)
     {
         Line.ParseIntoArray(Parts,TEXT("\t"),false);
         if(Parts.Num()!=7)return false;
-        int32 RouteId=0,Origin=0,End=0,Position=0;
+        int32 RouteId=0,OriginSiteId=0,End=0,Position=0;
         FVector Step=FVector::ZeroVector;
-        if(!LexTryParseString(RouteId,*Parts[0])||!LexTryParseString(Origin,*Parts[1])||
+        if(!LexTryParseString(RouteId,*Parts[0])||!LexTryParseString(OriginSiteId,*Parts[1])||
             !LexTryParseString(End,*Parts[2])||!LexTryParseString(Position,*Parts[3])||
             !LexTryParseString(Step.X,*Parts[4])||!LexTryParseString(Step.Y,*Parts[5])||
             !LexTryParseString(Step.Z,*Parts[6])||Step.ContainsNaN()||RouteId<=0||RouteId>=66000||
@@ -81,13 +81,13 @@ bool Isles::FDirectory::ReadFootways(const FString& Filename,bool Roadside)
         auto& Way=Entries.FindOrAdd(RouteId);
         if(Position==0)
         {
-            const FSite* A=Find(Origin);
+            const FSite* A=Find(OriginSiteId);
             const FSite* B=Find(End);
             if(!A||!B||A->Ward!=B->Ward||A->Ward!=RouteId/1000)return false;
             if(Roadside)
             {
                 if(Footways.Contains(RouteId)||RouteId%1000<800||A->Use!=TEXT("home")||
-                    !FFootway::RoadsideDoor(Origin)||!FFootway::RoadsideDoor(End)||Origin/10!=End/10)return false;
+                    !FFootway::RoadsideDoor(OriginSiteId)||!FFootway::RoadsideDoor(End)||OriginSiteId/10!=End/10)return false;
                 const FServicePoint* ShopCounter=Services.Find(2000000+End*10);
                 if(!ShopCounter||ShopCounter->Office!=End||ShopCounter->Staff==0)return false;
             }
@@ -96,12 +96,12 @@ bool Isles::FDirectory::ReadFootways(const FString& Filename,bool Roadside)
                 if(A->Use!=TEXT("cellar")||RouteId%1000<401||RouteId%1000>403)return false;
             }
             else if(FVector::DistSquared(A->Door,Step)>12.*12.)return false;
-            Way.From=Origin;
+            Way.From=OriginSiteId;
             Way.To=End;
             Way.Ward=A->Ward;
             if(A->Use==TEXT("cellar"))
             {
-                const FCellar* Source=Cellars.FindByPredicate([Origin](const FCellar& Cell){return Cell.Key==Origin-8000;});
+                const FCellar* Source=Cellars.FindByPredicate([OriginSiteId](const FCellar& Cell){return Cell.Key==OriginSiteId-8000;});
                 if(!Source)return false;
                 if(A==B)Way.Cellar=Source->Key;
                 else if(!FromCellar(Way,*Source)||FVector::DistSquared(Way.Path.Nodes.Last().Feet,Step)>2.6*2.6)return false;
@@ -112,7 +112,7 @@ bool Isles::FDirectory::ReadFootways(const FString& Filename,bool Roadside)
                 }
             }
         }
-        if(Way.From!=Origin||Way.To!=End||!AppendWalk(Way.Path,Step))return false;
+        if(Way.From!=OriginSiteId||Way.To!=End||!AppendWalk(Way.Path,Step))return false;
     }
     if(Entries.Num()>(Roadside?448:1600))return false;
     for(auto& Pair:Entries)

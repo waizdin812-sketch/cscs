@@ -259,7 +259,7 @@ void FLanwan::FollowThrough(ARidgePawn& P,float Dt)
         }
         // A corner can hide the body while its next few steps are in
         // plain view. Keep a live handover until the walker catches up.
-        const bool CatchingUp=Wanted&&T.Attempts<3&&FVector::DistSquared2D(Here,T.Feet)<7600.*7600.&&
+        const bool CatchingUp=Wanted&&T.Attempts<3&&FVector::DistSquared2D(Here,T.Feet)<FMath::Square(CharacterRange::Commuter.Cm(true))&&
             (T.Through||FVector::DistSquared2D(T.Goal,T.Feet)<1850.*1850.);
         if(T.Hidden>.55&&!CatchingUp)
         {
@@ -579,18 +579,19 @@ void FLanwan::RemainsTick(ARidgePawn& P)
         auto& Body=It.Value();
         const bool Risen=Body.Rise>0.&&World.Time>=Body.Rise;
         const double Range=FVector::DistSquared2D(Here,Body.Feet);
-        const bool Old=World.Time-Body.At>Presence::RemainsKept||Extra>0;
-        if(Risen||(Old&&Range>6000.*6000.&&!Observed(P,Body.Feet,12000.)))
+        const bool Old=(World.Time-Body.At>Presence::RemainsKept||Extra>0)&&
+            !World.Unreported.ContainsByPredicate([&](const FResidentCase& Entry){return Entry.Matches(Body);});
+        if(Risen||(Old&&Range>6000.*6000.&&!Observed(P,Body.Feet,16000.)))
         {
             if(Body.Figure)Map->StreetPose(Body.Figure,FString(),Body.Feet,0,nullptr,0,false);
             It.RemoveCurrent();--Extra;continue;
         }
-        if(Range>8000.*8000.)
+        if(Range>18200.*18200.)
         {
             if(Body.Figure)Map->StreetPose(Body.Figure,FString(),Body.Feet,0,nullptr,0,false);
             continue;
         }
-        if(Range>7600.*7600.&&!Body.Figure)continue;
+        if(Range>17200.*17200.&&!Body.Figure)continue;
         const double Age=FMath::Max(0.,(World.Time-Body.At)/24.);
         const int Last=ClipCount[ResidentPose::Dead]-1,Frame=FMath::Min(Last,int(Age*30.));
         if(Age<.4)FallFrame(P,Body.Slot,Body.Art,Body.Feet);
