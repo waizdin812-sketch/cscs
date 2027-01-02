@@ -10,7 +10,7 @@ static bool Footing(UWorld* Scene,const FVector& At,double Rise,double Drop,
 
 struct FRoadBlock
 {
-    static constexpr int Fixed=-2,Person=-3;
+    static constexpr int Fixed=-2,Person=-3,Driveway=-4;
     int Who=INDEX_NONE;
     FVector At=FVector::ZeroVector;
     double Half=108.;

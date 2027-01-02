@@ -11,6 +11,8 @@ struct FNode
     FVector At;
     float Yaw=0;
     bool Surveyed=false;
+    bool Junction=false;
+    bool CityStreet=false; // Survey of a public street on the old grid.
 };
 struct FEdge
 {
@@ -28,14 +30,25 @@ struct FTrack
     double Length()const{return FMath::Max(0,Points.Num()-1)*Step;}
     FVector At(double Along)const;
     double LimitAt(double Along)const;
-    void Build(const TArray<FVector>& Raw);
+    void Build(const TArray<FVector>& Raw,TConstArrayView<uint8> Survey={},double ExitSpeed=0.);
     void StopAt(double Along);
 };
+
+// A forward point on the owner's interrupted leg. The async path finder
+// only gets these values, never references into the live roster.
+struct FReturnLane
+{
+    FVector At=FVector::ZeroVector;
+    double Yaw=0.,Advance=0.,Distance=0.,Speed=0.;
+};
+TArray<FReturnLane> RemainingLanes(const IslandTransit::FServices& Services,const IslandTransit::FSchedule& Owner);
 
 struct FRoute
 {
     TArray<FVector> Points;
+    TArray<uint8> Survey; // Indexed with Points. Preserve measured turn radii.
     double Length=0,Short=0; // Short: straight distance left to walk.
+    double Advance=0.,ExitSpeed=0.; // Time earned on the original leg and speed at the join.
 };
 
 struct FNetwork
@@ -45,10 +58,13 @@ struct FNetwork
     TArray<int32> First;
     TArray<FEdge> Edges;
     TMap<FIntPoint,TArray<int32>> Cells;
-    void Build(const TArray<IslandTransit::FLink>& Links,TConstArrayView<IslandTransit::FLink> Highways={});
+    bool StreetSurvey=false;
+    void Build(const TArray<IslandTransit::FLink>& Links,TConstArrayView<IslandTransit::FLink> Highways={},
+               TConstArrayView<IslandTransit::FStop> Bays={});
     int32 Nearest(const FVector& At,double Yaw,double Range,double Turn)const;
     // Drives to the reachable point of the road closest to Goal.
-    FRoute Plan(const FVector& At,double Yaw,const FVector2D& Goal)const;
+    FRoute Plan(const FVector& At,double Yaw,const FVector2D& Goal,
+                TConstArrayView<FReturnLane> Continuations={},double Spent=0.)const;
 };
 
 inline int Fare(double Centimetres){return 4+FMath::CeilToInt(Centimetres/23000.);}

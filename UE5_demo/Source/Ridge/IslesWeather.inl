@@ -88,6 +88,17 @@ void ARidgeIsland::PrepareCoastMaterials()
             }
         }
     }
+    // A car follows the same moving weather field as the road below it.
+    // Keep the old metal finish available with pre-extension content.
+    if(FPackageName::DoesPackageExist(TEXT("/Game/Weathered/Isles/M_Touring")))
+    {
+        if(auto* CoatParent=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Weathered/Isles/M_Touring.M_Touring")))
+        {
+            auto* Enamel=UMaterialInstanceDynamic::Create(CoatParent,this);
+            if(SnowCover)Enamel->SetTextureParameterValue(TEXT("Coverage"),SnowCover);
+            IslandFinishes.Add(Isles::CoachFinish,Enamel);
+        }
+    }
     UE_LOG(LogTemp,Display,TEXT("ISLES finishes=%d/%d signage=%d"),Valid,int32(UE_ARRAY_COUNT(Table)),
         int32(IslandFinishes.Contains(Isles::Inscription)));
 }

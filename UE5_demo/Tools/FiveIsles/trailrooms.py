@@ -77,24 +77,39 @@ def laundry(p,x,y,yaw,v):
         return a
     q.model(('side.laundry',v%4),build,k=13,dry=True)
 
+class Aisles:
+    """One set of dimensions for fixture placement and residents on foot."""
+    def __init__(self,home,level=0,door=None):
+        self.w,self.d=home.w,home.d
+        self.id=(home.plan+level*5)%24
+        self.stair=home.floors>1
+        self.door=home.entry if door is None else door
+        self.side=1. if self.door<0 else -1. if self.door>0 else (1. if self.id%2 else -1.)
+        self.small=home.module in 'SHM'
+        if self.stair:
+            self.lane=self.d-8.158
+            self.rear=self.d-7.074
+        elif self.small:
+            self.lane=self.d-1.563
+            self.rear=self.d
+        else:
+            self.rear=self.d-[5.484,5.93,6.511,6.846][self.id%4]
+            self.lane=self.rear-1.146
+        self.limit=self.lane-.935
+
 @dataclass
-class Space:
+class Space(Aisles):
     shell:object
     unit:object
     level:int
     def __post_init__(self):
         home=self.unit
-        self.w,self.d=home.w,home.d
+        # The balcony lies over the actual sill, including offset entries.
+        super().__init__(home,self.level,home.entry if self.level==0 or self.level in self.shell.gallery else .0)
         self.well=self.shell.well
         self.p=self.shell.floor(self.level)
         self.v=(home.theme+self.level*7)%8
-        self.id=(home.plan+self.level*5)%24
         self.tag='y'+str(home.key)+'z'+str(self.level)
-        self.stair=home.floors>1
-        # The balcony lies over the actual sill, including offset entries.
-        self.door=home.entry if self.level==0 or self.level in self.shell.gallery else .0
-        self.side=1. if self.door<0 else -1. if self.door>0 else (1. if self.id%2 else -1.)
-        self.small=home.module in 'SHM'
         self.upper=self.level>0
         self.tint=PAPER[(home.theme+self.level)%6]
         self.trim=WOOD[(home.theme+self.level)%5]
@@ -102,20 +117,8 @@ class Space:
                 'W':(116,94,99,88),'E':(116,121,80,116)}
         self.partition=lining[home.coast][(self.id+self.level+home.key)%4]
         if self.partition==80:self.tint=(srgb('935d47'),srgb('a67861'),srgb('987f70'))[self.v%3]
-        if self.stair:
-            self.lane=self.d-8.158
-            self.rear=self.d-7.074
-            self.width=self.w-5.451
-            self.offset=-math.copysign(2.7255,self.well)
-        elif self.small:
-            self.lane=self.d-1.563
-            self.rear=self.d
-            self.width=self.w;self.offset=0.
-        else:
-            self.rear=self.d-[5.484,5.93,6.511,6.846][self.id%4]
-            self.lane=self.rear-1.146
-            self.width=self.w;self.offset=.0
-        self.limit=self.lane-.935
+        self.width=self.w-5.451 if self.stair else self.w
+        self.offset=-math.copysign(2.7255,self.well) if self.stair else 0.
     def corridor(self):
         # Clear from the front sill to the stair, and across the rear hall.
         p=self.p

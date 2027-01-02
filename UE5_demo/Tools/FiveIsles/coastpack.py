@@ -49,6 +49,48 @@ def unit(data,offset):
         raise ValueError((v,i))
     return PAIR.size+44*v+4*i
 
+def used_road_meshes(source,dest):
+    """Discard only orphaned geometry after fitting the abutments.
+
+    Road page order, placement order, collision flags and mesh bytes
+    for every instance must pass the same independent witness as the
+    merged banks. Other standalone catalogues retain their own indices.
+    """
+    data=read(source)
+    models,pages=PAIR.unpack_from(data)
+    pos=PAIR.size
+    bounds=[pos]
+    for _ in range(models):
+        pos+=unit(data,pos)
+        bounds.append(pos)
+    records=bytearray(data[pos:])
+    offsets=[]
+    used=set()
+    pos=0
+    for _ in range(pages):
+        count=PAGE.unpack_from(records,pos)[4]
+        pos+=PAGE.size
+        for _ in range(count):
+            key=INDEX.unpack_from(records,pos)[0]
+            if not 0<=key<models:raise ValueError((source,pos,key))
+            used.add(key)
+            offsets.append((pos,key))
+            pos+=BYTES
+    if pos!=len(records):raise ValueError(source)
+    if len(used)==models:
+        shutil.copyfile(source,dest)
+        return
+    table={old:new for new,old in enumerate(sorted(used))}
+    buf=bytearray(PAIR.pack(len(table),pages))
+    for key in table:
+        buf.extend(data[bounds[key]:bounds[key+1]])
+    for offset,key in offsets:INDEX.pack_into(records,offset,table[key])
+    buf.extend(records)
+    stored=HEADER.pack(18305,len(buf),zlib.crc32(buf))+zlib.compress(buf,5)
+    if len(stored)>=LIMIT:raise ValueError((source,len(stored)))
+    dest.write_bytes(stored)
+    print('unused road models',models-len(used),'bytes saved',len(data)-len(buf))
+
 def combine(sources):
     """Intern exact vertex and index bytes, including all UVs and normals."""
     geometry=bytearray()
@@ -135,6 +177,77 @@ def witness(folder,rows):
         if end!=len(view):raise ValueError(file)
     return state.hexdigest(),pages,count,len(movers),parts,raw,disk
 
+def intervals(folder,cluster):
+    """Cost every consecutive group, interning identical mesh records.
+
+    The previous midpoint split separated the halls and their shop fittings,
+    keeping a second copy of the same display furniture in resident memory.
+    Count page records in full. A model saves bytes only in the same group.
+    """
+    weights=[]
+    for _,filename in cluster:
+        path=folder/filename
+        view=memoryview(read(path))
+        count,pages=PAIR.unpack_from(view)
+        pos=PAIR.size
+        geometry={}
+        for _ in range(count):
+            size=unit(view,pos)
+            geometry[hashlib.sha256(view[pos:pos+size]).digest()]=size
+            pos+=size
+        weights.append((pages,len(view)-pos,geometry,path.stat().st_size/len(view)))
+    options={}
+    for first in range(len(weights)):
+        seen=set()
+        size=PAIR.size
+        pages=0
+        estimate=0.
+        for end in range(first,len(weights)):
+            count,records,items,ratio=weights[end]
+            more=records+sum(amount for key,amount in items.items() if key not in seen)
+            seen.update(items)
+            size+=more
+            pages+=count
+            estimate+=more*ratio
+            if end>first and (size>TARGET or len(seen)>600000 or pages>195000):break
+            options[first,end+1]=size,estimate
+    return options
+
+def partition(folder,cluster):
+    """Find cuts preserving the complete page stream. Check actual encoded
+    lengths before writing anything and re-plan any oversized combinations.
+    """
+    options=intervals(folder,cluster)
+    encoded={}
+    count=len(cluster)
+    while True:
+        best=[(0,0,0,())]
+        for end in range(1,count+1):
+            candidates=[]
+            for start in range(end):
+                key=start,end
+                if key not in options:continue
+                amount,estimate=options[key]
+                if end-start>1 and estimate>LIMIT*.98:continue
+                used,files,peak,cuts=best[start]
+                candidates.append((used+amount,files+1,max(peak,amount),cuts+(key,)))
+            best.append(min(candidates))
+        chosen=best[-1][-1]
+        encoded={k:b for k,b in encoded.items() if k in chosen}
+        for start,end in chosen:
+            key=start,end
+            if end-start<2 or key in encoded:continue
+            buf=combine([folder/f for _,f in cluster[start:end]])
+            if buf is None:
+                del options[key]
+                break
+            if HEADER.unpack_from(buf)[1]!=options[key][0]:raise ValueError(key)
+            encoded[key]=buf
+        else:
+            for key in chosen:
+                yield cluster[slice(*key)],encoded.get(key)
+            return
+
 def pack(source,dest,log):
     before=entries(source)
     dest.mkdir(parents=True,exist_ok=False)
@@ -149,18 +262,19 @@ def pack(source,dest,log):
     def group(cluster):
         if not cluster:return
         if len(cluster)==1:
+            write(cluster,None)
+            return
+        for rows,buf in partition(source,cluster):
+            write(rows,buf)
+    def write(cluster,buf):
+        if len(cluster)==1:
             mode,name=cluster[0]
-            shutil.copyfile(source/name,dest/name)
+            if name=='Roads.rdg':used_road_meshes(source/name,dest/name)
+            else:shutil.copyfile(source/name,dest/name)
             result.append((mode,name))
             mapping.append((name,name))
             return
-        buf=combine([source/file for _,file in cluster])
-        if buf is None:
-            # Keep groups stable across tiny variations of the compressed
-            # size. A binary split retains the order of all page records.
-            mid=len(cluster)//2
-            group(cluster[:mid]);group(cluster[mid:])
-            return
+        if buf is None:raise ValueError(cluster)
         label='Archipelago'+str(len(result)).zfill(3)+'.rdg'
         if label in banks or (dest/label).exists():raise ValueError(label)
         (dest/label).write_bytes(buf)

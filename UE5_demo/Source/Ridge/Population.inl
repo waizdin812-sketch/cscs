@@ -502,7 +502,7 @@ void FLanwan::OpenCommunity(ARidgePawn& P)
                 Reason==9?-15:Reason==3||Reason==10||Reason==13?-8:0;
             if(!Bill)continue;
             O.Services.Add({-1,Address(Transit.Links[Leg.Drive].End),
-                static_cast<int>(FMath::CeilToInt(Leg.Begin+Leg.Total*IslandTransit::Rate)),Bill,Leg.Days,Meal,Clinic});
+                static_cast<int>(FMath::CeilToInt(Leg.Begin+Leg.Total*IslandTransit::Rate)),Bill,Leg.Calendar(S.Rota),Meal,Clinic});
         }
         int First=1440,Last=0;
         for(const auto& Leg:S.Legs)if(Leg.Days&1)
@@ -817,10 +817,7 @@ void FLanwan::OpenCommunity(ARidgePawn& P)
         Venue.Id=10000+Stop.Lot();
         Venue.Point=FVector(Stop.Line.Last());
         Venue.Name=Stop.Caption;
-        Venue.DistrictName=Isles::Province(LocalSite->Ward);
-        const int32 WardSlot=LocalSite->Ward-15;
-        if(Map->Shores.Wards.IsValidIndex(WardSlot))
-            Venue.DistrictName+=TEXT(" · ")+Map->Shores.Wards[WardSlot].Name;
+        Venue.DistrictName=Stop.Locality;
         Venue.District=Areas.AddUnique(Venue.DistrictName);
         Venue.Type=(LocalSite->Use==TEXT("home")||LocalSite->Use==TEXT("cabin")||
             LocalSite->Use==TEXT("family"))?ESpot::Housing:ESpot::Work;

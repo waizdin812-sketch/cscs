@@ -46,17 +46,24 @@ class Stop:
     piled:bool
     def guard(self,r):
         s=self.chain-3.
-        assert self.piled and r.coast=='S' and s%6==0.
+        assert self.piled and s%6==0.
         j=max(0,int(np.searchsorted(r.s,s,side='right'))-1)
         return r.at(s)+r.axes[j]*(r.edge-.12)*self.side+[0.,0.,.071]
 
 def openings(path,world,plan,report):
     """Identify a railing by all of mesh, placement, page and material.
-    Fail closed unless each slip removes exactly its two wood/metal pieces
-    plus its pair of stone bollards (one renderer row per material).
+    Require all components of the local guard, including its reflectors.
+    Two stops on the same road have distinct anchors and separate cuts.
     """
+    with (report/'openings.tsv').open('w') as log:
+        for coast in ('S','W'):
+            group=[row for row in plan if row.piled and
+                   ((world.links[row.key].coast=='S')==(coast=='S'))]
+            if group:cut_panels(path,world,group,coast,log)
+
+def cut_panels(path,world,plan,coast,log):
     sample=Batch()
-    components=sample.family('railing',lambda:buffer('S',False))
+    components=sample.family('railing',lambda:buffer(coast,False))
     expected={}
     data=packed(path)
     n,page_count=struct.unpack_from('<ii',data)
@@ -67,11 +74,11 @@ def openings(path,world,plan,report):
         offset+=8+44*nv+4*nt
         for ref,slot in components:
             if offset-begin==len(sample.meshes[ref]) and data[begin:offset]==sample.meshes[ref]:
-                assert slot not in expected
-                expected[slot]=i
-    assert len(expected)==len(components)==3,expected
+                assert abs(slot) not in expected
+                expected[abs(slot)]=i
+    assert len(expected)==len(components)==(3 if coast=='S' else 2),expected
     out=bytearray(data[:offset])
-    sockets={row.key:row.guard(world.links[row.key]) for row in plan if row.piled}
+    sockets={row.key+'@'+str(row.chain):row.guard(world.links[row.key]) for row in plan}
     targets={(name,slot) for name in sockets for slot in expected}
     opened=[]
     for _ in range(page_count):
@@ -101,8 +108,7 @@ def openings(path,world,plan,report):
         out.extend(part)
     assert offset==len(data) and not targets,targets
     assert len(out)==len(data)-88*len(opened)
-    with (report/'openings.tsv').open('w') as f:
-        for item in opened:print(*item,sep='\t',file=f)
+    for item in opened:print(*item,sep='\t',file=log)
     store(path,out)
 
 class Landing:
@@ -127,8 +133,16 @@ class Landing:
         self.tag='port'+str(row.address)
         self.p.parcel(.0,self.mid,row.width+.78,row.depth+.76,1)
         self.p.parcel(.0,.5*self.start,6.82,self.start+.5,1)
-        self.p.shot(self.tag+'drive',-36.,-5.5,-row.rise,-degrees(atan2(-11.,36.)),2,hour=12.73)
-        self.p.shot(self.tag+'drive2',35.,-4.7,-row.rise,163.,3,hour=15.35)
+        # The reverse view up the Silver cutting is several metres above
+        # the garden. A fixed tangent at the entrance would be underground.
+        for title,travel,hour in (('drive',1,12.73),('drive2',-1,15.35)):
+            station=s-35.6*row.side*travel
+            deck_point=link.at(station)
+            deck_point[:2]+=link.cross(station)*row.side*travel*min(link.half*.47,2.1)
+            deck_point[2]+=.096
+            delta=self.p.at(.0,self.start+.84,1.11)-deck_point-[.0,.0,1.6]
+            book.stamp(self.tag+title,deck_point,degrees(atan2(delta[1],delta[0])),
+                       degrees(atan2(delta[2],hypot(*delta[:2]))),hour=hour)
         self.p.shot(self.tag+'vista',-19.,-15.,14.,46.,-26.,hour=10.41)
         self.p.shot(self.tag+'arrival',1.52,-7.,-row.rise,96.,7,hour=13.46)
         self.p.shot(self.tag+'night',-9.41,-6.36,.0,56.,5,hour=19.47)
@@ -226,13 +240,14 @@ class Landing:
         assert clearance.min()>.029,(q,clearance.min(),xx[peak],yy[peak])
 
 
-def vending(p,row,kind,kind_name,service,product,inscription,period):
+def vending(p,row,kind,kind_name,service,product,inscription,period,lettering=None):
     """The open-air vendor owns a real till, visible stock and a roster."""
     code=row.address
     title=row.title
     p.site(code,kind,title,.0,-1.686,.0,-90.,extra=kind_name,opens=period[0],closes=period[1])
-    from stops import SAMPLES
-    service_counter(p.lit(period),service,code%4,code,fascia=inscription,craft=SAMPLES.get(product,product))
+    from shopfitting import EQUIVALENT
+    service_counter(p.lit(period),service,code%4,code,fascia=inscription,
+                    craft=EQUIVALENT.get(product,product),lettering=lettering)
     station(p,code,title,.0,-1.24,90.,product,alt=(.0,1.075))
     for i,dx in enumerate((-.83,.83)):
         line=[(.0,1.075,.0),(dx,1.075,.0),(dx,1.287,.0)]
@@ -808,7 +823,10 @@ PLAN=(
     Stop('48_49',801,1,18402,'鸥沙观潮塔',48,15.847,15.171,.073,2.693,True),
     Stop('42_48',1527,-1,18403,'沙脊晒鱼行',48,16.202,10.927,.088,2.741,True),
     Stop('43_45',507,-1,18404,'双帆船具铺',45,19.417,9.749,.064,2.663,True),
-    Stop('silver',81,1,18405,'银湾风帆园',36,13.852,5.816,.224,2.051,False)
+    Stop('silver',81,1,18405,'银湾风帆园',36,13.852,5.816,.224,2.051,False),
+    Stop('56_57',411,-1,18406,'雁翎候鸟台',56,18.424,11.619,.105,2.738,True),
+    Stop('56_57',1377,1,18407,'筛贝绞盘行',57,18.742,11.217,.088,2.741,True),
+    Stop('61_62',231,-1,18408,'海铃引航所',61,18.653,11.461,.112,2.736,True)
 )
 
 def install(data,ground,output,proof,previous):
@@ -818,16 +836,24 @@ def install(data,ground,output,proof,previous):
     occupied={int(row[0]) for row in read_rows(previous)}
     from placards import SLOTS
     available=[slot for slot in reversed(SLOTS) if slot not in occupied]
-    assert len(available)>=4
+    from straitposts import bird_hide,hoist,pilots
+    designers=(port_cafe,lookout,fish_hall,sail_loft,garden,bird_hide,hoist,pilots)
+    assert len(available)>=len(PLAN)-1
+    signs=iter(available)
     book=Plans(output,proof,'ZZWaysides')
     plants=Nursery(183988)
     with (proof/'headlands.tsv').open('w') as f:
-        for i,(row,build) in enumerate(zip(PLAN,(port_cafe,lookout,fish_hall,sail_loft,garden),strict=True)):
+        for row,build in zip(PLAN,designers,strict=True):
             deck=Landing(info,book,row)
             deck.report(f)
             if build is garden:garden(deck,None,plants)
-            else:build(deck,available[i])
-    openings(output/'Roads.rdg',info,PLAN,proof)
+            else:build(deck,next(signs))
+        from coasthouses import PITCHES,DESIGN
+        for row,build in zip(PITCHES,DESIGN,strict=True):
+            deck=Landing(info,book,row)
+            deck.report(f)
+            build(deck)
+    openings(output/'Roads.rdg',info,PLAN+PITCHES,proof)
     with (output/'Plants_ZZWaysides.tsv').open('w') as f:
         for item in plants.planted:print(*item,file=f,sep='\t')
     book.end()

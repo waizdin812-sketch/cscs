@@ -36,8 +36,15 @@ class Owner:
     legs:list
 
 class City:
-    def __init__(self,root):
-        packet=(root/'Union/Services.rdg').read_bytes()
+    survey=False
+    classic=False
+    def __init__(self,root,survey=False,*,classic=False):
+        # Same stop numbering, different pavements and thresholds.
+        # Classic never borrows a driveway cleared for the later survey.
+        if classic and not survey:raise ValueError('Classic needs the original grid')
+        self.survey=survey
+        self.classic=classic
+        packet=(root/('Survey' if survey else 'Union')/'Services.rdg').read_bytes()
         self.crc=zlib.crc32(packet)
         b=zlib.decompress(packet[4:])
         v,n,m,k=struct.unpack_from('<4i',b)

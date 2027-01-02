@@ -12,8 +12,10 @@ def lines(files):
         for row in p.read_text(encoding='utf-8').splitlines():
             if row:yield row.split('\t')
 def textimage(rows,dest):
-    from placards import CASE,CLUSTERS,paint_case,impress
-    sheet=Image.new('RGB',(4096,4096),(38,43,45))
+    from placards import CASE,OLD_CASE,CLUSTERS,paint_case,impress,broadside,SHEET,HEIGHT
+    rows=list(rows)
+    wide=any(int(row[-1])==CASE for row in rows)
+    sheet=Image.new('RGB',(SHEET,HEIGHT if wide else SHEET),(38,43,45))
     ink=ImageDraw.Draw(sheet)
     font=PROJECT.parent/'assets/ui/NotoSansSC.ttf'
     styles={}
@@ -36,8 +38,8 @@ def textimage(rows,dest):
         assert 0<=j<512
         fg='#'+fg;bg='#'+bg
         x=(j%8)*512;y=(j//8)*64
-        if int(motif) in (CASE,CLUSTERS):
-            if int(motif)==CASE:paint_case(ink,word,x,y,title,fg,bg)
+        if int(motif) in (CASE,OLD_CASE,CLUSTERS):
+            if int(motif)!=CLUSTERS:paint_case(ink,word,x,y,title,fg,bg,int(motif)==OLD_CASE)
             else:impress(ink,word,x,y,title,sub)
             tile=sheet.crop((x,y,x+512,y+64))
             sheet.paste(tile.transpose(Image.Transpose.FLIP_LEFT_RIGHT),(x,y))
@@ -62,7 +64,9 @@ def textimage(rows,dest):
         # painted face within its own cell, leaving all archived UVs intact.
         tile=sheet.crop((x,y,x+512,y+64))
         sheet.paste(tile.transpose(Image.Transpose.FLIP_LEFT_RIGHT),(x,y))
+    if wide:broadside(sheet,font,rows)
     sheet.save(dest/'Signs.png')
+    return wide
     print('addresses painted',len(registered))
 
 def append_planting(path,beds):
@@ -101,7 +105,10 @@ def consolidate(dest):
                 print(*row,file=out,sep='\t')
         print('numbered places',len(names))
     signs=sorted(dest.glob('Signs_*.tsv'))
-    if signs:textimage(lines(signs),dest)
+    if signs and textimage(lines(signs),dest):
+        from placards import fit_sheet
+        from coastpack import entries
+        fit_sheet(dest,entries(dest))
     plots=sorted(dest.glob('Plots_*.tsv'))
     if plots:
         import zlib,struct

@@ -3,15 +3,26 @@
 void FLanwan::StartServices(ARidgePawn& P)
 {
     using namespace IslandTransit;
-    if(!P.Island.IsValid()||!HomeParts||Trips.IsEmpty()||Drivers.IsEmpty())return;
+    const bool RetainClassicTraffic=!IslandLayout::Expanded();
+    if(!P.Island.IsValid()||(!HomeParts&&!RetainClassicTraffic)||Trips.IsEmpty()||Drivers.IsEmpty())return;
     const FString Root=FPaths::ProjectContentDir()/TEXT("RidgeData");
-    if(!IslandLayout::Expanded())return;
+    const bool HasJourneys=P.Island->Shores.Active()&&FPaths::FileExists(Isles::Root()/IslandLayout::Journeys());
+    if(RetainClassicTraffic&&!HasJourneys)return;
     auto Fleet=MakeShared<FStreetFleet>();
     FServices New;
     if(!New.Load(Root,Doors.Num(),P.Island->VillagePorches.Num())||!Fleet->Load(Root/TEXT("Union/Fleet.rdg")))
     {
-        UE_LOG(LogTemp,Warning,TEXT("TRANSIT rejected incomplete vehicle or route layer"));
+        UE_LOG(LogTemp,Warning,TEXT("TRANSIT rejected incomplete vehicle or route layer doors=%d lots=%d"),
+            Doors.Num(),P.Island->VillagePorches.Num());
         return;
+    }
+    TArray<FLink> HighwayLanes;
+    if(RetainClassicTraffic)
+    {
+        // The original city drivers keep their route IDs and jobs. Only
+        // add the dated visits measured on the Classic streets.
+        if(!New.Extend(Root,P.Island->Shores.Directory,HighwayLanes))return;
+        New.KeepClassicVisits();
     }
     TMap<int32,int32> Desk,Apartment;
     TSet<int32> CinemaDoors;
@@ -78,23 +89,51 @@ void FLanwan::StartServices(ARidgePawn& P)
         Cost=MoveTemp(Road);
         UE_LOG(LogTemp,Display,TEXT("TRANSIT drivable deck cells=%d/%d"),Marked,New.Deck.Num());
     }
-    TArray<FLink> HighwayLanes;
-    if(P.Island->Shores.Active()&&!IslandLayout::Survey()&&
-        FPaths::FileExists(Isles::Root()/TEXT("Highways.bin"))&&
-        !New.Extend(Root,P.Island->Shores.Directory,HighwayLanes))
+    if(!RetainClassicTraffic&&HasJourneys&&!New.Extend(Root,P.Island->Shores.Directory,HighwayLanes))
         UE_LOG(LogTemp,Warning,TEXT("TRANSIT incompatible island roads, retaining original services"));
+    for(auto& Stop:New.Stops)
+    {
+        if(!Stop.Shore)continue;
+        const auto* Address=P.Island->Shores.Directory.Find(Stop.Shore);
+        if(!Address)continue;
+        Stop.Locality=Isles::Province(Address->Ward);
+        const int32 WardIndex=Address->Ward-15;
+        if(P.Island->Shores.Wards.IsValidIndex(WardIndex))
+            Stop.Locality+=TEXT(" · ")+P.Island->Shores.Wards[WardIndex].Name;
+    }
     Transit=MoveTemp(New);
     Rides.Reset();RideNow=INDEX_NONE;
     {
         const double Began=FPlatformTime::Seconds();
         auto Net=MakeShared<RideRoads::FNetwork,ESPMode::ThreadSafe>();
-        Net->Build(Transit.Links,HighwayLanes);
+        Net->Build(Transit.Links,HighwayLanes,Transit.Stops);
         RideNet=Net;
         UE_LOG(LogTemp,Display,TEXT("RIDE192 roads nodes=%d edges=%d ms=%.0f"),Net->Nodes.Num(),Net->Edges.Num(),1000.*(FPlatformTime::Seconds()-Began));
     }
     StreetCars=MoveTemp(Fleet);
+    TouringCars.Reset();
+    if(!Transit.Highway.IsEmpty())
+    {
+        const FString Options=Isles::Root()/TEXT("Touring.bin");
+        if(FPaths::FileExists(Options))
+        {
+            auto LongRange=MakeShared<FStreetFleet>();
+            if(LongRange->Load(Options,true))
+            {
+                if(const auto* Coat=P.Island->IslandFinishes.Find(Isles::CoachFinish))
+                    LongRange->CoachFinish=Coat->Get();
+                TouringCars=MoveTemp(LongRange);
+            }
+            else UE_LOG(LogTemp,Warning,TEXT("TRANSIT using standard fleet after rejected Touring.bin"));
+        }
+        UE_LOG(LogTemp,Display,TEXT("TRANSIT touring models=%d enamel=%d"),TouringCars?8:0,
+            TouringCars&&TouringCars->CoachFinish.IsValid()?1:0);
+    }
     TArray<int32> Pool;
-    for(int I:Drivers)if(!Travellers[I].Police&&!Travellers[I].Parked)Pool.Add(I);
+    if(!RetainClassicTraffic)
+    {
+        for(int I:Drivers)if(!Travellers[I].Police&&!Travellers[I].Parked)Pool.Add(I);
+    }
     Algo::Reverse(Pool);
     const int32 Template=Travellers[Drivers[0]].Trip;
     Travellers.Reserve(Travellers.Num()+Transit.Plans.Num());
@@ -134,7 +173,7 @@ void FLanwan::StartServices(ARidgePawn& P)
         if(DelayedOn>=0&&(DelayedOn==Today||DelayedOn==Today-1))
         {
             S.Date=DelayedOn;S.Stamp=World.Time;
-            S.Delay=FMath::Clamp(World.Memories.FindRef(-510000-S.Key)*.001,0.,3600.);
+            S.RestoreDelay(World.Memories.FindRef(-510000-S.Key));
         }
         ServiceAt(I);
     }
@@ -165,7 +204,7 @@ void FLanwan::ServiceAt(int32 Index)
         {
             S.Delay+=(World.Time-S.Stamp)/IslandTransit::Rate;
             World.Memories.FindOrAdd(-460000-S.Key)=S.Date+1;
-            World.Memories.FindOrAdd(-510000-S.Key)=FMath::RoundToInt(1000.*FMath::Min(S.Delay,3600.));
+            World.Memories.FindOrAdd(-510000-S.Key)=S.SaveDelay();
         }
         S.Stamp=World.Time;
         A.Driving=false;A.Parked=true;
@@ -181,12 +220,12 @@ void FLanwan::ServiceAt(int32 Index)
     if(World.Community.Index(S.Key)>=0)return;
     // Receipts use a disjoint key, so moving between blocks or reloading
     // near a counter never grants a second wage or repeats a purchase.
-    const int32 Kind=(S.Date+S.Rota)%7<5?1:2;
+    const int32 WeekdaySlot=((S.Date%7)+S.Rota+7)%7;
     int32& Receipt=World.Memories.FindOrAdd(-170000-S.Key);
     for(int32 J=0;J<=S.Leg;++J)
     {
         auto& Visit=S.Legs[J];
-        if(!(Visit.Days&Kind)||(J==S.Leg&&S.Offset<Visit.Total))continue;
+        if(!Visit.Due(WeekdaySlot)||(J==S.Leg&&S.Offset<Visit.Total))continue;
         const int32 Stamp=(S.Date+1)*32+J+1;
         if(Receipt>=Stamp)continue;
         Receipt=Stamp;
@@ -200,7 +239,7 @@ void FLanwan::ServiceAt(int32 Index)
             for(int Previous=0;Previous<J;++Previous)
             {
                 const auto& Prior=S.Legs[Previous];
-                if((Prior.Days&Kind)&&(Prior.Reason==1||Prior.Reason==12))Paid=true;
+                if(Prior.Due(WeekdaySlot)&&(Prior.Reason==1||Prior.Reason==12))Paid=true;
             }
             if(!Paid)Wallet=FMath::Min(280,Wallet+22);
         }
@@ -243,25 +282,79 @@ FString FLanwan::JourneyName(int32 Key)const
         Target+=R.RuralTrade==10?TEXT("农场"):R.RuralTrade==11?TEXT("住宅"):TEXT("集市");
         break;
     }
+    if(Stop.Shore&&!Stop.Locality.IsEmpty())Target=Stop.Locality+TEXT(" · ")+Target;
+    else if(Route->Leg>=0&&!Transit.Links[Route->Legs[Route->Leg].Drive].Course.IsEmpty())
+    {
+        if(Target.IsEmpty())
+        {
+            const int32 Address=Stop.Door<IslandTransit::Rural?Stop.Door:Stop.Lot()+1;
+            Target=FString::Printf(TEXT("沿街%d号"),Address);
+        }
+        Target=FString(Isles::Province(0))+TEXT(" · ")+Target;
+    }
     return FString(Purpose[Route->Activity])+TEXT("   /   ")+Target;
 }
+
+#include "StreetDetour.inl"
 
 // Project nearby cars on the actual travel tangent, not the body orientation
 // (a driver backing out has them reversed). Retain lost time at a crossing.
 static double StreetPace(const FLanwan& L,const ARidgePawn& P,const FIslandTraveller& Self,
-                         const IslandTransit::FSchedule& Plan,FRoadBlock& Block)
+                         const IslandTransit::FSchedule& Plan,FRoadBlock& Block,StreetYield::FPreview& Preview,double DeltaSeconds)
 {
     const auto& M=Plan.Now;
-    const FVector U=M.Step, V(-U.Y,U.X,0.);
     const double Speed=M.Speed, Reaction=FMath::Clamp(.91*Speed,185.,1240.);
-    double Pace=1.;
-    auto Yield=[&](FVector Centre,double Ahead,double Side,double Reserve,int Who=FRoadBlock::Fixed,double Half=108.)
+    auto Rolling=[](const FRide* Ride)
     {
-        const FVector R=Centre-M.At;
-        if(FMath::Abs(R.Z)>173.||FMath::Abs(R|V)>Side)return;
-        const double Distance=R|U;
+        return Ride&&!Ride->Joined&&Ride->Track.Points.Num()>1&&
+            (Ride->Phase==FRide::Driving||(Ride->Phase==FRide::Leaving&&Ride->Time>1.2));
+    };
+    const FRide* Hired=L.Rides.Find(Self.Service);
+    const bool Carrying=Rolling(Hired);
+    const bool Through=Carrying||(Plan.Intercity&&Plan.Legs.IsValidIndex(Plan.Leg)&&
+        !L.Transit.Links[Plan.Legs[Plan.Leg].Drive].Course.IsEmpty()&&!(M.Lamps&1));
+    const double LookAhead=Through?5550.:2250.;
+    if(Through)
+    {
+        if(!Carrying)Preview.Follow(L.Transit,Plan,LookAhead);
+        else
+        {
+            FVector Prior=M.At;
+            for(double D=210.;D<=LookAhead+210.;D+=210.)
+            {
+                const double Sample=FMath::Min(Hired->Along+D,Hired->Track.Length());
+                FVector Next=Hired->Track.At(Sample);
+                if(M.Side!=0.)
+                {
+                    const FVector Tangent=(Next-Hired->Track.At(Sample-126.)).GetSafeNormal2D();
+                    Next+=FVector(-Tangent.Y,Tangent.X,0.)*M.Side;
+                }
+                if(FVector::DistSquared2D(Next,Prior)<.01)break;
+                Preview.Add(Prior,Next);
+                Prior=Next;
+            }
+        }
+    }
+    double Pace=1.;
+    auto Yield=[&](FVector Centre,double Ahead,double Side,double Reserve,int Who=FRoadBlock::Fixed,
+                   double Half=108.,double Following=-1.)
+    {
+        if(Plan.PassLength>0.&&Plan.Passing==Who&&FVector::DistSquared(Centre,Plan.PassAt)<FMath::Square(35.))return;
+        const bool Standing=Who==FRoadBlock::Fixed||(L.Travellers.IsValidIndex(Who)&&L.Travellers[Who].Parked);
+        if(Standing&&Preview.Length>3640.&&Plan.PassLength<=0.&&FMath::Abs(M.Side)<5.)
+            Reserve=FMath::Max(Reserve,StreetYield::PassStart);
+        if(FVector::DistSquared2D(Centre,M.At)>FMath::Square(Ahead+Reserve+Side))return;
+        const auto Place=Preview.At(M,Centre);
+        if(FMath::Abs(Place.Above)>173.||FMath::Abs(Place.Across)>Side)return;
+        const double Distance=Place.Ahead;
         if(Distance<0||Distance>Ahead+Reserve)return;
-        const double Free=FMath::Clamp((Distance-Reserve)/Ahead,0.,1.);
+        double Free=FMath::Clamp((Distance-Reserve)/Ahead,0.,1.);
+        if(Following>=0.&&Speed>1.&&Free<Plan.Progress)
+        {
+            const double Target=StreetYield::FollowSpeed(Speed*Free,Speed*Plan.Progress,Following,
+                Distance-Reserve,DeltaSeconds);
+            Free=FMath::Min(1.,Target/Speed);
+        }
         if(Free<Pace){Pace=Free;Block={Who,Centre,Half};}
     };
     const bool First=Plan.GoUntil>P.GetWorld()->GetTimeSeconds();
@@ -271,6 +364,50 @@ static double StreetPace(const FLanwan& L,const ARidgePawn& P,const FIslandTrave
     Yield(L.World.CarPos,Reaction,223.,601.);
     for(const auto& Unit:L.Units)if(Unit.Car.Vehicle.IsValid())
         Yield(Unit.Car.Feet,Reaction,223.,572.);
+    auto OnSchedule=[&L](const IslandTransit::FSchedule& Schedule)
+    {
+        return Schedule.Active()&&Schedule.Legs.IsValidIndex(Schedule.Leg)&&
+            L.Transit.Links.IsValidIndex(Schedule.Legs[Schedule.Leg].Drive);
+    };
+    const bool Predictable=(Hired?Carrying:OnSchedule(Plan))&&FMath::Abs(M.Side)<1.&&Plan.PassLength<=0.;
+    StreetYield::FStreetPath Approach;
+    auto PreviewOwn=[&]()
+    {
+        if(!Approach.Trace.IsEmpty())return;
+        const auto Envelope=StreetYield::FVehicleSize::Measured(Self.Hull.Get());
+        if(Carrying)Approach.Passenger(Hired->Track,Hired->Along,M,Envelope);
+        else Approach.Predict(L.Transit,Plan,Envelope);
+    };
+    // The private motor pool has its own resident records. An occupied
+    // vehicle keeps its place in traffic, even with a trip in progress
+    // on the other system. Work in cm at the base of the collision box.
+    for(const auto& Pair:L.LocalCars)
+    {
+        const auto& Car=Pair.Value;
+        const auto* Body=Car.Hull.Get();
+        if(!Body)continue;
+        const FVector Box=Body->GetScaledBoxExtent();
+        const FVector At=Body->GetComponentLocation()-Body->GetUpVector()*Box.Z;
+        if(Predictable&&Car.OnRoad&&Car.Outlook)
+        {
+            if(FVector::DistSquared2D(M.At,At)>FMath::Square(10900.))continue;
+            PreviewOwn();
+            const auto& Trip=*Car.Outlook;
+            StreetYield::FStreetMeeting Junction;
+            Junction.Find(Approach,Trip.Approach);
+            const double Limit=Junction.Allowed(Approach,Trip.Approach,Plan,Trip.Motion,DeltaSeconds,false);
+            if(Limit<Pace){Pace=Limit;Block={Trip.Motion.Car,At,Box.Y/.95};}
+            continue;
+        }
+        if(FVector::DistSquared2D(M.At,At)>FMath::Square(LookAhead))continue;
+        const auto Place=Preview.At(M,At);
+        const StreetYield::FDriveGap Gap(Place,Body->GetForwardVector(),Car.Advance,
+            Box.X/.96,Box.Y/.95,252.,104.,false,Speed);
+        if(!Gap.Occupied)continue;
+        const double Room=Through?FMath::Max(Reaction,StreetYield::Headway(Speed,Gap.LeaderSpeed)):Reaction;
+        Yield(At,Room,Gap.Width+113.,Gap.Reserve,Car.OnRoad?FRoadBlock::Driveway:FRoadBlock::Fixed,
+              Gap.Width,Gap.LeaderSpeed);
+    }
     // After a wait only somebody right in front of the bumper still counts.
     const bool Waited=Plan.Stuck>1.8;
     for(const auto& Body:L.Locals)if(Body.Key!=Plan.Key)
@@ -283,17 +420,65 @@ static double StreetPace(const FLanwan& L,const ARidgePawn& P,const FIslandTrave
         if(!Other.Vehicle.IsValid())continue;
         const FVector At=Other.Vehicle->GetComponentLocation();
         const FVector Delta=At-M.At;
-        if(FMath::Abs(Delta.Z)>172.||Delta.SizeSquared2D()>FMath::Square(2250.))continue;
-        const double Forward=U|Delta,Lateral=FMath::Abs(V|Delta);
+        if(Delta.SizeSquared2D()>FMath::Square(10900.))continue;
         const auto* Peer=L.Transit.Plans.IsValidIndex(Other.Service)?&L.Transit.Plans[Other.Service]:nullptr;
+        const auto* Fare=Peer?L.Rides.Find(Other.Service):nullptr;
+        if(Predictable&&Peer&&!Other.Parked&&!Peer->OwnerAbsent&&(Fare?Rolling(Fare):OnSchedule(*Peer))&&
+           FMath::Abs(Peer->Now.Side)<1.&&Peer->PassLength<=0.&&
+           (Carrying||Fare||!L.Transit.Links[Plan.Legs[Plan.Leg].Drive].Course.IsEmpty()||
+            !L.Transit.Links[Peer->Legs[Peer->Leg].Drive].Course.IsEmpty()))
+        {
+            PreviewOwn();
+            const auto Size=StreetYield::FVehicleSize::Measured(Other.Hull.Get());
+            StreetYield::FStreetPath Crossing;
+            if(Fare)Crossing.Passenger(Fare->Track,Fare->Along,Peer->Now,Size);
+            else Crossing.Predict(L.Transit,*Peer,Size);
+            StreetYield::FStreetMeeting Junction;
+            Junction.Find(Approach,Crossing);
+            const double Limit=Junction.Allowed(Approach,Crossing,Plan,*Peer,DeltaSeconds,
+                                                First&&L.RoadWaits.Contains(I));
+            if(Limit<Pace){Pace=Limit;Block={I,At,Size.HalfWidth};}
+            continue;
+        }
+        if(Delta.SizeSquared2D()>FMath::Square(LookAhead))continue;
+        const auto Sight=Preview.At(M,At);
+        if(FMath::Abs(Sight.Above)>172.)continue;
+        const double Forward=Sight.Ahead,Lateral=FMath::Abs(Sight.Across);
         const FVector Direction=Peer&&Peer->Active()?Peer->Now.Step:Other.Vehicle->GetForwardVector();
-        const double Align=Direction|U,Skew=Direction|V;
+        const double Align=Direction|Sight.Heading;
+        const double Skew=Direction.Y*Sight.Heading.X-Direction.X*Sight.Heading.Y;
         const double Depth=235.*FMath::Abs(Align)+99.*FMath::Abs(Skew);
         const double Width=99.*FMath::Abs(Align)+235.*FMath::Abs(Skew);
         if(Other.Parked)
         {
             // A parked vehicle is not in the queue on the adjacent lane.
-            Yield(At,FMath::Min(Reaction,390.),Width+106.,Depth+282.,I,Width);
+            // Follow the actual front and rear corners past a diagonal
+            // space. Keep the earlier passing distance on a long straight.
+            if(Predictable&&Through&&Other.Hull.Get())
+            {
+                if(Forward<0.||Lateral>645.)continue;
+                PreviewOwn();
+                const auto ParkedBody=StreetYield::FVehicleSize::Measured(Other.Hull.Get());
+                const FVector Facing=Other.Vehicle->GetForwardVector().GetSafeNormal2D();
+                const double Contact=Approach.ParkedDistance(At,Facing,ParkedBody);
+                if(Contact==MAX_dbl)continue;
+                const double NearLimit=Preview.Length>3640.?Forward-StreetYield::PassStart:Contact;
+                const double Remaining=FMath::Max(0.,FMath::Min(Contact-71.,NearLimit));
+                const double Budget=FMath::Max(Reaction,StreetYield::Headway(Speed,0.));
+                double Free=FMath::Min(1.,Remaining/Budget);
+                if(Speed>1.&&Free<Plan.Progress)
+                    Free=StreetYield::FollowSpeed(Speed*Free,Speed*Plan.Progress,0.,Remaining,DeltaSeconds)/Speed;
+                if(Free<Pace)
+                {
+                    const double Extent=ParkedBody.HalfWidth*FMath::Abs(Align)+
+                        FMath::Max(ParkedBody.Nose,ParkedBody.Tail)*FMath::Abs(Skew);
+                    Pace=Free;
+                    Block={I,At,Extent};
+                }
+                continue;
+            }
+            const double Stop=Through?FMath::Max(Reaction,StreetYield::Headway(Speed,0.)):FMath::Min(Reaction,390.);
+            Yield(At,Stop,Width+106.,Depth+282.,I,Width);
             continue;
         }
         if(First&&L.RoadWaits.Contains(I))
@@ -305,7 +490,13 @@ static double StreetPace(const FLanwan& L,const ARidgePawn& P,const FIslandTrave
         if(Align>.74)
         {
             const double Ahead=Peer?Peer->Now.Speed*Peer->Progress:0.;
-            Yield(At,FMath::Max(114.,Reaction-Ahead*.67),Width+105.,Depth+324.,I,Width);
+            // Keep a time gap even when the car in front is travelling
+            // at our speed. Leave more room when closing on a slower car.
+            double Headway=FMath::Max(114.,Reaction-Ahead*.67);
+            if(Through&&Align>.93&&Speed>420.)
+                Headway=FMath::Max(Headway,StreetYield::Headway(Speed,Ahead));
+            const double LeadSpeed=Through&&Align>.93?Ahead*Align:-1.;
+            Yield(At,Headway,Width+105.,Depth+324.,I,Width,LeadSpeed);
             continue;
         }
         if(Align<-.79)
@@ -330,7 +521,7 @@ static double StreetPace(const FLanwan& L,const ARidgePawn& P,const FIslandTrave
         }
         if(Lateral<Width+108.&&Forward<Depth+288.){Pace=0.;Block={I,At,Width};continue;}
         if(FMath::Abs(Skew)<.001)continue;
-        const double OtherToCross=-(Delta|V)/Skew;
+        const double OtherToCross=-Sight.Across/Skew;
         const double ToCross=Forward+OtherToCross*Align;
         if(OtherToCross< -278.||ToCross<0.||ToCross>1890.||OtherToCross>1790.)continue;
         const double Eta=ToCross/FMath::Max(Speed,98.);
@@ -355,11 +546,13 @@ static double StreetPace(const FLanwan& L,const ARidgePawn& P,const FIslandTrave
 
 // Give way, queue, and swing round obstacles. Shared by the timetable and by a
 // driver with a passenger. Ahead is the time left on this road in seconds.
-double FLanwan::RoadQueue(ARidgePawn& P,FIslandTraveller& A,IslandTransit::FSchedule& S,float Dt,double Ahead)
+double FLanwan::RoadQueue(ARidgePawn& P,FIslandTraveller& A,IslandTransit::FSchedule& S,float Dt,double Ahead,
+                           const FCollisionQueryParams& RoadQuery)
 {
     const double Real=P.GetWorld()->GetTimeSeconds();
     FRoadBlock Block;
-    double Rate=StreetPace(*this,P,A,S,Block);
+    StreetYield::FPreview Preview;
+    double Rate=StreetPace(*this,P,A,S,Block,Preview,Dt);
     S.Blocker=Block.Who;
     if(Rate<.06)
     {
@@ -382,7 +575,26 @@ double FLanwan::RoadQueue(ARidgePawn& P,FIslandTraveller& A,IslandTransit::FSche
             (Travellers[Block.Who].Parked||!Travellers[Block.Who].Driving||S.Stuck>9.));
         const FVector Lane=S.Now.At-FVector(-S.Now.Step.Y,S.Now.Step.X,0.)*S.Now.Side;
         double Room=0.;
-        if((Lead||(Still&&S.Stuck>2.2))&&RoadBypass(*this,P,A.Index,Lane,S.Now.Step,Block,Room))
+        if(!Preview.Pieces.IsEmpty())
+        {
+            // A timer cannot decide that another car has ceased to occupy
+            // a lane. Wait for it, or take an actually clear stretch of road.
+            if(Rate<.06&&Ahead>2.4&&S.ShiftLeft<=0.&&Real>=S.NextPassCheck&&
+               (Lead||(Still&&S.Stuck>2.2)))
+            {
+                S.NextPassCheck=Real+.47;
+                double Run=0.;
+                if(StreetYield::PassingSpace(*this,P,A,S,Preview,Block,RoadQuery,Room,Run))
+                {
+                    S.ShiftTo=Room;S.ShiftLeft=Run;
+                    if(Run>StreetYield::PassStart+StreetYield::LaneChange)
+                    {
+                        S.PassLength=Run;S.Passing=Block.Who;S.PassAt=Block.At;
+                    }
+                }
+            }
+        }
+        else if((Lead||(Still&&S.Stuck>2.2))&&RoadBypass(*this,P,A.Index,Lane,S.Now.Step,Block,Room))
         {S.ShiftTo=Room;S.ShiftLeft=1150.;}
         else if(Block.Who>=0&&(Lead||Still||S.Stuck>12.)&&S.Stuck>9.)
         {
@@ -392,10 +604,29 @@ double FLanwan::RoadQueue(ARidgePawn& P,FIslandTraveller& A,IslandTransit::FSche
         }
     }
     S.ShiftLeft=FMath::Max(0.,S.ShiftLeft-S.Now.Speed*S.Progress*Dt);
-    if(S.ShiftLeft<=0.)S.ShiftTo=0.;
+    if(S.ShiftLeft<=0.)
+    {
+        S.ShiftTo=0.;
+        if(S.PassLength>0.)S.Shift=0.;
+        S.PassLength=S.PassYaw=0.;S.Passing=INDEX_NONE;
+    }
+    if(S.PassLength>0.)
+    {
+        const double Done=S.PassLength-S.ShiftLeft;
+        const double NearEnd=FMath::Min(Done,S.ShiftLeft);
+        S.Shift=S.ShiftTo*StreetYield::PassFraction(NearEnd);
+        const double Slope=S.ShiftTo*StreetYield::PassSlope(NearEnd);
+        S.PassYaw=FMath::RadiansToDegrees(FMath::Atan(Done<S.ShiftLeft?Slope:-Slope));
+        return S.Now.Speed>0.f?FMath::Min(Rate,426./S.Now.Speed):Rate;
+    }
     // Be back on the line before the bay.
     const double Wish=S.ShiftTo*FMath::Clamp((Ahead-1.2)/2.5,0.,1.);
     S.Shift=FMath::FInterpConstantTo(S.Shift,Wish,double(Dt),FMath::Abs(Wish)<FMath::Abs(S.Shift)?95.:78.);
+    if(!Preview.Pieces.IsEmpty()&&S.Now.Speed>0.f&&FMath::Abs(S.Shift)>6.)
+    {
+        const double PassingLimit=FMath::Abs(Wish-S.Shift)>25.?180.:460.;
+        Rate=FMath::Min(Rate,PassingLimit/S.Now.Speed);
+    }
     return Rate;
 }
 
@@ -415,7 +646,7 @@ void FLanwan::StreetService(ARidgePawn& P,FIslandTraveller& A,float Dt,int& Load
         if(Lost<=.00001)return;
         S.Delay+=Lost;
         World.Memories.FindOrAdd(-460000-S.Key)=S.Date+1;
-        World.Memories.FindOrAdd(-510000-S.Key)=FMath::RoundToInt(1000.*FMath::Min(S.Delay,3600.));
+        World.Memories.FindOrAdd(-510000-S.Key)=S.SaveDelay();
     };
     // Distant owners are evaluated once per roster update. Use a continuous
     // clock near the player, including the wait behind a stopped bus or car.
@@ -436,9 +667,10 @@ void FLanwan::StreetService(ARidgePawn& P,FIslandTraveller& A,float Dt,int& Load
         S.Now.Side=S.Shift;
     };
     Swerve();
-    if(!S.OwnerAbsent&&S.Active()&&A.Vehicle.IsValid()&&FVector::DistSquared2D(S.Now.At,Here)<FMath::Square(10600.))
+    if(!S.OwnerAbsent&&S.Active()&&A.Vehicle.IsValid()&&
+       FVector::DistSquared2D(S.Now.At,Here)<FMath::Square(Transit.ViewRange(S,true)-400.))
     {
-        double Rate=RoadQueue(P,A,S,Dt,Transit.Links[S.Legs[S.Leg].Drive].Duration()-S.Travel);
+        double Rate=RoadQueue(P,A,S,Dt,Transit.Links[S.Legs[S.Leg].Drive].Duration()-S.Travel,RoadQuery);
         // Somebody at the kerb is waving. Slow down and wait for them.
         if(const auto* Ride=Rides.Find(A.Service))Rate=FMath::Min(Rate,FMath::Clamp(1.-Ride->Time/1.3,0.,1.));
         const double Response=FMath::Max(150.,double(S.Now.Speed));
@@ -454,7 +686,11 @@ void FLanwan::StreetService(ARidgePawn& P,FIslandTraveller& A,float Dt,int& Load
     else
     {
         S.Progress=1.;S.Stuck=0.;RoadWaits.Remove(A.Index);
-        if(!S.Active()||!A.Vehicle.IsValid())S.Shift=S.ShiftTo=S.ShiftLeft=0.;
+        if(!S.Active()||!A.Vehicle.IsValid())
+        {
+            S.Shift=S.ShiftTo=S.ShiftLeft=0.;
+            S.PassLength=S.PassYaw=0.;S.Passing=INDEX_NONE;
+        }
     }
     A.Driving=S.Active()&&!S.OwnerAbsent;A.Parked=!A.Driving;
     const auto& Bay=Transit.Stops[S.Where];
@@ -468,7 +704,8 @@ void FLanwan::StreetService(ARidgePawn& P,FIslandTraveller& A,float Dt,int& Load
         const double Unit=FMath::Clamp((S.Offset-(Entering?Visit.Walk:Visit.EndDrive))/IslandTransit::Board,0.,1.);
         const double Through=Entering?Unit:1.-Unit;
         TransferProgress=Through;
-        Open=IslandActions::FTransfer(Through,-1).Open;
+        Open=(S.Intercity&&TouringCars)?IslandActions::FDriverDoor::Open(Through):
+            IslandActions::FTransfer(Through,-1).Open;
     }
     auto Dress=[&]()
     {
@@ -500,6 +737,7 @@ void FLanwan::StreetService(ARidgePawn& P,FIslandTraveller& A,float Dt,int& Load
         {
             FVector At=Frame.At;
             FRotator Orientation=Frame.Yaw;
+            Orientation.Yaw+=S.PassYaw;
             FHitResult Hit;
             const FVector Up(0,0,103);
             if(Scene->LineTraceSingleByChannel(Hit,At+Up,At-Up*1.44,ECC_Pawn,RoadQuery)&&
@@ -516,6 +754,8 @@ void FLanwan::StreetService(ARidgePawn& P,FIslandTraveller& A,float Dt,int& Load
             }
             if(!A.Vehicle.IsValid()||Rebuild)
             {
+                const auto& Motors=(S.Intercity&&TouringCars)?TouringCars:StreetCars;
+                if(!Motors||S.Vehicle<0||S.Vehicle>=8){Release();return;}
                 bool Free=true;
                 if(!A.Vehicle.IsValid())
                 {
@@ -526,12 +766,28 @@ void FLanwan::StreetService(ARidgePawn& P,FIslandTraveller& A,float Dt,int& Load
                         const FVector Gap=Orientation.UnrotateVector(Other-At);
                         if(FMath::Abs(Gap.Z)<178.&&FMath::Abs(Gap.X)<327.&&FMath::Abs(Gap.Y)<147.)Free=false;
                     }
+                    const auto& Model=Motors->Patterns[S.Vehicle][0];
+                    const StreetYield::FVehicleSize Arriving{Model.Bonnet,Model.Tail,Model.Width};
+                    const FVector Heading=FRotator(0.,Orientation.Yaw,0.).Vector();
                     for(int32 Peer:LocalTraffic)
                     {
                         const auto& B=Travellers[Peer];
                         if(&B==&A||!B.Vehicle.IsValid())continue;
-                        const FVector Gap=Orientation.UnrotateVector(B.Vehicle->GetComponentLocation()-At);
-                        if(FMath::Abs(Gap.Z)<155.&&FMath::Abs(Gap.X)<468.&&FMath::Abs(Gap.Y)<188.){Free=false;break;}
+                        const FVector PeerAt=B.Vehicle->GetComponentLocation();
+                        if(FVector::DistSquared2D(PeerAt,At)>FMath::Square(950.))continue;
+                        const auto OtherBody=StreetYield::FVehicleSize::Measured(B.Hull.Get());
+                        if(Arriving.Occupied(At,Heading,OtherBody,PeerAt,B.Vehicle->GetForwardVector().GetSafeNormal2D()))
+                        {Free=false;break;}
+                    }
+                    for(const auto& Pair:LocalCars)
+                    {
+                        const auto* OtherHull=Pair.Value.Hull.Get();
+                        if(!OtherHull)continue;
+                        const FVector Box=OtherHull->GetScaledBoxExtent();
+                        const FVector Centre=OtherHull->GetComponentLocation()-OtherHull->GetUpVector()*Box.Z;
+                        const StreetYield::FVehicleSize PrivateBody{Box.X/.96,Box.X/.96,Box.Y/.95};
+                        if(Arriving.Occupied(At,Heading,PrivateBody,Centre,OtherHull->GetForwardVector().GetSafeNormal2D()))
+                        {Free=false;break;}
                     }
                 }
                 if(!Free)
@@ -547,20 +803,27 @@ void FLanwan::StreetService(ARidgePawn& P,FIslandTraveller& A,float Dt,int& Load
                 }
                 if(A.Gear)A.Gear->Disassemble();
                 A.Gear=MakeShared<FRidgeVehicle>();
-                StreetCars->Assemble(Map,Map->Surfaces,A,*A.Gear,S.Vehicle,S.Key,Detailed);
+                Motors->Assemble(Map,Map->Surfaces,A,*A.Gear,S.Vehicle,S.Key,Detailed);
                 if(!A.Vehicle.IsValid()){Release();return;}
                 RoadQuery.AddIgnoredComponent(A.Hull.Get());
             }
+            // Use measured wheel contact on trips from the island road
+            // survey, including a city resident returning from a visit.
+            const bool OnRoute=S.Active()&&!Transit.Links[S.Legs[S.Leg].Drive].Course.IsEmpty();
+            if(A.Gear&&(A.Gear->HasSupport||(OnRoute&&Range<5700.)))
+                A.Gear->FollowRoad(*Scene,RoadQuery,At,Orientation,*A.Vehicle.Get(),Dt,
+                    OnRoute?1.-FMath::SmoothStep(3600.,5700.,Range):0.);
             A.CarFeet=At;
             A.Vehicle->SetWorldLocationAndRotation(At,Orientation);
         }
-        if(Detailed&&(Move||Transfer||A.DoorPhase>0.))
+        if(A.Gear&&(Detailed||A.Gear->Signals[1]>=0)&&(Move||Transfer||A.DoorPhase>0.||Rebuild))
         {
             const int Hour=int(World.Time/3600)%24;
-            const int32 Signals=(int(Seconds*2.47+A.Index*.31)%2)?Frame.Lamps:(Frame.Lamps&~12);
-            A.Gear->SetMovement(*A.Vehicle.Get(),Dt,Signals,Open,S.Active()&&(Hour<6||Hour>=18));
-            if(A.DoorPhase<=.035&&Open>.035)CueAt(P,TEXT("Latch"),A.CarFeet,.35f);
-            if(A.DoorPhase>.035&&Open<=.035)CueAt(P,TEXT("Shut"),A.CarFeet,.51f);
+            const int32 RoadLights=StreetYield::PassSignal(S,Frame.Lamps);
+            const int32 Signals=(int(Seconds*2.47+A.Index*.31)%2)?RoadLights:(RoadLights&~12);
+            A.Gear->SetMovement(*A.Vehicle.Get(),Dt,Signals,Open,A.Driving&&(Hour<6||Hour>=18),Range);
+            if(Detailed&&A.DoorPhase<=.035&&Open>.035)CueAt(P,TEXT("Latch"),A.CarFeet,.35f);
+            if(Detailed&&A.DoorPhase>.035&&Open<=.035)CueAt(P,TEXT("Shut"),A.CarFeet,.51f);
             A.DoorPhase=Open;
         }
     }
@@ -597,9 +860,9 @@ void FLanwan::StreetService(ARidgePawn& P,FIslandTraveller& A,float Dt,int& Load
     const bool Walking=S.Outside();
     const bool Home=S.Stage==EStage::Home;
     if(InBed(S.Key)||Watching(S.Key)){Release();return;}
-    // Calling at an address means going in. Without a surveyed interior there
-    // is nothing to show, and the pavement is not a place to spend a visit.
-    if(!Walking&&!Transfer&&(Home||!Bay.Interior)){Release();return;}
+    // At a loading stand the signed handover happens outside, under
+    // the awning. Keep the driver there until the return walk begins.
+    if(!Walking&&!Transfer&&(Home||(!Bay.Interior&&!Bay.CounterStop))){Release();return;}
     const bool InFlat=Home&&S.Apartment>=0;
     float Flight=0;
     if(Walking||Transfer)Ground=Transit.OnFoot(S,Heading,&Flight);
@@ -618,11 +881,20 @@ void FLanwan::StreetService(ARidgePawn& P,FIslandTraveller& A,float Dt,int& Load
         if(Bay.Auditorium)Ground=Bay.Threshold()+Forward*98.+Across*246.;
         else if(!Bay.Shore)Ground+=Forward*52.+Across*92.;
         Heading=Forward.Rotation().Yaw;
+        if(Bay.Shore)
+        {
+            const auto* ClerkPoint=Map->Shores.Directory.Find(2200000+Bay.Shore*10);
+            if(ClerkPoint)Heading=(ClerkPoint->Door*100.-Ground).Rotation().Yaw;
+        }
     }
     const double D=FVector::DistSquared(Ground,Here);
     const FResidentTrace* IncomingBody=!A.Figure?Traces.Find(Key):nullptr;
     const bool HandingOff=IncomingBody&&IncomingBody->Figure.IsValid();
-    if(D>FMath::Square(Walking?7600.:4270.)||FMath::Abs(Here.Z-Ground.Z)>(Walking?1300.:646.)||
+    // A roadside queue is visible from the same bridge, balcony and
+    // stretch of pavement as the walk up to it. Keep the outdoor range
+    // through the handover so the customer never vanishes at the desk.
+    const bool OpenAir=Walking||Bay.CounterStop;
+    if(D>FMath::Square(OpenAir?7600.:4270.)||FMath::Abs(Here.Z-Ground.Z)>(OpenAir?1300.:646.)||
        (!A.Figure&&!HandingOff&&(Load<=0||Visible>=64))){Release();return;}
     if(!Walking&&!Transfer)
     {
@@ -649,7 +921,7 @@ void FLanwan::StreetService(ARidgePawn& P,FIslandTraveller& A,float Dt,int& Load
                 else if(auto* Deadline=Transit.AutoClose.Find(Slot))*Deadline=World.Time+89.;
             }
         };
-        if(Bay.Shore&&FVector::DistSquared(Ground,Bay.Threshold())<FMath::Square(313.)&&
+        if(Bay.Shore&&Bay.Interior&&FVector::DistSquared(Ground,Bay.Threshold())<FMath::Square(313.)&&
            !Transit.Gates.FindRef(Bay.Door).IsValid())
         {
             // Shore doors stream with the block, including when a remote
@@ -785,11 +1057,24 @@ void FLanwan::StreetService(ARidgePawn& P,FIslandTraveller& A,float Dt,int& Load
         if(!bStanding&&FVector::DistSquared2D(Ground,A.Feet)>.25)Heading=(Ground-A.Feet).Rotation().Yaw;
     }
     else if(!Footing(Ground))Ground=A.Feet;
+    int32 CounterPose=ResidentPose::Idle;
+    if(Bay.CounterStop&&!Walking&&!Transfer&&!Paused&&S.Legs.IsValidIndex(S.Leg))
+    {
+        // Work in the time left after parking and walking, including a
+        // delayed arrival. Do not talk to an empty service window.
+        const double Elapsed=FMath::Max(0.,S.Offset-S.Legs[S.Leg].Total);
+        const bool WatchRoad=S.Activity==8||S.Activity==12;
+        const double Cycle=FMath::Fmod(Elapsed,WatchRoad?12.7:8.4);
+        if(Cycle<2.67)CounterPose=ResidentPose::Reach;
+        else if(WatchRoad&&Cycle>3.61&&Cycle<10.54)Heading=Bay.Heading-65.;
+        else if(!WatchRoad&&Cycle>4.26&&Cycle<6.43)Heading+=Key%2?32.:-38.;
+    }
     if(Paused)Heading=(Here-Ground).Rotation().Yaw;
     A.Facing=FMath::FixedTurn(A.Facing,Heading,Dt*280.);
     A.Feet=Ground;
     const int Pose=Paused?ResidentPose::Talk:!bStanding?(Panic?ResidentPose::Run:ResidentPose::Walk):
-        Transfer?ResidentPose::Reach:Home?ResidentPose::Idle:S.Job==5?ResidentPose::Reach:ResidentPose::Talk;
+        Transfer?ResidentPose::Reach:Home?ResidentPose::Idle:Bay.CounterStop?CounterPose:
+        S.Job==5?ResidentPose::Reach:ResidentPose::Talk;
     const int Sample=ClipStart[Pose]+int(Seconds*30.+7*Key)%ClipCount[Pose];
     A.Cadence-=Dt;
     const FString Outfit=Dress();

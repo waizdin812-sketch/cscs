@@ -1,5 +1,7 @@
 #include "RidgeIsland.h"
 #include "IslandClimate.h"
+#include "GardenMargins.h"
+#include "StreetCourts.h"
 #include "Async/Async.h"
 #include "IslandMoods.h"
 #include "Camera/CameraComponent.h"
@@ -500,6 +502,77 @@ bool ARidgeIsland::VehicleRoof(const FHitResult& Contact)
     return Part&&Part->ComponentHasTag(ParkedVehicleTag);
 }
 
+// The two retail blocks were built from full rectangular road slabs.
+// Some of their later gutter strips run several metres across the side
+// streets. Return the walk at the back of the zebra crossing, keeping
+// the original slab, entrance heights, drains and parking references.
+static void DropCityKerb(FVector& Vertex)
+{
+    const double East=Vertex.X;
+    const double North=Vertex.Y;
+    // The diagonal edge of the old walk continues through S1's eastern
+    // abutment, then reappears through the four-space parking apron.
+    // Lower the shared masonry and tile vertices on that side only.
+    if(East>2360.32&&East<2382.08&&North>108.5&&North<115.4&&
+       Vertex.Z>8.59&&Vertex.Z<8.97)
+    {
+        const double Gutter=111.09+.20*(East-2363.5);
+        if(North>Gutter-2.14&&North<Gutter+.61)
+        {
+            const double RunIn=FMath::Max(0.,2363.38-East);
+            const double Deck=8.642+.0065*(East-2363.5)+.014*RunIn;
+            Vertex.Z=FMath::Min(Vertex.Z,Deck);
+        }
+        return;
+    }
+    // The winding approach to the northern pass crosses the end of
+    // an older straight walk. Lower its raised edge and the matching
+    // paving blocks together, with a ramp at either end of the cut.
+    if(East>417.5&&East<441.5&&North>163.54&&North<165.35&&Vertex.Z>6.8&&Vertex.Z<7.96)
+    {
+        const double EndRise=FMath::Max(0.,FMath::Abs(East-429.5)-6.);
+        const double Deck=7.091+.0416*(East-423.5)-.004*(North-163.54);
+        Vertex.Z=FMath::Min(Vertex.Z,Deck+.021*EndRise);
+        return;
+    }
+    // The park has two entrances on one continuous sandstone kerb.
+    if(East>731.6&&East<733.91&&North>5.4&&North<20.6&&Vertex.Z>6.10&&Vertex.Z<6.28)
+    {
+        Vertex.Z=FMath::Min(Vertex.Z,6.159+.027*FMath::Max(0.,FMath::Abs(North-13.)-4.5));
+        return;
+    }
+    if(Vertex.Z<7.34||Vertex.Z>7.661)return;
+    double Limit=Vertex.Z;
+    if(East>2225.5&&East<2342.5)
+    {
+        // The first and last three stations are inside the crossing.
+        // The following two form the ramp up to the unchanged pavement.
+        const double Side=FMath::Min(East-2231.62,2336.38-East);
+        if(Side<2.72&&(FMath::Abs(North-677.5)<1.36||FMath::Abs(North-798.5)<1.36||
+                     FMath::Abs(North-1028.5)<1.36||FMath::Abs(North-1149.5)<1.36))
+            Limit=7.479+.072*FMath::Max(0.,Side);
+        // Lower the full side of the parcel exit, not just the single
+        // vertex at the centre of its opening.
+        if(FMath::Abs(North-1160.5)<1.36&&FMath::Abs(East-2302.6)<5.4)
+            Limit=7.472+.095*FMath::Max(0.,FMath::Abs(East-2302.6)-2.82)-
+                .049*FMath::Max(0.,North-1160.769);
+    }
+    // Side streets meet a raised walk on both sides of the avenue.
+    const double Corner=FMath::Min(FMath::Abs(North-846.),FMath::Abs(North-973.));
+    if(Corner<7.2&&FMath::Min(FMath::Abs(East-2347.5),FMath::Abs(East-2220.5))<2.99)
+        Limit=7.478+.064*FMath::Max(0.,Corner-3.96);
+    // There are two rows on this block. Keep the full-height walk
+    // between them and taper the last two paving stones at each end.
+    if(North>838.54&&North<840.31&&East>2226.1&&East<2336.)
+    {
+        const double Away=FMath::Max(0.,FMath::Min(East-2287.6,FMath::Abs(East-2320.5)-13.8));
+        Limit=7.469+.013*(North-838.54)+.065*Away;
+    }
+    if(FMath::Abs(East-2206.015)<1.36&&FMath::Abs(North-906.81)<6.2)
+        Limit=7.467+.092*FMath::Max(0.,FMath::Abs(North-906.81)-3.47);
+    Vertex.Z=FMath::Min(Vertex.Z,Limit);
+}
+
 void ARidgeIsland::Load(FTile& Page,bool Collision)
 {
     if(Page.Relief){ReliefTile(Page,Collision);return;}
@@ -647,6 +720,8 @@ void ARidgeIsland::Load(FTile& Page,bool Collision)
                (R.Finish==24&&(R.Model==23||R.Model==73||R.Model==113||R.Model==114))))||
             (Page.Kind==7&&R.Model==-3)))
             O=PlazaTreePosition(O);
+        if(Page.Bank==INDEX_NONE&&(Page.Kind==1||Page.Kind==14)&&Shores.Active()&&
+           !StreetCourts::Adjust(Page.Kind,R.Model,R.Finish,FabricBase,O))continue;
         const int32 CrownIndex=Canopy(R);
         // Remove vegetation strictly on the surveyed approaches. Keep
         // planted boxes in indoor records and all existing structural walls.
@@ -669,6 +744,8 @@ void ARidgeIsland::Load(FTile& Page,bool Collision)
             if(R.Model< -IslandSurfaces::PlantBase)
             {
                 const int32 PlantIndex=-1-IslandSurfaces::PlantBase-R.Model;
+                if(Page.Bank==INDEX_NONE&&Page.Kind==1&&PlantIndex>=4&&PlantIndex<=6&&
+                   Shores.Active()&&GardenMargins::Remove(O,false))continue;
                 if(Flora.IsValidIndex(PlantIndex)&&Flora[PlantIndex])
                 {
                     // Foreign geometry stores axes X, up, Y. Preserve the
@@ -721,6 +798,29 @@ void ARidgeIsland::Load(FTile& Page,bool Collision)
             ((R.Model>=19&&R.Model<=21)||(R.Model>=25&&R.Model<=29)||
              (R.Model>=51&&R.Model<=54)||(R.Model>=68&&R.Model<=71)))continue;
         const auto& Model=Models[R.Model];
+        // IslandFabric driveway slabs own the collision. IslandRealism
+        // adds a separate soft shoulder at the very same lip and heading.
+        // Retire both where S1 replaces the lay-by. On the older paved
+        // retail walk keep the slab but omit gravel and grass above it.
+        const bool GravelSlab=Page.Kind==10&&R.Finish==36&&R.Scale>0.f&&Model.Indices==186&&
+            (Model.Count==108||Model.Count==110);
+        const bool SoftShoulder=Page.Kind==1&&R.Scale<0.f&&
+            (R.Finish==36||(R.Finish==27&&FabricVersion!=IslandRooms::Version))&&
+            Model.Count>=1800&&Model.Count<=2140&&Model.Indices>=2120&&Model.Indices<=2532;
+        if(Page.Bank==INDEX_NONE&&R.Model>=FabricBase&&(GravelSlab||SoftShoulder)&&Shores.Active())
+        {
+            const FVector BayCentre=O+FVector(V[0],V[8],V[4])*3.35;
+            const bool EastRow=BayCentre.X>2367.6&&BayCentre.X<2382.3&&BayCentre.Y>106.5&&BayCentre.Y<112.4;
+            const bool WestRow=BayCentre.X>1434.8&&BayCentre.X<1441.1&&BayCentre.Y>201.1&&BayCentre.Y<208.9;
+            if((EastRow||WestRow)&&Shores.OnApproach(BayCentre))continue;
+            if(SoftShoulder&&O.X>2225.&&O.X<2343.&&FMath::Abs(O.Y-678.)<.1&&
+               FMath::Abs(O.Z-7.31)<.04&&V[8]>.999f)continue;
+        }
+        // River-bank stones in Fabric are small, non-blocking clusters
+        // of 71-vertex rocks. A new fork cuts through part of the old
+        // bank. Keep its footing, railings and all stonework off the lane.
+        if(Page.Bank==INDEX_NONE&&Page.Kind==14&&R.Model>=FabricBase&&R.Finish==35&&R.Scale<0&&
+           Model.Count>0&&Model.Count%71==0&&Model.Indices==99*(Model.Count/71)&&Shores.OnApproach(O))continue;
         // Tall glazed station and atrium shells share a 28-panel outer
         // frame. Keep the original pane section for shot and save handling.
         if(RegionCheck&&Page.Kind==10&&R.Finish==18&&Model.Count==112&&R.Model<FabricBase)
@@ -761,10 +861,22 @@ void ARidgeIsland::Load(FTile& Page,bool Collision)
         const double DrainEdge=StandardWall&&Points[1].X<-6.8f?
             FMath::Max(0.,double(Points[24].X+5.6f)):0.;
         const bool EntryLanding=Tide&&Page.Kind==14&&R.Model>=FabricBase&&R.Finish==0&&Model.Count==120;
+        // Only the 32 m verge meshes use this upright frame at datum
+        // zero. Do not move the roadway or a nearby building's facade.
+        const bool CityKerb=Page.Bank==INDEX_NONE&&Page.Kind==10&&(R.Finish==0||R.Finish==7)&&
+            R.Model>=FabricBase&&Shores.Active()&&
+            ((O.X>=2176.&&O.X<=2368.&&O.Y>=640.&&O.Y<=1184.)||
+             (O.X==2368.&&O.Y==128.)||
+             (O.X>=704.&&O.X<=768.&&O.Y>=0.&&O.Y<=32.)||
+             (O.X>=384.&&O.X<=448.&&O.Y>=128.&&O.Y<=192.))&&
+            FMath::IsNearlyZero(O.Z)&&FMath::IsNearlyZero(O.X-FMath::GridSnap(O.X,32.))&&
+            FMath::IsNearlyZero(O.Y-FMath::GridSnap(O.Y,32.))&&A.Equals(FVector::ForwardVector)&&
+            B.Equals(FVector::UpVector)&&C.Equals(FVector::RightVector);
         for(int32 k=0;k<Model.Count;k++)
         {
             const auto& P=Points[k];
             FVector Pos=O+A*P.X+B*P.Y+C*P.Z;
+            if(CityKerb)DropCityKerb(Pos);
             if(Page.Kind==5&&Page.Bank==INDEX_NONE&&!Shores.Directory.Cellars.IsEmpty())
                 Pos.Z=Shores.Directory.Excavate(Pos.X,Pos.Y,Pos.Z);
             const FVector Normal=(NA*P.NX+NB*P.NY+NC*P.NZ).GetSafeNormal(UE_SMALL_NUMBER,FVector::UpVector);
@@ -1203,11 +1315,13 @@ bool ARidgeIsland::Enter(ARidgePawn* Player,bool UseTide)
             {
                 const int32 CellX=FMath::FloorToInt32(WorldPlacement.X*.01)+1024;
                 const int32 CellY=FMath::FloorToInt32(WorldPlacement.Y*.01)+1024;
-                if(uint32(CellX)<4096&&uint32(CellY)<4096&&LotClearance[CellX+4096*CellY])
+                const bool Throat=Shores.OnApproach(WorldPlacement*.01);
+                if(Throat||(uint32(CellX)<4096&&uint32(CellY)<4096&&LotClearance[CellX+4096*CellY]))
                 {
                     static const TSet<FName> Vegetation={TEXT("Spruce0"),TEXT("Spruce1"),
                         TEXT("Spruce2"),TEXT("Brush"),TEXT("Tuft"),TEXT("Stone")};
-                    if(Vegetation.Contains(Asset->GetFName()))
+                    if(Vegetation.Contains(Asset->GetFName())||
+                       (Throat&&Asset->GetName().StartsWith(TEXT("Grass"))))
                     {
                         It->SetActorHiddenInGame(true);
                         It->SetActorEnableCollision(false);

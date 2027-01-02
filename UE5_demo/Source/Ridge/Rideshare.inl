@@ -1,6 +1,6 @@
 // Getting a lift with F. The driver is the resident who owns the car: their own
 // trip is put on hold, they drive where the passenger asks along real lanes, and
-// afterwards return to the street where the detour began.
+// afterwards merge back into their own trip toward the original stop.
 static FString StreetDress(const FLanwan& L,const IslandTransit::FSchedule& S,const FIslandTraveller& A)
 {
     const FString Skin=L.World.Community.Outfit(S.Key,A.Art);
@@ -48,17 +48,24 @@ void FLanwan::RideRelease(int Plan)
     auto& S=Transit.Plans[Plan];
     if(Ride->Since>0.)
     {
-        // The errand waited for the passenger. It resumes where it stopped.
-        S.Delay+=FMath::Max(0.,World.Time-Ride->Since)/IslandTransit::Rate;
+        // Charge only time actually lost. A driver who travelled toward
+        // work with a passenger need not drive the same road a second time.
+        const double Elapsed=FMath::Max(0.,World.Time-Ride->Since)/IslandTransit::Rate;
+        const double Credit=Ride->Joined?Ride->Resume:0.;
+        S.Delay+=Elapsed-Credit;
+        S.EarlyLeg=S.Delay<0.?S.Leg:INDEX_NONE;
         World.Memories.FindOrAdd(-460000-S.Key)=S.Date+1;
-        World.Memories.FindOrAdd(-510000-S.Key)=FMath::RoundToInt(1000.*FMath::Min(S.Delay,3600.));
+        World.Memories.FindOrAdd(-510000-S.Key)=S.SaveDelay();
         S.Shift=S.ShiftTo=S.ShiftLeft=S.Stuck=0.;
+        S.PassLength=S.PassYaw=0.;S.Passing=INDEX_NONE;
         RoadWaits.Remove(S.Car);
         if(auto* Body=Travellers[S.Car].Vehicle.Get())Body->SetVisibility(true,true);
     }
+    const double JoinSpeed=Ride->Joined?Ride->Speed:-1.;
     if(RideNow==Plan)RideNow=INDEX_NONE;
     Rides.Remove(Plan);
     Transit.Seek(S,World.Time,World.Seed);
+    if(JoinSpeed>=0.&&S.Active())S.Progress=FMath::Clamp(JoinSpeed/FMath::Max(1.,double(S.Now.Speed)),0.,1.);
 }
 
 void FLanwan::RideRoute(FRide& Ride,const FVector2D& To)
@@ -92,9 +99,27 @@ void FLanwan::RideOut(ARidgePawn& P,bool Place)
     P.Eye->SetRelativeLocation(FVector(0,0,73));
     P.GetCharacterMovement()->SetMovementMode(MOVE_Walking);
     Ride->Phase=FRide::Leaving;Ride->Time=0.;Ride->Speed=0.;Ride->Driven=0.;
+    Ride->Pull=Ride->PullTo=0.;
+    // The new route starts at the actual position beside the passenger.
+    // Discard any remaining lane change on the previous road.
+    auto& Schedule=Transit.Plans[Ride->Plan];
+    Schedule.Shift=Schedule.ShiftTo=Schedule.ShiftLeft=0.;
+    Schedule.PassLength=Schedule.PassYaw=0.;Schedule.Passing=INDEX_NONE;
     Ride->Track=RideRoads::FTrack();Ride->Along=0.;
     Ride->Pending=TFuture<RideRoads::FRoute>();
-    RideRoute(*Ride,FVector2D(Ride->Home));
+    Ride->Resume=0.;
+    Ride->Joined=false;
+    if(RideNet.IsValid()&&!Transit.Highway.IsEmpty())
+    {
+        auto Remaining=RideRoads::RemainingLanes(Transit,Schedule);
+        const double Spent=FMath::Max(0.,World.Time-Ride->Since)/IslandTransit::Rate;
+        Ride->Pending=Async(EAsyncExecution::ThreadPool,[Net=RideNet,At=Ride->At,Yaw=Ride->Yaw,
+            Original=FVector2D(Ride->Home),Choices=MoveTemp(Remaining),Spent]()
+        {
+            return Net->Plan(At,Yaw,Original,Choices,Spent);
+        });
+    }
+    else RideRoute(*Ride,FVector2D(Ride->Home));
 }
 
 FVector FLanwan::RideExit(ARidgePawn& P,const FRide& Ride)const
@@ -131,8 +156,14 @@ void FLanwan::RideCar(ARidgePawn& P,FIslandTraveller& A,float Dt,FCollisionQuery
     {
         const auto Route=Ride.Pending.Get();
         Ride.Pending=TFuture<RideRoads::FRoute>();
-        if(Route.Points.Num()>3){Ride.Track.Build(Route.Points);Ride.Along=0.;}
+        if(Route.Points.Num()>3)
+        {
+            Ride.Track.Build(Route.Points,Route.Survey,Route.ExitSpeed);
+            Ride.Along=0.;
+            Ride.Resume=Route.Advance;
+        }
     }
+    if(Ride.Joined)return;
     const bool Rolling=(Ride.Phase==FRide::Driving||(Ride.Phase==FRide::Leaving&&Ride.Time>1.2))&&Ride.Track.Points.Num()>1;
     const double Length=Ride.Track.Length();
     int LampFlags=0;
@@ -151,29 +182,56 @@ void FLanwan::RideCar(ARidgePawn& P,FIslandTraveller& A,float Dt,FCollisionQuery
         S.Now.Speed=float(FMath::Max(320.,Limit));
         S.Progress=FMath::Clamp(Ride.Speed/S.Now.Speed,0.,1.);
         S.Now.Lamps=0;
-        const double Rate=RoadQueue(P,A,S,Dt,(Length-Ride.Along)/FMath::Max(260.,Ride.Speed));
+        // Off camera the return still advances on its own lane. Avoid
+        // probing those unloaded streets or cutting back to the pickup.
+        const bool Distant=!Inside&&Ride.Resume>0.&&!A.Vehicle.IsValid()&&
+            FVector::DistSquared2D(P.GetActorLocation(),Ride.At)>13500.*13500.;
+        const double Rate=Distant?1.:RoadQueue(P,A,S,Dt,(Length-Ride.Along)/FMath::Max(260.,Ride.Speed),RoadQuery);
         Want=Limit*Rate;
-        Ride.Speed=FMath::FInterpConstantTo(Ride.Speed,Want,double(Dt),Want<Ride.Speed?(Rate<.35?640.:330.):205.);
+        // The junction prediction already eases off over the free space.
+        // A second slow interpolation can put the passenger's car beyond
+        // the line where its driver had agreed to wait.
+        const bool AtMeeting=!Distant&&Travellers.IsValidIndex(S.Blocker)&&
+            Travellers[S.Blocker].Driving&&Travellers[S.Blocker].Service>=0;
+        const double Deceleration=AtMeeting?760.:(Rate<.35?640.:330.);
+        Ride.Speed=FMath::FInterpConstantTo(Ride.Speed,Want,double(Dt),Want<Ride.Speed?Deceleration:205.);
         if(Rate>.2)Ride.Speed=FMath::Max(Ride.Speed,38.);
         const double Step=FMath::Max(0.,FMath::Min(Ride.Speed*Dt,Length-Ride.Along));
         Ride.Along+=Step;Ride.Driven+=Step;
+        if(Distant)
+        {
+            Ride.At=Ride.Track.At(Ride.Along);
+            Ride.Yaw=Tangent(Ride.Along).Rotation().Yaw;
+            Ride.Pitch=Ride.Bank=0.;
+            S.Shift=S.ShiftTo=S.ShiftLeft=S.PassLength=S.PassYaw=0.;
+            S.Passing=INDEX_NONE;
+            S.Now.At=Ride.At;
+            S.Now.Step=Tangent(Ride.Along);
+            S.Now.Yaw=FRotator(0.,Ride.Yaw,0.);
+            A.CarFeet=Ride.At;
+            Ride.Joined=Ride.Along>=Length;
+            return;
+        }
         Ride.Pull=FMath::FInterpConstantTo(Ride.Pull,Ride.PullTo,double(Dt),150.);
         const FVector Now=Tangent(Ride.Along),Right(-Now.Y,Now.X,0.);
         const FVector To=Ride.Track.At(Ride.Along)+Right*S.Shift-Now*Ride.Pull;
-        const double Turn=FMath::FindDeltaAngleDegrees(Ride.Yaw,Now.Rotation().Yaw);
+        const double Turn=FMath::FindDeltaAngleDegrees(Ride.Yaw,Now.Rotation().Yaw+S.PassYaw);
         const double Yaw=Ride.Yaw+FMath::Clamp(Turn,-150.*double(Dt),150.*double(Dt));
         const double Bend=Step>.3?FMath::RadiansToDegrees(FMath::Atan(252.*FMath::DegreesToRadians(Yaw-Ride.Yaw)/Step)):Ride.Steer;
         Ride.Steer=FMath::FInterpTo(Ride.Steer,FMath::Clamp(Bend,-34.,34.),double(Dt),6.);
         Ride.Yaw=Yaw;
         // Both axles stand on the road, so the car follows crests and ramps.
-        const FVector Nose=FRotator(0,Yaw,0).Vector()*126.;
+        const FVector Forward=FRotator(0,Yaw,0).Vector();
+        const double FrontHub=A.Gear?A.Gear->ForeAxle:126.;
+        const double RearHub=A.Gear?FrontHub-A.Gear->Axles:-126.;
         double Height[3];
         for(int K=0;K<3;++K)
         {
-            const FVector At=To+Nose*(K==0?0.:K>0?1.:-1.);
+            const double Station=K==0?0.:K==1?FrontHub:RearHub;
+            const FVector At=To+Forward*Station;
             // Of the surfaces stacked here take the one nearest to the survey.
             // Street furniture and slabs above it are not the road.
-            const double Expected=Ride.Track.At(Ride.Along-Ride.Pull+(K==0?0.:K>0?126.:-126.)).Z;
+            const double Expected=Ride.Track.At(Ride.Along-Ride.Pull+Station).Z;
             double Top=Expected+103.,Best=53.;
             Height[K]=Expected;
             for(int Layer=0;Layer<5;++Layer)
@@ -185,16 +243,23 @@ void FLanwan::RideCar(ARidgePawn& P,FIslandTraveller& A,float Dt,FCollisionQuery
                 Top=Hit.ImpactPoint.Z-2.;
             }
         }
-        // Height under the middle of the car; the axles only set the tilt.
+        // Base pose for distant cars and surfaces with no four-wheel support.
         const double Level=Height[0];
-        const double Tilt=FMath::RadiansToDegrees(FMath::Atan2(Height[1]-Height[2],252.));
+        const double Tilt=FMath::RadiansToDegrees(FMath::Atan2(Height[1]-Height[2],FrontHub-RearHub));
         // No road here is steeper than about twenty degrees.
         const double Climb=FMath::Max(70.,Ride.Speed*.36)*Dt;
         Ride.At=FVector(To.X,To.Y,Ride.At.Z+FMath::Clamp(FMath::FInterpTo(Ride.At.Z,Level,double(Dt),28.)-Ride.At.Z,-Climb,Climb));
         Ride.Pitch=FMath::FInterpTo(Ride.Pitch,FMath::Clamp(Tilt,-16.,16.),double(Dt),8.);
+        Ride.Bank=0.;
         const double Later=FMath::FindDeltaAngleDegrees(Yaw,Tangent(FMath::Min(Length,Ride.Along+1100.)).Rotation().Yaw);
         if(FMath::Abs(Later)>28.)LampFlags|=Later>0.?4:8;
-        if(Length-Ride.Along<34.)
+        if(Ride.Resume>0.&&Ride.Along>=Length)
+        {
+            // The final point is an exact forward sample of this owner's
+            // appointment. Hand over at speed instead of stopping in traffic.
+            Ride.Joined=true;
+        }
+        else if(Ride.Resume<=0.&&Length-Ride.Along<34.)
         {
             Ride.Speed=0.;
             if(Ride.Phase==FRide::Driving){Ride.Phase=FRide::Arrived;Ride.Time=0.;}
@@ -203,9 +268,10 @@ void FLanwan::RideCar(ARidgePawn& P,FIslandTraveller& A,float Dt,FCollisionQuery
     }
     else {Ride.Speed=0.;Ride.Steer=FMath::FInterpTo(Ride.Steer,0.,double(Dt),3.);S.Stuck=0.;RoadWaits.Remove(A.Index);}
     if(Ride.Speed<25.||Want<Ride.Speed-20.)LampFlags|=2;
+    LampFlags=StreetYield::PassSignal(S,LampFlags);
     const double Blink=Scene->GetTimeSeconds();
     if(int(Blink*2.47)%2)LampFlags&=~12;
-    S.Now.At=Ride.At;S.Now.Yaw=FRotator(Ride.Pitch,Ride.Yaw,0);
+    S.Now.At=Ride.At;S.Now.Yaw=FRotator(Ride.Pitch,Ride.Yaw,Ride.Bank);
     S.Now.Step=FRotator(0,Ride.Yaw,0).Vector();S.Now.Side=S.Shift;
     S.Now.Speed=float(FMath::Max(200.,Ride.Speed));S.Progress=FMath::Clamp(Ride.Speed/S.Now.Speed,0.,1.);
     S.Now.Lamps=LampFlags;A.CarFeet=Ride.At;
@@ -217,15 +283,23 @@ void FLanwan::RideCar(ARidgePawn& P,FIslandTraveller& A,float Dt,FCollisionQuery
     {
         if(A.Gear)A.Gear->Disassemble();
         A.Gear=MakeShared<FRidgeVehicle>();
-        StreetCars->Assemble(Map,Map->Surfaces,A,*A.Gear,S.Vehicle,S.Key,Detailed);
+        const auto& Motors=(S.Intercity&&TouringCars)?TouringCars:StreetCars;
+        Motors->Assemble(Map,Map->Surfaces,A,*A.Gear,S.Vehicle,S.Key,Detailed);
         if(!A.Vehicle.IsValid())return;
         RoadQuery.AddIgnoredComponent(A.Hull.Get());
     }
-    A.Vehicle->SetWorldLocationAndRotation(Ride.At,FRotator(Ride.Pitch,Ride.Yaw,0));
+    if(Rolling&&!Transit.Highway.IsEmpty()&&(Range<5700.||A.Gear->HasSupport))
+    {
+        A.Gear->FollowRoad(*Scene,RoadQuery,Ride.At,S.Now.Yaw,*A.Vehicle.Get(),Dt,
+            1.-FMath::SmoothStep(3600.,5700.,Range));
+        Ride.Pitch=S.Now.Yaw.Pitch;Ride.Bank=S.Now.Yaw.Roll;
+        A.CarFeet=Ride.At;S.Now.At=Ride.At;
+    }
+    A.Vehicle->SetWorldLocationAndRotation(Ride.At,S.Now.Yaw);
     const bool Shell=!Inside||!Ride.Cabin;
     if(A.Vehicle->IsVisible()!=Shell)A.Vehicle->SetVisibility(Shell,true);
     const int Hour=int(World.Time/3600)%24;
-    A.Gear->SetMovement(*A.Vehicle.Get(),Dt,LampFlags,0.f,Hour<6||Hour>=18);
+    A.Gear->SetMovement(*A.Vehicle.Get(),Dt,LampFlags,0.f,Hour<6||Hour>=18,Range);
     Rider(P,A,A.Driver,StreetDress(*this,S,A),Ride.At,Ride.Yaw,1.,-1,Ride.At);
 }
 
@@ -242,7 +316,8 @@ void FLanwan::RideTick(ARidgePawn& P,APlayerController& PC,FLanRunner& R,float D
         Ride.Time+=Dt;
         if(Ride.Phase==FRide::Hailed&&(Ride.Time>16.||!S.Active()||!A.Vehicle.IsValid()||
             FVector::DistSquared2D(S.Now.At,Here)>2600.*2600.||World.WantedUntil>World.Time))Done.Add(Row.Key);
-        if(Ride.Phase==FRide::Leaving&&Real>=Ride.Check)
+        if(Ride.Phase==FRide::Leaving&&Ride.Joined){Done.Add(Row.Key);continue;}
+        if(Ride.Phase==FRide::Leaving&&Ride.Resume<=0.&&!Ride.Pending.IsValid()&&Real>=Ride.Check)
         {
             Ride.Check=Real+.4;
             const bool Back=Ride.Track.Points.IsEmpty()&&!Ride.Pending.IsValid()&&FVector::DistSquared2D(Ride.At,Ride.Home)<260.*260.;
@@ -282,8 +357,13 @@ void FLanwan::RideTick(ARidgePawn& P,APlayerController& PC,FLanRunner& R,float D
         if(Ride->Phase!=FRide::Leaving)
         {
             Ride->Since=World.Time;Ride->At=Car;Ride->Yaw=Yaw;Ride->Pitch=A.Vehicle->GetComponentRotation().Pitch;
+            Ride->Bank=A.Vehicle->GetComponentRotation().Roll;
             Ride->Home=S.Now.At;
         }
+        S.Shift=S.ShiftTo=S.ShiftLeft=0.;
+        S.PassLength=S.PassYaw=0.;S.Passing=INDEX_NONE;
+        Ride->Resume=0.;Ride->Joined=false;
+        Ride->SeatLift=A.Gear?A.Gear->SeatLift:0.;
         Ride->Pending=TFuture<RideRoads::FRoute>();Ride->Track=RideRoads::FTrack();
         Ride->Phase=FRide::Boarding;Ride->Time=0.;Ride->Driven=0.;Ride->Quote=0;Ride->Speed=0.;Ride->Along=0.;
         Ride->Cabin=false;Ride->Latched=Ride->Closed=false;Ride->View=PC.GetControlRotation();
@@ -311,7 +391,7 @@ void FLanwan::RideTick(ARidgePawn& P,APlayerController& PC,FLanRunner& R,float D
     if(Ride->Phase!=FRide::Boarding&&FVector::DistSquared(Here,Ride->At)>2500.*2500.){RideOut(P,false);return;}
     auto& S=Transit.Plans[Ride->Plan];
     P.GetCharacterMovement()->DisableMovement();
-    const FRotator Frame(Ride->Pitch,Ride->Yaw,0);
+    const FRotator Frame(Ride->Pitch,Ride->Yaw,Ride->Bank);
     auto Sit=[&](const FVector& Local,const FRotator& Look)
     {
         Ride->Eye=Ride->At+Frame.RotateVector(Local);
@@ -319,11 +399,12 @@ void FLanwan::RideTick(ARidgePawn& P,APlayerController& PC,FLanRunner& R,float D
         P.SetActorLocation(Ride->At+Frame.RotateVector(FVector(Local.X-2.,Local.Y,FMath::Max(90.,Local.Z-32.))),false,nullptr,ETeleportType::TeleportPhysics);
         P.Eye->SetWorldLocation(Ride->Eye);
     };
+    const FVector PassengerEye=Rideshare::SeatEye+FVector(0.,0.,Ride->SeatLift);
     auto Seat=[&](double U)
     {
         // From the open door down into the seat, looking where one is going.
         const double Slide=FMath::SmoothStep(.26,.80,U),Turn=FMath::SmoothStep(.42,.95,U);
-        FVector Eye=FMath::Lerp(Rideshare::DoorEye,Rideshare::SeatEye,Slide);
+        FVector Eye=FMath::Lerp(Rideshare::DoorEye,PassengerEye,Slide);
         Eye.Z-=15.*FMath::Sin(PI*Slide);
         Ride->Cabin=Slide>.36;
         const FQuat Toward=FRotator(-24.*(1.-Turn)-3.,Ride->Yaw-90.*(1.-Turn),0).Quaternion();
@@ -394,7 +475,7 @@ void FLanwan::RideTick(ARidgePawn& P,APlayerController& PC,FLanRunner& R,float D
     // Leaning towards the glass opens up the view to either side.
     const double Lean=FMath::Clamp(Side/90.,-1.,1.);
     const double Sway=FMath::Clamp(Ride->Steer*Ride->Speed/14000.,-1.6,1.6);
-    Sit(Rideshare::SeatEye+FVector(-5.*FMath::Abs(Lean),6.*Lean-Sway,.35*FMath::Sin(Ride->Along*.021)*FMath::Min(1.,Ride->Speed/600.)),Look);
+    Sit(PassengerEye+FVector(-5.*FMath::Abs(Lean),6.*Lean-Sway,.35*FMath::Sin(Ride->Along*.021)*FMath::Min(1.,Ride->Speed/600.)),Look);
     R.Position=P.GetActorLocation();
     if(Ride->Pending.IsValid()&&Ride->Pending.IsReady())
     {
@@ -411,7 +492,7 @@ void FLanwan::RideTick(ARidgePawn& P,APlayerController& PC,FLanRunner& R,float D
             else if(R.Cash<TripFare)Say(FString::Printf(TEXT("到那里要 %d 元，现金不足"),TripFare));
             else
             {
-                Ride->Track.Build(Route.Points);
+                Ride->Track.Build(Route.Points,Route.Survey);
                 Ride->Along=FMath::Clamp(Ride->Driven-Ride->Marked,0.,FMath::Max(0.,Ride->Track.Length()-300.));
                 Ride->Pull=Ride->PullTo=0.;
                 Ride->Quote=TripFare;Ride->Place=Place;Ride->Phase=FRide::Driving;Ride->Time=0.;Ride->Stopping=false;

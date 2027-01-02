@@ -1,4 +1,5 @@
 #include "IslandTransit.h"
+#include "BridgeParking.h"
 #include "Misc/Compression.h"
 #include "Misc/Crc.h"
 #include "Misc/FileHelper.h"
@@ -14,13 +15,12 @@ static bool InMap(FVector P)
 bool FServices::Load(const FString& Root,int Buildings,int Lots)
 {
     TArray<uint8> Packed,Buffer;
-    if(!FFileHelper::LoadFileToArray(Packed,*(Root/(IslandLayout::Survey()?TEXT("Survey/Services.rdg"):TEXT("Union/Services.rdg"))))||Packed.Num()<20)return false;
+    if(!FFileHelper::LoadFileToArray(Packed,*(Root/IslandLayout::Roster()))||Packed.Num()<20)return false;
     int32 Size=0;
     FMemory::Memcpy(&Size,Packed.GetData(),4);
     if(Size<=32||Size>80*1024*1024)return false;
     Buffer.SetNumUninitialized(Size);
     if(!FCompression::UncompressMemory(NAME_Zlib,Buffer.GetData(),Size,Packed.GetData()+4,Packed.Num()-4))return false;
-    Packed.Empty();
     FMemoryReader In(Buffer);
     int32 Version=0,N=0,M=0,A=0;
     In<<Version<<N<<M<<A;
@@ -29,7 +29,7 @@ bool FServices::Load(const FString& Root,int Buildings,int Lots)
     {
         uint32 Expected=0;In<<Expected;
         TArray<uint8> Source;
-        const TCHAR* File=IslandLayout::Survey()&&FCString::Strcmp(Name,TEXT("Lanwan/Route.bin"))==0?TEXT("Classic/Route.bin"):Name;
+        const TCHAR* File=IslandLayout::OldGrid()&&FCString::Strcmp(Name,TEXT("Lanwan/Route.bin"))==0?TEXT("Classic/Route.bin"):Name;
         if(!FFileHelper::LoadFileToArray(Source,*(Root/File))||FCrc::MemCrc32(Source.GetData(),Source.Num())!=Expected)
         {
             UE_LOG(LogTemp,Warning,TEXT("TRANSIT incompatible layer %s"),Name);
@@ -53,6 +53,19 @@ bool FServices::Load(const FString& Root,int Buildings,int Lots)
             Prev=Cell;
         }
     }
+    FBridgeParking Parking;
+    if(Version==Codec&&IslandLayout::Expanded()&&FPaths::FileExists(Isles::Root()/IslandLayout::Journeys()))
+    {
+        if(!Parking.Read(Packed,N,M))
+        {
+            Parking={};
+            UE_LOG(LogTemp,Warning,TEXT("TRANSIT incompatible bridge parking, retaining city survey"));
+        }
+        else if(!Parking.Spaces.IsEmpty())
+            UE_LOG(LogTemp,Display,TEXT("TRANSIT bridge parking spaces=%d manoeuvres=%d"),
+                   Parking.Spaces.Num(),Parking.Manoeuvres.Num());
+    }
+    Packed.Empty();
     TSet<int32> Reserved;
     Stops.Reserve(N);
     for(int32 I=0;I<N;++I)
@@ -79,6 +92,19 @@ bool FServices::Load(const FString& Root,int Buildings,int Lots)
         Reserved.Add(S.Bay);
         S.Line.SetNumUninitialized(Count);
         In.Serialize(S.Line.GetData(),Count*12);
+        // Apply the matched path before computing the walk clock. The
+        // normal extent, floor and appointment checks cover both surveys.
+        if(FStop* Space=Parking.Spaces.Find(I))
+        {
+            if(Space->Door!=S.Door||Space->Bay!=S.Bay||!InMap(Space->At)||
+               FVector::Dist(S.At,Space->At)>2200.||!Space->Threshold().Equals(S.Threshold(),.1))return false;
+            S.At=Space->At;
+            S.Heading=Space->Heading;
+            S.Entrance=Space->Entrance;
+            S.Landing=Space->Landing;
+            S.Line=MoveTemp(Space->Line);
+            Count=S.Line.Num();
+        }
         S.Walk.Reserve(Count);
         for(int32 J=0;J<Count;++J)
         {
@@ -99,6 +125,11 @@ bool FServices::Load(const FString& Root,int Buildings,int Lots)
            !CountFits(Count,5500,32))return false;
         Link.Curve.SetNumUninitialized(Count);
         In.Serialize(Link.Curve.GetData(),Count*32);
+        if(FLink* Drive=Parking.Manoeuvres.Find(I))
+        {
+            if(Drive->Start!=Link.Start||Drive->End!=Link.End)return false;
+            Link.Curve=MoveTemp(Drive->Curve);
+        }
         float Last=-1;
         for(const FPoint& K:Link.Curve)
         {
@@ -166,6 +197,47 @@ template<class T,class F> static int32 Prior(const TArray<T>& Keys,double Value,
     }
     return Lo;
 }
+int32 FSchedule::SaveDelay()const
+{
+    // Non-negative milliseconds are the original save representation.
+    // Only an early arrival uses a negative value. Keep its appointment
+    // with the offset so a load hours later cannot speed up a later job.
+    if(Delay>=0.)return FMath::RoundToInt(1000.*FMath::Min(Delay,3600.));
+    if(!Legs.IsValidIndex(EarlyLeg)||EarlyLeg>=32)return 0;
+    const int32 EarlyMs=FMath::RoundToInt(1000.*FMath::Min(-Delay,3600.));
+    return EarlyMs>0?-(EarlyMs*32+EarlyLeg):0;
+}
+
+void FSchedule::RestoreDelay(int32 Value)
+{
+    Delay=FMath::Clamp(Value*.001,0.,3600.);
+    EarlyLeg=INDEX_NONE;
+    if(Value> -32||Value< -(3600000*32+31))return;
+    const int32 Index=(-Value)%32;
+    if(!Legs.IsValidIndex(Index))return;
+    EarlyLeg=Index;
+    Delay=-(double((-Value)/32)*.001);
+}
+
+double FSchedule::VisitTime(double Today,int32 WeekdaySlot)
+{
+    if(Delay<0.)
+    {
+        if(Legs.IsValidIndex(EarlyLeg))
+        {
+            const auto& Visit=Legs[EarlyLeg];
+            const double Finish=Visit.Begin+Visit.Total*Rate;
+            if(Visit.Due(WeekdaySlot)&&Today>=Visit.Begin&&Today<Finish)
+                return FMath::Min(Today-Delay*Rate,Finish+.000001);
+        }
+        // A day change, a later departure or a changed roster consumes
+        // any remaining lead. Never move the following departure forward.
+        Delay=0.;
+        EarlyLeg=INDEX_NONE;
+    }
+    return Today-Delay*Rate;
+}
+
 void FServices::Seek(FSchedule& S,double When,int32 Seed)const
 {
     int32 Date=FMath::FloorToInt(When/Day);
@@ -175,20 +247,20 @@ void FServices::Seek(FSchedule& S,double When,int32 Seed)const
         Date=S.Date;
     if(Date!=S.Date||When<S.Stamp-1.)
     {
-        S.Delay=0;S.Hold=0;
+        S.Delay=0;S.Hold=0;S.EarlyLeg=INDEX_NONE;
         S.Date=Date;
     }
     S.Stamp=When;
     // The per-person clock jitter is shared by all legs that day. A
     // delay at an intersection carries through the rest of this journey.
     const uint32 Mix=uint32(S.Key)*2654435761u ^ uint32(Seed) ^ uint32(Date)*732487u;
-    const double Today=When-Date*Day-(int((Mix^(Mix>>13))%257u)-128)-S.Delay*Rate;
-    const int32 Pattern=(Date+S.Rota)%7<5?1:2;
+    const int32 WeekdaySlot=((Date%7)+S.Rota+7)%7;
+    const double Today=S.VisitTime(When-Date*Day-(int((Mix^(Mix>>13))%257u)-128),WeekdaySlot);
     S.Leg=-1;S.Stage=EStage::Home;S.Where=S.Goal=S.Start;S.Activity=0;S.Travel=0;S.Offset=0;
     for(int32 I=0;I<S.Legs.Num();++I)
     {
         const auto& Visit=S.Legs[I];
-        if(!(Visit.Days&Pattern))continue;
+        if(!Visit.Due(WeekdaySlot))continue;
         if(Visit.Begin>Today)break;
         const auto& Link=Links[Visit.Drive];
         S.Leg=I;
@@ -229,12 +301,36 @@ FFrame FServices::Sample(const FSchedule& S,double Clock)const
     const double From=Regional?Link.Course[I].At:A.At;
     const double Until=Regional?Link.Course[I+1].At:B.At;
     const double Dt=FMath::Max(.00001,Until-From);
-    const double F=(Clock-From)/Dt;
+    const FVector Delta=FVector(B.Position-A.Position);
+    const double Mean=Delta.Size2D()/Dt;
+    double F=(Clock-From)/Dt;
+    double Velocity=Mean;
+    if(Regional&&Mean>0.)
+    {
+        // Keep the surveyed path and arrival times exact. Blend speed
+        // between successive sections, including the approach to a bend.
+        // A harmonic mean keeps the Hermite curve monotone in each section.
+        auto Knot=[&](int32 Adjacent)
+        {
+            if(Adjacent<0||Adjacent+1>=Link.Course.Num())return 0.;
+            const auto& First=Link.Course[Adjacent];
+            const auto& Last=Link.Course[Adjacent+1];
+            const auto& P=Highway[First.Point];
+            const auto& Q=Highway[Last.Point];
+            if((int32(P.Flags)^int32(A.Flags))&1)return 0.; // stop to reverse
+            const double Other=FVector(Q.Position-P.Position).Size2D()/FMath::Max(.00001,double(Last.At)-First.At);
+            return 2.*Other/(Other+Mean);
+        };
+        const double D0=Knot(I-1),D1=Knot(I+1);
+        const double T=FMath::Clamp(F,0.,1.);
+        const double Quadratic=3.-2.*D0-D1,Cubic=D0+D1-2.;
+        F=T*(D0+T*(Quadratic+T*Cubic));
+        Velocity=Mean*FMath::Max(0.,D0+T*(2.*Quadratic+3.*T*Cubic));
+    }
     Result.At=FMath::Lerp(FVector(A.Position),FVector(B.Position),F);
     Result.Yaw=FMath::Lerp(FRotator(A.Pitch,A.Yaw,A.Roll),FRotator(B.Pitch,B.Yaw,B.Roll),F);
-    const FVector Delta=FVector(B.Position-A.Position);
     Result.Step=Delta.GetSafeNormal2D();
-    Result.Speed=float(Delta.Size2D()/Dt);
+    Result.Speed=float(Velocity);
     Result.Lamps=int32(A.Flags);
     return Result;
 }

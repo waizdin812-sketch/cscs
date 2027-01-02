@@ -712,14 +712,17 @@ struct FRide
     // Time counts real seconds in this phase. Since is the island time at
     // which the driver's own trip was put on hold.
     double Time=0,Since=0,Check=0;
+    double Resume=0.;
+    bool Joined=false;
     FVector At=FVector::ZeroVector,Home=FVector::ZeroVector,Exit=FVector::ZeroVector,Eye=FVector::ZeroVector;
-    double Yaw=0,Pitch=0,Steer=0,Speed=0,Along=0,Driven=0,Marked=0,Turned=0,Pull=0,PullTo=0;
+    double Yaw=0,Pitch=0,Bank=0,Steer=0,Speed=0,Along=0,Driven=0,Marked=0,Turned=0,Pull=0,PullTo=0;
     RideRoads::FTrack Track;
     TFuture<RideRoads::FRoute> Pending;
     FVector2D Goal=FVector2D::ZeroVector,Asked=FVector2D::ZeroVector;
     TArray<FVector2D> Steps;
     FString Place;
     FRotator View=FRotator::ZeroRotator;
+    double SeatLift=0;
     bool Stopping=false,Cabin=false,Latched=false,Closed=false;
     bool Seated()const{return Phase==Choosing||Phase==Driving||Phase==Arrived;}
 };
@@ -742,7 +745,8 @@ struct FLanwan
     void RideOut(ARidgePawn&,bool Place);
     void RideRelease(int Plan);
     FVector RideExit(ARidgePawn&,const FRide&)const;
-    double RoadQueue(ARidgePawn&,FIslandTraveller&,IslandTransit::FSchedule&,float Dt,double Ahead);
+    double RoadQueue(ARidgePawn&,FIslandTraveller&,IslandTransit::FSchedule&,float Dt,double Ahead,
+                     const FCollisionQueryParams& RoadQuery);
     // See ResidentPresence.inl. All resident controllers share these rules.
     TMap<int,FResidentTrace> Traces;
     TMap<TWeakObjectPtr<class ARidgeDoor>,double> OpenedDoors;
@@ -904,7 +908,7 @@ struct FLanwan
     double NextRoster=0;
     void LoadRoutes();
     IslandTransit::FServices Transit;
-    TSharedPtr<struct FStreetFleet> StreetCars;
+    TSharedPtr<struct FStreetFleet> StreetCars,TouringCars;
     TSharedPtr<struct FIslandStreets> Streets;
     void PrepareStreets(ARidgeIsland* District);
     void StreetScenery(ARidgePawn&,float,FCollisionQueryParams&);

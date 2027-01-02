@@ -161,8 +161,8 @@ void FCommunity::PlanBreaks()
             (Game?C.Games:C.Lunch)=Candidate;
             BookSeat(Candidate,Game);
         };
-        const bool LunchOnRoute=O.Services.ContainsByPredicate([](const FReceipt& Bill)
-        {return Bill.Meal&&(Bill.Days&1)&&Bill.When>10*3600&&Bill.When<15*3600;});
+        const bool LunchOnRoute=O.Services.ContainsByPredicate([Today](const FReceipt& Bill)
+        {return Bill.Meal&&Bill.Due(Today)&&Bill.When>10*3600&&Bill.When<15*3600;});
         if(!LunchOnRoute&&Spare>=6&&C.Arrears==0&&(C.Tired>22||C.Sociable>=50||C.Interest==EInterest::Cooking))
         {
             int Lunch=O.Begin<660&&Close>=Base+795?Base+702:Open+O.Duration/2-24;
@@ -255,10 +255,9 @@ void FCommunity::PlanBills(int I)
     int Date=Minute/Day;
     uint32 Mix=uint32(C.Origin.Key)*2654435761u ^ uint32(Seed) ^ uint32(Date)*732487u;
     int Skew=int((Mix^(Mix>>13))%257u)-128;
-    int Mask=C.AtWork(Date*Day+C.Origin.Begin)?1:2;
     for(auto B:C.Origin.Services)
     {
-        if(!(B.Days&Mask))continue;
+        if(!B.Due(Date))continue;
         B.When=Date*Day+FMath::Clamp((B.When+Skew+59)/60,BreakUntil+1,Day-1);
         if(B.When<=Minute)continue;
         B.Owner=I;

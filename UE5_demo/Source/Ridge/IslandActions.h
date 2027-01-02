@@ -191,6 +191,55 @@ namespace IslandActions
         }
         static FVector Rail(){return {-31,16,90};}
     };
+    // Side entry on the inter-island bodies. A city bay and a village
+    // bay start at different offsets from the driver's seat. Keep both
+    // surveyed endpoints, with one continuous path around the door edge.
+    struct FDriverDoor
+    {
+        static constexpr double Angle=71.;
+        static double Open(double T)
+        {
+            return FMath::SmoothStep(.157,.367,T)*(1.-FMath::SmoothStep(.85,.998,T));
+        }
+        static int32 Sample(const FTransfer& Motion)
+        {
+            // Finish drawing the hand in before the door shuts. Preserve
+            // the full seated hold on either side of the driving interval.
+            const double Lead=5.*FMath::SmoothStep(.75,.853,Motion.Phase);
+            return FMath::Min(Samples-1,FMath::RoundToInt(Motion.Phase*(Samples-1)+Lead));
+        }
+        // Height of the door pull changes with body style. Let the
+        // driver lean in while reaching for it, and straighten before
+        // the door swings past. Both directions use the same motion.
+        static double Lean(const FTransfer& Motion,int32 Style)
+        {
+            constexpr double Degrees[8]={13.,15.,7.,15.,13.,0.,0.,3.};
+            if(Style<0||Style>=8)return 0.;
+            return FMath::DegreesToRadians(Degrees[Style])*FMath::SmoothStep(0.,.113,Motion.Phase)*
+                (1.-FMath::SmoothStep(.133,.24,Motion.Phase));
+        }
+        static FVector Feet(const FTransfer& Motion,const FVector& Entry,const FVector& Mount,int32 Style=INDEX_NONE)
+        {
+            const double T=Motion.Phase;
+            constexpr double Grip[8]={3.,1.,2.,1.,3.,0.,1.,4.};
+            const double Reach=FMath::Clamp(117.+Mount.Y,15.,30.)+(Style>=0&&Style<8?Grip[Style]:0.);
+            const double Room=Mount.X<63.?19.74:10.48;
+            auto Ease=[T](double A,double B){return FMath::SmoothStep(A,B,T);};
+            // Step back from the handle as the panel sweeps outward,
+            // pivot, then bring both knees into the footwell.
+            const double X=(-53.*Ease(.0,.137)-37.*Ease(.102,.24))*(1.-Ease(.255,.565))
+                          -Room*Ease(.32,.494)*(1.-Ease(.882,.99));
+            const double Y=Reach*Ease(.0,.126)*(1.-Ease(.136,.215))
+                          -15.*Ease(.154,.259)*(1.-Ease(.3,.495));
+            // Both starting positions meet before the hand reaches
+            // the pull on the wider pick-up door.
+            const FVector Gate=FMath::Lerp(Entry,FVector(.0,-168.3,.0),Ease(.0,.119));
+            // Pivot at waist height and keep the inboard sole above
+            // the paving as weight shifts onto that foot.
+            const double Tilt=FMath::Sin(Lean(Motion,Style));
+            return Gate*(1.-Motion.Slide)+FVector(X,Y-97.*Tilt,7.*Tilt);
+        }
+    };
     inline float Nutrition(int Food,int Boost)
     {
         return Boost>0?float(Boost):Food>0?FMath::Max(5.f,Food*.5f):0.f;

@@ -72,38 +72,53 @@ def casting(k,coast):
     return m
 
 
-# Twelve thousand metres of map width but only fourteen long empty
-# sign cells. Set a printer's case in each of these spaces, then compose
-# each business name on its own physical fascia. The renderer still
-# receives the same single sheet and the old UVs need no migration.
-CASE=1830891
+# Seven long cells supply the local shops and working quays. Other
+# establishments use the remaining seven for illustrated full signs.
+# Centres are rounded once in texture pixels for both the pen and UVs.
+OLD_CASE=1830891
+CASE=1830892
+COLS=19
+PER_CASE=COLS*2
+TYPE_TRAYS=SLOTS[:7]
 from forms import LAMP,MIST
+def desk_type():
+    # The two builders run independently. Keep the counter alphabet at
+    # fixed indices regardless of what other businesses open or close.
+    from depotlanes import CALLS
+    return ''.join(sorted(set(''.join(row[-1] for row in CALLS.values()))))
+
 def sort_type(words):
-    actual=''.join(sorted(set(''.join(words)+'0123456789')))
-    assert len(actual)<=len(SLOTS)*32,('sign capacity',len(actual))
+    desks=desk_type()
+    actual=desks+''.join(sorted(set(''.join(words)+'0123456789')-set(desks)))
+    assert len(actual)<=len(TYPE_TRAYS)*PER_CASE,('sign capacity',len(actual))
     return {g:i for i,g in enumerate(actual)}
 
 def issue(book,letters):
     line=''.join(letters)
-    for i in range(0,len(line),32):
-        book.tag(SLOTS[i//32],line[i:i+32],'字盘','fff2d5','182026',CASE)
+    for i in range(0,len(line),PER_CASE):
+        book.tag(TYPE_TRAYS[i//PER_CASE],line[i:i+PER_CASE],'字盘','fff2d5','182026',CASE)
 
-def paint_case(ink,word,x,y,text,fg,bg):
-    assert .0<len(text)<=32
+def position(i,cols=COLS):
+    return round((i%cols+.5)*512/cols),16+32*(i//cols)
+
+def paint_case(ink,word,x,y,text,fg,bg,old=False):
+    cols=16 if old else COLS
+    assert .0<len(text)<=2*cols
     ink.rectangle((x,y,x+511,y+63),bg)
     for i,char in enumerate(text):
         # The whole cell is flipped after typesetting, once.
-        u=x+512-16-32*(i%16)
-        v=y+16+32*(i//16)
-        word(char,u,v,26,26,fg)
+        dx,dy=position(i,cols)
+        size=26 if old else 25
+        word(char,x+512-dx,y+dy,size,size,fg)
 
 def letter(g,i):
     a=Shape()
-    cell=SLOTS[i//32]
-    left=512*(cell%8)+32*(i%16)
-    top=64*(cell//8)+32*((i%32)//16)
-    u,x=(left+1.1)/4096.,(left+30.9)/4096.
-    v,y=(top+1.1)/4096.,(top+30.9)/4096.
+    cell=TYPE_TRAYS[i//PER_CASE]
+    dx,dy=position(i%PER_CASE)
+    cx=512*(cell%8)+dx
+    cy=64*(cell//8)+dy
+    u,x=(cx-13.)/4096.,(cx+13.)/4096.
+    v,y=(cy-13.)/4096.,(cy+13.)/4096.
     a.face(-125,(1,1,1),[(-.5,0,-.5),(.5,0,-.5),(.5,0,.5),(-.5,0,.5)],
            [(u,y),(x,y),(x,v),(u,v)])
     return a
@@ -113,6 +128,98 @@ def type_line(plot,cases,text,size,x,y,z,tint=(1.,1.,1.),inside=False):
         index=cases[g]
         plot.model(('case',index),lambda:letter(g,index),x+((len(text)-1)*.5-j)*size,
                    y,z,.0,13 if inside else 10,size=(size,1.,size),tint=tint,hard=False,dry=inside)
+
+# Keep the original 512 address cells byte-for-byte at the top of the
+# same sheet. Four extra lines of larger type serve short shop names,
+# the lettering above the counter, and individual opening-hour figures.
+SHEET=4096
+HEIGHT=SHEET+256
+FULL_COLS=67
+
+def large_cell(i):
+    row,col=divmod(i,FULL_COLS)
+    assert 0<=row<4
+    return 34+61*col,SHEET+32+64*row
+
+def broadside(sheet,font,rows):
+    from PIL import Image,ImageFont,ImageDraw
+    pen=ImageFont.truetype(str(font),54)
+    pen.set_variation_by_axes([535])
+    for cell,text,_,fg,bg,flag in rows:
+        if int(flag)!=CASE:continue
+        base=TYPE_TRAYS.index(int(cell))*PER_CASE
+        for j,glyph in enumerate(text):
+            x,y=large_cell(base+j)
+            tile=Image.new('RGB',(60,64),'#'+bg)
+            ink=ImageDraw.Draw(tile)
+            l,t,r,b=ink.textbbox((0,0),glyph,font=pen)
+            assert 0<r-l<=56 and 0<b-t<=56,(glyph,l,t,r,b)
+            ink.text((30-(l+r)*.5,32-(t+b)*.5),glyph,fill='#'+fg,font=pen)
+            sheet.paste(tile.transpose(Image.Transpose.FLIP_LEFT_RIGHT),(x-30,y-32))
+
+def fit_sheet(folder,files):
+    """Rebase sign UVs only, before the archive's lossless packing step.
+
+    Existing meshes still use the same source pixels and the engine
+    needs no new material, decoder or slot. A previous release stays
+    loadable, including with the new executable.
+    """
+    import struct
+    import numpy as np
+    from atlas import Batch,store
+    from roadbook import packed
+    art=Batch()
+    glyphs={}
+    for i in range(len(TYPE_TRAYS)*PER_CASE):
+        (model,_),=art.define(letter('',i))
+        glyphs[art.meshes[model]]=i
+    seen=set()
+    signs=0
+    for _,file in files:
+        path=folder/file
+        raw=packed(path)
+        models,pages=struct.unpack_from('<2i',raw)
+        pos=8
+        offsets=[]
+        for _ in range(models):
+            start=pos
+            nv,ni=struct.unpack_from('<2i',raw,pos)
+            pos+=8+44*nv+4*ni
+            offsets.append((start,nv,pos))
+        labels=set()
+        for _ in range(pages):
+            n=struct.unpack_from('<i',raw,pos+16)[0]
+            rows=np.frombuffer(raw,'<i4',count=n*22,offset=pos+20).reshape(n,22)
+            labels.update(rows[rows[:,1]==125,0])
+            pos+=20+88*n
+        if not labels:continue
+        # Sharing a material-specific UV mesh with a different finish
+        # would make this change unsafe. Fail the bake in that case.
+        ids=np.zeros(models,bool)
+        ids[list(labels)]=True
+        pos=offsets[-1][2]
+        for _ in range(pages):
+            n=struct.unpack_from('<i',raw,pos+16)[0]
+            rows=np.frombuffer(raw,'<i4',count=n*22,offset=pos+20).reshape(n,22)
+            assert np.array_equal(ids[rows[:,0]],rows[:,1]==125),file
+            pos+=20+88*n
+        changed=bytearray(raw)
+        for key in labels:
+            start,nv,end=offsets[key]
+            uv=np.frombuffer(changed,'<f4',nv*11,start+8).reshape(nv,11)[:,9:]
+            ordinal=glyphs.get(raw[start:end])
+            if ordinal is None:
+                uv[:,1]*=SHEET/HEIGHT
+            else:
+                cx,cy=large_cell(ordinal)
+                u,v=uv.min(0)+(uv.max(0)-uv.min(0))*.5
+                uv[:,0]=(cx+np.where(uv[:,0]<u,-29.,29.))/SHEET
+                uv[:,1]=(cy+np.where(uv[:,1]<v,-29.,29.))/HEIGHT
+                seen.add(ordinal)
+        signs+=len(labels)
+        store(path,changed)
+    assert set(range(len(desk_type())))<=seen or not (folder/'ZZZService.rdg').exists()
+    print('inscription meshes',signs,'large characters used',len(seen))
 
 SIGN_COATS=('863b29','b06c34','347172','38a0b5','b59348','71605a','964c2b','2d604e','523a33','704559')
 

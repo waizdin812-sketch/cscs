@@ -25,9 +25,8 @@ def foot(slot,city):
     return city.stops[slot].foot if isinstance(slot,int) else chain(slot.walk)[-1]
 def angle(yaw):return (yaw+180.)%360.-180.
 
-def tarmac(p,move,gear):
+def tarmac(p,move):
     distance=chain(p)
-    const=lambda v:np.interp(v,distance,move)
     # A gear change has two travel tangents, but the same physical
     # orientation. Fit each end in its own gear before combining them.
     bounds=np.r_[0,np.flatnonzero(move[:-1]!=move[1:])+1,len(move)-1]
@@ -62,7 +61,7 @@ def through(runs,city,first,last,why,cruise):
     flags=flags.astype('i4')
     direction=np.where(flags&1,-1,1)
     shifts=np.flatnonzero(np.diff(direction)!=0)+1
-    length,tangents,radians,bend=tarmac(p,direction,shifts)
+    length,tangents,radians,bend=tarmac(p,direction)
     assert np.min(np.diff(length))>1.e-4,[r.label for r in runs]
     # Measured parking headings prevent body rotation on boarding. Small
     # differences at the very first or last sample ease out within 1 m.
@@ -99,6 +98,21 @@ def through(runs,city,first,last,why,cruise):
         after=np.searchsorted(length,length+9.6)
         flags[prefix[after]-prefix[before]>0]|=mask
     flags[(flags&12)==12]&=~12
+    # Both ramps divide into two strips. A driver signals right when
+    # returning to the outside lane at the end of a four-lane crossing.
+    cursor=0
+    for sec,size in zip(runs,sizes):
+        if sec.merge:
+            part=slice(cursor,cursor+size)
+            along=length[part]-length[cursor]
+            lamps=flags[part]
+            alert=(along>=sec.merge-68.)&(along<=sec.merge)
+            lamps[alert]=(lamps[alert]&~12)|4
+        cursor+=size
+    # Steering back into alignment is part of the same parking movement.
+    # Keep one signal until the driver straightens in the traffic lane.
+    for slot,subset,signal in ((first,slice(None,sum(sizes[:2])),8),(last,slice(-sum(sizes[-2:])-1,None),4)):
+        if getattr(slot,'parallel',False):flags[subset]=(flags[subset]&~12)|signal
     # Keep straight express sections sparse. All steering and lamp
     # changes are retained, along with both sides of every splice.
     hold=np.ones(len(p),bool)

@@ -2,6 +2,7 @@
 #include "Ridge.h"
 #include "RidgeIsland.h"
 #include "IslandSlots.h"
+#include "GardenMargins.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture2D.h"
@@ -147,12 +148,25 @@ bool FLanwan::LoadDistrictSurfaces(ARidgePawn& P)
         Faces132.SetNum(NF132);
         Reader132.Serialize(Faces132.GetData(),4*NF132);
         for(int32 Index:Faces132)if(!V132.IsValidIndex(Index))return false;
-        if(const auto* Replaced=Island->ReplacedFaces.Find(DistrictBatch++))
+        const int32 SurveyBatch=DistrictBatch++;
+        const auto* Replaced=Island->ReplacedFaces.Find(SurveyBatch);
+        const bool Garden=Island->Shores.Active()&&
+            ((SurveyBatch==7&&Mat132==54)||(SurveyBatch==8&&Mat132==62));
+        if(Replaced||Garden)
         {
             int32 Kept=0;
             for(int32 Tri=0;Tri<NF132/3;++Tri)
             {
-                if((*Replaced)[Tri>>3]&(1u<<(Tri&7)))continue;
+                if(Replaced&&((*Replaced)[Tri>>3]&(1u<<(Tri&7))))continue;
+                if(Garden)
+                {
+                    // Use a point just inside the bed, so both end
+                    // caps on a boundary belong to their own cells.
+                    const int32 FirstVertex=Faces132[Tri*3];
+                    const FVector Centre=(V132[FirstVertex]+V132[Faces132[Tri*3+1]]+
+                        V132[Faces132[Tri*3+2]])/300.;
+                    if(GardenMargins::Remove(Centre-Normals132[FirstVertex]*.04,SurveyBatch==7))continue;
+                }
                 for(int32 Corner=0;Corner<3;++Corner)Faces132[Kept++]=Faces132[Tri*3+Corner];
             }
             NF132=Kept;

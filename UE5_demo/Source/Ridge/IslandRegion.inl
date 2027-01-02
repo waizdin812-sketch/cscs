@@ -191,6 +191,66 @@ bool ARidgeIsland::LoadRegion(const FString& Root)
         }
         else UE_LOG(LogTemp,Warning,TEXT("ISLAND survey changed, skipped old furniture adjustments"));
     }
+    // Each verge light has a plinth, a lantern and two close-range
+    // details. Resolve the entire sorted list before writing any pivot.
+    // A missing or obsolete list leaves the previous street kit intact.
+    const FString PostFile=Isles::Root()/TEXT("VergePosts.bin");
+    if(FPaths::FileExists(PostFile))
+    {
+        auto MoveLampPosts=[&]() -> bool
+        {
+            TArray<uint8> PostData;
+            if(!Isles::Inflate(PostFile,PostData,1024*1024))return false;
+            FScan Placements{PostData};
+            if(Placements.Next()!=18301||uint32(Placements.Next())!=Check)return false;
+            const int32 Parts=Placements.Next();
+            if(Parts<0||Parts%4!=0||12LL+24LL*Parts!=PostData.Num())return false;
+            struct FPostPart
+            {
+                FRecord* Record;
+                FVector3f Delta;
+            };
+            TArray<FPostPart> Edits;
+            Edits.Reserve(Parts);
+            FScan Blocks{Raw};
+            Blocks.At=Scan.At;
+            int32 CurrentPage=-1,PriorSlot=-1,RecordsAt=0,Items=0,Type=0,Layout=0;
+            for(int32 PartIndex=0;PartIndex<Parts;++PartIndex)
+            {
+                const int32 Group=Placements.Next(),Slot=Placements.Next(),Expected=Placements.Next();
+                const int32 Dx=Placements.Next(),Dy=Placements.Next(),Dz=Placements.Next();
+                if(Group<0||Group<CurrentPage||Group>=CountPages||!AddModels.IsValidIndex(Expected)||
+                   !FMath::IsWithinInclusive(Dx,-26000,26000)||!FMath::IsWithinInclusive(Dy,-26000,26000)||
+                   !FMath::IsWithinInclusive(Dz,-2600,2600))return false;
+                while(CurrentPage<Group)
+                {
+                    Type=Blocks.Next();
+                    if(!Blocks.Take(8))return false;
+                    Layout=Blocks.Next();
+                    Items=Blocks.Next();
+                    RecordsAt=Blocks.At;
+                    if(Items<1||Items>200000||!Blocks.Take(int64(Items)*sizeof(FRecord)))return false;
+                    PriorSlot=-1;
+                    ++CurrentPage;
+                }
+                if(Layout!=0||(Type!=1&&Type!=3)||Slot<=PriorSlot||Slot>=Items)return false;
+                FRecord* TargetPost=reinterpret_cast<FRecord*>(Raw.GetData()+RecordsAt)+Slot;
+                if(TargetPost->Model!=Expected||TargetPost->Scale>=0.f||
+                   (TargetPost->Finish!=66&&TargetPost->Finish!=68&&TargetPost->Finish!=69))return false;
+                Edits.Add(FPostPart{TargetPost,FVector3f(float(Dx),float(Dy),float(Dz))*.001f});
+                PriorSlot=Slot;
+            }
+            for(const FPostPart& Edit:Edits)
+            {
+                Edit.Record->V[3]+=Edit.Delta.X;
+                Edit.Record->V[11]+=Edit.Delta.Y;
+                Edit.Record->V[7]+=Edit.Delta.Z;
+            }
+            UE_LOG(LogTemp,Display,TEXT("ISLAND roadside lights relocated=%d"),Parts/4);
+            return true;
+        };
+        if(!MoveLampPosts())UE_LOG(LogTemp,Warning,TEXT("ISLAND ignored unmatched street light survey"));
+    }
     for(int32 J=0;J<CountPages;++J)
     {
         FTile Page;

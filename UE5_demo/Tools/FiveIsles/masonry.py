@@ -361,7 +361,9 @@ class Shell:
             # The wheelhouse sill meets an existing level steel deck.
             # A full-height shore porch would obstruct the port passage.
             lip=Shape()
-            ramp(lip,91,s.trim,1.906,-.745,-self.elevation,-.029,-.002,.062)
+            # Overlap the floor by 32 mm. A visual reveal on the outside
+            # used to leave a narrow slot all the way down to the deck.
+            ramp(lip,91,s.trim,1.906,-.745,-self.elevation,.032,-.002,.062)
             p.put(lip,dx)
             p.test(label+'porch',dx,-.413,-self.elevation*.53)
         else:stairs_at_door(p.shift(dx),s,self.elevation,label)

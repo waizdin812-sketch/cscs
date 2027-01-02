@@ -25,7 +25,7 @@ def eased(stations):
         d=b-a;e=c-b
         ln,le=np.linalg.norm(d[:2]),np.linalg.norm(e[:2])
         if min(ln,le)<.005:continue
-        reach=min(6.2,.468*ln,.468*le)
+        reach=min(6.2,(.879 if i==1 else .468)*ln,(.879 if i+2==len(stations) else .468)*le)
         p=b-reach*unit(d);q=b+reach*unit(e)
         line(p)
         for f in np.linspace(0.,1.,math.ceil(reach/.441)+1)[1:]:
@@ -39,50 +39,98 @@ def allocate(chain):
     stop=a[-2]+unit(d)*5.723
     leave=eased(np.array([*a[:-2],stop]))
     dock=eased(np.array([stop,a[-2],a[-1]]))
-    def yaw(points,sign):
-        tangent=sign*np.gradient(points[:,:2],axis=0)
-        return np.degrees(np.arctan2(tangent[:,1],tangent[:,0]))
+    # Lane samples are not uniformly spaced. Measure a tangent over an
+    # axle span rather than the two next knots (sometimes 5 cm apart).
+    # Share the body direction, including at the stop to select reverse.
+    from driveclock import tarmac,angle
     p=np.vstack((leave,dock[1:]))
-    facing=np.r_[yaw(leave,1),yaw(dock,-1)[1:]]
-    along=np.r_[0.,np.linalg.norm(np.diff(p,axis=0),axis=1).cumsum()]
+    move=np.ones(len(p))
+    move[len(leave)-1:]=-1.
+    along,_,radians,_=tarmac(p,move)
+    facing=angle(np.degrees(radians))
     assert (np.diff(along)>.00051).all()
     return p,facing,along
 
 def connectors(roads):
-    table={'silver':[],'36_37':[]}
-    for row in (roads/'Roads.tsv').read_text().splitlines():
-        v=row.split('\t')
-        if v[0] in table:table[v[0]].append(list(map(float,v[1:4])))
-    path=np.asarray(table['silver'])[::-1]
-    main=np.asarray(table['36_37'])
-    entry=int(np.argmin(np.linalg.norm(main[:,:2]-path[-1,:2],axis=1)))
-    # Approach the actual T junction from the feeder and leave on the
-    # western carriageway. No straight line is drawn through the hill.
-    path=path[path[:,0]>5266.]
-    main=main[0:entry][::-1]
-    main=main[(main[:,0]>5100.)&(np.linalg.norm(main[:,:2]-path[-1,:2],axis=1)>11.)]
-    middle=np.vstack((path,main))
-    print('arcs',len(path),len(main),'samples',middle[0],path[-1],main[0],middle[-1])
-    return middle
+    """Use the same surveyed lanes and turns as taxis and scheduled cars.
 
-def reach(start,finish,crew,link):
+    Both club garages in the port are beyond the junction at ward 36.
+    Continue into its western block, instead of aiming across the square.
+    The last few metres in the manor and mill yards extend the lane
+    tangents into the original private hardstands.
+    """
+    from motorgraph import motorways,junctions,joined
+    from feeders import public_streets
+    arms,original=motorways(roads)
+    lanes=public_streets(arms,original)
+    turns=junctions(lanes)
+    paths={}
+    for back in (False,True):
+        sign='+' if back else '-'
+        feeder=lanes['silver'+sign]
+        link=next(v for v in lanes.values() if v.source=='36_37' and
+                  (v.a,v.b)==((36,feeder.a) if back else (feeder.b,36)))
+        block=lanes['35_36'+sign]
+        first,last=(block,feeder) if back else (feeder,block)
+        paths[back]=joined(first.xyz,turns[first.key,link.key],link.xyz,
+                           turns[link.key,last.key],last.xyz)
+    return paths,lanes['ridge+'].offset
+
+def reach(house,office,crew,link,back):
+    start,finish=(office,house) if back else (house,office)
     x,y,z=start
     u,v,h=finish
     if crew==1:
-        return [start,(x,12.,z),*link,(5071.,-288.,11.081),(u,-288.,h),finish]
+        # Both entrances are perpendicular to an east/west street.
+        # Keep the start of the first bend clear of its gateposts.
+        street=link[0][back]
+        # The full street turns back on itself. Clip only its two
+        # ends, on either side of the bend above the harbour.
+        crown=int(np.argmax(street[:,0]))
+        if back:
+            mask=(street[:,0]>x+14.)&((np.arange(len(street))<=crown)|(street[:,0]>u+15.))
+        else:
+            mask=(street[:,0]>u+14.)&((np.arange(len(street))>=crown)|(street[:,0]>x+15.))
+        path=street[mask]
+        assert len(path)>100 and np.max(np.linalg.norm(np.diff(path,axis=0),axis=1))<5.
+        # The westbound lane passes north of the median. Eastbound
+        # traffic uses the garage side of the residential carriageway.
+        near=path[0]
+        far=path[-1]
+        assert abs(near[1]-y)<36. and abs(far[1]-v)<36.
+        return [start,(x,near[1],near[2]),*path,(u,far[1],far[2]),finish]
     if crew==2:
-        return [start,(4863.87,y,z),(4863.87,1500.04,h),(u,1500.04,h),finish]
+        # Private courtyard, entirely clear of the public route.
+        a,b,c=house
+        d,e,f=office
+        # Give the rear overhang time to clear the last garage post
+        # before starting the turn, including the long coupé in bay 203.
+        road=[house,(4864.84,b,c),(4864.84,1500.04,f),(d,1500.04,f),office]
+        return road[::-1] if back else road
     if crew==3:
-        return [start,(-1743.9,y,z),(-1743.9,v,h),finish]
-    # Along and across the road through the mill yard.
-    return [start,(-605.831,y,z),(-605.831,-3229.17,h),(-643.58,-3229.17,h),(-643.58,v,h),finish]
+        # A wide concrete apron serves the tavern and the petrol pumps.
+        lane=-1744.+link[1]*(-1. if back else 1.)
+        return [start,(lane,y,z),(lane,v,h),finish]
+    # The mill's short narrow feeder widens to a two-way hammerhead.
+    # Swing clear of the weigh house and keep both left turns inside
+    # the stone apron. Its pickup bay also faces west on the way out.
+    side=-1. if back else 1.
+    a,b,c=house
+    d,e,f=office
+    first=-605.831+1.66*side
+    second=-643.58+1.66*side
+    across=-3232.-1.58*side
+    road=[house,(first,b,c),(first,across,c),(second,across,f),(second,e,f),office]
+    return road[::-1] if back else road
 
 def paths(output,dest,source,chapters=None):
     f=Plans(output,dest,'Lanes')
     bays={}
-    for s in ((chapters or output)/'Blocks_Chapters.tsv').read_text().splitlines():
+    for s in ((chapters or output)/'Blocks_Chapters.tsv').read_text(encoding='utf-8').splitlines():
         r=s.split('\t')
-        if r[0]=='site' and r[3] in ('vehicle','park'):bays[int(r[1])]=r
+        if r[0]!='site' or r[3] not in ('vehicle','park'):continue
+        key=int(r[1])
+        if 850100<=key<850500 or 860100<=key<860500:bays[key]=r
     assert len(bays)==32
     link=connectors(source)
     proof=[]
@@ -90,11 +138,12 @@ def paths(output,dest,source,chapters=None):
         a=bays[key];b=bays[key+10000]
         code=key-850000
         crew=code//100
-        chain=reach(tuple(map(float,a[5:8])),tuple(map(float,b[5:8])),crew,link)
+        house=tuple(map(float,a[5:8]))
+        work=tuple(map(float,b[5:8]))
         q=Plot(f,int(a[2]),np.zeros(3))
         for home in (False,True):
             route=-code if home else code
-            pts,facing,d=allocate(chain[::-1] if home else chain)
+            pts,facing,d=allocate(reach(house,work,crew,link,home))
             for y,slot in zip((facing[0],facing[-1]),((b,a) if home else (a,b))):
                 assert abs((y-float(slot[8])+180)%360-180)<1,(slot,y)
             for j,(v,t,r) in enumerate(zip(pts,facing,d)):

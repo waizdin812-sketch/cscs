@@ -213,7 +213,11 @@ def service_counter(p,service,v,house,fascia=None,craft=None,lettering=None):
                 a.block(-90,BRASS,.0,-.076,.139*s,1.612,.022,.014)
             return a
         p.model(('visitor.title',bg),badge,.0,y,.598,k=13,dry=True)
-        type_line(p,cases,name,min(.258,1.538/len(name)),.0,y-.094,.598,inside=True)
+        if cases is None:
+            from roadsigns import typeface
+            typeface(p,name,.0,y-.094,.598,min(.215,1.493/len(name)),(1.,.838,.601))
+        else:
+            type_line(p,cases,name,min(.258,1.538/len(name)),.0,y-.094,.598,inside=True)
     elif fascia is None:
         p.sign(488+k,title,line,.0,y,.598,1.638,.202,0.,bg=bg,fg=fg,motif=k,indoor=True)
     else:

@@ -116,20 +116,22 @@ def public_deck(q):
     pile=q.b.family('pearl.pier',lambda:post)
     for i in np.linspace(start+.28,end-.28,5):
         for j in np.linspace(a+.2,b-.2,17):q.put(pile,i,j,k=10,hard=False)
-    for i,y in enumerate((-37.43,-18.56,1.92,25.83)):
+    # Each opening meets a different tangent on the curved high street.
+    # Keep the end posts off the kerb even at the westmost approach.
+    for i,(y,reach) in enumerate(((-37.43,5.77),(-18.56,6.184),(1.92,5.51),(25.83,3.166))):
         u=q.shift(end,y,0.,-pi*.5)
-        u.put(top(87,ASH,3.681,[(-.12,.04),(.62,.039),(4.731,.006)]))
-        u.parcel(.0,2.311,3.68,4.827,1)
-        u.checkpath('paddle'+str(i),[(.0,-1.,level),(.0,4.531,.01)],step=.292)
+        u.put(top(87,ASH,3.681,[(-.12,.043),(.62,.047),(reach,.071)]))
+        u.parcel(.0,reach*.5,3.68,reach+.12,1)
+        u.checkpath('paddle'+str(i),[(.0,-1.,level),(.0,reach+.441,.078)],step=.292)
         for sign in (-1.,1.):
             x=1.766*sign
             stick=Shape()
-            for j in range(4):
-                v=.09+j*1.441
-                stick.drum(87,NUT,x,v,-.959,.074,1.994-v*.008,9)
-                stick.drum(-96,HEMP,x,v,.816,.086,.167,9)
+            outer=reach-.482
+            for v in np.linspace(.09,outer,1+math.ceil(outer/1.526)):
+                stick.drum(87,NUT,x,v,-.959,.074,1.994+v*.004,9)
+                stick.drum(-96,HEMP,x,v,.816+v*.004,.086,.167,9)
             for z in (.451,.929):
-                stick.strut(88,CEDAR,(x,.061,z),(x,4.479,z-.038),.093,.083)
+                stick.strut(88,CEDAR,(x,.061,z),(x,outer,z+.024),.093,.083)
             u.put(stick)
     # A rope guard along the open edge stops short of each approach.
     for left,right in ((a+.13,-39.391),(-35.455,-20.511),(-16.63,-.036),(3.931,23.846),(27.81,b-.14)):
@@ -142,6 +144,100 @@ def public_deck(q):
         q.put(m)
     q.shot('market_entrance',-3.749,-36.498,.097,183.,-8,hour=9.22)
     q.shot('market_bay',-20.41,-37.518,.061,61.,-7,hour=9.26)
+
+def boatyard(q):
+    # A repair bench and the drying racks share a wing of the market deck.
+    # The promenade down the middle remains clear to the last row of shops.
+    yard=q.shift(-35.13,29.681)
+    base=Shape()
+    base.block(88,NUT,.0,.0,-.176,9.044,12.398,.394)
+    for j in range(49):
+        base.block(-87,tone(CEDAR,.861+.061*((3*j)%6)),.0,(j-24)*.253,.023,9.031,.246,.033)
+    for x in (-4.319,-2.15,.0,2.136,4.287):
+        for y in (-5.986,.0,5.986):
+            base.drum(87,TOBACCO,x,y,-2.35,.139,2.172,8)
+        base.block(88,ASH,x,0.,-.434,.172,12.357,.218)
+    yard.put(base)
+    yard.parcel(0.,0.,9.04,12.39,4)
+    roof=Shape()
+    for sign in (-1.,1.):
+        for x in (-3.43,3.43):
+            z=3.448-.107*x
+            y=4.698*sign
+            roof.block(87,NUT,x,y,z*.5,.183,.183,z)
+            roof.strut(88,CEDAR,(x,y,z-.813),(x,y-sign*.776,z-.149),.129,.133)
+            roof.strut(88,ASH,(x,y,z-.931),(x*.764,y,z-.107*x*(-.236)-.052),.105,.116)
+            roof.block(91,BRONZE,x,y,.129,.197,.198,.258)
+            for i in range(3):roof.block(-96,HEMP,x,y,2.193+i*.038,.205,.202,.031)
+        roof.strut(87,NUT,(-3.739,sign*4.698,3.848),(3.739,sign*4.698,3.048),.181,.163)
+        roof.block(88,TOBACCO,sign*3.43,.0,3.577-.367*sign,.134,10.49,.153)
+    for j in range(9):
+        y=(j-4)*1.172
+        roof.strut(88,NUT,(-3.967,y,4.137),(3.967,y,3.289),.107,.128)
+    for j in range(31):
+        y=(j-15)*.349
+        roof.strut(98,tone(LAGOON,.94+.079*(j%3)),(-4.075,y,4.221),(4.075,y,3.349),.35,.046)
+        roof.strut(-91,BRONZE,(-4.075,y+.168,4.249),(4.075,y+.168,3.377),.028,.061)
+    yard.put(roof)
+
+    def cradle(p,variant,rise):
+        hull=Shape()
+        long=variant<2
+        w=.508 if long else .731
+        # Feet and rubber-lined V blocks touch the keel where the two
+        # bunks cross it, not at the higher bow and stern.
+        yoke=1.478 if long else 1.119
+        bottom=rise+(.027 if long else .029)
+        for y in (-yoke,yoke):
+            hull.block(87,TOBACCO,.0,y,bottom-.078,2.*w+.45,.211,.16)
+            for side in (-1.,1.):
+                x=side*w
+                hull.strut(87,ASH,(x*.699,y,bottom-.039),(x*1.138,y,.042),.136,.139)
+                hull.strut(86,CHAR,(x*.364,y,bottom-.013),(x*.947,y,bottom+.148),.124,.052)
+                hull.block(91,BRONZE,x*1.135,y,.024,.214,.285,.048)
+        hull.block(87,CEDAR,0,0,bottom-.103,.102,2*yoke,.102)
+        p.put(hull)
+        p.model(('canoestand',variant),lambda:canoe(variant),z=rise,k=10)
+        p.parcel(0,0,2.*w+.48,7.12 if long else 5.706)
+
+    cradle(yard.shift(.471,.0,.042),1,.628)
+    cradle(q.shift(-13.689,31.613,.052,-.167),2,.467)
+    cradle(q.shift(-26.477,31.038,.052,.23),0,.316)
+    trim=Shape()
+    # Spare blades, heel rests, striped hafts and a shallow tool shelf.
+    for z in (.216,1.881):
+        trim.block(87,NUT,-3.443,-.041,z,.107,9.41,.141)
+    for j in range(10):
+        y=-3.351+j*.719
+        length=1.952+.094*(j%4)
+        tint=(LAGOON,ASH,BLUSH,CORNFLOWER,HEMP)[j%5]
+        trim.pole(-87,tone(ASH,.94),(-3.252,y,.551),(-3.291,y,length+.164),.039,n=8)
+        trim.strut(88,tint,(-3.235,y,.184),(-3.25,y,.782),.218,.068)
+        trim.strut(-88,CREAM,(-3.235,y,.331),(-3.24,y,.392),.22,.074)
+        trim.pole(-87,NUT,(-3.291,y-.099,length+.16),(-3.291,y+.099,length+.16),.042,n=8)
+        for v in (y-.099,y+.099):
+            trim.pole(-91,BRONZE,(-3.434,v,1.907),(-3.162,v,1.907),.021,n=6)
+    trim.block(87,ASH,-2.689,.0,.822,.811,4.163,.131)
+    for side in (-1.,1.):
+        for a in (-1.,1.):
+            trim.block(87,NUT,-2.689+a*.307,side*1.764,.443,.107,.121,.87)
+        trim.block(88,CEDAR,-2.677,side*1.774,.291,.66,.084,.089)
+    for j,tint in enumerate((BLUE,HEMP,LACQUER)):
+        y=-1.56+j*.374
+        trim.drum(-91,BRONZE,-2.659,y,.889,.154,.287,n=15)
+        trim.drum(-97,tint,-2.659,y,.917,.161,.185,n=15)
+        trim.drum(-97,tint,-2.659,y,1.176,.134,.002,n=15)
+        trim.pole(-87,ASH,(-2.659,y,1.17),(-2.673,y+.135,1.408),.019,n=7)
+    for j in range(5):
+        trim.lathe(-96,HEMP,(-2.731,.923,.888+.028*j),
+                   [(.24,0.),(.273,.016),(.25,.035),(.221,.019),(.24,.0)],14)
+    yard.put(trim,k=13)
+    q.checkpath('craft',[(-19.137,25.915,.045),(-17.394,28.536,.045),(-19.139,35.114,.045)])
+    q.checkpath('finish',[(-19.134,25.904,.05),(-32.895,25.904,.05),
+                          (-32.895,33.576,.05),(-36.41,33.576,.05),(-36.41,29.399,.05)])
+    q.shot('boater',-12.178,25.57,.043,111,-6,hour=11.36)
+    yard.shot('bench',2.281,-3.894,.046,123,-9,hour=15.242)
+    q.shot('cut',-3.749,28.463,.076,175,-7,hour=12.4)
 
 def main(f):
     q=hamlet(f,'短桨市集',pi*.5)
@@ -173,11 +269,9 @@ def main(f):
     for side in (-1.,1.):
         for i in range(2):
             for j in range(3):dining(b.front,side*(2.384+i*4.692),3.361+j*4.544,.0,'chair',j,4)
-    walk(b.node,14.211)
-    for x in (-41.21,-11.132,41.238):
-        p=q.shift(x,33.611,theta=.05*sin(x))
-        p.model('longpaddle',lambda:canoe(0),k=10)
-        p.parcel(0,0,2.,7.)
+    walk(b.node,18.388)
+    b.node.checkpath('supper',[(0.,-18.94,.078),(0.,-.75,.053)])
+    boatyard(q)
     q.shot('pearl',-18.616,-43.117,.0,90,2,hour=9.388)
     q.shot('oars',33.146,-47.13,19.791,118,-18,hour=14.22)
     f.end()

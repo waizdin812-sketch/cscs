@@ -1,4 +1,4 @@
-// Included in the resident HUD. One line while standing by a car, one in it.
+// Show the driver's own destination before the player asks for a lift.
 {
     const auto* Ride=Riding();
     if(!Ride&&ContactTarget.Kind==ContactKind::Ride&&!HandsInUse&&OfferEnd<=World.Time&&Travellers.IsValidIndex(ContactTarget.Index))
@@ -10,9 +10,14 @@
             const int Who=World.Community.Index(Driver.Key);
             const FVector At=Rideshare::Body(Car.Vehicle->GetComponentLocation(),Car.Vehicle->GetComponentRotation().Yaw,P.GetActorLocation());
             const bool Close=FVector::Dist2D(At,P.GetActorLocation())<Rideshare::Reach-190.&&Driver.Progress<.07;
-            Box(630,709,660,72,Dark);Box(630,709,4,72,Sky);
-            Text(World.Community.Name(Who)+TEXT("   /   ")+(World.Community.People.IsValidIndex(Who)?World.Community.People[Who].Origin.Job:FString(TEXT("司机"))),650,729,24,White,340);
-            Text(Close?TEXT("F   上车"):TEXT("F   招手停车"),1012,729,22,Lime,260);
+            const FString DriverItinerary=JourneyName(Driver.Key);
+            const FString DriverCaption=World.Community.Name(Who)+TEXT("   /   ")+(World.Community.People.IsValidIndex(Who)?
+                World.Community.People[Who].Origin.Job:FString(TEXT("司机")));
+            Box(612,686,696,98,Dark);Box(612,686,4,98,Sky);
+            Text(DriverCaption,634,699,24,White,410);
+            Text(Close?TEXT("F   上车"):TEXT("F   招手停车"),1083,701,22,Lime,202);
+            Text(FString::Printf(TEXT("车牌 %05d"),Car.Index),634,744,20,Sky,132);
+            Text(DriverItinerary,788,744,20,White,495);
         }
     }
     if(Ride&&Ride->Seated())

@@ -16,6 +16,7 @@ from verges import landing_section,parcel_frame,settle
 from caravan import lots
 from postmarks import HOME,assign
 from yardwalks import doorway
+from stops import walk_in
 
 @dataclass
 class Manoeuvre:
@@ -82,6 +83,11 @@ class Slot:
         if not self.door.side:path.append([*t.xy(.0,t.start+self.court.lane),t.doorbase])
         for x,y,z in reversed(doorway(self.court,self.door)):
             path.append([*t.xy(x,t.start+y),t.doorbase+z])
+        self.sill=np.asarray(path[-2])
+        level=path[-1][2]
+        for u,v in walk_in(self.door):
+            x,y=self.door.at(u,v)
+            path.append([*t.xy(x,t.start+y),level])
         return clean(path)
 
     def approach(self,lane,travel,backing):
@@ -94,6 +100,15 @@ class Slot:
         direction=travel*t.side
         sign=direction*(-1 if backing else 1)*(1 if inbound else -1)
         turn=5.97 if direction>0 else 7.16
+        start=self.u*(.465 if self.wide else .446)
+        # The net shop and its neighbour share a deep sloping forecourt
+        # at the west end of ward 41. Use both sides of the paved throat.
+        # Move each turn as a whole, preserving the steering radius when
+        # a reversing arrival passes the other car on its way out.
+        if self.wide and t.link=='oyster' and 94.<t.x<107.:
+            shift=self.sign*.56
+            start+=shift
+            turn-=sign*shift
         distance=lane.where(t.chain)
         where=distance-direction*sign*turn
         origin=lane.at(where)
@@ -101,7 +116,6 @@ class Slot:
         a=(origin[:2]-[t.x,t.y])@t.axes.T
         q=(lane.at(where+1.16)-lane.at(where-1.16))[:2]@t.axes.T
         tangent=unit(q)*sign*direction
-        start=self.u*(.465 if self.wide else .446)
         y=np.clip(y0+(6.2 if direction>0 else 8.56),self.r.half+1.5,self.v-4.136)
         b=np.array([start,y])
         reach=(b[0]-a[0])*sign

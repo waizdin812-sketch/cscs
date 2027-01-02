@@ -63,8 +63,23 @@ void FLanwan::Rider(ARidgePawn& P,FIslandTraveller& A,TSharedPtr<FPineClerk>& Pe
     if(Cabin.IsEmpty())return;
     const IslandActions::FTransfer Step(Phase,Side);
     if(!A.Gear)Swing(P,A.Vehicle.Get(),A.Leaves[Side>0],Side,Step.Open);
-    const FVector Seat=At+FRotator(0,Yaw,0).RotateVector(FVector(10,Side*38,1));
-    P.Island->StreetPose(Person,Skin,Step.At(Outside,Seat),Yaw-Side*89*(1-Step.Turn),
-        Cabin.GetData(),Step.Frame,true);
+    const FQuat Level=FRotator(0,Yaw,0).Quaternion();
+    const FQuat Frame=A.Gear&&A.Vehicle.IsValid()?A.Vehicle->GetComponentQuat():Level;
+    const FVector Seat=At+Frame.RotateVector(FVector(10.,Side*38.,1.+(A.Gear?A.Gear->SeatLift:0.f)));
+    FQuat Slope=FQuat::Slerp(FQuat::Identity,Frame*Level.Inverse(),FMath::SmoothStep(.35,.94,Phase));
+    FVector Root=Step.At(Outside,Seat);
+    int32 ClipFrame=Step.Frame;
+    if(Side<0&&A.Gear&&A.Gear->Touring&&Phase<1.)
+    {
+        const int32 BodyStyle=A.Gear->DriverStyle;
+        const double Lean=IslandActions::FDriverDoor::Lean(Step,BodyStyle);
+        if(Lean>0.)Slope=FQuat(Level.RotateVector(FVector::ForwardVector),-Lean)*Slope;
+        const FVector Delta=IslandActions::FDriverDoor::Feet(Step,Level.UnrotateVector(Outside-At),
+            A.Gear->DriverHinge,BodyStyle);
+        Root=At+Level.RotateVector(Delta)+(Seat-At)*Step.Slide;
+        ClipFrame=IslandActions::FDriverDoor::Sample(Step);
+    }
+    P.Island->StreetPose(Person,Skin,Root,Yaw-Side*89*(1-Step.Turn),
+        Cabin.GetData(),ClipFrame,true,0.f,142.7f,0,nullptr,false,&Slope);
 }
 

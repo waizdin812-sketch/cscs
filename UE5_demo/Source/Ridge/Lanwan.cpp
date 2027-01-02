@@ -2,6 +2,8 @@
 #include "IslandClimate.h"
 #include "IslandFerries.h"
 #include "StreetYield.h"
+#include "StreetFollowing.h"
+#include "StreetCrossing.h"
 #include "Engine/GameViewportClient.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Widgets/Input/SEditableText.h"

@@ -171,7 +171,7 @@ def lamps(s,g,part,lo):
                 g.box(9,seam,(x-.012*sign,side*.706,.314),(.051,.263,.078))
                 g.box(9,rib,(x+.023*sign,side*.736,.32),(.031,.169,.022))
 
-def shell(spec,lo):
+def shell(spec,lo,seat_rise=0.,finish=None):
     s=spec
     parts=[Mesh() for _ in range(8)]
     g=parts[0]
@@ -196,11 +196,18 @@ def shell(spec,lo):
         xs=[x-end*.524,x-end*.211,x-end*.031,x]
         widths=[w*.963,w*.957,w*.907,w*.838]
         if end<0:xs=xs[::-1];widths=widths[::-1]
-        stamped(g,9,paint,[(x1,y,base+.014,z*.859) for x1,y in zip(xs,widths)])
-        g.box(9,rubber,(x-end*.135,0.,base+.017),(.321,w*1.742,.106))
-    stamped(g,9,paint,[(s.screen-.147,w*.931,z*.841,z+.027),
-                        (s.front,w*.992,z*.751,z+.04),
-                        (s.nose-.214,w*.943,z*.676,z-.043),(s.nose-.008,w*.864,z*.674,z-.139)])
+        if finish is None or end<0:
+            stamped(g,9,paint,[(x1,y,base+.014,z*.859) for x1,y in zip(xs,widths)])
+        if finish is None:
+            g.box(9,rubber,(x-end*.135,0.,base+.017),(.321,w*1.742,.106))
+        else:
+            finish.bumper(g,s,x,end,base,lo)
+    if finish is not None:
+        finish.bonnet(g,s,lo)
+    else:
+        stamped(g,9,paint,[(s.screen-.147,w*.931,z*.841,z+.027),
+                            (s.front,w*.992,z*.751,z+.04),
+                            (s.nose-.214,w*.943,z*.676,z-.043),(s.nose-.008,w*.864,z*.674,z-.139)])
     if not truck:
         stamped(g,9,paint,[(-s.tail+.006,w*.824,z*.66,z-.016),
                           (-s.tail+.226,w*.945,z*.719,z+.072),
@@ -223,19 +230,27 @@ def shell(spec,lo):
         for side in [-1.,1.]:
             p=np.array([x0,side*y0,z0])
             q=np.array([x1,side*y1,z1])
-            tube(g,9,paint,p-[0,0,.036],q+[0,0,.043],.057 if van else .048,6 if lo else 9)
+            if finish is None:
+                tube(g,9,paint,p-[0,0,.036],q+[0,0,.043],.057 if van else .048,6 if lo else 9)
+            else:
+                finish.pillar(g,s,p,q,sign,side,lo)
     window(s.screen,s.header,shoulder,roofedge,z-.006,roof-.077,1)
     if s.shape!='Panel':window(s.deck,s.back,shoulder,roofedge,z+.024,roof-.077,-1)
-    stamped(g,9,paint,[(s.back-.078,roofedge*.956,roof-.108,roof-.046),
-                         (s.back+.167,roofedge,roof-.103,roof-.009),
-                         ((s.back+s.header)*.5,roofedge,roof-.096,roof),
-                         (s.header-.126,roofedge,roof-.108,roof-.017),
-                         (s.header+.055,roofedge*.979,roof-.106,roof-.061)])
+    if finish is None:
+        stamped(g,9,paint,[(s.back-.078,roofedge*.956,roof-.108,roof-.046),
+                             (s.back+.167,roofedge,roof-.103,roof-.009),
+                             ((s.back+s.header)*.5,roofedge,roof-.096,roof),
+                             (s.header-.126,roofedge,roof-.108,roof-.017),
+                             (s.header+.055,roofedge*.979,roof-.106,roof-.061)])
+    else:
+        finish.canopy(g,s,roofedge,lo)
     for side in [-1,1]:
         face=(0.,side,0.)
         target=door if side<0 else g
         def point(x,h):
             t=(h-base)/(z-base)
+            if finish is not None and x>=s.screen:
+                return finish.wing(s,x,h,side,base)
             return (x,side*w*(.93+.07*sin(t*pi*.823)),h)
         # Wheel arches are cut through; four independently rotating tyres
         # sit behind a folded lip and a dark inner wheelhouse.
@@ -243,6 +258,7 @@ def shell(spec,lo):
         for axle_x in (s.rear,s.front):
             arc=[-lip,-lip*.947,-lip*.766,-lip*.442,0.,lip*.442,lip*.766,lip*.947,lip]
             if lo:arc=arc[::2]
+            elif finish is not None:arc=[-lip*cos(pi*j/18) for j in range(19)]
             contour=[(axle_x+dx,s.tyre+max(0.,lip*lip-dx*dx)**.5) for dx in arc]
             for i,((l,la),(r,ra)) in enumerate(zip(contour,contour[1:])):
                 polygon(g,9,paint,[point(l,la),point(r,ra),point(r,z),point(l,z)],face)
@@ -280,9 +296,13 @@ def shell(spec,lo):
                 target.box(9,cab,(x,side*(w-.006),z-.125),(.026,.041,.035))
             if s.doors>2:
                 g.box(9,silver,(a+.16,side*(w+.011),z-.125),(.165,.034,.026))
-            tube(target,9,cab,(hinge-.103,side*w,z),(hinge-.079,side*(w+.139),z+.097),.025,7)
-            target.box(9,paint,(hinge-.081,side*(w+.123),z+.137),(.098,.192,.119))
-            target.box(9,silver,(hinge-.139,side*(w+.139),z+.136),(.025,.161,.092))
+            if finish is None:
+                tube(target,9,cab,(hinge-.103,side*w,z),(hinge-.079,side*(w+.139),z+.097),.025,7)
+                target.box(9,paint,(hinge-.081,side*(w+.123),z+.137),(.098,.192,.119))
+                target.box(9,silver,(hinge-.139,side*(w+.139),z+.136),(.025,.161,.092))
+            else:
+                finish.mirror(target,s,hinge,side)
+                finish.relief(g,target,s,side,seamx,hinge,lip,base)
         def glasspane(m,a0,a1,b0,b1,tint=glasscolour,material=win):
             polygon(m,material,tint,[(a0,side*shoulder,z),(a1,side*shoulder,z),
                    (b1,side*roofedge,roof-.084),(b0,side*roofedge,roof-.084)],face)
@@ -315,12 +335,18 @@ def shell(spec,lo):
     if not lo:
         # Model the dashboard and seats behind glass, leaving space for
         # actual people. Driver hips sit on the same datum as the cabin rig.
-        g.box(9,cab,(.736,0.,z-.16),(.387,1.538,.267))
-        g.box(9,rubber,(.512,-.38,z-.061),(.122,.373,.154))
-        tube(g,9,seam,(.639,-.388,.641),(.392,-.388,.891),.054)
-        for i in range(14):
-            def rim(a):return (.395-.064*sin(a),-.388+.181*cos(a),.889+.169*sin(a))
-            tube(g,9,rubber,rim(i*pi/7),rim((i+1)*pi/7),.015,5)
+        if finish is None:
+            g.box(9,cab,(.736,0.,z-.16),(.387,1.538,.267))
+            g.box(9,rubber,(.512,-.38,z-.061),(.122,.373,.154))
+        # Taller regional cabins share the car's seated pose. Move the
+        # column, steering wheel, console and upholstery together, leaving
+        # the dashboard and windscreen on the shell's own shoulder line.
+        first_seat=g.start(9)
+        if finish is None:
+            tube(g,9,seam,(.639,-.388,.641),(.392,-.388,.891),.054)
+            for i in range(14):
+                def rim(a):return (.395-.064*sin(a),-.388+.181*cos(a),.889+.169*sin(a))
+                tube(g,9,rubber,rim(i*pi/7),rim((i+1)*pi/7),.015,5)
         g.box(9,cab,(.216,0.,.451),(.681,.196,.181))
         for row in ([0.,-.956] if s.doors==4 else [0.]):
             for side in (-1,1):
@@ -332,6 +358,12 @@ def shell(spec,lo):
                 for k in (-1,1):
                     tube(g,9,rib,(row-.173,y+.096*k,1.014),(row-.184,y+.096*k,1.139),.011,6)
                 g.box(9,rubber,(row-.188,y,1.169),(.127,.251,.163),axes)
+        if seat_rise:
+            assert 0.<seat_rise<=.32
+            vertices=g.parts[9][0]
+            for index in range(first_seat,len(vertices)):
+                x,h,y,*rest=vertices[index]
+                vertices[index]=(x,h+seat_rise,y,*rest)
     if s.shape=='Taxi':
         # Lit roof locator, two-tone sill and a narrow checker between
         # the front and rear handles. The lamp is physically supported.
@@ -401,7 +433,8 @@ def shell(spec,lo):
                 for j in (1.059,r-.165):
                     g.box(9,rib,(x,side*.81,j),(.075,.219,.067))
                 g.box(9,cab,(x-.044,.228*side,1.213),(.073,.264,.04))
-    lamps(s,g,parts,lo)
+    if finish is not None:finish.lamps(s,g,parts,lo)
+    else:lamps(s,g,parts,lo)
     track=w-s.tyre*.317
     if lo:
         for axle_x in (s.rear,s.front):

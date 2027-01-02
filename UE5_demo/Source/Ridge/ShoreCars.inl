@@ -1,3 +1,88 @@
+namespace StreetYield
+{
+// The route clock belongs to this resident. Return the fraction of this
+// tick to spend driving. Delay the rest exactly as when they wait for the
+// player. Sample the private turns instead of projecting through a bend.
+static double DrivewayPace(const FLanwan& Town,const Isles::FDrive& Route,const Isles::FCarPose& Pose,
+                           const Isles::FCoach& Spec,double PreviousSpeed,double Seconds,double Wanted,
+                           FDrivewayTraffic* Outlook)
+{
+    if(Seconds<=0.||Wanted<=0.)return 1.;
+    IslandTransit::FFrame Frame;
+    Frame.At=Pose.Feet*100.;
+    Frame.Step=FRotator(0.,Pose.Yaw,0.).Vector();
+    FPreview Path;
+    FVector Prior=Frame.At;
+    for(double S=Pose.Travel+1.63;S<Route.Length()+1.63;S+=1.63)
+    {
+        FVector Point;
+        double Facing=0.;
+        Route.Pose(FMath::Min(S,Route.Length()),Point,Facing);
+        Point*=100.;
+        if(Path.Pieces.IsEmpty())
+        {
+            if(((Point-Prior)|Frame.Step)<0.)Frame.Step*=-1.;
+        }
+        else if(((Point-Prior)|Path.Pieces.Last().Axis)<0.)break; // beginning of the reversing turn
+        Path.Add(Prior,Point);
+        Prior=Point;
+        if(Path.Length>=3530.)break;
+    }
+    if(Path.Pieces.IsEmpty())return 1.;
+    const double Nose=100.*FMath::Max(Spec.Nose,-Spec.Tail);
+    double Pace=1.;
+    int32 WaitingFor=INDEX_NONE;
+    for(int32 Index:Town.LocalTraffic)
+    {
+        const auto& Traveller=Town.Travellers[Index];
+        const auto* Vehicle=Traveller.Vehicle.Get();
+        if(!Vehicle)continue;
+        const FVector At=Vehicle->GetComponentLocation();
+        const double RangeSq=FVector::DistSquared2D(At,Frame.At);
+        if(RangeSq>FMath::Square(10900.))continue;
+        const auto* Plan=Town.Transit.Plans.IsValidIndex(Traveller.Service)?&Town.Transit.Plans[Traveller.Service]:nullptr;
+        const bool Moving=Plan&&Plan->Active()&&!Traveller.Parked;
+        if(Outlook&&Moving&&!Plan->OwnerAbsent&&Plan->PassLength<=0.&&FMath::Abs(Plan->Now.Side)<1.)
+        {
+            const auto* Lift=Town.Rides.Find(Traveller.Service);
+            const bool Hired=Lift&&!Lift->Joined&&Lift->Track.Points.Num()>1&&
+                (Lift->Phase==FRide::Driving||(Lift->Phase==FRide::Leaving&&Lift->Time>1.2));
+            if(Hired||(!Lift&&Plan->Legs.IsValidIndex(Plan->Leg)&&
+                            Town.Transit.Links.IsValidIndex(Plan->Legs[Plan->Leg].Drive)))
+            {
+                const auto Envelope=FVehicleSize::Measured(Traveller.Hull.Get());
+                FStreetPath Crossing;
+                if(Hired)Crossing.Passenger(Lift->Track,Lift->Along,Plan->Now,Envelope);
+                else Crossing.Predict(Town.Transit,*Plan,Envelope);
+                FStreetMeeting Junction;
+                Junction.Find(Outlook->Approach,Crossing);
+                const double Rate=Junction.Allowed(Outlook->Approach,Crossing,Outlook->Motion,*Plan,Seconds,false);
+                if(Rate<Pace){Pace=Rate;WaitingFor=Index;}
+                continue;
+            }
+        }
+        if(RangeSq>FMath::Square(4270.))continue;
+        const FVector Along=Moving?Plan->Now.Step:Vehicle->GetForwardVector();
+        const double Speed=Moving?Plan->Now.Speed*Plan->Progress:0.;
+        const auto Place=Path.At(Frame,At);
+        if(Place.Ahead>Path.Length+375.)continue;
+        const FDriveGap Gap(Place,Along,Speed,252.,104.,Nose,Spec.Side*100.,true,Wanted);
+        if(!Gap.Occupied)continue;
+        const double Range=FMath::Max(208.,Headway(Wanted,Gap.LeaderSpeed));
+        const double Allowed=Wanted*FMath::Clamp(Gap.Clearance/Range,0.,1.);
+        const double Limit=FollowSpeed(Allowed,FMath::Abs(PreviousSpeed),Gap.LeaderSpeed,
+                                       Gap.Clearance,Seconds);
+        if(Limit/Wanted<Pace){Pace=Limit/Wanted;WaitingFor=Index;}
+    }
+    if(Outlook)
+    {
+        Outlook->Motion.Blocker=WaitingFor;
+        Pace=FMath::Min(Pace,Outlook->Motion.Progress+Seconds*231./FMath::Max(150.,Wanted));
+    }
+    return Pace;
+}
+}
+
 // The chassis, both front doors and the wheels have separate pivots.
 // The location and driver are saved once per car, independent of visibility.
 void FLanwan::ShoreTraffic(ARidgePawn& Pawn,float Delta)
@@ -34,6 +119,9 @@ void FLanwan::ShoreTraffic(ARidgePawn& Pawn,float Delta)
         const auto* LocalAlarm=CoastLife.Conflict.Alerts.Find(OwnerId);
         if(LocalAlarm&&!Away&&!AutoState.Driver&&Elapsed>0.&&Elapsed<12.)Resident.NextMove+=Elapsed;
         auto Now=Isles::Journey(Gazetteer,Number,World.Time-Resident.NextMove);
+        const double LastSpeed=Seen.Advance;
+        Seen.Advance=0.;
+        bool Projected=false;
         // Yield to the player, including when backing into a tight garage.
         if(!Away&&Now.Driving&&Now.Park==0&&Elapsed>0.&&Elapsed<12.&&AutoState.Driver==OwnerId)
         {
@@ -47,12 +135,34 @@ void FLanwan::ShoreTraffic(ARidgePawn& Pawn,float Delta)
                 if(It.Key==Number||!It.Value.Driver||FVector::DistSquared(It.Value.Feet,Now.Feet)>43.)continue;
                 if(FVector::DotProduct(Travel,It.Value.Feet-Now.Feet)>0.)Hold=true;
             }
-            if(Hold)
+            double Pace=Hold?0.:1.;
+            const auto* Profile=Now.Course?Gazetteer.MotorTimes.Find(Now.Course):nullptr;
+            const Isles::FDrive* ForecastRoute=nullptr;
+            const double Wanted=Travel.Size2D()*2400./Elapsed;
+            if(!Hold&&!LocalAlarm&&Seen.Grade>=0&&Travel.SizeSquared2D()>.0000001)
             {
-                Resident.NextMove+=Elapsed;
-                Now=Isles::Journey(Gazetteer,Number,World.Time-Resident.NextMove);
+                const double Clock=FMath::Fmod(World.Time-Resident.NextMove,86400.);
+                const auto* Route=Gazetteer.Drives.Find(Clock>=Isles::Evening(Number)?-Number:Number);
+                if(Route&&Profile)
+                {
+                    if(!Seen.Outlook)Seen.Outlook=MakeShared<StreetYield::FDrivewayTraffic>();
+                    ForecastRoute=Route;
+                    Seen.Outlook->Predict(*Route,*Profile,Now,*Spec,Wanted);
+                    Projected=true;
+                }
+                if(Route)Pace=StreetYield::DrivewayPace(*this,*Route,Now,*Spec,LastSpeed,Elapsed/24.,Wanted,
+                                                       Projected?Seen.Outlook.Get():nullptr);
             }
+            if(Pace<1.)
+            {
+                Resident.NextMove+=Elapsed*(1.-Pace);
+                Now=Isles::Journey(Gazetteer,Number,World.Time-Resident.NextMove);
+                if(ForecastRoute&&Profile&&Now.Course)
+                    Seen.Outlook->Predict(*ForecastRoute,*Profile,Now,*Spec,Wanted);
+            }
+            if(Projected)Seen.Outlook->Motion.Progress=Pace;
         }
+        if(!Projected||Now.Park)Seen.Outlook.Reset();
         if(Away)
         {
             Now.Feet=AutoState.Feet;Now.Yaw=AutoState.Yaw;Now.Park=AutoState.Park;
@@ -61,9 +171,14 @@ void FLanwan::ShoreTraffic(ARidgePawn& Pawn,float Delta)
         else
         {
             const double Pass=FVector::DotProduct(Now.Feet-AutoState.Feet,FRotator(0.,Now.Yaw,0.).Vector());
-            if(Elapsed>0.&&Elapsed<18.&&FMath::Abs(Pass)<10.)Seen.Turns=FMath::Fmod(Seen.Turns-Pass/Spec->Tyre,2.*PI);
+            if(Elapsed>0.&&Elapsed<18.&&FMath::Abs(Pass)<10.)
+            {
+                Seen.Turns=FMath::Fmod(Seen.Turns-Pass/Spec->Tyre,2.*PI);
+                Seen.Advance=FMath::Clamp(Pass*2400./Elapsed,-1200.,1200.);
+            }
             AutoState.Yaw=Now.Yaw;AutoState.Feet=Now.Feet;AutoState.Park=Now.Park;
         }
+        Seen.OnRoad=Now.Driving&&!Now.Park;
         AutoState.Updated=World.Time;
         AutoState.Driver=Now.Driving&&Now.Transfer>.47?OwnerId:0;
         const FTransform Chassis(FRotator(Now.Pitch,Now.Yaw,0.),Now.Feet*100.);

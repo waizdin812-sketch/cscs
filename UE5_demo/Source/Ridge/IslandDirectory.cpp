@@ -19,6 +19,78 @@ void Isles::FDrive::Pose(double Along,FVector& Feet,double& Facing) const
     Facing=A.Facing+FMath::FindDeltaAngleDegrees(A.Facing,B.Facing)*Mix;
 }
 
+// Timings of the private car routes, derived from their existing metre
+// stations. Reversing direction requires a stop even in a through street.
+// The schedule uses real seconds here, just like the public road curves.
+void Isles::FFleetMotion::Build(const FDrive& Drive,double Cruise)
+{
+    const auto& Points=Drive.Nodes;
+    const int32 Count=Points.Num();
+    Times.Reset(Count);
+    if(Count<3)return;
+    Times.SetNum(Count);
+    bool PreviousReverse=false;
+    for(int32 K=0;K<Count-1;++K)
+    {
+        const auto& From=Points[K];
+        const auto& To=Points[K+1];
+        const double Metres=To.Along-From.Along;
+        const double Bearing=FMath::DegreesToRadians(From.Facing);
+        const FVector Shift=To.Feet-From.Feet;
+        const bool Reverse=Shift.X*FMath::Cos(Bearing)+Shift.Y*FMath::Sin(Bearing)<0.;
+        const double Turn=FMath::DegreesToRadians(FMath::Abs(FMath::FindDeltaAngleDegrees(From.Facing,To.Facing)));
+        const double Maximum=FMath::Min(Reverse?1.91:Cruise,FMath::Sqrt(2.35*Metres/FMath::Max(.00001,Turn)));
+        Times[K+1].Speed=Maximum;
+        Times[K].Speed=FMath::Min(Times[K].Speed,Maximum);
+        if(K>0&&PreviousReverse!=Reverse)
+        {
+            Times[K].Speed=0.;
+            Times[K].Hold=.64;
+        }
+        PreviousReverse=Reverse;
+    }
+    Times.Last().Speed=0.;
+    // Reachable speeds from both ends. The last leg approaching a
+    // garage has no way to borrow speed from the forward manoeuvre.
+    for(int32 K=1;K<Count;++K)
+    {
+        const double Span=Points[K].Along-Points[K-1].Along;
+        Times[K].Speed=FMath::Min(Times[K].Speed,FMath::Sqrt(FMath::Square(Times[K-1].Speed)+4.28*Span));
+    }
+    for(int32 K=Count-2;K>=0;--K)
+    {
+        const double Span=Points[K+1].Along-Points[K].Along;
+        Times[K].Speed=FMath::Min(Times[K].Speed,FMath::Sqrt(FMath::Square(Times[K+1].Speed)+5.48*Span));
+    }
+    for(int32 K=1;K<Count;++K)
+    {
+        const double Sum=Times[K-1].Speed+Times[K].Speed;
+        // A very short legacy track may not have an intermediate
+        // moving sample. It can still use the original clock.
+        if(Sum<.0001){Times.Reset();return;}
+        Times[K].At=Times[K-1].At+Times[K-1].Hold+2.*(Points[K].Along-Points[K-1].Along)/Sum;
+    }
+}
+
+double Isles::FFleetMotion::Distance(const FDrive& Drive,double Seconds) const
+{
+    if(Seconds<=0.||Times.Num()<2)return 0.;
+    if(Seconds>=Times.Last().At)return Drive.Length();
+    int32 Left=0,Right=Times.Num()-1;
+    while(Right>Left+1)
+    {
+        const int32 Middle=(Left+Right)/2;
+        if(Times[Middle].At>Seconds)Right=Middle;
+        else Left=Middle;
+    }
+    const auto& Start=Times[Left];
+    const auto& End=Times[Right];
+    const double Begin=Start.At+Start.Hold;
+    const double Elapsed=FMath::Max(.0,Seconds-Begin);
+    const double Speed=FMath::Lerp(Start.Speed,End.Speed,Elapsed/(End.At-Begin));
+    return Drive.Nodes[Left].Along+Elapsed*.5*(Start.Speed+Speed);
+}
+
 bool Isles::FDirectory::Import(const FString& Source)
 {
     if(!FPaths::FileExists(Source))return true;
@@ -154,6 +226,7 @@ bool Isles::FDirectory::Import(const FString& Source)
             B->Use!=(It.Key<0?TEXT("park"):TEXT("vehicle"))||
             !Coaches.Contains(FCString::Atoi(*A->Tags))||A->Tags!=B->Tags||It.Value.Nodes.Num()<2||
             !A->Door.Equals(It.Value.Nodes[0].Feet,.015)||!B->Door.Equals(It.Value.Nodes.Last().Feet,.015))return false;
+        MotorTimes.FindOrAdd(It.Key).Build(It.Value,FMath::Abs(It.Key)/100==1?10.28:4.27);
     }
     for(const auto& Site:Addresses)
     {

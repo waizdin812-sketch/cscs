@@ -112,7 +112,7 @@ def buffer(side,bridge):
         a.block(-120,SAFETY,0,0,.96,.13,.104,.086)
     return a
 
-def pad_lanes(B,w):
+def pad_lanes(B,w,pockets=None):
     # A crossing for a bus or grain trailer, with a continuous dropped kerb.
     wide={'N':4.4,'W':4.25,'E':7.,'S':4.3}[w.coast]
     for axis in range(2):
@@ -121,6 +121,10 @@ def pad_lanes(B,w):
         q.block(106,ASPHALT,0,0,h-.24,240.,wide*2,.48)
         for side in (-1,1):
             for i in (-1,1):
+                if pockets and (axis,side,i) in pockets:
+                    from insets import pavement
+                    pavement(q,w.coast,h,wide,side,i,pockets[axis,side,i])
+                    continue
                 q.block(82,CREAM if w.coast=='S' else GREY,side*(60.+wide*.5),i*(wide+1.54),h-.17,120.-wide,3.07,.53)
                 q.block(81,MIST,side*(60.+wide*.5),i*(wide+.08),h+.09,120.-wide,.16,.119)
                 q.block(-120,WHITE,side*(61.+wide*.5),i*(wide-.37),h+.011,116.-wide,.116,.018)
@@ -281,12 +285,27 @@ def pavement(B,r,field,others):
             if water:
                 strip(distant,81,GREY,b,.03,b,-raised,tuple(sign*right[i]))
                 strip(m,91,STEEL,b,-.39,b-sign*.27,-raised,tuple(sign*right[i]))
-            if tidal:
+            if tidal and r.name!='viaduct':
                 strip(m,-120,WHITE,sign*(half*.5),.022,sign*(half*.5+.108),.022)
         if water:
             strip(m,81,GREY,-half-shoulder,-raised,half+shoulder,-raised,(0,0,-1))
             strip(distant,81,GREY,-half-shoulder,-raised,half+shoulder,-raised,(0,0,-1))
         for j in range(i,end-1):
+            if r.name=='viaduct':
+                # The east deck carries two lanes each way. Keep the
+                # road edge solid, distinguish the opposing flow in amber,
+                # and let each pair of parallel lanes merge over a broken
+                # white stripe. Use global stations across page boundaries.
+                if crossing[j] or crossing[j+1] or s[j]<18.7:continue
+                run=slice(j,j+2)
+                for sign in (-1,1):
+                    band(m,-120,SAFETY,q[run]-p,right[run],s[run],
+                         sign*.071,.022,sign*.192,.022)
+                    if j%2==0:
+                        centre_stripe=half*.5
+                        band(m,-120,WHITE,q[run]-p,right[run],s[run],
+                             sign*(centre_stripe-.064),.022,sign*(centre_stripe+.064),.022)
+                continue
             if trail or j%3 or crossing[j]:continue
             a=q[j]-p+[0,0,.019];b=q[j+1]-p+[0,0,.019]
             m.strut(-120,SAFETY if r.side in ('N','W') else WHITE,a,b,.142,.02)

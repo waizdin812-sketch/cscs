@@ -12,11 +12,11 @@ import numpy as np
 
 from forms import Shape,srgb,pi,CREAM,ASH,BRONZE,NUT,MIST,DARK,GREY,PLUM,BRASS,TEAL,tone
 from benchstock import object_model,reach
-from tradecraft import service_counter
+
 from civic import station
 from joinery import make,light
 from rooms import divide,detail
-from trailrooms import Space,path,apartment_wing,rug
+from trailrooms import Space,Aisles,path,apartment_wing,rug
 from postmarks import DEPARTMENTS,HOME
 
 WALLS={
@@ -80,15 +80,6 @@ ISLANDS={
     'cook':'offer:booth:noodle meal','baker':'offer:counter:bake meal',
 }
 # Account category versus the equipment actually on the work surface.
-COUNTERS={
-    'baker':'food','cook':'food','grill':'food','coffee':'food','fish':'market',
-    'fresh':'fruit','milk':'dairy','grocer':'shop','iron':'repair','parts':'repair',
-    'wheel':'repair','plant':'seed','book':'books','music':'craft','studio':'craft',
-    'loom':'sewing','basket':'craft','post':'post','aid':'medical','toy':'shop',
-    'camera':'shop','climb':'hike','tackle':'tide','boat':'boat','dive':'dive',
-    'jewel':'craft','kiln':'craft',
-}
-SAMPLES={'medical':'pharma','repair':'tool','meal':'soup','oars':'tackle','supplies':'provision'}
 
 @lru_cache(None)
 def dimensions(label,v,spin):
@@ -213,30 +204,54 @@ def workshop_rooms(sp,usage):
     sp.rooms(units,fill_rear)
 
 
-def counter(sp,ft,trade,cases):
-    """Keep a clear passage past a short end, including the seller's return."""
-    h=sp.unit
-    p=sp.p
+def till(sp):
     if sp.small:
         a=.0
         x=.247*sp.door+sp.side*(.473+.095*(sp.id%4))
         y=sp.d-(2.785+.071*(sp.id%4))
         u,v=x,y-1.24
-        ft.keep(x,y+.048,4.634,3.931)
         swing=sp.side
     else:
         a=-sp.side*pi*.5
         x=sp.side*(sp.w*.5-2.326-.139*(sp.id%4))
         y=min(3.794,sp.limit*.5)
         u,v=x-sp.side*1.24,y
-        ft.keep(x+sp.side*.045,y,3.932,4.574)
         swing=-sp.side
+    return x,y,a,u,v,swing
+
+def work_start(sp):
+    last=sp.d if sp.small else sp.limit
+    end=min(last*.64,sp.lane) if sp.small else sp.lane
+    bank=sp.side*sp.w*(.253 if sp.id%2 else .195)
+    y=min(last*(.473+.093*(sp.id%3)),end)
+    return end,bank,y
+
+def walk_in(unit):
+    """Continue inside along the same passages reserved by Floor.walk."""
+    if unit.job in HOME:return []
+    sp=Aisles(unit)
+    if unit.job not in DEPARTMENTS:
+        _,bank,y=work_start(sp)
+        return [(sp.door,y),(bank,y)]
+    # At the short end, keep the customer's point, the clerk and the
+    # clerk's two work stations clear. Do not cut through a display case.
+    x,y,a,u,v,swing=till(sp)
+    side=(u+math.cos(a)*1.682*swing,v+math.sin(a)*1.682*swing)
+    return [(sp.door,v),(u,v),side]
+
+def counter(sp,ft,cases):
+    """Keep a clear passage past a short end, including the seller's return."""
+    h=sp.unit
+    p=sp.p
+    x,y,a,u,v,swing=till(sp)
+    if sp.small:ft.keep(x,y+.048,4.634,3.931)
+    else:ft.keep(x+sp.side*.045,y,3.932,4.574)
     ft.walk(sp.door,1.53,sp.door,v)
     ft.walk(sp.door,v,u,v)
     path(p,sp.tag+'.serve',[(sp.door,1.53),(sp.door,v),(u,v)])
     q=p.shift(x,y,theta=a)
-    service_counter(q,COUNTERS[trade],sp.v%2,h.key,craft=SAMPLES.get(h.job,h.job),
-                    lettering=(cases,h.sign))
+    from shopfitting import install
+    install(q,h.job,h.sign,cases,h.key)
     station(q,h.key,h.title,.0,-1.24,90.,h.job,alt=(.0,1.075))
     for j,side in enumerate((-1,1)):
         dx=side*(.804+.109*((sp.id+j)%4))
@@ -259,12 +274,10 @@ def business(sp,cases):
     if job in DEPARTMENTS:
         assert not sp.upper
         if not sp.small:ft.walk(sp.door,.0,sp.door,sp.lane)
-        counter(sp,ft,use,cases)
+        counter(sp,ft,cases)
     else:
-        end=min(last*.64,sp.lane) if sp.small else sp.lane
+        end,bank,y=work_start(sp)
         ft.walk(sp.door,.0,sp.door,end)
-        bank=sp.side*sp.w*(.253 if sp.id%2 else .195)
-        y=min(last*(.473+.093*(sp.id%3)),end)
         ft.walk(sp.door,y,bank,y)
         path(p,sp.tag+'.work',[(sp.door,1.641),(sp.door,y),(bank,y)])
         if sp.small:path(p,sp.tag+'.end',[(sp.door,y),(sp.door,end)])

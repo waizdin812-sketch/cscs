@@ -103,6 +103,18 @@ namespace Isles
         double Length() const {return Nodes.IsEmpty()?0.:Nodes.Last().Along;}
         void Pose(double Along,FVector& Feet,double& Facing) const;
     };
+    // Only resident cars need this additional timing table. The drive
+    // nodes and walking records retain their previous file format.
+    struct FFleetMotion
+    {
+        struct FSample
+        {
+            double At=0.,Speed=0.,Hold=0.;
+        };
+        TArray<FSample> Times;
+        void Build(const FDrive& Drive,double Cruise);
+        double Distance(const FDrive& Drive,double Seconds) const;
+    };
     struct FFootway
     {
         int32 From=0,To=0,Ward=0,Cellar=0;
@@ -146,6 +158,7 @@ namespace Isles
         TArray<FMill> Machines;
         TMap<int32,FCoach> Coaches;
         TMap<int32,FDrive> Drives;
+        TMap<int32,FFleetMotion> MotorTimes;
         TMap<int32,FFootway> Footways;
         TMap<int32,int32> ExitsToShops;
         bool ReadFootways(const FString& Filename,bool Roadside=false);

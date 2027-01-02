@@ -749,7 +749,7 @@ bool ARidgeIsland::RecentlyVisible(const TSharedPtr<FPineClerk>& Actor)const
 // City clips are addressed by absolute frame in a shared matrix buffer.
 void ARidgeIsland::StreetPose(TSharedPtr<FPineClerk>& Actor,const FString& Skin,const FVector& Ground,
                               float Heading,const float* Data,int Frame,bool Refresh,float AimPitch,float Mattress,int Linen,
-                              const Isles::FLocalState* Kit,bool RaiseSidearm)
+                              const Isles::FLocalState* Kit,bool RaiseSidearm,const FQuat* Bank)
 {
     if(!Data)
     {
@@ -870,7 +870,9 @@ void ARidgeIsland::StreetPose(TSharedPtr<FPineClerk>& Actor,const FString& Skin,
         }
         Actor->Throttled=Hidden;
     }
-    Actor->Body->SetWorldLocationAndRotation(Ground-FVector(0,0,Actor->Grounding),FRotator(0,Heading-90,0));
+    const FQuat BodyHeading=FRotator(0,Heading-90,0).Quaternion();
+    Actor->Body->SetWorldLocationAndRotation(Ground-FVector(0,0,Actor->Grounding),
+        Bank?(*Bank)*BodyHeading:BodyHeading);
     if(WearingKit)
     {
         const FTransform Carrier=Actor->Body->GetComponentTransform();

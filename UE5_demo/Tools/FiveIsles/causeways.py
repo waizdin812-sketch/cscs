@@ -61,12 +61,13 @@ class Deck:
         self.grid={}
         for key,v in np.load(source).items():
             corner=v[:,:2].min(axis=0)
-            xy=(v[:,:2]-corner).astype(int)
+            spacing=float(np.diff(np.unique(v[:,0])).min())
+            xy=np.rint((v[:,:2]-corner)/spacing).astype(int)
             blocks=np.zeros((*(xy.max(axis=0)+1),3))
             blocks[xy[:,0],xy[:,1]]=v[:,[3,4,5]]
-            self.grid[key]=(corner,blocks)
+            self.grid[key]=(corner,blocks,spacing)
     def sample(self,name,xy):
-        o,p=self.grid[name]
-        return map_coordinates(p[:,:,0],(xy-o).T,order=1,mode='nearest')
+        o,p,scale=self.grid[name]
+        return map_coordinates(p[:,:,0],((xy-o)/scale).T,order=1,mode='nearest')
 if __name__=='__main__':survey(*map(Path,sys.argv[1:]))
 

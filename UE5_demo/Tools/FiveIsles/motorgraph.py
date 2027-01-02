@@ -133,6 +133,11 @@ def motorways(world):
             c=r.at(s)
             n=r.cross(s)
             step=np.full(len(s),side)
+            if r.kind=='bridge':
+                # Four marked lanes on the east crossing. Keep the inside
+                # lane clear for passing and merge over the two approaches.
+                outside=r.half*.75-.103
+                step+=(outside-side)*eased((s-start)/67.)*eased((r.run-s)/61.)
             for ward,reverse in [(a,False),(b,True)]:
                 if not isinstance(ward,int):continue
                 pin,outward=ward_axis(r,ward,reverse)
@@ -148,7 +153,7 @@ def motorways(world):
                 pos[:,2]+=.018
                 # Hold both lanes slightly inboard on the inside of the cut.
                 if name=='basalt':
-                    pos[:,:2]-=n*eased((32.-np.abs(s-247.))/23.)[:,None]*.618
+                    pos[:,:2]-=n*eased((48.-np.abs(s-267.))/33.)[:,None]*(1.16 if sign>0 else .815)
                 speed=17.32 if name=='viaduct' else 15.64 if r.half>=5. else 13.71
                 lanes[key]=Lane(key,a if sign>0 else b,b if sign>0 else a,name,
                                 s[::sign],pos[::sign],sign,speed,side)
@@ -168,6 +173,11 @@ def square(a,b):
     # Enter turns earlier than a quadratic which pivots on the centre.
     # The rear wheels of a van stay inside the asphalt, clear of kerbs.
     h=.369*distance if along>.743 else .451*distance
+    # At the two four-lane squares on the eastern waterfront, start
+    # left turns sooner. Two opposing turning vans pass off-centre
+    # without bringing their rear corners together on the diagonal.
+    if a.b in (31,32) and abs(along)<.32 and cross(u)@v[:2]<-.82:
+        h=.392*distance
     return bezier(p,q,u,v,h,h,ceil(distance/.713))
 
 def town_turn(a,b):
@@ -177,7 +187,9 @@ def town_turn(a,b):
     side=cross(u)
     centre=np.asarray(DIST[a.b].point,float)
     points=[]
-    radius=2.971
+    # Leave room for the rear axle of a loaded box truck. Even its
+    # outside front corner stays within the paved market square.
+    radius=4.14
     for sign,p in [(1,a.xyz[-1]),(-1,b.xyz[0])]:
         v=p[:2]-centre[:2]
         t=np.linspace(0.,1.,21)

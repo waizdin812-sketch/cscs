@@ -93,8 +93,9 @@ struct FVenue
 // Built from the current population, never from visibility or spawn order.
 struct FReceipt
 {
-    int Owner=-1,Place=0,When=0,Amount=0,Days=0;
+    int Owner=-1,Place=0,When=0,Amount=0,Calendar=0;
     bool Meal=false,Clinic=false;
+    bool Due(int Date)const {return (Calendar&(1<<((Date%7+7)%7)))!=0;}
 };
 struct FOrigin
 {

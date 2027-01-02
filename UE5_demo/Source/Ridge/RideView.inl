@@ -94,7 +94,8 @@ void ARidgePawn::RideView()
         Lamp->SetIntensity(60);
         Lamp->RegisterComponent();
     }
-    RideRoom->SetWorldLocationAndRotation(Ride->At,FRotator(Ride->Pitch,Ride->Yaw,0));
+    const FRotator VehicleFrame(Ride->Pitch,Ride->Yaw,Ride->Bank);
+    RideRoom->SetWorldLocationAndRotation(Ride->At+VehicleFrame.RotateVector(FVector(0.,0.,Ride->SeatLift)),VehicleFrame);
     // The rim is built about the driver's own seat.
     RideRim->SetRelativeLocationAndRotation(FVector(54,-38,-24),
         FRotator(-12,0,0).Quaternion()*FQuat(FVector::ForwardVector,-FMath::DegreesToRadians(FMath::Clamp(Ride->Steer*5.,-150.,150.))));

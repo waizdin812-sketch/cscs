@@ -5,6 +5,7 @@
 class UBoxComponent;
 class UPrimitiveComponent;
 struct FPineClerk;
+namespace StreetYield {struct FDrivewayTraffic;}
 namespace Isles
 {
     struct FCarView
@@ -12,8 +13,12 @@ namespace Isles
         TWeakObjectPtr<UPrimitiveComponent> Shell,FrontDoors[2],Rims[4];
         TWeakObjectPtr<UBoxComponent> Hull;
         TSharedPtr<FPineClerk> Owner;
+        // A view-local prediction only, never copied to the save file.
+        TSharedPtr<StreetYield::FDrivewayTraffic> Outlook;
         int32 Grade=-1;
         double Turns=0.,LightAt=0.,Heading=0.;
+        double Advance=0.; // signed cm per second, independent of saved vehicle state
+        bool OnRoad=false;
         void DropParts();
     };
     struct FCarPose
@@ -22,6 +27,8 @@ namespace Isles
         double Yaw=0.,Pitch=0.,Steering=0.,Transfer=0.,Travel=0.;
         int32 Park=0;
         bool Driving=false;
+        int32 Course=0;
+        double DriveTime=0.;
     };
 
     // The motor pool is explicit. Proximity to the address doesn't give

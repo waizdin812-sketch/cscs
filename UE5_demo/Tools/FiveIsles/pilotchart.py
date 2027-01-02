@@ -175,6 +175,21 @@ class Surface:
         if centre and img[:,:,3].max()==0:return None
         return img
     def roads(self,folder):
+        # Keep previously untouched centre tiles transparent. Only the
+        # pavement and shoulders built by tieins cross that older survey.
+        if (folder/'Highways.bin').is_file():
+            from tieins import TIES,patch
+            for approach in TIES:
+                deck=patch(approach)
+                half=deck.width
+                xy=deck.points[:,:2]
+                for i in range(0,len(xy)-1,48):
+                    part=xy[i:i+49]
+                    self.line(30,part,BORDER,2.*(half+deck.gutter)+1.11,True)
+                    self.line(31,part,LINE,2.*half+.721)
+                    self.line(32,part,ROAD,2.*half-.437)
+                if approach in ('crest','pass'):
+                    for j in range(0,len(xy)-1,22):self.line(33,xy[j:j+12],DIVIDE,.425)
         strips=defaultdict(list)
         types={q.name:q.kind for q in arterials()+ports()}
         with (folder/'Roads.tsv').open() as f:
@@ -269,11 +284,13 @@ class Surface:
         # Open galleries and pavilions don't have an indoor floor to
         # select. Trace their accessible decks and the path to the kerb.
         from headlands import PLAN
+        from coasthouses import PITCHES
         from roadbook import arms,read_rows
         sites={int(row[1]):row for row in read_rows(folder/'Directory.tsv') if row[0]=='site'}
-        if not any(q.address in sites for q in PLAN):return
+        stops=tuple(q for q in PLAN+PITCHES if q.address in sites)
+        if not stops:return
         links=arms(folder)
-        for q in PLAN:
+        for q in stops:
             row=sites[q.address]
             assert row[4]==q.title
             r=links[q.key]
@@ -290,7 +307,25 @@ class Surface:
             assert abs(offset[0])<q.width*.5 and .0<=offset[1]<q.depth,(q,offset)
             self.line(22,[first,first+along*1.173,point],LIGHT,1.032)
             self.dot(40,point,1.76,ENTRANCE)
-        print('public stops',len(PLAN))
+        from walkspan import NUMBER,NAME,STREET,ENTRY,WIDTH,section
+        if NUMBER in sites:
+            pin,theta,reach=section(links[STREET])
+            u,v=vec(theta)
+            row=sites[NUMBER]
+            assert row[4]==NAME
+            spot=np.asarray(row[5:7],float)
+            assert np.linalg.norm(spot-(pin[:2]+(reach+3.758)*u-1.464*v))<.05
+            for side in (-1.,1.):
+                base=pin[:2]+side*u*reach
+                ledge=base+side*u*3.89
+                self.line(36,rectangle(ledge-3.02*v,theta,5.04,6.04),PORT,local=True)
+                walk=[base-v*ENTRY-u*(side*2.399),base-v*ENTRY,base,ledge]
+                self.line(37,walk,BORDER,WIDTH+.533)
+                self.line(38,walk,LIGHT,WIDTH)
+            self.line(37,[pin[:2]-reach*u,pin[:2]+reach*u],BORDER,4.441)
+            self.line(38,[pin[:2]-reach*u,pin[:2]+reach*u],LIGHT,3.562)
+            self.dot(40,spot,1.391,ENTRANCE)
+        print('public stops',len(stops)+int(NUMBER in sites))
 
     def branches(self,park,streetbook,houses):
         from urbanlots import sections

@@ -9,7 +9,7 @@ namespace Isles
 {
     constexpr int32 Origin=-5120, Extent=12288, Limit=Origin+Extent;
     constexpr int32 Pitch=4, Edge=Extent/Pitch+1, Side=32;
-    constexpr int32 FirstFinish=79, Inscription=125;
+    constexpr int32 FirstFinish=79, Inscription=125, CoachFinish=126;
     constexpr int32 Version=18305;
     constexpr int32 ClimateSide=96, PrintSide=384;
     FString Root();

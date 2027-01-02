@@ -74,7 +74,7 @@ private:
     bool RecentlyVisible(const TSharedPtr<FPineClerk>& Actor)const;
     void StreetPose(TSharedPtr<FPineClerk>& Actor,const FString& Skin,const FVector& Ground,
                     float Heading,const float* Data,int Frame,bool Refresh,float AimPitch=0,float Mattress=142.7f,int Linen=0,
-                    const Isles::FLocalState* Kit=nullptr,bool RaiseSidearm=false);
+                    const Isles::FLocalState* Kit=nullptr,bool RaiseSidearm=false,const FQuat* Bank=nullptr);
     TMap<int,TWeakObjectPtr<class UProceduralMeshComponent>> TurnedBack;
     void BedLinen(const struct FIslandBedrooms& Rooms,const FVector& Here);
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> CafeAtlas;
